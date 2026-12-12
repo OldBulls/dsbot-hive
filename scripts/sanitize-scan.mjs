@@ -48,6 +48,11 @@ const FORBIDDEN_LITERALS = [
   { id: 'private-brand-1', text: b64('WFBBTg==') },
   { id: 'private-repo-1', text: b64('cGFuX2h1Yg==') },
   { id: 'private-repo-2', text: b64('cGFuLWh1Yg==') },
+  // 内部系统代码标识：库表前缀、包名、接口路由、升级脚本路径，防止内部调研稿被带出
+  { id: 'internal-db-prefix-1', text: b64('Yl9wYW5f') },
+  { id: 'internal-db-prefix-2', text: b64('Yl9mZWlzaHVf') },
+  { id: 'internal-java-pkg', text: b64('cGx1cy5ydW95aQ==') },
+  { id: 'internal-sql-dir', text: b64('c2NyaXB0L3NxbC91cGdyYWRlLw==') },
   { id: 'private-domain-1', text: b64('bm92YXBpLmNj') },
   { id: 'private-domain-2', text: b64('Y2hlbmd6aGVuLnZpcA==') },
   { id: 'private-domain-3', text: b64('eHBhbi5vbmU=') },

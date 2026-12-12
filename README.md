@@ -33,18 +33,23 @@
 
 ## 快速开始
 
-### 1. 装 DeepSeek Harness 与 DS Bot
+### 1. 先判断走哪条路线（这一步别跳）
 
-按官方文档装好 DSH，再装 DS Bot 插件（这是多 Bot 的地基）：
+| 路线 | 适合谁 | 怎么装 |
+|---|---|---|
+| **A · 桌面独立安装包（推荐，约 90% 的人）** | 不想碰命令行 | 直接下安装包，**不需要装 Node** |
+| **B · 命令行 + 插件** | 已经用 DSH 开发、要自定义 | Node ≥ 22.19 + pnpm，再装 DS Bot 插件 |
+
+路线判定与细节见 [`references/00-deployment-fork.md`](references/00-deployment-fork.md)。走 B 路线时装 DS Bot：
 
 ```bash
-dsh plugin add ds-bot
+dsh plugin --profile <你的 profile> add ds-bot
 ```
 
 ### 2. 把这个 Skill 放进技能目录
 
 ```bash
-git clone https://github.com/<你的账号>/dsbot-hive.git
+git clone https://github.com/OldBulls/dsbot-hive.git
 cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 ```
 
@@ -85,7 +90,9 @@ Agent 会按 `references/14-team-bootstrap-execution.md` 一步步带你：检�
 
 <img src="docs/images/workbench-mobile.png" width="360" alt="移动端工作台">
 
-> 工作台是**零依赖单文件**母版：一个 `index.html` + 一份 CSS + 一份 JS，起个静态服务就能用，不需要构建、不装框架。
+> 仓库里有两个工作台母版，用途不同，别拿错：
+> - **`templates/workbench-starter/`** —— 真·三件套（`index.html` + `app.css` + `app.js`），纯静态，起个静态服务就能看，不需要 Node；
+> - **`templates/workbench-shell/`** —— 完整全栈母版（上图就是它），需要 **Node ≥ 22.19** 与 `npm start`，多出 5 种视图积木、≥3 群顶栏收口、PWA 图标与零业务缓存 `sw.js`、静态路由三重防穿越。
 
 ---
 
@@ -126,7 +133,8 @@ dsbot-hive/
 | `knap` | 数据转 Markdown 模板 | **MIT** | 随 `obsidian-skills` 分发（同名独立仓库 `obsidianmd/knap` 亦存在） |
 | `defuddle` | 网页正文提取 | **MIT** | 随 `obsidian-skills` 分发（同名独立仓库 `kepano/defuddle` 亦存在） |
 | `obsidian-clipper` | 网页剪藏插件 | **MIT** | `obsidianmd/obsidian-clipper` |
-| `finesse-brief` / `finesse-ui` | 工作台规格与界面美化 | **MIT** | 见各自仓库 |
+| `finesse-brief` | 把一句话需求变成可施工的工作台规格 | **MIT** | `mouse-lin/finesse-brief` |
+| `finesse-ui` | 高完成度 Web / 移动端 / 后台界面 | **MIT** | `mouse-lin/finesse-skill` |
 | `video-shotcraft` | 产品宣传片与音效对齐 | **Apache-2.0** | 见上游仓库（须保留 LICENSE / NOTICE） |
 | `marketing-copy-psychology` | 软文转化与营销心理学结构 | **MIT**（改编自上游） | `coreyhaines31/marketingskills` |
 | `yt-dlp` | 视频字幕、音频与元数据提取 | **Unlicense** | `yt-dlp/yt-dlp` |
