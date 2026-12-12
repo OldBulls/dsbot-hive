@@ -94,7 +94,7 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 | `ego-browser` | 第三方产品 ego-lite | 无 LICENSE 声明，只给官网 https://lite.ego.app/ 引导 |
 | `remotion` | 非标准开源 | 商用规模超限需购买授权，禁止随意再分发 |
 | `earshot` / `sound-effects` / `engineering-discipline` / `reverse-engineer-anything` | 无 LICENSE 声明 | 未明示授权视为保留权利；只在文档提一句可自行了解 |
-| `sfxmint` | 第三方 API 服务 | 需注册与密钥、有每日额度，不是可打包资产 |
+| `sfxmint` | 第三方**免费 CC0 音效素材库**（https://sfxmint.com，非音乐生成、不做人声） | 按描述检索音效并返回可热链的 MP3/WAV；无密钥每日 20 查 5 下，注册后 100 查 20 下；走 API 不适合打包，需时自行接入 |
 | `session-resource-governor` | 作者自研（改编自智码） | 面向多会话并发构建治理，学员单项目场景用不到 |
 
 > 学员包里只放「链接 + 说明」，不放这些项目的任何文件。
