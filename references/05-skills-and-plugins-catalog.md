@@ -102,7 +102,7 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 
 > 离线包只允许放**有明确商用许可**的内容（MIT / Apache-2.0 等）。禁止把 `RESTRICTED-NO-BUNDLE` 的东西塞进离线包。
 
-## 六之二、全本地 Agent / CLI 统一发现
+### 6.2 全本地 Agent / CLI 统一发现
 
 **统一投放位置只有一个**：`~/.agents/skills/<name>/`（Windows：`%USERPROFILE%\.agents\skills\<name>\`）。其余的都是**指向它的软链**，绝不复制多份，避免版本漂移。
 

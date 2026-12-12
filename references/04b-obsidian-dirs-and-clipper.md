@@ -46,7 +46,7 @@ assets/
 
 改完让用户点一下新建笔记，确认笔记确实落在 `00_Inbox`。
 
-### 三之二、目录树中文显示（`obsidian-cn-folders.css`）
+### 3.2 目录树中文显示（`obsidian-cn-folders.css`）
 
 **底层文件夹名保持英文（脚本、Git、跨端才稳），只把界面文字换成中文。**
 
