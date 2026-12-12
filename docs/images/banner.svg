@@ -1,86 +1,49 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="dsbot-hive · DS Bot 蜂群">
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-label="dsbot-hive">
   <defs>
     <pattern id="dots" width="28" height="28" patternUnits="userSpaceOnUse">
       <circle cx="1.4" cy="1.4" r="1.2" fill="#14161A" opacity="0.07"/>
     </pattern>
-    <linearGradient id="tabGrad" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color="#D45044"/>
-      <stop offset="0.5" stop-color="#E0A23C"/>
-      <stop offset="1" stop-color="#5663DC"/>
+    <linearGradient id="tab" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#D45044"/><stop offset="0.5" stop-color="#E0A23C"/><stop offset="1" stop-color="#5663DC"/>
     </linearGradient>
   </defs>
 
   <rect width="1200" height="320" fill="#FAF9F6"/>
   <rect width="1200" height="320" fill="url(#dots)"/>
+  <rect x="0" y="0" width="1200" height="5" fill="url(#tab)"/>
 
-  <!-- 顶部三色细条，呼应工作台卡片的色条语言 -->
-  <rect x="0" y="0" width="1200" height="5" fill="url(#tabGrad)"/>
+  <rect x="72" y="74" width="44" height="44" rx="12" fill="#14161A"/>
+  <polygon points="101.2,108.5 97.6,114.7 90.4,114.7 86.8,108.5 90.4,102.2 97.6,102.2" fill="none" stroke="#FAF9F6" stroke-width="2"/>
+  <polygon points="90.4,89.8 86.8,96.0 79.6,96.0 76.0,89.8 79.6,83.5 86.8,83.5" fill="none" stroke="#FAF9F6" stroke-width="2"/>
+  <polygon points="112.0,89.8 108.4,96.0 101.2,96.0 97.6,89.8 101.2,83.5 108.4,83.5" fill="none" stroke="#5663DC" stroke-width="2"/>
+  <polygon points="101.2,96.0 97.6,102.2 90.4,102.2 86.8,96.0 90.4,89.8 97.6,89.8" fill="#FAF9F6"/>
 
-  <!-- 左侧文字区 -->
-  <g>
-    <rect x="72" y="74" width="44" height="44" rx="12" fill="#14161A"/>
-    <path d="M86 96 l0 -12 M94 88 l0 0" stroke="#FAF9F6" stroke-width="3" stroke-linecap="round"/>
-    <circle cx="103" cy="89" r="3.2" fill="#FAF9F6"/>
+  <text x="132" y="106" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="40" font-weight="800" fill="#14161A" letter-spacing="-1.2">dsbot-hive</text>
+  <text x="132" y="142" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="20" font-weight="600" fill="#5663DC">DS Bot 蜂群</text>
+  <text x="132" y="184" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="17" fill="#4B5563">给 DeepSeek Harness 装一支有分工、有纪律的 AI 团队</text>
 
-    <text x="132" y="106" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="40" font-weight="800" fill="#14161A" letter-spacing="-1.2">dsbot-hive</text>
-
-    <text x="132" y="142" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="20" font-weight="600" fill="#5663DC">DS Bot 蜂群</text>
-
-    <text x="132" y="184" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="17" fill="#4B5563">给 DeepSeek Harness 装一支有分工、有纪律的 AI 团队</text>
-
-    <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="13" fill="#6E7681">
-      <rect x="132" y="208" width="86" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/>
-      <text x="152" y="225">多 Bot 分工</text>
-      <rect x="226" y="208" width="72" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/>
-      <text x="244" y="225">知识库</text>
-      <rect x="306" y="208" width="72" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/>
-      <text x="324" y="225">工作台</text>
-      <rect x="386" y="208" width="96" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/>
-      <text x="404" y="225">自动备份巡检</text>
-    </g>
-
-    <text x="132" y="270" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" fill="#9AA1AB">MIT License · 适配 Windows / macOS / Linux</text>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="13" fill="#6E7681">
+    <rect x="132" y="208" width="86" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/><text x="150" y="225">多 Bot 分工</text><rect x="230" y="208" width="72" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/><text x="248" y="225">知识库</text><rect x="314" y="208" width="72" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/><text x="332" y="225">工作台</text><rect x="398" y="208" width="96" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/><text x="416" y="225">自动备份巡检</text>
   </g>
 
-  <!-- 右侧蜂巢：1 个主 Bot + 6 个成员 -->
-  <g transform="translate(890,160)">
-    <!-- 连线 -->
-    <g stroke="#C9C6CF" stroke-width="2" opacity="0.9">
-      <line x1="0" y1="0" x2="0" y2="-66"/>
-      <line x1="0" y1="0" x2="57" y2="-33"/>
-      <line x1="0" y1="0" x2="57" y2="33"/>
-      <line x1="0" y1="0" x2="0" y2="66"/>
-      <line x1="0" y1="0" x2="-57" y2="33"/>
-      <line x1="0" y1="0" x2="-57" y2="-33"/>
-    </g>
+  <text x="132" y="270" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" fill="#9AA1AB">MIT License · 适配 Windows / macOS / Linux</text>
 
-    <!-- 主 Bot -->
-    <g transform="translate(-30,-30)">
-      <rect width="60" height="60" rx="18" fill="#5663DC"/>
-      <circle cx="30" cy="24" r="7" fill="#FAF9F6"/>
-      <path d="M16 46c0-8 6.3-13 14-13s14 5 14 13" fill="#FAF9F6"/>
-    </g>
-
-    <!-- 成员 -->
-    <g fill="#FFFFFF" stroke="#DDD9E4" stroke-width="2">
-      <circle cx="0" cy="-96" r="20"/>
-      <circle cx="83" cy="-48" r="20"/>
-      <circle cx="83" cy="48" r="20"/>
-      <circle cx="0" cy="96" r="20"/>
-      <circle cx="-83" cy="48" r="20"/>
-      <circle cx="-83" cy="-48" r="20"/>
-    </g>
-    <!-- 成员内的点 -->
-    <g fill="#B9BDC7">
-      <circle cx="0" cy="-96" r="5"/>
-      <circle cx="83" cy="-48" r="5"/>
-      <circle cx="83" cy="48" r="5"/>
-      <circle cx="0" cy="96" r="5"/>
-      <circle cx="-83" cy="48" r="5"/>
-      <circle cx="-83" cy="-48" r="5"/>
-    </g>
-
-    <!-- 徽标文字 -->
-    <text x="0" y="150" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#9AA1AB">1 主 + N 成员</text>
+  <g>
+    <polygon points="955.0,182.5 942.0,205.0 916.0,205.0 903.0,182.5 916.0,160.0 942.0,160.0" fill="#FFFFFF" stroke="#DDD9E4" stroke-width="2"/>
+    <polygon points="916.0,205.0 903.0,227.5 877.0,227.5 864.0,205.0 877.0,182.5 903.0,182.5" fill="#FFFFFF" stroke="#DDD9E4" stroke-width="2"/>
+    <polygon points="877.0,182.5 864.0,205.0 838.0,205.0 825.0,182.5 838.0,160.0 864.0,160.0" fill="#FFFFFF" stroke="#DDD9E4" stroke-width="2"/>
+    <polygon points="877.0,137.5 864.0,160.0 838.0,160.0 825.0,137.5 838.0,115.0 864.0,115.0" fill="#FFFFFF" stroke="#DDD9E4" stroke-width="2"/>
+    <polygon points="916.0,115.0 903.0,137.5 877.0,137.5 864.0,115.0 877.0,92.5 903.0,92.5" fill="#FFFFFF" stroke="#DDD9E4" stroke-width="2"/>
+    <polygon points="955.0,137.5 942.0,160.0 916.0,160.0 903.0,137.5 916.0,115.0 942.0,115.0" fill="#FFFFFF" stroke="#DDD9E4" stroke-width="2"/>
+    <circle cx="929.0" cy="182.5" r="5" fill="#B9BDC7"/>
+    <circle cx="890.0" cy="205.0" r="5" fill="#B9BDC7"/>
+    <circle cx="851.0" cy="182.5" r="5" fill="#B9BDC7"/>
+    <circle cx="851.0" cy="137.5" r="5" fill="#B9BDC7"/>
+    <circle cx="890.0" cy="115.0" r="5" fill="#B9BDC7"/>
+    <circle cx="929.0" cy="137.5" r="5" fill="#B9BDC7"/>
+    <polygon points="916.0,160.0 903.0,182.5 877.0,182.5 864.0,160.0 877.0,137.5 903.0,137.5" fill="#5663DC" stroke="#5663DC" stroke-width="0"/>
+    <circle cx="890" cy="151" r="6" fill="#FAF9F6"/>
+    <path d="M878 172c0-7 5.4-12 12-12s12 5 12 12" fill="#FAF9F6"/>
+    <text x="890" y="278" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="12" fill="#9AA1AB">1 主 + N 成员</text>
   </g>
 </svg>
