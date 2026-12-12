@@ -3,6 +3,10 @@
 </div>
 
 <p align="center">
+  <b>简体中文</b> · <a href="README.en.md">English</a> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
+</p>
+
+<p align="center">
   <a href="#快速开始"><img alt="Quick Start" src="https://img.shields.io/badge/%E5%BF%AB%E9%80%9F%E5%BC%80%E5%A7%8B-3%20%E6%AD%A5-5663DC?style=flat-square"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-14161A?style=flat-square"></a>
   <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.10-D45044?style=flat-square"></a>
@@ -77,7 +81,7 @@
 下面是**作者自己项目里正在跑的真实工作台**（基于 `templates/workbench-shell/` 定制）：
 
 <div align="center">
-  <img src="docs/images/workbench-desktop.png" alt="桌面端工作台" width="92%">
+  <img src="docs/images/workbench-desktop.gif" alt="桌面端工作台演示" width="92%">
 </div>
 
 <div align="center">
