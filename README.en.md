@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/images/banner.svg" alt="dsbot-hive · DS Bot Hive" width="100%">
+  <img src="docs/images/banner-intl.svg" alt="dsbot-hive · DS Bot Hive" width="100%">
 </div>
 
 <p align="center">
