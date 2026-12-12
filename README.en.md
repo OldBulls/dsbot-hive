@@ -72,7 +72,7 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 
 | Install this | Your bots gain | Mainly for |
 |---|---|---|
-| `koubo-lab` + `koubo-video` | **Turn a script into a finished talking-head video**: voice-over, word-level subtitles, cut points, cover, publish pack | 🎬 Video |
+| `koubo-video` + `koubo-lab` | **Turn a script into a finished talking-head video**: voice-over, word-level subtitles, cut points, cover, publish pack | 🎬 Video |
 | `kelip-edit` | **Editing decisions**: where to cut, what b-roll, how many frames early | 🎬 Video |
 | `hyperframes` | **Render video from code**: HTML/CSS/JS to mp4 frame by frame, no video model | 🎬 Video |
 | `watch` + `yt-dlp-watch` | **Actually watch video**: frames, subtitles, competitor structure | 📚 Curator / 📝 Copy |
@@ -82,6 +82,8 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 | `defuddle` / `knap` | **Web text extraction + templated notes** | 📚 Curator |
 | `finesse-brief` / `finesse-ui` | **High-craft interfaces**: specs and visuals for workbenches, consoles, H5 | 🎨 Design |
 | `restic` | **Encrypted cold backup**: incremental snapshots, retention, restore drills | Ops |
+
+> `koubo-video` is the **skill bundled inside** the `koubo-lab` repository: clone the repo (the tool), then copy `skills/koubo-video/` into your skills directory so the agent reacts to "make a talking-head video".
 
 **If you skip them**: the base, multi-bot collaboration, knowledge-base skeleton, workbench and backup scripts **still work**; these upgrades only take a role from "writes text" to "produces video / reads documents / curates a library".
 
