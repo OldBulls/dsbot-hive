@@ -1,0 +1,108 @@
+{
+  "skillVersion": "1.3.0",
+  "updatedAt": "2026-12-12",
+  "components": {
+    "dsh": {
+      "verified": "0.2.2-rc.5",
+      "min": "0.2.2-rc.5",
+      "priority": "P1"
+    },
+    "dsBot": {
+      "verified": "0.4.11",
+      "min": "0.4.10",
+      "priority": "P1"
+    },
+    "obsidianCli": {
+      "verified": "1.15.1",
+      "priority": "P3"
+    },
+    "defuddle": {
+      "verified": "0.19.13",
+      "priority": "P3",
+      "optional": true
+    },
+    "knap": {
+      "verified": "0.6.0",
+      "priority": "P3",
+      "optional": true
+    },
+    "restic": {
+      "verified": "0.20.0",
+      "priority": "P3",
+      "optional": true
+    },
+    "ytDlp": {
+      "verified": "2026.12.06",
+      "priority": "P3",
+      "optional": true
+    },
+    "node": {
+      "recommended": "22.19+ LTS / 24 LTS",
+      "minForPlugin": "22.19.0",
+      "minForCliTools": "20.0.0",
+      "priority": "P1"
+    },
+    "python": {
+      "recommended": "3.11 / 3.12",
+      "avoid": [
+        "3.14",
+        "3.15"
+      ],
+      "priority": "P1"
+    }
+  },
+  "webClipper": {
+    "officialLanding": "https://obsidian.md/clipper",
+    "edgeStoreUrl": "https://microsoftedge.microsoft.com/addons/detail/obsidian-web-clipper/eigdjhmgnaaeaonimdklocfekkaanfme",
+    "chromeStoreUrl": "https://chromewebstore.google.com/detail/obsidian-web-clipper/cnjifjpddelmedmihgijeibhnjfabmlf",
+    "defaultTemplate": "templates/web-clipper-default.json",
+    "offlineRelease": {
+      "version": "1.8.6",
+      "publishedAt": "2026-11-29",
+      "assetName": "obsidian-web-clipper-1.8.6-chrome.zip",
+      "downloadUrl": "https://github.com/obsidianmd/obsidian-clipper/releases/download/1.8.6/obsidian-web-clipper-1.8.6-chrome.zip",
+      "bytes": 4440976,
+      "sha256": "45cce91f174eabb9e71f4392104e6ec700952c3e16f440da56a64ba191b884ef",
+      "bundledInSkill": false
+    }
+  },
+  "templateVersions": {
+    "vaultSkeleton": "1.3.0",
+    "privateVaultSkeleton": "1.3.0",
+    "obsidianPreset": "1.3.0",
+    "workbenchShell": "1.3.0",
+    "workbenchStarter": "1.3.0",
+    "automationRecipes": "1.3.0",
+    "autostart": "1.3.0",
+    "kbEngineConfig": "1.3.0",
+    "posterStarter": "1.3.0",
+    "webClipperDefault": "1.3.0"
+  },
+  "botRosterVersion": "1.0.0",
+  "skillLockRevision": "2026-12-10",
+  "upgradeOrder": [
+    "P0-backup-and-preflight",
+    "P1-host-dsh-dsbot-runtime",
+    "P2-bootstrap-skill-and-state",
+    "P3-third-party-skills-plugins-clis",
+    "P4-bot-roster-and-team-memory",
+    "P5-new-modules-and-onboarding"
+  ],
+  "opsTooling": {
+    "stateBackup": {
+      "script": "scripts/dsh-state-backup.sh",
+      "trigger": "macOS launchd 每日 03:10 / Linux systemd timer / Windows 任务计划或 WSL",
+      "priority": "P0"
+    },
+    "healthCheck": {
+      "script": "scripts/dsh-health-check.sh",
+      "trigger": "每 30 分钟，异常才通知",
+      "priority": "P0"
+    },
+    "probeImageGen": {
+      "script": "scripts/probe-image-gen.mjs",
+      "purpose": "生图能力探测：来源×档位、qualityCeiling、三条引导",
+      "priority": "P2"
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "0.1.0",
+  "name": "AI 知识库默认剪藏",
+  "behavior": "create",
+  "noteNameFormat": "{{date|date:\"YYYYMMDD\"}}-{{title|safe_name}}",
+  "path": "00_Inbox",
+  "vault": "MyAIKB",
+  "properties": [
+    {
+      "name": "title",
+      "value": "{{title}}",
+      "type": "text"
+    },
+    {
+      "name": "source",
+      "value": "{{url}}",
+      "type": "text"
+    },
+    {
+      "name": "author",
+      "value": "{{author}}",
+      "type": "text"
+    },
+    {
+      "name": "site",
+      "value": "{{site}}",
+      "type": "text"
+    },
+    {
+      "name": "published",
+      "value": "{{published}}",
+      "type": "date"
+    },
+    {
+      "name": "created",
+      "value": "{{date}}",
+      "type": "date"
+    },
+    {
+      "name": "tags",
+      "value": "clippings",
+      "type": "multitext"
+    },
+    {
+      "name": "description",
+      "value": "{{description}}",
+      "type": "text"
+    }
+  ],
+  "noteContentFormat": "> [!info] 剪藏信息\n> 来源：{{url}}\n> 抓取时间：{{date}}\n\n{{content}}",
+  "triggers": []
+}

@@ -1,0 +1,13 @@
+{
+  "name": "ai-team-workbench-shell",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "零依赖通用个人与团队协作工作台母版（4 固定底座 + 热插拔业务空间 + 五档设备与全屏 PWA 适配）",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "start": "node src/server.mjs"
+  }
+}

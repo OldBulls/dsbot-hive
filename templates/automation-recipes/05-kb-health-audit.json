@@ -1,0 +1,23 @@
+{
+  "id": "05-kb-health-audit",
+  "name": "知识库健康体检与孤儿链接清理",
+  "version": "1.1.0",
+  "schedule": {
+    "cron": "30 21 * * 0",
+    "timezone": "Asia/Shanghai",
+    "description": "每周日晚 21:30 自动检查知识库目录规范、超长文档与失效双链"
+  },
+  "targetRole": "知识管家",
+  "delivery": "group_summary",
+  "inputs": {
+    "vaultRoot": "{{VAULT_ROOT}}",
+    "maxDocChars": 12000,
+    "maxDocLines": 400,
+    "inboxStaleDays": 14
+  },
+  "promptTemplate": "对主知识库 {{VAULT_ROOT}} 执行只读健康体检：1) 统计 00_Inbox 超过 14 天未分拣的滞留条目；2) 检测失效双链、空文件与误建在根目录的 Clippings 文件夹；3) 标出超过 12,000 字或 400 行、建议按长文分册协议拆分的文档；4) 输出一份带路径的体检清单供本人一键批复处理。",
+  "guardrails": [
+    "默认只输出只读体检报告与修复建议，未经确认不自动删除或批量改名笔记",
+    "严禁扫描私密库 <VaultName>_Private"
+  ]
+}

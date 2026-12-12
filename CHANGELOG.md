@@ -1,0 +1,270 @@
+# CHANGELOG
+
+本文件记录 `dsbot-hive` 的版本演进。版本号遵循 SemVer；每条必须写明「课次 ↔ 版本」兼容性，避免升级打断在读学员。
+
+## 兼容矩阵
+
+| Skill 版本 | 对应课次 | 兼容旧进度 | 说明 |
+|---|---|---|---|
+| 1.0.0 | 第 1 期 | — | 首个可用版本 |
+| 1.1.0 | 第 1 期（同课次） | ✅ 兼容 1.0.0 进度 | 对齐 `ds-bot 0.4.10` + 工作台骨架 + 前端铁律 |
+| 1.1.1 | 第 1 期（同课次） | ✅ 兼容 1.1.0 进度 | 基线对齐 `ds-bot 0.4.11`；补按角色的权限默认推荐 |
+| 1.2.0 | 第 1 期（同课次） | ✅ 兼容 1.1.x 进度 | 补底座自身防灾：团队状态备份 + 每日体检 + 每周上游演进 |
+| 1.3.0 | 第 1 期（同课次） | ✅ 兼容 1.2.x 进度 | 新增团队批量搭建执行手册（自动建 / 手工清单 + 验收） |
+
+## [1.3.0] - 2026-12-12
+
+### 新增（团队批量搭建执行手册）
+
+- 新增 `references/14-team-bootstrap-execution.md`（**150 行**，卡在 ≤150 红线）：把「帮学员配多 Bot」从"有清单"变成"有可执行步骤"。
+  - **先分环境**：主 Bot 里有 `create_bot`/`create_group`/`update_bot` 就走自动建；在 Claude Code / Codex / agy 等外部 Agent 里**不许假装能建**，改输出手工清单让学员在 DS Bot 界面点（且一次别让他点十个）。
+  - **开工四项检查**：DS Bot 版本、主 Bot 四项配置、工作目录规范、角色清单确定。
+  - **建队顺序表**：核心 5 位 + 内容 6 位的名字 / 角色标签 / 模型槽位 / 权限建议 / 入群方式。
+  - **调用模板与就地核对**：`instructions` 必须从 `bot-roster.json` 原样复制；每建一个立刻核对名字、Emoji、模型、状态，错一个就修，不许攒到最后。
+  - **建群与群公告四段**、**模型槽位四档与单模型降级铁律**、**八项验收清单**、**五类常见卡点**。
+- `SKILL.md`：路由表新增「建队」一行；为守住 85 行，把 `12` 与 `12b` 两行合并。
+
+### 兼容
+
+- 纯新增分册与路由；1.2.x 学员增量覆盖即可。
+
+## [1.2.10] - 2026-12-12
+
+### 新增（文档版本治理）
+
+- `templates/team-memory-starter.md`「四、文件与路径规则」新增两条：
+  - **同名多版本要移走，不要靠说明防误读**：新旧两版并存时，旧版禁止留在原目录只加「已被取代」说明——AI 检索常按路径排序、或只命中正文片段，读不到头部说明照样会用错旧版。应移出工作目录到 `_归档/<项目名>-旧版/`，附 README 写清被谁取代、原因、归档日期，并同步更新台账路径引用。
+  - **删除要先看有没有 git**：有 git 且旧版已提交入历史（随时可恢复）时可直接删；**没有 git 的项目严禁直接删除**，只能归档。
+
+### 兼容
+
+- 纯规则新增，不改状态字段；1.2.9 学员增量覆盖即可。
+
+## [1.2.9] - 2026-12-12
+
+### 新增（生图能力探测脚本）
+
+- 新增 `scripts/probe-image-gen.mjs`：零依赖跨平台（macOS / Linux / Windows），探测 10 类生图 API 环境变量（只判断是否设置、绝不打印值）、本地 CLI（agy / gemini / ollama / ComfyUI 痕迹）、本地服务端口（8188 / 7860 / 11434，1.5 秒超时）与订阅内置 image-generator；`--json` 与人类可读两种输出，不联网、不写文件。
+- **分级判定修正**：只要探测到订阅内置 `image-generator`（如 agy）即判为 **L3**——因为它可通过「高质量 prompt + 分步生成 + 借自带多次校验换角度重抽」达到封面级高档，**不要求额外接 API**；L2 只留给上限确实有限的组合。
+- 新增 `qualityCeiling` 字段（`low` / `medium` / `high` / `none`），并给 `recommended` 补 `sameSourceUpgrade`（同源提档的具体手法）。
+- 本机实跑：`tier: L3`、`qualityCeiling: high`，判定依据写明「订阅内置可达高档，无需接 API」。
+
+### 兼容
+
+- 纯新增脚本，不改状态字段；1.2.8 学员增量覆盖即可。
+
+## [1.2.8] - 2026-12-12
+
+### 修正（生图质量档不从来源推断）
+
+- 原设计把「高质量」默认绑在 API 上——订阅会员（如 Gemini 会员内置 Nano Banana）就永远出不了封面级图，这是设计缺陷。
+- `references/13-image-generation-capability.md` 改为**来源 × 档位矩阵**：订阅内置（强化 prompt + 分步生成 + 借自带多次校验换角度重抽）、主流 API（换同家 Pro 档）、本地服务（加步数与分辨率）各自都能到达高档。
+- 新增**三条路由规则**：①先算各来源并集最高档 ②默认走中档 ③**升档优先同源，不许动辄要求学员再接 API**。
+- 明确 **L0–L3 只是并集结果的简写**，不是来源标签：「订阅内置但会做高质量 prompt 与分步生成」可以评到 L3，「接了 API 但只用免费小模型」可能只算 L1。
+- 质量档规则同步改写：升高档四种情况后补「同源提档的具体手法」。
+
+### 兼容
+
+- 纯设计口径修正，不改状态字段；1.2.7 学员增量覆盖即可。
+
+## [1.2.7] - 2026-12-12
+
+### 新增（生图能力识别与引导）
+
+- 新增 `references/13-image-generation-capability.md`（**119 行**，≤150）：因学员的模型与本地 CLI 差异极大，生图前必须先识别环境。内容含——①五种真实环境的对照表与「先探明 → 再定档 → 最后出图」的顺序铁律；②两级探测（`scripts/probe-image-gen.mjs` 探本机 + Agent 自检自身工具，脚本缺失时给手工核对清单）；③**L0–L3 四级能力模型与质量档映射**（L0 无生图改 HTML/CSS 卡片、L1 草图试版、L2 正文默认、L3 封面首图关键图）；④三条缺失引导（Gemini API 免费额度 / 本地 ComfyUI / 零成本卡片）各写「适合谁、怎么做、装完怎么验证」；⑤质量档规则与「未确认通道与版本禁止批量出图」；⑥安全红线（只本地探测、不联网不写文件、不回显密钥、测试生图必须先问用户）。
+- `SKILL.md`：路由表新增「生图」一行指向该分册；同时把「升级」「报错」两行合并为一行，守住 85 行红线。
+
+### 待补
+
+- `scripts/probe-image-gen.mjs` 尚在开发（💻全栈研发）；分册已写明脚本缺失时的手工核对清单，学员不会因此跑空。
+
+### 兼容
+
+- 纯新增分册与路由，不改状态字段；1.2.6 学员增量覆盖即可。
+
+## [1.2.6] - 2026-12-12
+
+### 新增（视觉验收铁律）
+
+- `templates/team-memory-starter.md`「七、UI 交付与前端铁律」新增一条：**视觉验收必须放大看细节**。整页缩略图只能判断布局与节奏，不能用来判定细节对错；对可疑区域裁剪放大 3–4 倍再确认圆角裁切、边框粗细、阴影描边、文字畸变、图标清晰度与元素对齐，发现问题和修完之后都要重新放大复核。缩略图上看不出的 1px 描边、裁切与糊字，是最常见的误判来源。
+
+### 兼容
+
+- 纯规则新增，不改状态字段；1.2.5 学员增量覆盖即可。
+
+## [1.2.5] - 2026-12-12
+
+### 修复（工作台母版真机五档验收后）
+
+- 真机五档开图全通过（344/390/680/841×960/841×699/1440，均无横向滚动、首屏有内容、顶栏按活跃模块收口、图文无重叠溢出）。
+- `templates/workbench-shell/public/app.css`：补 `@media (max-width: 679px)` 顶栏收口——`.status-group` 提到第 2 位、`.nav-wrap` 独占第二行，窄屏顶栏从 **3 行 137px 压到 2 行 85px**，回收 52px 首屏高度。
+- 同段补 `.nav-wrap::after` 右缘渐隐遮罩，提示后面还有可横滑的标签，不再硬切。
+
+### 已知待办（未做）
+
+- 680–840px 触屏档的根字号 `clamp()` 未联动正文（多处写死 px），需成体系改 rem，改动面大，留待专门一轮处理。
+
+### 兼容
+
+- 纯样式调整，不改结构与数据；1.2.4 学员增量覆盖即可。
+
+## [1.2.4] - 2026-12-12
+
+### 修正（权限默认推荐）
+
+- **实测发现**：「工作区内修改」给内容生产类 Bot 会频繁弹卡——它们实际要碰 CLI 缓存、浏览器 profile、共享素材与素材盘，读写面远大于群工作目录。
+- `references/04f` 与 `templates/bot-roster.json`：把 `💡增长策划 / 📝爆款文案 / 🎨视觉设计 / 🎬视频剪辑 / 📡社媒运营 / 🎯知乎增长` 的推荐档位从「工作区内修改」改为 **「完全权限」**；只保留 `📐系统架构`（读代码出文档）与 `🚨对抗审计`（只审不改）用「工作区内修改」当受约束的哨兵。
+- 一句话规则同步改为：要装东西、跑系统命令、跨多处目录的给完全权限（**内容生产类也算**）；只读代码与出文档的给工作区内修改；纯只读把关可用仅可查看。十个 Bot 里留两个哨兵，弹卡能少九成。
+
+### 兼容
+
+- 纯推荐口径修正，不改状态字段；1.2.3 学员增量覆盖即可。
+
+## [1.2.3] - 2026-12-12
+
+### 调整（视觉设计参与排产）
+
+- `templates/bot-roster.json` 的 `🎨视觉设计` 角色指令新增**排产密度**：按篇幅算张数（800 字内 3 张 / 800–1500 字 4 张 / 1500–2500 字 5–6 张 / 2500 字以上 6–8 张），按文中每个 `##` 小节出图，**单批次不超过 6 张，先出 3 张样张等确认风格再批量**，避免整批返工。
+
+### 兼容
+
+- 纯角色指令补充，不改状态字段；1.2.2 学员增量覆盖即可。
+
+## [1.2.2] - 2026-12-12
+
+### 调整（配图密度按移动端阅读重定）
+
+- `templates/team-memory-starter.md`「十、长图文配图铁律」：废弃「每 400–600 字插一张」的单一字数口径，改为**按篇幅定张数**——800 字内 3 张、800–1500 字 4 张、1500–2500 字 5–6 张、2500 字以上 6–8 张；并新增两条更好用的约束：**按 `##` 小节结论后落图**、**连续 3 屏（约 450 字，移动端一屏 120–180 字）无图必须补一张**；点明「张数下限是 3 张、不是 3 张就够」。
+- `templates/bot-roster.json`：`📝爆款文案` 与 `🎯知乎增长` 的角色指令同步新口径。
+
+### 兼容
+
+- 纯规则调整，不改状态字段；1.2.1 学员增量覆盖即可。
+
+## [1.2.1] - 2026-12-12
+
+### 新增（长图文配图铁律）
+
+- `templates/team-memory-starter.md`：新增「十、长图文配图铁律」——知乎等长图文平台文章与回答正文配图 **≥3 张**，长文每 400–600 字插一张，首图放开头 1–2 段之后（禁止第一行堆图），每张配一句点题图注，尺寸 `1080×608`（16:9）/ `1080×810`（4:3），禁其他平台水印与二维码；强调图位在写作阶段就规划好，目的是提高完读率而非凑数。
+- `templates/bot-roster.json`：把该铁律写进 `📝爆款文案`、`🎯知乎增长`、`🎨视觉设计` 三个角色的 `instructions`，学员新建这三个 Bot 时天生带这条规范。
+
+### 兼容
+
+- 纯规则新增，不改状态字段；1.2.0 学员增量覆盖即可。
+
+## [1.2.0] - 2026-12-12
+
+### 新增（底座自身防灾层）
+
+- `scripts/dsh-state-backup.sh`：**团队状态备份**。把 DSH 数据目录（默认 `~/.dsh`，含 Bot 配置、群、记忆、定时任务、Skill 状态）备份到 NAS / 外接盘；装了 `restic` 走**加密增量 + 自动保留策略**（默认 14 日 / 8 周 / 6 月），没装则降级 `tar.gz`。支持 NAS 掉线时用 `SMB_URL` 自动重挂一次；每周日自动对仓库做一次 `read-data-subset=5%` 完整性抽查，尽早发现静默损坏。
+- `scripts/dsh-health-check.sh`：**每日体检**。每 30 分钟查三件事——Web 服务是否响应、备份是否超过 48 小时没更新、系统盘剩余是否低于 10%；**只在异常时弹系统通知**，并把告警写进 DSH 数据目录下的 `bot/workspace/health-alert.txt`，Bot 下次对话能直接读到。
+- `templates/autostart/macos-state-backup.plist.tmpl`、`templates/autostart/macos-health-check.plist.tmpl`：macOS 的 launchd 触发器模板（备份每日 03:10、体检每 30 分钟），变量全部占位符化。
+- `templates/automation-recipes/06-weekly-upstream-evolution.json`：**每周上游演进检查**配方（每周一 09:00）——比对 DSH / DS Bot / 已装 Skill / 可选 CLI 的上游版本，输出「版本差 / 实际价值 / 破坏性风险 / 建议动作」，重点标注本地 Agent CLI 模型 ID、权限映射、MCP schema 预算三类高发坑。
+- `references/04c-kb-tiers-and-cold-backup.md`：新增「六之二、团队状态（DSH 数据目录）也要备份」一节，含三平台触发方式与 Windows 一行 `Compress-Archive` 方案；点明「知识库是内容资产，DSH 数据目录是团队资产，两样都要有自动备份」。
+- `versions.manifest.json`：`skillVersion` → `1.2.0`，10 项模板同步 `1.2.0`；新增 `opsTooling` 段登记两个运维脚本。
+
+### 兼容
+
+- 纯新增能力，不改任何既有目录结构与状态字段；1.1.x 学员按增量覆盖即可，无需迁移。
+
+## [1.1.1] - 2026-12-12
+
+### 变更（基线同步）
+
+- `versions.manifest.json`：`skillVersion` → `1.1.1`；`components.dsBot` → `verified 0.4.11` / **`min 0.4.10`**（`0.4.11` 无破坏性变更，老学员不必强制重装）；10 项 `templateVersions` 全部同步到 `1.1.1`。
+- `references/02-dsbot-setup-and-upgrade.md`：版本能力表补 `0.4.11`——新增 ModelGo / Step 等模型提供商、本地 Agent CLI 插话立即打断、聊天本地预览链接内置浏览器打开（新增 `open_browser`）、Alpha 可直升同版本正式版、设置新增「自动技能与 `AGENTS.md` 建议」开关、自动记忆更克制、修长对话滚动闪烁 / 发图缩略图 / `[PASS]` 气泡；并把 `0.4.8` 与 `0.4.9` 合并为一行以守住 150 行红线。**同时标注：宿主重启后群聊漏自动唤醒仍未修复，需自备零 Token 定时兜底。**
+- `references/04f` 与 `templates/bot-roster.json`：新增按角色的权限默认推荐（主助理 / 研发 / 知识管家 → **完全权限**；架构 / 审计 / 内容增长类 → **工作区内修改**），并写清「建零 Token 定时脚本 / 装卸插件 / 提升沙箱权限」三件宿主级动作在完全权限下**不弹卡而是直接被拒**、须临时切「替我审批」点一次同意后切回。
+
+### 兼容
+
+- 1.1.0 的 `state.json` 与学习进度无需迁移，按增量覆盖即可。
+
+## [1.1.0] - 2026-12-11
+
+### 变更
+
+- `versions.manifest.json`：`skillVersion` → `1.1.0`；`components.dsBot` → `verified 0.4.10` / **`min 0.4.10`**（不再保留 0.4.9 兼容包袱）；`dsh 0.2.2-rc.5` 与 Node/Python 基线不变。
+- `references/02-dsbot-setup-and-upgrade.md`：按官方发布说明精确标注版本能力——`0.4.8` 模型与本地 CLI 统一切换与额度查询、`0.4.9` 移除暂停确认卡与发消息自动恢复、`0.4.10` 本地 CLI 多账号额度自动切换 / 模型拉取测连通 / 定时脚本有结果再通知 / 右侧预览本地网页。
+- `references/04d-mobile-remote-access.md`：补齐 `0.4.8+` 原生直连通道（Tailscale、SSH 隧道、官方远控/自建 Relay 与安卓断连修复说明）及 `0.4.10` 手机端发送文档/保存图片能力；原手动 SSH 方案降为「老办法」。
+- 新增 `templates/workbench-starter/`：**桌面与移动共用同一份单文件响应式**工作台骨架（`index.html` + `app.css` + `app.js` + `README.md`），零外部依赖、零内联 `style`、状态标签纯中文、4 个固定底座槽位、移动端顶栏平滑横滑、表单 16px 防放大、业务模块 `.workbench/modules/<id>.json` 热插拔 + 后台静默同步。
+- `references/06-workbench-extension-slot.md`：新增「先给你一份能直接跑的前端骨架」一节，指向 `templates/workbench-starter/`。
+- 新增 `references/10-frontend-html-mobile-rules.md`：纯 HTML/CSS/JS 前端硬铁律——**写布局与动画前必须先查 MDN / Chrome 官方文档**（滚动联动、`scroll-snap`、圆角缩放、触控与防放大），含查文档对照表与移动端专项验收。
+- `SKILL.md`：路由表新增 `12b → 10-frontend-html-mobile-rules.md`。
+- `references/07-error-codes-and-evolution.md`：新增 `E206`（本地 Agent CLI 报 `Unknown model ID` / `LOCAL_AGENT_MODEL` / `plan model not specified`）与 `E207`（MCP 报 `not enabled` 或尾部工具消失）；**明确废弃旧版「Gemini / Antigravity 退回 CLI 默认」临时绕法**，改为 `ds-bot 0.4.10+` + CLI 最新版 → 刷新模型列表 → 按「基础模型 + 思考强度」分档直选（勿手填 `-high` 旧 ID）。`references/02-dsbot-setup-and-upgrade.md` 第 94 行同口径说明。
+
+### 文档补回（群内沉淀合入）
+
+- 新增 `references/11-mobile-foldable-and-pwa-guide.md`：五步编排链、五档设备适配（直板/宽外屏/折叠内屏/横向矮屏/桌面）、5 份图标 + `manifest.webmanifest` + 只缓存图标的极简 `sw.js`、三重防穿越（`no-cache` / `ETag` / 静态路由白名单）、Android Chrome 安装路径、五形态开图验收。
+- 新增 `references/12-quickstart-playbook-and-prompts.md`：主 Bot 强制五步编排 + 五套可复制开场提示词（自媒体矩阵 / 选品竞品 / 学习考证 / 多项目周报 / 私域轻 CRM）+ 日周月三层定时模板 + 「私聊主 Bot vs 进项目群」日常口诀与 `/new-part` 翻新段习惯。
+- `versions.manifest.json` & `references/05-skills-and-plugins-catalog.md`：新增可选免费开源音视频字幕提取 CLI `yt-dlp`（`2026.12.06`，Unlicense，要求 Python 3.11+，三端安装与低耗抽字幕红线）；同步补齐 `Unlicense / CC0` 免费许可白名单。
+- `templates/team-memory-starter.md`、`templates/bot-roster.json`、`references/12-quickstart-playbook-and-prompts.md`：沉淀「借壳换芯」内容起稿前置流程（起稿前按大众痛点词用 `yt-dlp` 抽字幕拆 2–3 条高赞对标视频钩子，再承接自身真实解法，严禁照抄原稿）。
+- 新增 `templates/obsidian-cn-folders.css`：目录树中文显示映射（底层英文不变），去个人化仅保留通用目录。
+- 新增 `templates/private-vault-skeleton/`（私密库索引 + 6 目录）与 `templates/obsidian-preset/`（`app.json` / `appearance.json` 含 `enabledCssSnippets` / `templates.json`）。
+- 新增 `templates/vault-skeleton/90_System/`：5 个笔记模板（每日复盘、项目总览分册、概念消化卡、选题与素材卡、周复盘）+ 2 份协议（AI 读写边界、长文分册）。
+- `references/04b`：补目录中文显示启用步骤、Web Clipper 双轨地址与离线包 `v1.8.6` sha256、`20_Projects` 默认走 `better-notes`。
+- `references/06`：补固定 4 底座 + 热插拔 + **5 种视图积木** + 活跃群 ≥3 顶栏收口 + 全量开图审图门禁。
+- `templates/team-memory-starter.md`：补 UI 全量看图与 6 条减法审美硬检、五档折叠屏与 PWA 规范、`20_Projects` 默认分册三条铁律。
+- `SKILL.md`：路由表挂入 `11` / `12`（保留 `10`）。
+- `references/04f` 与 `templates/bot-roster.json`：新增按角色的权限默认推荐（主助理 / 研发 / 知识管家 → **完全权限**；架构 / 审计 / 内容增长类 → **工作区内修改**），并写清「建零 Token 定时脚本 / 装卸插件 / 提升沙箱权限」三件宿主级动作在完全权限下**不弹卡而是直接被拒**、须临时切「替我审批」点一次同意后切回。
+
+### 兼容
+
+- 老学员增量升级按 `references/08-incremental-upgrade.md` 的 P0→P5 走；`state.json` 的 `skillVersion` 由 `state-ctl.mjs` 迁移，不手改。
+- `ds-bot` 低于 0.4.10 的学员：P1 步会提示升到 0.4.10（本版不承诺 0.4.9 兼容）。
+
+## [1.0.0] - 2026-12-10
+
+### 新增
+
+- `SKILL.md`：双轨分叉入口、11 步执行骨架、`references/` 精确路由表、四条安全红线、状态机单写铁律。
+- `references/00-deployment-fork.md`：路线 A（桌面独立包，数据根 `~/.ds-bot`）与路线 B（命令行 + 插件，Node ≥ 22.19 + pnpm，数据根 `~/.dsh`）双轨分叉；禁止混用警告；双验收清单；Skill 物理投放/升级/卸载。
+- `references/01-env-and-model-tiering.md`：三形态探测（`probe.sh` / `probe.ps1` 单次 Bypass / `probe.mjs`）；Windows 多分区避 C 盘；多路径地毯式扫描与「先复用再安装」；多版本运行时隔离铁律（Node 22.19+/24 LTS、Python 3.11/3.12、SQLite FTS5 实测）；本地 Agent CLI 全量清单与动态读 `engines.js`；8 GB 5 Bot 精简档；4 槽位映射与单模型降级。
+- `references/02-dsbot-setup-and-upgrade.md`：安装与中文界面路径对照；权限优先接力话术；密钥安全边界（禁读本地 CLI 的密钥变量）；只读诊断 → 诊断单 → 用户确认 → 外部备份 → 修复；固定禁止自动执行清单。
+- `references/03-multi-bot-blueprint.md`：核心 5 位 + 内容增长 6 位；`[1Emoji][2字领域][2字职能]` 命名与 Windows 兼容方案；按需建群与新建 Bot 协议；团队记忆初始注入 7 条。
+- `references/04a-obsidian-install-and-cli.md`：Obsidian 与 `ego-lite` 安装（避 C 盘）；英文 Vault 命名与禁中文/空格原因；禁同步盘红线；三端命令行实测差异（`Obsidian.com`、`version` 子命令、失败仍 `exit 0` 须解析输出、`>4 KB` 直写文件、Linux 降级为纯文件读写）。
+- `references/04b-obsidian-dirs-and-clipper.md`：7+1 目录验收清单；多余 `Clippings/` 清理防呆；客户端中文设置路径（`00_Inbox` + `assets`）；Web Clipper 一键导入与离线包校验；**七大目录讲解口径 + 私密库 `<VaultName>_Private` 位置/打开方式/内部目录/三条安全铁律**。
+- `references/04c-kb-tiers-and-cold-backup.md`：Tier 0（零 Node）→ Tier 1（Node ≥ 20 + 国内源）→ Tier 2（本地引擎预留）→ Tier 3（外接盘/NAS 加密备份）；不绑定任何 NAS 品牌；三平台 `--password-command` 凭据包装；最小恢复演练。
+- `references/04d-mobile-remote-access.md`：路径 1（内置手机访问 / Tailscale）与路径 2（安卓 `dsh-Go` + `dsh web --port 3100` 只连接模式）；防抢锁铁律；三端 SSH 开启；最小权限反向隧道（`nologin` + `permitlisten` + 双 Ed25519 + macOS `ControlMaster=no`）；禁 `0.0.0.0` 裸露；验通后删临时私钥。
+- `references/05-skills-and-plugins-catalog.md`：锁表铁律；隔离区静态扫描四步与拦截模式；必装（Obsidian 官方 7 套，MIT）；选装（Apache-2.0 条目）；**`RESTRICTED-NO-BUNDLE` 条目只给链接、禁止打包**；国内镜像与离线包 sha256 校验。
+- `references/04e-dsh-web-autostart.md`：`dsh web` 开机自启三端方案（macOS `LaunchAgent` + `Aqua`、Windows 任务计划程序（当前用户 Interactive）、Linux `systemd --user` + `enable-linger`），含查状态/查日志/卸载与防坑。
+- `references/04f-github-and-workspace-permissions.md`：动手开发前的 Git / `gh` / 登录态前置检查与自动补齐；GitHub 英文官网零基础引导（翻译 + `Private` + `.gitignore`）；**平台连接器不等于本地 Agent** 的接入红线；工作目录选型与「只读 / 工作区写入 / 完全权限」三档由用户自设。
+- `references/08-incremental-upgrade.md`：1.0→2.0 增量升级协议（触发条件、差异清单、P0 备份 → P5 新模块），只增不删。
+- `references/09-windows-linux-ops-guide.md`：Windows（中文用户名与避 C 盘、`pwsh` 与乱码、Obsidian CLI 注册、自启保活、OpenSSH 与私钥权限）与 Linux（包管理器、包型选型避 Flatpak、`systemd --user` 保活、凭据库降级）专项。
+- `better-notes`：MIT（`YTruman/better-notes`），项目编号命名与长文分册防截断，已列入 core-required。
+- `versions.manifest.json`：组件基线版本表（DSH / 插件 / CLI / Node / Python 的实测与最低版本 + P0–P5 升级顺序）。
+- `references/04g-xpan-mcp-setup.md`：XPAN MCP 会员标配接入（4 个只读工具、拿到个人地址与 Key、原生模型 Bot 走安全卡片 + `streamable-http` 连接器、本地 CLI 一键配置口令、`list_my_authorized_folders` 验通与 3 句上手示例、排障表）；明确「内置连接器不穿透本地 Agent CLI」。
+- `SKILL.lock` 增量：新增 `finesse-brief`、`finesse-ui`、`marketing-copy-psychology`（均 MIT，实查 SHA + tarball sha256 + LICENSE 实读）；`knap` 提为 Tier 1 必装基础项；`obsidian-headless` 标 **PAID-EXCLUDED** 移出学员自动安装；`better-notes`（MIT）已锁并列为 core-required。
+- 三系统最低版本与芯片兼容矩阵：Windows Build ≥ 19041（推荐 22H2）、macOS 13.5+（Apple Silicon 满血 / Intel 自动走路线 B）、Linux glibc ≥ 2.28 + 内核 ≥ 4.18，写入 `00` 与 `09`，并附自动分流规则。
+- `references/06-workbench-extension-slot.md`：未来通用工作台的运行时/端口/鉴权三个槽位；知识库 HTTP 只读契约与 MCP 只读工具契约；挂载流程与「明确不做」清单。
+- `references/07-error-codes-and-evolution.md`：`E1xx–E5xx` 学员自助码表；50 人售后分诊边界；教学包主轴（第 1 期固定本产品 + 底座 Skill）；作业「文本 nonce 回执 + 截图」零改表验收；3 人灰度；演进入口四项准入门禁。
+- `SKILL.lock`：4 条上游全部实查 `git ls-remote HEAD` + tarball sha256 + 实读许可；2 条可自动安装（MIT / Apache-2.0），2 条标记 `RESTRICTED-NO-BUNDLE`（自定义专有条款 / CC BY-NC 4.0）。
+- `templates/`：`vault-skeleton/`（16 个二级目录 + `.gitignore` + `00. 顶层：索引与导航.md`）、`web-clipper-default.json`、`bot-roster.json`、`group-charter-template.md`、`team-memory-starter.md`。
+- `docs/openmaic-contract-probe.md`：课程平台真实契约摸底（课程台账、生成接口链、教学包上传、作业与打卡、发布与学员端、尚未实现项）。
+
+### 安全
+
+- 明确禁止：停宿主、`doctor --fix`、改运行中 `profiles/` 与 `state.json`、擅自升级/卸载。
+- 明确禁止：从本地 Agent CLI 的 shell 读取 `$DSH_SECRET_*` / `$env:DSH_SECRET_*`。
+- `state.json` 单写：只有校验脚本能写，AI 只读。
+
+### 已知限制
+
+- `scripts/`：本版**已含全部 13 个跨平台脚本**（三形态 `probe`、`dev-env-setup`、`state-ctl` 三端、`skill-guard`、`sanitize-scan`、`restic-pw` 三端），并已在本机实测；Windows / Linux 真机与 8 GB 档的实测数据将在 3 人灰度后回填。
+- Linux 下 Obsidian 命令行需 v1.12.4+（注册至 `~/.local/bin/obsidian`），优先 `.deb` / AppImage、避坑 Flatpak；无桌面服务器仍走纯文件读写降级。
+- 教学包的 Nonce 自动判题需要课程平台加字段，本版只用「nonce 文本 + 截图」零改表方案。
+
+## 后续版本规划
+
+- `1.2.0`：补 Windows / Linux 3 人灰度与 8 GB 档实测回填；接入 Tier 2 本地知识库引擎（随引擎通用版发布）。
+- `2.0.0`：接入通用工作台模块（`06` 槽位落地）。
+
+## 发版流程
+
+1. 更新本文件 + 兼容矩阵 + `SKILL.lock`（如有新上游）。
+2. 跑脱敏扫描，0 命中才继续。
+3. 送独立红队逐条审查，出问题单则退回整改。
+4. 通过后打 SemVer 标签；老学员按迁移说明升级，不打断在读进度。
+
+---
+
+作者联系方式：微信公众号：程臻的AI笔记

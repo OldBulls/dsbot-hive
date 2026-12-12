@@ -1,0 +1,373 @@
+{
+  "$schema": "https://dsbot-hive.local/schema/skill-lock.v1.json",
+  "lockVersion": "1.0.0",
+  "generatedAt": "2026-12-10",
+  "purpose": "第三方 Skill 供应链锁表：任何外部 Skill 未经本表登记并锁定精确 commit，禁止自动安装（P0-4）。",
+  "policy": {
+    "pinRule": "只认 pinnedCommitSha，禁止跟 main / latest / 分支名；SHAS 全部由 `git ls-remote <repo> HEAD` 实查得出，未查到的写入 UNKNOWN-HOLD 且不得安装。",
+    "verifyRule": "安装前校验 tarballSha256（`curl -L https://codeload.github.com/<owner>/<repo>/tar.gz/<sha>` 后 shasum -a 256），不一致立即中止并隔离。",
+    "quarantineRule": "解包先进 quarantine 临时目录跑静态扫描，命中 blockedPatterns 任一即丢弃，不落 ~/.agents/skills。",
+    "blockedPatterns": [
+      "curl | sh",
+      "curl | bash",
+      "wget | sh",
+      "base64 -d",
+      "secrets.json",
+      "DSH_HOME",
+      "state.json",
+      "\\.dsh/",
+      "\\.ds-bot/",
+      "id_rsa",
+      "password="
+    ],
+    "licenseRule": "许可证必须从上游 LICENSE / README 实读核实；NOASSERTION 或查不到明确条款的一律 UNKNOWN-HOLD，不放进自动安装；禁止随付费课程/教学包再分发的，只允许『学员自行到上游安装』。",
+    "auditCadence": "每季度人工复审一次，升级锁表须重新实查 SHA 并更新 tarballSha256 与审计日期。",
+    "moneyRule": "教学包是付费商品：许可含 NonCommercial 或禁止再分发的条目，仅可提供上游仓库链接，绝不可打包进教学包或 Skill 合集。"
+  },
+  "sources": [
+    {
+      "id": "obsidian-official-skills",
+      "displayName": "Obsidian 官方 Agent Skills（7 套）",
+      "upstream": "https://github.com/obsidianmd/obsidian-skills",
+      "pinnedCommitSha": "9c9560a870fd490b0e1a847f2c8401a50e2d931d",
+      "tarballSha256": "50084360c549cdc4d71c2dcdea446f1e24c66014b795cc20d4d738fb95949d81",
+      "verifiedBy": "git ls-remote HEAD + codeload tarball sha256",
+      "license": {
+        "spdx": "MIT",
+        "verifiedFrom": "repository LICENSE / GitHub API license.spdx_id = MIT",
+        "commercialUse": true,
+        "redistribution": true,
+        "note": "MIT 允许再分发与商用，随包分发须保留 LICENSE 与版权声明。"
+      },
+      "groups": ["core-required"],
+      "tier": "Tier 0 基础（obsidian-markdown / obsidian-cli / json-canvas / obsidian-bases 零 Node）与 Tier 1（defuddle / knap 需 Node ≥ 20，obsidian-headless 需 Node ≥ 22 且订阅 Sync/Publish）",
+      "install": {
+        "method": "git archive / tarball 解包后整目录复制",
+        "targetPathUnix": "~/.agents/skills/<skill-name>/",
+        "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\<skill-name>\\",
+        "sourceSubPath": "plugins/obsidian/skills/",
+        "autoInstall": true
+      },
+      "skills": [
+        {
+          "name": "obsidian-markdown",
+          "purpose": "Obsidian 风味 Markdown：wikilink / embed / callout / properties / 注释语法",
+          "requires": [],
+          "group": "core-required"
+        },
+        {
+          "name": "obsidian-cli",
+          "purpose": "命令行读写/检索/管理笔记、属性、任务，插件与主题调试",
+          "requires": ["Obsidian 桌面端内置 CLI（`obsidian` 命令，随安装包提供）"],
+          "group": "core-required"
+        },
+        {
+          "name": "obsidian-bases",
+          "purpose": "生成 .base 数据库视图（table / cards / list / map / kanban + 公式）",
+          "requires": ["Obsidian 核心插件 Bases 开启"],
+          "group": "core-required"
+        },
+        {
+          "name": "json-canvas",
+          "purpose": "生成/编辑 .canvas（JSON Canvas 1.0）节点、连线、分组",
+          "requires": [],
+          "group": "core-required"
+        },
+        {
+          "name": "defuddle",
+          "purpose": "把网页精准抽成干净 Markdown，网页剪藏入口",
+          "requires": ["Node ≥ 20", "npm i -g defuddle（国内加 --registry=https://registry.npmmirror.com）"],
+          "group": "core-required",
+          "tier": "Tier 1"
+        },
+        {
+          "name": "knap",
+          "purpose": "模板 + JSON/CSV 批量渲染 Markdown 笔记（批量建档）",
+          "requires": ["Node ≥ 20", "npm i -g knap"],
+          "group": "core-required",
+          "tier": "Tier 1（必装基础项）"
+        },
+        {
+          "name": "obsidian-headless",
+          "purpose": "命令行跑 Obsidian Sync / Publish（`ob`）",
+          "requires": ["Node ≥ 22", "npm i -g obsidian-headless", "付费 Sync / Publish 订阅"],
+          "group": "private-or-builtin",
+          "tier": "Tier 2 进阶",
+          "autoInstall": false,
+          "excluded": true,
+          "exclusionReason": "PAID-EXCLUDED：需付费 Obsidian Sync/Publish 订阅，不进学员自动安装；仅免费/MIT 工具进入学员版。",
+          "note": "学员版如需同步，走本机 Git 快照或自带备份（04c），不引导购买订阅。"
+        }
+      ]
+    },
+    {
+      "id": "dbskill",
+      "displayName": "dbskill 商业诊断 Skills（39 套）",
+      "upstream": "https://github.com/dontbesilent2025/dbskill",
+      "pinnedCommitSha": "92c6ca84647c452a72e74c77e160448befda6869",
+      "tarballSha256": "440b9e1ced8ea2e59b37f5af1ad235b16fcda720549a627c112f3f03de5f4e1d",
+      "verifiedBy": "git ls-remote HEAD + codeload tarball sha256",
+      "license": {
+        "spdx": "NOASSERTION",
+        "declaredTerms": "自定义版权与使用条款（版权所有，保留所有权利）",
+        "verifiedFrom": "上游 LICENSE（生效日 2026-11-02）§3 有限使用许可、§4 禁止事项",
+        "commercialUse": "partial",
+        "redistribution": false,
+        "note": "§3.3 允许个人/自有业务使用并获利、§3.4 可交付产出但不许交付 Skill 文件本身；§4.2 明确禁止打包进其他 Skill 合集、产品或课程或作赠品，§4.1 禁止再分发，§4.3 禁止收费提供。books/ 目录另受 books/LICENSE 约束。",
+        "verdict": "RESTRICTED-NO-BUNDLE"
+      },
+      "groups": ["optional-growth"],
+      "tier": "按需选装",
+      "install": {
+        "method": "禁止自动安装、禁止随包分发；仅向学员提供上游仓库链接，由学员自行 `npx skills add` 到自己设备",
+        "targetPathUnix": "（由学员自行安装，本 Skill 不托管）",
+        "targetPathWindows": "（同上）",
+        "sourceSubPath": "skills/",
+        "autoInstall": false,
+        "distributionAllowed": false
+      },
+      "recommendedCoreSkills": [
+        "dbs-content",
+        "dbs-content-system",
+        "dbs-diagnosis",
+        "dbs-goal",
+        "dbs-knowledge",
+        "dbs-plain-writing"
+      ],
+      "skills": [
+        { "name": "dbs", "purpose": "入口总控", "group": "optional-growth" },
+        { "name": "dbs-content", "purpose": "内容创作主线", "group": "optional-growth" },
+        { "name": "dbs-content-system", "purpose": "内容体系搭建", "group": "optional-growth" },
+        { "name": "dbs-content-risk-check", "purpose": "敏感词与合规自检", "group": "optional-growth" },
+        { "name": "dbs-diagnosis", "purpose": "商业诊断", "group": "optional-growth" },
+        { "name": "dbs-goal", "purpose": "目标拆解", "group": "optional-growth" },
+        { "name": "dbs-jtbd", "purpose": "待办任务分析", "group": "optional-growth" },
+        { "name": "dbs-knowledge", "purpose": "知识库组织", "group": "optional-growth" },
+        { "name": "dbs-learning", "purpose": "学习路径", "group": "optional-growth" },
+        { "name": "dbs-plain-writing", "purpose": "去浮夸直白写作", "group": "optional-growth" },
+        { "name": "dbs-report", "purpose": "报告成稿", "group": "optional-growth" },
+        { "name": "dbs-title-cover-intro", "purpose": "标题/封面/导语", "group": "optional-growth" },
+        { "name": "dbs-wechat-html", "purpose": "公众号排版 HTML", "group": "optional-growth" },
+        { "name": "dbs-video-navigation", "purpose": "视频章节导航", "group": "optional-growth" },
+        { "name": "dbs-video-extract", "purpose": "视频内容提取", "group": "optional-growth" },
+        { "name": "dbs-skill-maker", "purpose": "自制 Skill", "group": "optional-dev" }
+      ],
+      "note": "另有 24 套未逐一列名（dbs-action / dbs-ai-check / dbs-benchmark / dbs-chatroom* / dbs-computer-use / dbs-content-value / dbs-decision / dbs-deconstruct / dbs-goal-hold / dbs-good-question / dbs-install-skill / dbs-resonate / dbs-restore / dbs-save / dbs-script-flow / dbs-speak-human / dbs-spread / dbs-standard-answer / dbs-sync-to-dondon / dbs-team-drive / dbs-theory-grounding / dbs-update），清单以锁定 commit 的 skills/ 目录为准。"
+    },
+    {
+      "id": "lieflat-less-ai-tone",
+      "displayName": "lieflat-less-ai-tone 去 AI 味 Skill",
+      "upstream": "https://github.com/larashero3-dotcom/lieflat-less-ai-tone",
+      "pinnedCommitSha": "fe77df00a27cf94428632ad449a4aecdcb83db41",
+      "tarballSha256": "ec317c8f8ba620b898665bf602e5d6d26f9d3501e8cdad92b1f4b624f3e1908f",
+      "verifiedBy": "git ls-remote HEAD + codeload tarball sha256",
+      "license": {
+        "spdx": "CC-BY-NC-4.0",
+        "verifiedFrom": "上游 LICENSE 首行 'Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)'",
+        "commercialUse": false,
+        "redistribution": "条件允许但禁商用",
+        "note": "NonCommercial：付费社群教学包属商业用途，禁止打包分发；仅可提供链接由学员自行安装（署名 shiujan）。",
+        "verdict": "RESTRICTED-NO-BUNDLE"
+      },
+      "groups": ["optional-growth"],
+      "tier": "按需选装",
+      "install": {
+        "method": "禁止随包分发；仅提供上游链接，学员自行安装",
+        "targetPathUnix": "（由学员自行安装）",
+        "targetPathWindows": "（同上）",
+        "autoInstall": false,
+        "distributionAllowed": false
+      },
+      "skills": [
+        { "name": "lieflat-less-ai-tone", "purpose": "按白名单规则清理写作中的 AI 痕迹", "group": "optional-growth" }
+      ]
+    },
+    {
+      "id": "video-shotcraft",
+      "displayName": "video-shotcraft 产品片/镜头卡 Skill",
+      "upstream": "https://github.com/Vincentwei1021/video-shotcraft",
+      "pinnedCommitSha": "24243efc76d8b73f5d21345f3bd077eb68ad7777",
+      "tarballSha256": "e3907dafd3b62702dae4de873c0c39b61ddb056fbae5b0b76e8f9a220fb087fa",
+      "verifiedBy": "git ls-remote HEAD + codeload tarball sha256",
+      "license": {
+        "spdx": "Apache-2.0",
+        "verifiedFrom": "仓库 LICENSE / GitHub API license.spdx_id = Apache-2.0",
+        "commercialUse": true,
+        "redistribution": true,
+        "note": "允许再分发与商用，须保留 LICENSE / NOTICE 与版权声明，改动文件需标注。"
+      },
+      "groups": ["optional-growth"],
+      "tier": "按需选装（偏视频制作，非底座）",
+      "install": {
+        "method": "tarball 解包整目录复制",
+        "targetPathUnix": "~/.agents/skills/video-shotcraft/",
+        "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\video-shotcraft\\",
+        "autoInstall": true,
+        "distributionAllowed": true
+      },
+      "skills": [
+        { "name": "video-shotcraft", "purpose": "用真实页面与镜头卡做产品宣传片、音效对齐", "group": "optional-growth" }
+      ]
+    },
+    {
+      "id": "better-notes",
+      "displayName": "better-notes 项目文档与长文分册治理",
+      "upstream": "https://github.com/YTruman/better-notes",
+      "pinnedCommitSha": "9e459f1db9d688dd00fac5915c917143a229f1c4",
+      "tarballSha256": "23e8adeb0e57e1458e4b4d52837feac54246a84dea65b9fa373935109fa52530",
+      "verifiedBy": "git ls-remote HEAD + codeload tarball sha256",
+      "license": {
+        "spdx": "MIT",
+        "verifiedFrom": "仓库根目录 LICENSE 首行 'MIT License' / Copyright (c) 2026 YTruman",
+        "commercialUse": true,
+        "redistribution": true,
+        "note": "MIT 允许再分发与商用，随包分发须保留 LICENSE 与版权声明。上游自称 v1.0.1。"
+      },
+      "groups": ["core-required"],
+      "tier": "Tier 0 基础（纯 Markdown 规范，零运行时依赖）",
+      "install": {
+        "method": "tarball 解包后整目录复制（含 REFERENCES 类文件与配图）",
+        "targetPathUnix": "~/.agents/skills/better-notes/",
+        "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\better-notes\\",
+        "sourceSubPath": "/",
+        "autoInstall": true
+      },
+      "skills": [
+        {
+          "name": "better-notes",
+          "purpose": "整理项目文档：建目录、编号起名、定总览与分册、长文档拆分防截断",
+          "requires": [],
+          "group": "core-required"
+        }
+      ]
+    },
+    {
+      "id": "finesse-brief",
+      "displayName": "finesse-brief 需求到工作台规格",
+      "upstream": "https://github.com/mouse-lin/finesse-brief",
+      "pinnedCommitSha": "d1f45618b605587b882a20d72eb0d8ec666990bd",
+      "tarballSha256": "7bd2d825ba1497e24911ed56d59af08fb01059474060cfcf2348b3fe995e2456",
+      "verifiedBy": "git ls-remote HEAD + codeload tarball sha256 + LICENSE 首行实读",
+      "license": {
+        "spdx": "MIT",
+        "verifiedFrom": "仓库 LICENSE 首行 'MIT License' / GitHub API license.spdx_id = MIT",
+        "commercialUse": true,
+        "redistribution": true,
+        "note": "MIT 允许再分发与商用，随包分发须保留 LICENSE 与版权声明。"
+      },
+      "groups": ["optional-dev"],
+      "tier": "按需选装（做网页/工作台前的需求澄清）",
+      "install": {
+        "method": "tarball 解包后取 skills/finesse-brief 整目录复制",
+        "targetPathUnix": "~/.agents/skills/finesse-brief/",
+        "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\finesse-brief\\",
+        "sourceSubPath": "skills/finesse-brief",
+        "autoInstall": true,
+        "distributionAllowed": true
+      },
+      "skills": [
+        {
+          "name": "finesse-brief",
+          "purpose": "把一句话需求变成可施工的工作台规格（范围、验收、非目标）",
+          "requires": [],
+          "group": "optional-dev"
+        }
+      ]
+    },
+    {
+      "id": "finesse-ui",
+      "displayName": "finesse-ui 高完成度界面构建",
+      "upstream": "https://github.com/mouse-lin/finesse-skill",
+      "pinnedCommitSha": "c7a91448baf6e98fecf542915cdb7e3155bddc45",
+      "tarballSha256": "5b4612e684b6c7e02dedacd14bb22a453b3b419fa6f6606bf01c95b6dad08338",
+      "verifiedBy": "git ls-remote HEAD + codeload tarball sha256 + LICENSE 首行实读",
+      "license": {
+        "spdx": "MIT",
+        "verifiedFrom": "仓库 LICENSE 首行 'MIT License' / GitHub API license.spdx_id = MIT",
+        "commercialUse": true,
+        "redistribution": true,
+        "note": "MIT；上游按 skills/finesse-ui 子目录分发，复制时保留 LICENSE。"
+      },
+      "groups": ["optional-dev"],
+      "tier": "按需选装（做网页/后台/组件时）",
+      "install": {
+        "method": "tarball 解包后取 skills/finesse-ui 整目录复制",
+        "targetPathUnix": "~/.agents/skills/finesse-ui/",
+        "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\finesse-ui\\",
+        "sourceSubPath": "skills/finesse-ui",
+        "autoInstall": true,
+        "distributionAllowed": true
+      },
+      "skills": [
+        {
+          "name": "finesse-ui",
+          "purpose": "按用途路由做高完成度 Web / 移动端 / 后台界面并审视觉与可访问性",
+          "requires": [],
+          "group": "optional-dev"
+        }
+      ]
+    },
+    {
+      "id": "marketing-copy-psychology",
+      "displayName": "marketing-copy-psychology 营销文案与转化结构",
+      "upstream": "https://github.com/coreyhaines31/marketingskills",
+      "pinnedCommitSha": "e3c5fbbd53ff1d45fd9e868025a78f23064383e3",
+      "tarballSha256": "bd1abe57c70eaaca883a2ff27d8f12a1b8464e5766da6d598f3ecef682605b17",
+      "verifiedBy": "git ls-remote HEAD + codeload tarball sha256 + LICENSE 首行实读",
+      "license": {
+        "spdx": "MIT",
+        "verifiedFrom": "仓库 LICENSE 首行 'MIT License' / GitHub API license.spdx_id = MIT",
+        "commercialUse": true,
+        "redistribution": true,
+        "note": "MIT 允许再分发与商用。本条目为**改编版**（软文转化与营销心理学框架），须保留上游 MIT 声明与改编说明。"
+      },
+      "groups": ["optional-growth"],
+      "tier": "按需选装（写公域软文/落地页时）",
+      "install": {
+        "method": "以改编 Skill 形式分发，正文需附上游地址与 MIT 声明",
+        "targetPathUnix": "~/.agents/skills/marketing-copy-psychology/",
+        "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\marketing-copy-psychology\\",
+        "sourceSubPath": "改写自 coreyhaines31/marketingskills（本机已装载改编版）",
+        "autoInstall": true,
+        "distributionAllowed": true,
+        "derivative": true
+      },
+      "skills": [
+        {
+          "name": "marketing-copy-psychology",
+          "purpose": "损失厌恶/反差钩子/同行视角/7 步审校等转化结构，用于软文与社媒写作",
+          "requires": [],
+          "group": "optional-growth"
+        }
+      ]
+    }
+  ],
+  "bundledNoLockNeeded": [
+    {
+      "id": "ds-bot-builtin-skills",
+      "items": ["ds-bot-manual", "ds-bot-plugin-dev", "ds-bot-maintenance", "dsh-doc", "report-ds-bot-issue"],
+      "reason": "随 DS Bot / DSH 安装包内置发布，版本随宿主，不走第三方锁表；升级以宿主升级为准。"
+    },
+    {
+      "id": "locally-authored-skills",
+      "items": ["engineering-discipline", "finesse-brief", "finesse-ui", "goal-grill", "session-resource-governor", "hyperframes", "remotion", "koubo-video", "sound-effects", "sfxmint", "earshot", "watch", "ego-browser", "office*", "reverse-engineer-anything"],
+      "reason": "本地自建或从非公开渠道获得，无公开上游可锁定；发版前须过 sanitize-scan 脱敏与红队审查，不参与第三方自动安装。"
+    }
+  ],
+  "holdList": [
+    {
+      "id": "UNKNOWN-HOLD-template",
+      "rule": "任何未在本表 sources[] 登记、或无法从上游 LICENSE 读到明确条款的第三方 Skill，状态记为 UNKNOWN-HOLD：不下载、不安装、不打包，等人工复审后补登。",
+      "currentEntries": []
+    }
+  ],
+  "summary": {
+    "sourcesTotal": 8,
+    "autoInstallable": 6,
+    "restrictedNoBundle": 2,
+    "paidExcluded": 1,
+    "unknownHold": 0,
+    "coreRequiredSources": 2,
+    "optionalSources": 6
+  }
+}

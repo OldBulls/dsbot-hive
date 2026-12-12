@@ -1,0 +1,32 @@
+{
+  "id": "03-source-patrol-and-self-heal",
+  "name": "数据源巡检与异常自愈分流",
+  "version": "1.1.0",
+  "schedule": {
+    "cron": "15 */4 * * *",
+    "timezone": "Asia/Shanghai",
+    "description": "每 4 小时巡检一次本地服务健康、数据源指纹与失败任务队列"
+  },
+  "targetRole": "全栈研发",
+  "delivery": "alert_on_failure",
+  "inputs": {
+    "healthUrl": "http://127.0.0.1:{{PORT}}/api/health",
+    "maxAutoHeals": 2,
+    "ledgerPath": "{{PROJECT_DIR}}/ledger.json"
+  },
+  "triagePolicy": {
+    "unpublishedFailure": {
+      "label": "未发红灯修复",
+      "action": "自动重试最多 2 次；超过上限仍失败则置为待修红灯并向群内告警"
+    },
+    "completedOrPublishedIssue": {
+      "label": "已完结复盘留档",
+      "action": "已上线或已结项的历史条目不再重复拉响首页红灯，统一归入复盘留档记录原因与避坑要点"
+    }
+  },
+  "promptTemplate": "执行数据源与工作台巡检：1) 请求 {{healthUrl}} 确认本地服务与自动同步正常；2) 检查数据源导入与失败队列，对未发布条目的红灯在 maxAutoHeals=2 内执行自愈重试；3) 对已发布/已完结的历史异常自动分流归入「复盘留档」，避免首页误报红灯；4) 仅在存在未解决红灯或自愈耗尽时推送告警。",
+  "guardrails": [
+    "严禁对同一失败任务无限重试，单日自愈次数硬上限为 2 次",
+    "重导数据源时严禁覆盖人工已标记的复盘留档状态"
+  ]
+}

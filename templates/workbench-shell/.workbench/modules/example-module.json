@@ -1,0 +1,89 @@
+{
+  "id": "example-module",
+  "name": "示例业务空间",
+  "shortName": "示例业务",
+  "summary": "演示 5 种通用视图积木（指标趋势卡、看板墙、编辑清单、日历时间轴、表单审批）的脱敏样例模块",
+  "status": "active",
+  "updatedAt": "2026-12-11",
+  "widgets": [
+    {
+      "type": "metrics",
+      "title": "本周关键指标",
+      "note": "示例数据，对接业务接口后自动更新",
+      "items": [
+        { "label": "本周已完成事项", "value": "12", "trend": "较上周 +3" },
+        { "label": "进行中任务", "value": "4", "trend": "节奏平稳" },
+        { "label": "待验收条目", "value": "2", "trend": "需关注", "tone": "warn" },
+        { "label": "按时交付率", "value": "94%", "trend": "连续 3 周达标" }
+      ]
+    },
+    {
+      "type": "board",
+      "title": "阶段看板墙",
+      "note": "拖拽或按状态字段推进流转",
+      "columns": [
+        {
+          "title": "待启动",
+          "status": "todo",
+          "cards": [
+            { "title": "梳理下周选题与素材清单", "meta": "负责人：主助理 · 预计周二" },
+            { "title": "补充新成员入组操作指引", "meta": "负责人：知识管家 · 预计周三" }
+          ]
+        },
+        {
+          "title": "执行中",
+          "status": "in_progress",
+          "cards": [
+            { "title": "完成首版原型交互验收", "meta": "负责人：全栈研发 · 进度 75%" }
+          ]
+        },
+        {
+          "title": "已归档",
+          "status": "done",
+          "cards": [
+            { "title": "完成本地安全边界与防缓存验收", "meta": "已通过复核" }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "list",
+      "title": "编辑与审核清单",
+      "note": "状态枚举统一映射为简体中文",
+      "rows": [
+        { "title": "周报摘要草稿", "summary": "已汇总本周关键进展与下周计划，待本人审阅确认", "status": "review" },
+        { "title": "知识卡片归档批次 #12", "summary": "共 8 篇剪藏条目已生成提案卡，等待入库确认", "status": "pending" },
+        { "title": "自动化巡检日志归档", "summary": "过去 7 天无未处理异常", "status": "done" }
+      ]
+    },
+    {
+      "type": "calendar",
+      "title": "近期排期时间轴",
+      "note": "按时间先后排列重要节点",
+      "events": [
+        { "when": "周一 10:00", "title": "本周目标对齐", "detail": "确认优先级与交付里程碑", "status": "done" },
+        { "when": "周三 16:00", "title": "阶段成果自测", "detail": "桌面与手机五档视口实拍核验", "status": "in_progress" },
+        { "when": "周五 18:00", "title": "周度复盘留档", "detail": "沉淀经验卡并清理收件箱", "status": "pending" }
+      ]
+    },
+    {
+      "type": "form",
+      "title": "快速登记与审批",
+      "note": "表单输入框保持 16px 字号防手机聚焦放大",
+      "submitLabel": "提交登记",
+      "fields": [
+        { "label": "事项名称", "kind": "text", "placeholder": "请输入本次需要登记的事项标题" },
+        {
+          "label": "优先级",
+          "kind": "select",
+          "options": [
+            { "value": "normal", "label": "常规推进" },
+            { "value": "high", "label": "优先处理" },
+            { "value": "archive", "label": "仅作留档" }
+          ]
+        },
+        { "label": "补充说明", "kind": "textarea", "placeholder": "填写背景信息、验收口径或关联笔记路径" }
+      ]
+    }
+  ]
+}

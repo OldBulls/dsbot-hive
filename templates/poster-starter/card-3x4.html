@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1080, initial-scale=1" />
+    <title>3:4 极简知识卡片模板</title>
+    <style>
+      :root {
+        --bg: #f6f4ef;
+        --paper: #ffffff;
+        --ink: #16181d;
+        --muted: #5b6270;
+        --accent: #0071e3;
+        --accent-soft: #eaf3ff;
+        --line: rgba(22, 24, 29, 0.09);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 1080px;
+        height: 1440px;
+        overflow: hidden;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .canvas {
+        width: 1080px;
+        height: 1440px;
+        padding: 72px;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        background:
+          radial-gradient(620px 420px at 90% 6%, rgba(0, 113, 227, 0.1), transparent 72%),
+          radial-gradient(520px 380px at 8% 92%, rgba(21, 128, 61, 0.07), transparent 72%),
+          var(--bg);
+      }
+
+      .top-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        padding: 10px 22px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font-size: 26px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+      }
+
+      .index-no {
+        font-size: 26px;
+        font-weight: 700;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .hero {
+        display: flex;
+        flex-direction: column;
+        gap: 28px;
+      }
+
+      .headline {
+        margin: 0;
+        font-size: 82px;
+        line-height: 1.16;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        color: var(--ink);
+      }
+
+      .subhead {
+        margin: 0;
+        font-size: 34px;
+        line-height: 1.5;
+        color: var(--muted);
+        font-weight: 500;
+      }
+
+      .points {
+        background: var(--paper);
+        border: 2px solid var(--line);
+        border-radius: 36px;
+        padding: 44px 48px;
+        display: flex;
+        flex-direction: column;
+        gap: 30px;
+        box-shadow: 0 24px 60px rgba(22, 24, 29, 0.06);
+      }
+
+      .point {
+        display: flex;
+        align-items: flex-start;
+        gap: 22px;
+      }
+
+      .point-num {
+        flex: none;
+        width: 48px;
+        height: 48px;
+        border-radius: 14px;
+        background: var(--ink);
+        color: #ffffff;
+        font-size: 24px;
+        font-weight: 700;
+        display: grid;
+        place-items: center;
+        margin-top: 4px;
+      }
+
+      .point-body strong {
+        display: block;
+        font-size: 32px;
+        line-height: 1.35;
+        margin-bottom: 6px;
+      }
+
+      .point-body span {
+        display: block;
+        font-size: 25px;
+        line-height: 1.48;
+        color: var(--muted);
+      }
+
+      .footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-top: 24px;
+        border-top: 2px solid var(--line);
+        font-size: 24px;
+        color: var(--muted);
+      }
+
+      .footer strong {
+        color: var(--ink);
+        font-weight: 700;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="canvas">
+      <div class="top-bar">
+        <span class="eyebrow" id="card-tag">知识复盘卡</span>
+        <span class="index-no" id="card-no">01 / 04</span>
+      </div>
+
+      <section class="hero">
+        <h1 class="headline" id="card-title">把重复动作做成固定母版</h1>
+        <p class="subhead" id="card-sub">每次迭代只填业务差异，不再从零试错返工。</p>
+      </section>
+
+      <section class="points">
+        <div class="point">
+          <div class="point-num">1</div>
+          <div class="point-body">
+            <strong>结构与数据分离</strong>
+            <span>固定底座负责导航与安全，业务内容按模块 JSON 热插拔。</span>
+          </div>
+        </div>
+        <div class="point">
+          <div class="point-num">2</div>
+          <div class="point-body">
+            <strong>先验真再交付</strong>
+            <span>每轮改动跑通自动化检查与多视口核验，避免口头验收。</span>
+          </div>
+        </div>
+        <div class="point">
+          <div class="point-num">3</div>
+          <div class="point-body">
+            <strong>留白胜过堆字</strong>
+            <span>单张卡片只讲清一个核心结论，让读者三秒抓住重点。</span>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <strong id="card-brand">我的知识工作台</strong>
+        <span id="card-date">2026 · 原创整理</span>
+      </footer>
+    </main>
+  </body>
+</html>

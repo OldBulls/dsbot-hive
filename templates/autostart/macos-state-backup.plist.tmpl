@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{OPS_ID}}.state-backup</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string>{{SKILL_DIR}}/scripts/dsh-state-backup.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>{{HOME_DIR}}</string>
+    <key>PATH</key>
+    <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+    <key>BACKUP_DEST</key>
+    <string>{{BACKUP_DEST}}</string>
+    <key>RESTIC_REPO</key>
+    <string>{{RESTIC_REPO}}</string>
+    <key>RESTIC_PWCMD</key>
+    <string>{{RESTIC_PWCMD}}</string>
+    <key>SMB_URL</key>
+    <string>{{SMB_URL}}</string>
+  </dict>
+  <key>WorkingDirectory</key>
+  <string>{{HOME_DIR}}</string>
+  <key>RunAtLoad</key>
+  <false/>
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Hour</key>
+    <integer>{{BACKUP_HOUR}}</integer>
+    <key>Minute</key>
+    <integer>{{BACKUP_MINUTE}}</integer>
+  </dict>
+  <key>StandardOutPath</key>
+  <string>{{LOG_DIR}}/state-backup.out.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{LOG_DIR}}/state-backup.out.log</string>
+</dict>
+</plist>

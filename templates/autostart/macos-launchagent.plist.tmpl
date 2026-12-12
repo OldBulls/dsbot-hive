@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>{{APP_ID}}</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>{{NODE_BIN}}</string>
+    <string>{{WORKDIR}}/src/server.mjs</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>{{WORKDIR}}</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOST</key>
+    <string>127.0.0.1</string>
+    <key>PORT</key>
+    <string>{{PORT}}</string>
+    <key>WORKBENCH_ALLOWED_HOSTS</key>
+    <string>{{ALLOWED_HOSTS}}</string>
+    <key>NO_PROXY</key>
+    <string>127.0.0.1,localhost</string>
+    <key>no_proxy</key>
+    <string>127.0.0.1,localhost</string>
+  </dict>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>{{LOG_DIR}}/stdout.log</string>
+  <key>StandardErrorPath</key>
+  <string>{{LOG_DIR}}/stderr.log</string>
+</dict>
+</plist>

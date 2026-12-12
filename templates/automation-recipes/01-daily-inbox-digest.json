@@ -1,0 +1,24 @@
+{
+  "id": "01-daily-inbox-digest",
+  "name": "每日收件箱分拣与消化卡生成",
+  "version": "1.1.0",
+  "schedule": {
+    "cron": "30 8 * * *",
+    "timezone": "Asia/Shanghai",
+    "description": "每天上午 08:30 自动执行一次"
+  },
+  "targetRole": "知识管家",
+  "delivery": "group_summary",
+  "inputs": {
+    "inboxDir": "{{VAULT_ROOT}}/00_Inbox",
+    "proposedDir": "{{VAULT_ROOT}}/10_Wiki/_Proposed",
+    "digestDir": "{{VAULT_ROOT}}/10_Wiki/Digests",
+    "maxItemsPerRun": 15
+  },
+  "promptTemplate": "请扫描 {{VAULT_ROOT}}/00_Inbox 下近 24 小时新增剪藏与待分拣笔记（每次最多处理 15 篇）：1) 识别重复或空白条目并归类到待审；2) 为高价值素材生成结构化消化卡提案写入 10_Wiki/_Proposed/（绝不直接修改 10_Wiki 定稿正文）；3) 输出一段简明中文日报，列出待本人确认入库的条目清单。",
+  "guardrails": [
+    "严禁直接修改 10_Wiki 已定稿正文，所有新卡片仅写入 _Proposed 提案区",
+    "严禁读取或跨库引用私密库 <VaultName>_Private",
+    "遇到无正文或无法解析的链接归入 00_Inbox/待审，绝不静默删除"
+  ]
+}

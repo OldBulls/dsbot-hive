@@ -1,0 +1,5 @@
+{
+  "theme": "system",
+  "enabledCssSnippets": ["cn-folders"],
+  "showViewHeader": true
+}

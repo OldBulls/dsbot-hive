@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# 将本地回环工作台安全映射为 Tailscale 私有 HTTPS（仅本人 Tailnet 内设备可访问，绝不暴露公网 Funnel）
+set -euo pipefail
+
+LOCAL_PORT="{{PORT}}"
+HTTPS_PORT="{{TAILSCALE_HTTPS_PORT}}"
+
+if ! command -v tailscale >/dev/null 2>&1; then
+  echo "未检测到 tailscale 命令，请先安装并登录 Tailscale。" >&2
+  exit 1
+fi
+
+echo "正在校验本地工作台服务 http://127.0.0.1:${LOCAL_PORT}/api/health ..."
+curl -fsS "http://127.0.0.1:${LOCAL_PORT}/api/health" >/dev/null
+
+echo "正在配置 Tailscale Serve（仅限私有 Tailnet HTTPS 端口 ${HTTPS_PORT} -> 127.0.0.1:${LOCAL_PORT}）..."
+tailscale serve --bg --https="${HTTPS_PORT}" "http://127.0.0.1:${LOCAL_PORT}"
+
+echo "当前 Tailscale Serve 状态："
+tailscale serve status
+echo "提示：请把上述 *.ts.net:${HTTPS_PORT} 域名写入工作台环境变量 WORKBENCH_ALLOWED_HOSTS 后重启服务。"

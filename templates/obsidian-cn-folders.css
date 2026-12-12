@@ -1,0 +1,68 @@
+/* Obsidian 目录树中文显示映射（通用版）
+   原理：底层文件夹名保持英文（脚本、Git、跨端都稳），只把界面文字换成中文。
+   用法：放进 <Vault>/.obsidian/snippets/，在「设置 → 外观 → CSS 代码片段」启用；文件名建议 cn-folders.css。
+   注意：本文件只做视觉映射，不改任何目录名，删掉即恢复英文显示。 */
+
+/* 先把原英文文本隐藏（重命名输入中不隐藏，避免用户看不到自己打的字） */
+.nav-folder-title[data-path="00_Inbox"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="00_Inbox/_Conflicts"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="00_Inbox/待审"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="10_Wiki"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="10_Wiki/_Proposed"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="10_Wiki/Concepts"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="10_Wiki/Digests"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="10_Wiki/Entities"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="20_Projects"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="20_Projects/_template"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="30_Sources"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="30_Sources/bilibili"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="30_Sources/douyin"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="30_Sources/web"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="30_Sources/wechat"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="30_Sources/xiaohongshu"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="40_Lifelog"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="40_Lifelog/Daily"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="40_Lifelog/SmartGlasses"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="40_Lifelog/Voice"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="40_Lifelog/AndroidChats"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="90_System"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="90_System/Protocols"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="90_System/Templates"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="95_Deprecated"] > .nav-folder-title-content:not(.is-being-renamed),
+.nav-folder-title[data-path="assets"] > .nav-folder-title-content:not(.is-being-renamed) {
+  font-size: 0;
+}
+
+/* 用伪元素写回中文名 */
+.nav-folder-title[data-path] > .nav-folder-title-content:not(.is-being-renamed)::after {
+  font-size: var(--nav-item-size, 13px);
+  line-height: inherit;
+  color: inherit;
+}
+
+.nav-folder-title[data-path="00_Inbox"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "00 收件箱"; }
+.nav-folder-title[data-path="00_Inbox/_Conflicts"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "冲突待查"; }
+.nav-folder-title[data-path="00_Inbox/待审"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "待审阅"; }
+.nav-folder-title[data-path="10_Wiki"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "10 知识维基"; }
+.nav-folder-title[data-path="10_Wiki/_Proposed"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "AI 提案区"; }
+.nav-folder-title[data-path="10_Wiki/Concepts"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "核心概念"; }
+.nav-folder-title[data-path="10_Wiki/Digests"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "消化卡"; }
+.nav-folder-title[data-path="10_Wiki/Entities"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "实体卡片"; }
+.nav-folder-title[data-path="20_Projects"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "20 项目库"; }
+.nav-folder-title[data-path="20_Projects/_template"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "项目模板"; }
+.nav-folder-title[data-path="30_Sources"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "30 原始素材"; }
+.nav-folder-title[data-path="30_Sources/bilibili"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "B 站"; }
+.nav-folder-title[data-path="30_Sources/douyin"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "抖音"; }
+.nav-folder-title[data-path="30_Sources/web"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "网页剪藏"; }
+.nav-folder-title[data-path="30_Sources/wechat"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "公众号"; }
+.nav-folder-title[data-path="30_Sources/xiaohongshu"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "小红书"; }
+.nav-folder-title[data-path="40_Lifelog"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "40 生活记录"; }
+.nav-folder-title[data-path="40_Lifelog/Daily"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "每日时间线"; }
+.nav-folder-title[data-path="40_Lifelog/SmartGlasses"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "智能眼镜片段"; }
+.nav-folder-title[data-path="40_Lifelog/Voice"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "语音备忘转写"; }
+.nav-folder-title[data-path="40_Lifelog/AndroidChats"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "手机聊天记录"; }
+.nav-folder-title[data-path="90_System"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "90 系统配置"; }
+.nav-folder-title[data-path="90_System/Protocols"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "协作协议"; }
+.nav-folder-title[data-path="90_System/Templates"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "笔记模板"; }
+.nav-folder-title[data-path="95_Deprecated"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "95 历史归档"; }
+.nav-folder-title[data-path="assets"] > .nav-folder-title-content:not(.is-being-renamed)::after { content: "图片附件"; }

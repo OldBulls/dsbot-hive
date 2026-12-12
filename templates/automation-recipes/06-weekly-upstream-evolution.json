@@ -1,0 +1,23 @@
+{
+  "id": "06-weekly-upstream-evolution",
+  "name": "每周上游组件与技能版本演进检查",
+  "version": "1.2.0",
+  "schedule": {
+    "cron": "0 9 * * 1",
+    "timezone": "Asia/Shanghai",
+    "description": "每周一 09:00 检查 DSH / DS Bot / 已装 Skill / 可选 CLI 的上游版本，输出升级价值与风险"
+  },
+  "targetRole": "主助理",
+  "delivery": "dm_report",
+  "inputs": {
+    "manifestPath": "{{SKILL_DIR}}/versions.manifest.json",
+    "skillsDir": "{{HOME_DIR}}/.agents/skills",
+    "reportDir": "{{HOME_DIR}}/ops-reports"
+  },
+  "promptTemplate": "执行每周上游演进检查：1) 读 {{SKILL_DIR}}/versions.manifest.json 取当前基线；2) 逐项对比上游最新稳定版（DS Bot 看 GitHub releases 且只看正式版、DSH 看 npm dist-tags、yt-dlp 看 GitHub releases、其余可选 CLI 看各自源）；3) 扫 {{HOME_DIR}}/.agents/skills 下每个技能的 git 远端是否领先本地；4) 输出报告到 {{HOME_DIR}}/ops-reports/upstream-YYYYMMDD.md，含「版本差 / 实际价值 / 破坏性风险 / 建议动作」四块；5) 有值得升级的项才汇报，否则回 [PASS]。",
+  "guardrails": [
+    "只做只读检查与报告，不自动升级任何组件；升级必须由本人确认",
+    "重点标注三类高发坑：本地 Agent CLI 的模型 ID 变更、权限模式映射变化、MCP 工具 schema 体积超限",
+    "报告里不写任何密钥、Token 或私有路径的完整明文"
+  ]
+}

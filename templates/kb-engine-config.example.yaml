@@ -1,0 +1,52 @@
+# 本地知识库引擎通用配置母版（请复制为 config.yaml 后按本机目录修改）
+# 安全红线：严禁在本文件写入任何明文 API Key、Token 或备份口令；凭据统一走系统钥匙串或环境变量。
+
+server:
+  host: "127.0.0.1"
+  port: 8790
+  # 只读知识库接口默认仅本机回环访问，禁止绑定 0.0.0.0
+
+paths:
+  # 热层 Markdown 主知识库（存放结构化笔记、消化卡与项目索引）
+  vault_root: "~/MyAIKB"
+  # 物理隔离私密库（严禁云同步、严禁暴露给公域编译或外部 MCP）
+  private_vault_root: "~/MyAIKB_Private"
+  # 引擎本地索引与运行状态目录（与 Obsidian 热层物理分离）
+  state_dir: "~/.local/share/my-ai-kb"
+  # 大体积音视频冷层目录（可选：外接硬盘或局域网 NAS 挂载路径）
+  cold_media_root: "~/MyAIKB_ColdMedia"
+
+ingest:
+  # 每日深度解析/看片条目上限（0 = 不限；建议默认 10 防止突发消费过多额度）
+  daily_cap: 10
+  # 单条长内容/长视频编译超时时间（秒）
+  timeout_sec: 180
+  # 死信/失败任务自动自愈最大重试次数（达到上限后转人工待审，防死循环）
+  max_heals: 2
+  # 夜间低频增量同步窗口（本地时区）
+  quiet_window: "02:00-06:00"
+
+privacy:
+  # 私密库音视频与敏感语音转写策略（三选一）：
+  #   - local_offline : （默认推荐）强制仅使用本机离线模型转写与摘要，绝不出网
+  #   - metadata_only : 不做正文与音频转写，仅记录时间/标题/本地路径元数据
+  #   - cloud_opt_in  : 仅在本人逐条显式授权后，允许调用指定云端模型处理
+  private_video_policy: local_offline
+  # 禁止自动读取私密库的默认角色集合
+  block_private_vault_in_mcp: true
+
+compile:
+  # 推理网关地址（优先指向本机统一网关或低成本快模型）
+  gateway_base_url: "http://127.0.0.1:3425/v1"
+  # 环境变量名（不填明文密钥）
+  api_key_env: "KB_COMPILE_API_KEY"
+  # 单篇提案写作超时（秒）
+  timeout_sec: 180
+  # AI 输出一律落入提案区，绝不直接覆写 10_Wiki 定稿正文
+  proposed_dir: "10_Wiki/_Proposed"
+
+backup:
+  # 端到端加密冷备份（如 restic），口令通过系统钥匙串或环境变量读取
+  enabled: false
+  repo_path: "~/MyAIKB_EncryptedBackup"
+  password_env: "RESTIC_PASSWORD"

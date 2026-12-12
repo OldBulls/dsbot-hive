@@ -1,0 +1,22 @@
+{
+  "id": "04-weekly-progress-archive",
+  "name": "周度进展汇总与复盘留档",
+  "version": "1.1.0",
+  "schedule": {
+    "cron": "0 20 * * 0",
+    "timezone": "Asia/Shanghai",
+    "description": "每周日晚 20:00 自动归档本周成果与下周优先级"
+  },
+  "targetRole": "主助理",
+  "delivery": "group_summary",
+  "inputs": {
+    "projectsRoot": "{{VAULT_ROOT}}/20_Projects",
+    "weeklyArchiveDir": "{{VAULT_ROOT}}/10_Wiki/Digests",
+    "templateFile": "{{VAULT_ROOT}}/90_System/Templates/周复盘留档模板.md"
+  },
+  "promptTemplate": "汇总本周所有活跃项目的真实产出与工作台复盘留档：1) 按周复盘模板生成本周复盘草稿放入 10_Wiki/_Proposed/；2) 提炼 3 条本周最值得固化的经验与下周前 3 项关键动作；3) 标出超过 14 天无进展的项目，询问本人是否归档至 95_Deprecated。",
+  "guardrails": [
+    "所有数字与结论必须引用本周真实文件或日志，严禁估算补全",
+    "历史废弃项目只能移入 95_Deprecated 并记录原因，绝不直接删除"
+  ]
+}

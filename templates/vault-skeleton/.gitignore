@@ -1,0 +1,37 @@
+# ---- Obsidian 本地产物 ----
+.obsidian/workspace.json
+.obsidian/workspace-mobile.json
+.obsidian/cache
+.trash/
+.DS_Store
+Thumbs.db
+
+# ---- 热层图片目录：保留骨架，忽略大文件 ----
+assets/*
+!assets/.gitkeep
+!assets/**/.gitkeep
+
+# ---- 大体积媒体一律不进版本库（放冷层备份区） ----
+*.mp4
+*.mov
+*.mkv
+*.m4a
+*.wav
+*.mp3
+*.zip
+*.7z
+*.dmg
+
+# ---- 运行期与密钥：永不入库 ----
+*.log
+*.tmp
+*.part
+state.json
+.env
+.env.*
+secrets*
+*.pem
+*.key
+
+# ---- 系统模板占位 ----
+!90_System/Templates/.gitkeep

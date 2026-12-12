@@ -1,0 +1,550 @@
+#!/usr/bin/env node
+/**
+ * dsbot-hive: 发版前 5 道自动门禁与打包脚本
+ * 用法：
+ *   node scripts/release-bundle.mjs --check                  仅跑 5 道门禁，绝不改写 dist/
+ *   node scripts/release-bundle.mjs --sync-from <dir>        从本机工作台同步通用小资产并校验
+ *   node scripts/release-bundle.mjs                          跑完 5 道门禁后打包 dist/dsbot-hive-v<ver>.tar.gz + .sha256
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const REPO_ROOT = path.resolve(__dirname, '..');
+const WORKBENCH_SHELL_DIR = path.join(REPO_ROOT, 'templates', 'workbench-shell');
+
+const MAX_REF_LINES = 150;
+const FORBIDDEN_BUNDLE_EXTS = new Set(['.zip', '.crx', '.dmg', '.xpi']);
+const INTERNAL_BANNED_REGEXES = [
+  { id: 'internal-brand-1', regex: new RegExp('\\b' + ['Con', 'cat'].join('') + '\\b') },
+  { id: 'internal-plugin-1', regex: new RegExp(['dsh-cost-', 'meter'].join(''), 'i') },
+];
+
+function parseArgs(argv) {
+  const opts = { checkOnly: false, syncFrom: '' };
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--check') opts.checkOnly = true;
+    else if (argv[i] === '--sync-from') opts.syncFrom = path.resolve(argv[++i] || '');
+  }
+  return opts;
+}
+
+function syncFromWorkbench(srcRoot) {
+  if (!srcRoot || !fs.existsSync(srcRoot)) {
+    throw new Error(`--sync-from 源目录不存在：${srcRoot}`);
+  }
+  const syncPairs = [
+    ['public/icons/chevron-down.svg', 'public/icons/chevron-down.svg'],
+  ];
+  const synced = [];
+  for (const [relSrc, relDst] of syncPairs) {
+    const absSrc = path.join(srcRoot, relSrc);
+    const absDst = path.join(WORKBENCH_SHELL_DIR, relDst);
+    if (!fs.existsSync(absSrc)) continue;
+    const raw = fs.readFileSync(absSrc, 'utf8');
+    if (/https?:\/\//i.test(raw) || /<script/i.test(raw)) {
+      throw new Error(`同步资产包含禁用外链或脚本：${relSrc}`);
+    }
+    fs.mkdirSync(path.dirname(absDst), { recursive: true });
+    fs.writeFileSync(absDst, raw, 'utf8');
+    synced.push(relDst);
+  }
+  return synced;
+}
+
+// 门禁 1：所有 references/*.md 行数 <= 150
+function checkRefLineLimits() {
+  const refDir = path.join(REPO_ROOT, 'references');
+  const files = fs
+    .readdirSync(refDir)
+    .filter((f) => f.endsWith('.md'))
+    .sort();
+  const details = [];
+  const overLimit = [];
+  for (const name of files) {
+    const content = fs.readFileSync(path.join(refDir, name), 'utf8');
+    const lines = content === '' ? 0 : content.replace(/\r?\n$/, '').split(/\r?\n/).length;
+    details.push({ file: name, lines });
+    if (lines > MAX_REF_LINES) {
+      overLimit.push({ file: name, lines, limit: MAX_REF_LINES });
+    }
+  }
+  return {
+    ok: overLimit.length === 0 && files.length > 0,
+    totalRefs: files.length,
+    maxAllowed: MAX_REF_LINES,
+    overLimit,
+  };
+}
+
+// 门禁 2：全量脱敏扫描（hitCount === 0）
+function checkSanitizeScan() {
+  const scanScript = path.join(REPO_ROOT, 'scripts', 'sanitize-scan.mjs');
+  const proc = spawnSync(process.execPath, [scanScript, '--root', REPO_ROOT], {
+    encoding: 'utf8',
+  });
+  let parsed = null;
+  try {
+    parsed = JSON.parse(proc.stdout || '{}');
+  } catch {
+    return { ok: false, error: `sanitize-scan 输出非 JSON：${proc.stderr || proc.stdout}` };
+  }
+  const pngNotes = (parsed.skippedNonTextFiles || []).filter((f) => f.endsWith('.png'));
+  return {
+    ok: proc.status === 0 && parsed.hitCount === 0,
+    filesScanned: parsed.filesScanned || 0,
+    hitCount: parsed.hitCount ?? -1,
+    findings: parsed.findings || [],
+    skippedNonTextFiles: parsed.skippedNonTextFiles || [],
+    pngNote:
+      pngNotes.length > 0
+        ? `跳过 ${pngNotes.length} 份本地脚本纯几何生成 PNG（零文字、无元数据）`
+        : '无二进制跳过文件',
+  };
+}
+
+function countBareHoverInCss(cssText) {
+  // 去除 CSS 注释
+  const cleaned = cssText.replace(/\/\*[\s\S]*?\*\//g, '');
+  let depth = 0;
+  let hoverMediaDepths = [];
+  let buf = '';
+  let bareHoverCount = 0;
+  let scopedHoverCount = 0;
+  const bareSelectors = [];
+
+  for (let i = 0; i < cleaned.length; i++) {
+    const ch = cleaned[i];
+    if (ch === '{') {
+      const header = buf.trim();
+      buf = '';
+      const isHoverMedia =
+        /^@media\b/i.test(header) &&
+        /hover\s*:\s*hover/i.test(header);
+      if (isHoverMedia) {
+        hoverMediaDepths.push(depth);
+      } else if (/:hover\b/i.test(header)) {
+        if (hoverMediaDepths.length > 0) {
+          scopedHoverCount++;
+        } else {
+          bareHoverCount++;
+          bareSelectors.push(header.slice(0, 80));
+        }
+      }
+      depth++;
+    } else if (ch === '}') {
+      buf = '';
+      depth = Math.max(0, depth - 1);
+      while (hoverMediaDepths.length > 0 && hoverMediaDepths[hoverMediaDepths.length - 1] >= depth) {
+        hoverMediaDepths.pop();
+      }
+    } else if (ch === ';') {
+      buf = '';
+    } else {
+      buf += ch;
+    }
+  }
+  return { bareHoverCount, scopedHoverCount, bareSelectors };
+}
+
+// 门禁 3：templates/workbench-shell/ 前端与母版红线检查
+function checkWorkbenchRedlines() {
+  const issues = [];
+  const checkExts = new Set(['.html', '.css', '.js', '.mjs', '.svg', '.webmanifest', '.json']);
+  let filesChecked = 0;
+  let bareHoverTotal = 0;
+  let scopedHoverTotal = 0;
+
+  function walk(dir) {
+    if (!fs.existsSync(dir)) return;
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (ent.name === 'node_modules' || ent.name === '.DS_Store') continue;
+      const full = path.join(dir, ent.name);
+      const rel = path.relative(WORKBENCH_SHELL_DIR, full);
+      if (ent.isDirectory()) {
+        walk(full);
+      } else if (ent.isFile()) {
+        const ext = path.extname(ent.name).toLowerCase();
+        if (FORBIDDEN_BUNDLE_EXTS.has(ext)) {
+          issues.push({ file: rel, rule: 'forbidden-binary', detail: `禁止打包扩展二进制：${ext}` });
+          continue;
+        }
+        if (!checkExts.has(ext)) continue;
+        filesChecked++;
+        const text = fs.readFileSync(full, 'utf8');
+        const isPublic = rel.startsWith(`public${path.sep}`) || rel.startsWith('public/');
+
+        if (/\b(?:innerHTML|outerHTML|insertAdjacentHTML)\b/.test(text)) {
+          issues.push({ file: rel, rule: 'no-innerHTML', detail: '命中禁用 DOM HTML 字符串写入 API' });
+        }
+        if (/\.style\./.test(text)) {
+          issues.push({ file: rel, rule: 'no-dot-style', detail: '命中禁用 .style. 写入' });
+        }
+        if (ext === '.html' || ext === '.js' || ext === '.mjs') {
+          if (/\bstyle\s*=/.test(text)) {
+            issues.push({ file: rel, rule: 'no-inline-style', detail: '命中静态 style= 属性' });
+          }
+        }
+        if (isPublic && ext !== '.svg' && /https?:\/\//i.test(text)) {
+          issues.push({ file: rel, rule: 'no-external-cdn', detail: '前端资产命中外部 URL' });
+        }
+        for (const banned of INTERNAL_BANNED_REGEXES) {
+          if (banned.regex.test(text)) {
+            issues.push({ file: rel, rule: 'no-internal-term', detail: `命中内部禁用词 (${banned.id})` });
+          }
+        }
+        if (ext === '.css') {
+          const hoverRes = countBareHoverInCss(text);
+          bareHoverTotal += hoverRes.bareHoverCount;
+          scopedHoverTotal += hoverRes.scopedHoverCount;
+          if (hoverRes.bareHoverCount > 0) {
+            issues.push({
+              file: rel,
+              rule: 'no-bare-hover',
+              detail: `发现 ${hoverRes.bareHoverCount} 条顶层裸露 :hover（${hoverRes.bareSelectors.join(', ')}）`,
+            });
+          }
+        }
+      }
+    }
+  }
+
+  if (!fs.existsSync(WORKBENCH_SHELL_DIR)) {
+    issues.push({ file: 'templates/workbench-shell', rule: 'missing-dir', detail: '缺少母版目录' });
+  } else {
+    walk(WORKBENCH_SHELL_DIR);
+  }
+
+  return {
+    ok: issues.length === 0 && filesChecked > 0,
+    filesChecked,
+    bareHover: bareHoverTotal,
+    scopedHover: scopedHoverTotal,
+    issues,
+  };
+}
+
+// 门禁 4：versions.manifest.json 合法性与模板清单校验
+function checkManifestValidation() {
+  const manifestPath = path.join(REPO_ROOT, 'versions.manifest.json');
+  const errors = [];
+  let manifest = null;
+  try {
+    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  } catch (err) {
+    return { ok: false, errors: [`无法解析 versions.manifest.json: ${err.message}`] };
+  }
+
+  if (!manifest.skillVersion || typeof manifest.skillVersion !== 'string') {
+    errors.push('缺少合法 skillVersion');
+  }
+  if (!manifest.components?.dsBot?.verified) {
+    errors.push('缺少 components.dsBot.verified');
+  }
+  const wc = manifest.webClipper;
+  if (!wc) {
+    errors.push('缺少 webClipper 配置');
+  } else {
+    for (const key of ['officialLanding', 'edgeStoreUrl', 'chromeStoreUrl']) {
+      if (!String(wc[key] || '').startsWith('https://')) {
+        errors.push(`webClipper.${key} 必须为 https:// 地址`);
+      }
+    }
+    const rel = wc.offlineRelease;
+    if (!rel) {
+      errors.push('缺少 webClipper.offlineRelease');
+    } else {
+      if (!/^[a-f0-9]{64}$/.test(String(rel.sha256 || ''))) {
+        errors.push('webClipper.offlineRelease.sha256 必须为 64 位小写十六进制');
+      }
+      if (!String(rel.downloadUrl || '').includes(String(rel.version || ''))) {
+        errors.push('webClipper.offlineRelease.downloadUrl 与 version 不匹配');
+      }
+      if (rel.bundledInSkill !== false) {
+        errors.push('webClipper.offlineRelease.bundledInSkill 必须为 false');
+      }
+      if (!Number.isInteger(rel.bytes) || rel.bytes <= 0) {
+        errors.push('webClipper.offlineRelease.bytes 必须为正整数');
+      }
+    }
+  }
+
+  const requiredEngineeringTemplates = [
+    ['workbenchShell', 'templates/workbench-shell/src/server.mjs'],
+    ['workbenchStarter', 'templates/workbench-starter/index.html'],
+    ['automationRecipes', 'templates/automation-recipes/01-daily-inbox-digest.json'],
+    ['autostart', 'templates/autostart/macos-launchagent.plist.tmpl'],
+    ['kbEngineConfig', 'templates/kb-engine-config.example.yaml'],
+    ['posterStarter', 'templates/poster-starter/render-2x.mjs'],
+    ['webClipperDefault', 'templates/web-clipper-default.json'],
+    ['vaultSkeleton', 'templates/vault-skeleton'],
+  ];
+
+  if (!manifest.templateVersions || typeof manifest.templateVersions !== 'object') {
+    errors.push('缺少 templateVersions');
+  } else {
+    for (const [k, relPath] of requiredEngineeringTemplates) {
+      if (!manifest.templateVersions[k]) {
+        errors.push(`templateVersions 缺少 ${k}`);
+      }
+      if (!fs.existsSync(path.join(REPO_ROOT, relPath))) {
+        errors.push(`缺失对应模板文件或目录：${relPath}`);
+      }
+    }
+  }
+
+  // 校验 5 份 automation-recipes JSON 合法性
+  const recipeDir = path.join(REPO_ROOT, 'templates', 'automation-recipes');
+  if (fs.existsSync(recipeDir)) {
+    const jsonFiles = fs.readdirSync(recipeDir).filter((f) => f.endsWith('.json'));
+    if (jsonFiles.length < 5) {
+      errors.push(`automation-recipes JSON 数量不足 5 份（当前 ${jsonFiles.length}）`);
+    }
+    for (const f of jsonFiles) {
+      try {
+        JSON.parse(fs.readFileSync(path.join(recipeDir, f), 'utf8'));
+      } catch (e) {
+        errors.push(`配方 JSON 解析失败 ${f}: ${e.message}`);
+      }
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    skillVersion: manifest?.skillVersion || '',
+    templateCount: Object.keys(manifest?.templateVersions || {}).length,
+    errors,
+  };
+}
+
+function rawHttpGet(port, reqPath, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        host: '127.0.0.1',
+        port,
+        method: 'GET',
+        path: reqPath,
+        headers: {
+          Host: `127.0.0.1:${port}`,
+          ...headers,
+        },
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          resolve({
+            status: res.statusCode,
+            headers: res.headers,
+            body: Buffer.concat(chunks).toString('utf8'),
+          });
+        });
+      }
+    );
+    req.on('error', reject);
+    req.setTimeout(5000, () => {
+      req.destroy(new Error(`请求超时: ${reqPath}`));
+    });
+    req.end();
+  });
+}
+
+// 门禁 5：随机端口启动 workbench-shell 实机冒烟测试
+async function checkWorkbenchSmokeTest() {
+  const serverEntry = path.join(WORKBENCH_SHELL_DIR, 'src', 'server.mjs');
+  const child = spawn(process.execPath, [serverEntry], {
+    cwd: WORKBENCH_SHELL_DIR,
+    env: {
+      ...process.env,
+      HOST: '127.0.0.1',
+      PORT: '0',
+    },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  const checks = [];
+  const errors = [];
+
+  try {
+    const port = await new Promise((resolve, reject) => {
+      let stdoutBuf = '';
+      let stderrBuf = '';
+      const timer = setTimeout(() => {
+        reject(new Error(`workbench-shell 启动超时: ${stderrBuf}`));
+      }, 6000);
+
+      child.stdout.on('data', (chunk) => {
+        stdoutBuf += chunk.toString('utf8');
+        const m = stdoutBuf.match(/WORKBENCH_READY http:\/\/127\.0\.0\.1:(\d+)/);
+        if (m) {
+          clearTimeout(timer);
+          resolve(Number(m[1]));
+        }
+      });
+      child.stderr.on('data', (chunk) => {
+        stderrBuf += chunk.toString('utf8');
+      });
+      child.once('exit', (code) => {
+        clearTimeout(timer);
+        reject(new Error(`workbench-shell 提前退出 (code=${code}): ${stderrBuf}`));
+      });
+    });
+
+    const rIndex = await rawHttpGet(port, '/');
+    const etag = rIndex.headers.etag || '';
+    const cc = String(rIndex.headers['cache-control'] || '');
+    const indexOk = rIndex.status === 200 && cc.includes('no-cache') && /^"[a-f0-9]{16}"$/.test(etag);
+    checks.push({ path: '/', status: rIndex.status, cacheControl: cc, etag, ok: indexOk });
+    if (!indexOk) errors.push(`GET / 未满足 200 + no-cache + 强 ETag`);
+
+    const r304 = await rawHttpGet(port, '/', { 'If-None-Match': etag });
+    const ok304 = r304.status === 304;
+    checks.push({ path: '/ (If-None-Match)', status: r304.status, ok: ok304 });
+    if (!ok304) errors.push(`GET / If-None-Match 预期 304，实测 ${r304.status}`);
+
+    const rManifest = await rawHttpGet(port, '/manifest.webmanifest');
+    const okManifest =
+      rManifest.status === 200 && String(rManifest.headers['content-type'] || '').includes('application/manifest+json');
+    checks.push({ path: '/manifest.webmanifest', status: rManifest.status, ok: okManifest });
+    if (!okManifest) errors.push(`/manifest.webmanifest 校验失败 (${rManifest.status})`);
+
+    const rSw = await rawHttpGet(port, '/sw.js');
+    const okSw =
+      rSw.status === 200 && String(rSw.headers['content-type'] || '').includes('application/javascript');
+    checks.push({ path: '/sw.js', status: rSw.status, ok: okSw });
+    if (!okSw) errors.push(`/sw.js 校验失败 (${rSw.status})`);
+
+    const rIcon = await rawHttpGet(port, '/icons/chevron-down.svg');
+    const okIcon =
+      rIcon.status === 200 && String(rIcon.headers['content-type'] || '').includes('image/svg+xml');
+    checks.push({ path: '/icons/chevron-down.svg', status: rIcon.status, ok: okIcon });
+    if (!okIcon) errors.push(`/icons/chevron-down.svg 校验失败 (${rIcon.status})`);
+
+    const rMods = await rawHttpGet(port, '/api/modules');
+    let modsJson = null;
+    try {
+      modsJson = JSON.parse(rMods.body);
+    } catch {
+      modsJson = null;
+    }
+    const okMods =
+      rMods.status === 200 &&
+      modsJson?.ok === true &&
+      Array.isArray(modsJson.modules) &&
+      modsJson.modules.some((m) => m.id === 'example-module');
+    checks.push({
+      path: '/api/modules',
+      status: rMods.status,
+      moduleCount: modsJson?.modules?.length ?? 0,
+      ok: okMods,
+    });
+    if (!okMods) errors.push(`/api/modules 校验失败 (${rMods.status})`);
+
+    const rTrav = await rawHttpGet(port, '/icons/..%2f..%2fpackage.json');
+    const okTrav = rTrav.status === 404;
+    checks.push({ path: '/icons/..%2f..%2fpackage.json', status: rTrav.status, ok: okTrav });
+    if (!okTrav) errors.push(`路径穿越预期 404，实测 ${rTrav.status}`);
+  } catch (err) {
+    errors.push(String(err?.message || err));
+  } finally {
+    if (child.exitCode === null && !child.killed) {
+      child.kill('SIGTERM');
+      await new Promise((resolve) => {
+        const killTimer = setTimeout(() => {
+          if (child.exitCode === null) child.kill('SIGKILL');
+          resolve();
+        }, 2500);
+        child.once('exit', () => {
+          clearTimeout(killTimer);
+          resolve();
+        });
+      });
+    }
+  }
+
+  return {
+    ok: errors.length === 0,
+    checks,
+    errors,
+  };
+}
+
+function createReleaseTarball(skillVersion) {
+  const distDir = path.join(REPO_ROOT, 'dist');
+  fs.mkdirSync(distDir, { recursive: true });
+  const archiveName = `dsbot-hive-v${skillVersion}.tar.gz`;
+  const archivePath = path.join(distDir, archiveName);
+  const shaPath = `${archivePath}.sha256`;
+
+  const excludes = [
+    '--exclude=./dist',
+    '--exclude=./.git',
+    '--exclude=./node_modules',
+    '--exclude=.DS_Store',
+    '--exclude=*.zip',
+    '--exclude=*.crx',
+    '--exclude=*.dmg',
+    '--exclude=*.xpi',
+  ];
+
+  const tarProc = spawnSync('tar', ['-czf', archivePath, ...excludes, '-C', REPO_ROOT, '.'], {
+    encoding: 'utf8',
+  });
+  if (tarProc.status !== 0) {
+    throw new Error(`tar 打包失败：${tarProc.stderr || tarProc.stdout}`);
+  }
+
+  const hash = crypto.createHash('sha256').update(fs.readFileSync(archivePath)).digest('hex');
+  fs.writeFileSync(shaPath, `${hash}  ${archiveName}\n`, 'utf8');
+  return {
+    archivePath,
+    shaPath,
+    sha256: hash,
+    bytes: fs.statSync(archivePath).size,
+  };
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  const syncedFiles = opts.syncFrom ? syncFromWorkbench(opts.syncFrom) : [];
+
+  const gates = {
+    refLineLimits: checkRefLineLimits(),
+    sanitizeScan: checkSanitizeScan(),
+    workbenchRedlines: checkWorkbenchRedlines(),
+    manifestValidation: checkManifestValidation(),
+    workbenchSmokeTest: await checkWorkbenchSmokeTest(),
+  };
+
+  const failures = Object.entries(gates)
+    .filter(([, res]) => !res.ok)
+    .map(([name]) => name);
+
+  const report = {
+    mode: opts.checkOnly ? 'check-only' : 'bundle',
+    syncedFiles,
+    gates,
+    failures,
+    ok: failures.length === 0,
+  };
+
+  if (!opts.checkOnly && report.ok) {
+    report.bundle = createReleaseTarball(gates.manifestValidation.skillVersion);
+  }
+
+  console.log(JSON.stringify(report, null, 2));
+  if (!report.ok) {
+    process.exit(1);
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

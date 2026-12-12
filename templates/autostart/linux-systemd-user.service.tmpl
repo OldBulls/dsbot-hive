@@ -1,0 +1,20 @@
+[Unit]
+Description={{APP_NAME}} (Local Workbench on 127.0.0.1:{{PORT}})
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory={{WORKDIR}}
+Environment=HOST=127.0.0.1
+Environment=PORT={{PORT}}
+Environment=WORKBENCH_ALLOWED_HOSTS={{ALLOWED_HOSTS}}
+Environment=NO_PROXY=127.0.0.1,localhost
+Environment=no_proxy=127.0.0.1,localhost
+ExecStart={{NODE_BIN}} {{WORKDIR}}/src/server.mjs
+Restart=on-failure
+RestartSec=5
+StandardOutput=append:{{LOG_DIR}}/stdout.log
+StandardError=append:{{LOG_DIR}}/stderr.log
+
+[Install]
+WantedBy=default.target
