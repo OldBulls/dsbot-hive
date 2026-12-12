@@ -1,8 +1,47 @@
-# dsbot-hive · DS Bot 蜂群
+<div align="center">
+  <img src="docs/images/banner.svg" alt="dsbot-hive · DS Bot 蜂群" width="100%">
+</div>
 
-> 给你的 DeepSeek Harness 装一支 AI 团队：多 Bot 分工、知识库、工作台、自动备份与巡检，一条提示词配完。
+<p align="center">
+  <a href="#快速开始"><img alt="Quick Start" src="https://img.shields.io/badge/%E5%BF%AB%E9%80%9F%E5%BC%80%E5%A7%8B-3%20%E6%AD%A5-5663DC?style=flat-square"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-14161A?style=flat-square"></a>
+  <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.10-D45044?style=flat-square"></a>
+  <img alt="Node" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4B5563?style=flat-square">
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6E7681?style=flat-square">
+</p>
 
-**dsbot-hive** 是一个面向 DeepSeek Harness + [DS Bot](https://github.com/Fei-Craft/DS-Bot) 的**团队搭建向导**。它不是又一个聊天机器人，而是把「一个人 + 一堆 AI 助手」组织成「一支有分工、有纪律、能互相审稿的团队」的完整方案。
+<p align="center">
+  <b>给 DeepSeek Harness + DS Bot 装一支 AI 团队</b><br>
+  <sub>多 Bot 分工 · 知识库 · 工作台 · 自动备份与巡检，一条提示词配完</sub>
+</p>
+
+---
+
+**dsbot-hive** 是一个面向 DeepSeek Harness + [DS Bot](https://github.com/Fei-Craft/DS-Bot) 的**团队搭建向导**。
+
+它不是又一个聊天机器人，而是把「一个人 + 一堆 AI 助手」组织成「一支有分工、有纪律、能互相审稿的团队」的完整方案。
+
+| 你会得到 | 说明 |
+|---|---|
+| 🐝 **一支团队** | 主助理 + 架构 / 研发 / 审计 / 知识库 + 6 位内容角色，各管一摊 |
+| 🧠 **一个知识库** | Obsidian 主库 + 私密库，网页剪藏、加密冷备份、恢复演练 |
+| 🖥 **一个工作台** | 桌面与手机共用，4 固定底座 + 热插拔业务模块，可装成 App |
+| 🛠 **一套自动化** | 开机自启、定时任务、状态备份、健康巡检、每周版本演进检查 |
+
+---
+
+## 目录
+
+- [它解决什么问题](#它解决什么问题)
+- [30 秒看懂](#30-秒看懂)
+- [工作台长什么样](#工作台长什么样)
+- [快速开始](#快速开始)
+- [它包含什么](#它包含什么)
+- [目录结构](#目录结构)
+- [第三方依赖与许可](#第三方依赖与许可)
+- [XPAN MCP（可选增值服务）](#xpan-mcp可选增值服务)
+- [常见问题](#常见问题)
+- [联系我](#联系我)
 
 ---
 
@@ -12,7 +51,7 @@
 
 | 瓶颈 | 表现 | dsbot-hive 的做法 |
 |---|---|---|
-| **没有分工** | 一个对话框里什么活都干，越聊越乱 | 按角色建多个 Bot：架构、研发、审计、知识库、文案、视觉…各管一摊 |
+| **没有分工** | 一个对话框里什么活都干，越聊越乱 | 按角色建多个 Bot：架构、研发、审计、知识库、文案、视觉……各管一摊 |
 | **没有记忆** | 每次都要重新交代背景 | 团队记忆 + 群公告 + 知识库，长期沉淀 |
 | **没有质检** | AI 自说自话，出错没人拦 | 红队审计 Bot 独立复审，重要方案必须过关才能交付 |
 
@@ -29,11 +68,34 @@
   └─ 内容组：💡增长策划 / 📝爆款文案 / 🎨视觉设计 / 🎬视频剪辑 / 📡社媒运营 / 🎯知乎增长
 ```
 
+每个群 = 一个项目 = 一套独立记忆。A 群聊的东西 B 群看不到，天然隔离多项目并行。
+
+---
+
+## 工作台长什么样
+
+下面是**作者自己项目里正在跑的真实工作台**（基于 `templates/workbench-shell/` 定制）：
+
+<div align="center">
+  <img src="docs/images/workbench-desktop.png" alt="桌面端工作台" width="92%">
+</div>
+
+<div align="center">
+  <img src="docs/images/workbench-mobile.gif" alt="移动端工作台滚动演示" width="320">
+</div>
+
+<p align="center"><sub>手机端：同一份文件，五档设备自适应，可加桌面图标</sub></p>
+
+> 仓库里有两个工作台母版，用途不同，别拿错：
+>
+> - **`templates/workbench-starter/`** —— 真·三件套（`index.html` + `app.css` + `app.js`），纯静态，起个静态服务就能看，**不需要 Node**；
+> - **`templates/workbench-shell/`** —— 完整全栈母版（上图就是它），需要 **Node ≥ 22.19** 与 `npm start`，多出 5 种视图积木、≥3 群顶栏收口、PWA 图标与零业务缓存 `sw.js`、静态路由三重防穿越。
+
 ---
 
 ## 快速开始
 
-### 1. 先判断走哪条路线（这一步别跳）
+### 第 1 步 · 先判断走哪条路线（别跳）
 
 | 路线 | 适合谁 | 怎么装 |
 |---|---|---|
@@ -46,22 +108,22 @@
 dsh plugin --profile <你的 profile> add ds-bot
 ```
 
-### 2. 把这个 Skill 放进技能目录
+### 第 2 步 · 把这个 Skill 放进技能目录
 
 ```bash
 git clone https://github.com/OldBulls/dsbot-hive.git
 cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 ```
 
-（Windows 放到对应技能目录即可；具体路径见 `references/01-env-and-model-tiering.md`。）
+不想装 git？直接下 ZIP 解压到 `~/.agents/skills/dsbot-hive` 也一样。
 
-### 3. 对新会话说一句
+### 第 3 步 · 对新会话说一句
 
 ```
 帮我搭一套 AI 团队底座
 ```
 
-Agent 会按 `references/14-team-bootstrap-execution.md` 一步步带你：检查环境 → 建 Bot → 建群 → 绑目录 → 灌群公告 → 验收。
+Agent 会按 [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) 一步步带你：检查环境 → 建 Bot → 建群 → 绑目录 → 灌群公告 → 验收。
 
 > 没有 DS Bot 工具的环境（Claude Code / Codex / agy 等）也能用：它会输出一份手工清单，你照着在 DS Bot 界面点就行。
 
@@ -78,23 +140,15 @@ Agent 会按 `references/14-team-bootstrap-execution.md` 一步步带你：检�
 | **自动化** | 开机自启、定时任务、团队状态自动备份、健康巡检、每周上游版本演进检查 |
 | **质量门禁** | 独立审计流程、发版前自检清单、UI 视觉验收规范 |
 
----
+<details>
+<summary><b>展开：几条踩坑换来的规矩</b></summary>
 
-## 工作台长什么样
+- 权限档位只有「替我审批」才会弹卡；「完全权限」下宿主级动作（建定时脚本、装卸插件）会被**直接拒绝**，不是自动同意；
+- 本地 Agent CLI 的图像模型不对外暴露，只能靠「保持 CLI 最新」间接保证；
+- 同名多版本的文档，旧版必须**移出工作目录**归档，光在文件头写「已被取代」没用——AI 常读不到那行；
+- 群聊跑久了会慢，发一句 `/new-part` 翻新会话段，群记忆不丢。
 
-下面是**作者自己项目里正在跑的真实工作台**（基于 `templates/workbench-shell/` 定制，数据为公开的知乎问题与内部选题状态）：
-
-桌面端（4 个固定底座 + 热插拔业务空间）：
-
-![桌面端工作台](docs/images/workbench-desktop.png)
-
-手机端（GIF 演示：同一份文件，五档设备自适应，可加桌面图标）：
-
-<img src="docs/images/workbench-mobile.gif" width="320" alt="移动端工作台滚动演示">
-
-> 仓库里有两个工作台母版，用途不同，别拿错：
-> - **`templates/workbench-starter/`** —— 真·三件套（`index.html` + `app.css` + `app.js`），纯静态，起个静态服务就能看，不需要 Node；
-> - **`templates/workbench-shell/`** —— 完整全栈母版（上图就是它），需要 **Node ≥ 22.19** 与 `npm start`，多出 5 种视图积木、≥3 群顶栏收口、PWA 图标与零业务缓存 `sw.js`、静态路由三重防穿越。
+</details>
 
 ---
 
@@ -140,6 +194,7 @@ dsbot-hive/
 | `video-shotcraft` | 产品宣传片与音效对齐 | **Apache-2.0** | 见上游仓库（须保留 LICENSE / NOTICE） |
 | `marketing-copy-psychology` | 软文转化与营销心理学结构 | **MIT**（改编自上游） | `coreyhaines31/marketingskills` |
 | `yt-dlp` | 视频字幕、音频与元数据提取 | **Unlicense** | `yt-dlp/yt-dlp` |
+| `restic`（可选 CLI） | 加密增量冷备份 | **BSD-2-Clause** | `restic/restic` |
 
 ### 明确不打包
 
@@ -163,13 +218,16 @@ dsbot-hive/
 
 四个工具全部**只读**（不能改、不能删、不能上传），单文档有 24 小时版权保护额度，离开授权群即断权。
 
-### 来源与合规声明
+<details>
+<summary><b>来源与合规声明</b></summary>
 
 - 检索到的资源来自**成员共享的群内资料库**，本服务**不自行整理、不下载、不主动传播**任何文件；
 - 服务只提供检索与读取接口，**不存储原始文件**，也不对外公开任何内容；
 - 资源的持续更新由群成员共建；
-- 若相关内容涉及版权问题，权利人可通过项目作者的联系方式反馈，核实后**立即下架删除**；
+- 若相关内容涉及版权问题，权利人可通过项目作者的微信公众号 **`程臻的AI笔记`** 反馈，核实后**立即下架删除**；
 - 使用者应自行确认所查资料的使用范围，仅限个人学习参考。
+
+</details>
 
 详细接入步骤见 [`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md)。
 
@@ -177,25 +235,29 @@ dsbot-hive/
 
 ## 常见问题
 
-**Q：必须用 DS Bot 吗？**
+<details>
+<summary><b>必须用 DS Bot 吗？</b></summary>
+
 核心体验（多 Bot、群协作、互相派活）依赖 DS Bot。没有它也能用知识库、工作台、备份那部分，但团队协作会退化成手工清单。
+</details>
 
-**Q：一定要花钱吗？**
+<details>
+<summary><b>一定要花钱吗？</b></summary>
+
 不需要。本 Skill 本身免费，全部功能不收费。模型可以走本地 CLI 或你自己的 API 额度；XPAN MCP 是可选项。
+</details>
 
-**Q：Windows 能用吗？**
+<details>
+<summary><b>Windows 能用吗？</b></summary>
+
 能。脚本提供 `.ps1` 版本，工作台与知识库方案跨平台。注意路径避开 C 盘、别用中文目录。
+</details>
 
-**Q：会不会把项目改乱？**
+<details>
+<summary><b>会不会把项目改乱？</b></summary>
+
 所有脚本默认只读探测；写操作前先备份；删除类动作一律先确认。团队铁律里写明「删改前先读、移动前确认绝对路径」。
-
----
-
-## 许可
-
-本仓库自身内容采用 **MIT** 许可，可自由使用、修改、再分发，保留版权声明即可。
-
-第三方项目按其各自协议授权，见上文清单。
+</details>
 
 ---
 
@@ -207,8 +269,16 @@ dsbot-hive/
 
 ---
 
+## 许可
+
+本仓库自身内容采用 **MIT** 许可，可自由使用、修改、再分发，保留版权声明即可。
+
+第三方项目按其各自协议授权，见上文清单。
+
+---
+
 ## 致谢
 
 这套东西是踩了很多坑长出来的：多版本 Node 打架、本地 CLI 模型 ID 对不上、插件审批被拒、知识库长文被截断、备份没做恢复演练……每一条都写进了分册里，希望后来的人少走一段。
 
-如果它对你有用，欢迎提 Issue 说说你卡在哪。
+如果它对你有用，欢迎点个 ⭐ 或提 Issue 说说你卡在哪。
