@@ -45,10 +45,10 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 | 4-5 | `references/03-multi-bot-blueprint.md` | 建 Bot、建群、注入团队记忆 |
 | 6 | `references/04a-obsidian-install-and-cli.md` | 装 Obsidian 与命令行 |
 | 7-8 | `references/04b-obsidian-dirs-and-clipper.md` | 建目录、配剪藏、讲目录 |
+| 8b | `references/04h-bases-knowledge-overview.md` | 想让知识库有「总览表格」时（Obsidian 内置 Bases，零插件、七个视图） |
 | 9 | `references/04c-kb-tiers-and-cold-backup.md` | 选档位、要不要外接盘 |
 | 10 | `references/05-skills-and-plugins-catalog.md` | 装第三方 Skill / 插件（锁表 + 隔离扫描） |
-| 11a | `references/04e-dsh-web-autostart.md` | 可选：把 `dsh web` 做成开机自启 |
-| 11b | `references/04d-mobile-remote-access.md` | 可选：手机远程与隧道 |
+| 11a/11b | `references/04e-dsh-web-autostart.md`；`references/04d-mobile-remote-access.md` | 可选：`dsh web` 开机自启 / 手机远程与隧道 |
 | 12 | `references/06-workbench-extension-slot.md`；`references/10-frontend-html-mobile-rules.md` | 接通用工作台 / 做网页与 H5 布局动效前（先查官方文档、移动端防放大、状态中文化） |
 | 12c | `references/11-mobile-foldable-and-pwa-guide.md` | 做折叠屏/平板/PWA 适配与图标时（五档设备、manifest、极简 sw.js） |
 | 开箱 | `references/12-quickstart-playbook-and-prompts.md` | 学员装完要立刻开跑时（五步编排 + 五套开场提示词 + 日周月定时） |

@@ -1,0 +1,137 @@
+filters:
+  and:
+    - file.ext == "md"
+    - not:
+        - file.inFolder("90_System")
+        - file.path.contains("_template")
+formulas:
+  type_zh: if(doc_type == "wiki", "百科", if(doc_type == "source", "来源", if(doc_type == "digest", "消化卡", if(doc_type == "project", "项目", doc_type))))
+  status_zh: if(status == "raw", "待消化", if(status == "compiled", "已编译", if(status == "verified", "已核验", status)))
+  score_star: if(value_score, "★".repeat(value_score), "")
+  updated_date: if(updated_at, date(updated_at).format("YYYY-MM-DD"), "")
+properties:
+  note.status:
+    displayName: 状态
+  note.value_score:
+    displayName: 价值
+  note.topics:
+    displayName: 主题
+  note.entities:
+    displayName: 实体
+  note.source_platform:
+    displayName: 平台
+  note.updated_at:
+    displayName: 更新时间
+  formula.type_zh:
+    displayName: 类型
+  formula.status_zh:
+    displayName: 状态
+  formula.score_star:
+    displayName: 价值
+  formula.updated_date:
+    displayName: 更新日期
+  file.folder:
+    displayName: 所在目录
+views:
+  - type: table
+    name: 总览
+    groupBy:
+      property: formula.type_zh
+      direction: ASC
+    sort:
+      - property: note.value_score
+        direction: DESC
+      - property: note.updated_at
+        direction: DESC
+    order:
+      - file.name
+      - formula.status_zh
+      - formula.score_star
+      - note.topics
+      - note.source_platform
+      - formula.updated_date
+    summaries:
+      note.value_score: Average
+  - type: table
+    name: 待消化
+    filters:
+      and:
+        - status == "raw"
+    sort:
+      - property: note.captured_at
+        direction: DESC
+    order:
+      - file.name
+      - formula.type_zh
+      - note.source_platform
+      - note.captured_at
+  - type: table
+    name: 高价值
+    filters:
+      and:
+        - value_score >= 4
+    sort:
+      - property: note.value_score
+        direction: DESC
+      - property: note.updated_at
+        direction: DESC
+    order:
+      - file.name
+      - formula.type_zh
+      - formula.score_star
+      - note.topics
+      - note.entities
+  - type: table
+    name: 概念与实体
+    filters:
+      and:
+        - or:
+            - file.inFolder("10_Wiki/Concepts")
+            - file.inFolder("10_Wiki/Entities")
+    groupBy:
+      property: file.folder
+      direction: ASC
+    sort:
+      - property: note.value_score
+        direction: DESC
+    order:
+      - file.name
+      - note.topics
+      - note.entities
+      - formula.status_zh
+  - type: table
+    name: 来源库
+    filters:
+      and:
+        - doc_type == "source"
+    sort:
+      - property: note.captured_at
+        direction: DESC
+    order:
+      - file.name
+      - note.source_platform
+      - note.source_url
+      - note.captured_at
+  - type: table
+    name: 待确认
+    filters:
+      and:
+        - file.inFolder("10_Wiki/_Proposed")
+    sort:
+      - property: file.ctime
+        direction: DESC
+    order:
+      - file.name
+      - formula.type_zh
+      - note.topics
+  - type: table
+    name: 归档
+    filters:
+      and:
+        - file.inFolder("95_Deprecated")
+    sort:
+      - property: file.mtime
+        direction: DESC
+    order:
+      - file.name
+      - formula.updated_date
