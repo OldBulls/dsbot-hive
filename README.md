@@ -99,8 +99,21 @@
 
 | 路线 | 适合谁 | 怎么装 |
 |---|---|---|
-| **A · 桌面独立安装包（推荐，约 90% 的人）** | 不想碰命令行 | 直接下安装包，**不需要装 Node** |
+| **A · 桌面独立安装包（推荐，约 90% 的人）** | 不想碰命令行 | 从 [DS Bot Releases](https://github.com/Fei-Craft/DS-Bot/releases) 下载对应平台的包，**自带运行时、不用装 Node** |
 | **B · 命令行 + 插件** | 已经用 DSH 开发、要自定义 | Node ≥ 22.19 + pnpm，再装 DS Bot 插件 |
+
+**路线 A 的安装包是什么**：就是 **DS Bot 官方的桌面版**（Electron 打包，内置运行环境），我们只做适配与引导，不改它的发行方式。在 Releases 页对本机选一个：
+
+| 你的电脑 | 下载哪个 |
+|---|---|
+| Windows 10/11（64 位） | `DS-Bot-x.y.z-win-x64.exe`，双击安装 |
+| macOS · Apple 芯片（M 系列） | `DS-Bot-x.y.z-mac-arm64.zip` |
+| macOS · Intel 芯片 | `DS-Bot-x.y.z-mac-x64.zip` |
+| Linux（通用） | `DS-Bot-x.y.z-linux-x86_64.AppImage` |
+| Linux（Debian / Ubuntu） | `DS-Bot-x.y.z-linux-amd64.deb` |
+| 安卓手机（可选，配合远程） | `DS-Bot-x.y.z-android.apk` |
+
+**系统门槛**（不满足先升级，别硬装）：Windows 10 **64 位 Build ≥ 19041** 或 Win11；macOS **≥ 13.5 Ventura**；Linux 需 64 位。Win7/8、32 位系统一律不支持。
 
 路线判定与细节见 [`references/00-deployment-fork.md`](references/00-deployment-fork.md)。走 B 路线时装 DS Bot：
 
