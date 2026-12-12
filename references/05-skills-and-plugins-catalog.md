@@ -77,6 +77,7 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 | `watch` / `yt-dlp-watch` | **MIT** | 视频抽帧、字幕/音频/元数据提取，配合拉片 | 需 `ffmpeg` + `yt-dlp`；大视频禁塞知识库热层 |
 | `skill-orchestrator` / `kelip-edit` | **MIT** | 任务意图路由编排（本项目自研）/ 口播剪辑决策（**第三方开源库，非本项目原创**） | 前者装完先跑 `skill-audit.mjs`；后者产出 `plan.json` |
 | `hyperframes` | **Apache-2.0** | 用 HTML/CSS/JS 确定性逐帧渲染视频 | 需 headless Chrome + FFmpeg；**须保留 LICENSE / NOTICE** |
+| `koubo-video` / `koubo-lab` | **MIT**（本项目作者自研） | 口播工坊：文案→配音/字幕/卡点/封面/发布包全流程代码生成 | 工具本体见 https://github.com/OldBulls/koubo-lab ；需 Python 3.11+ 与 ffmpeg；BGM 与 MiSans 字体需自备 |
 | `obsidian-clipper`（浏览器扩展） | **MIT** | 网页正文剪藏进知识库 | **不打包**，只给应用商店链接与离线包 sha256 校验；装前核对哈希 |
 
 > **免费硬边界**：学员版只收「免费可用 + MIT / Apache-2.0 / BSD / ISC / Unlicense / CC0」。凡需付费购买或订阅的（付费同步 `ob`、付费 CLI、付费 API 类工具）**一律不进学员清单**，只留本机自用。
@@ -90,7 +91,6 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 |---|---|---|
 | `dbskill` | 自定义条款（保留所有权利） | 明确禁止再分发、打包进合集/课程、收费提供与发布修改版 |
 | `lieflat-less-ai-tone` | CC BY-NC 4.0 | 禁止商用分发，付费社群属商业用途；只能引导自行安装并署名 |
-| `koubo-video` | 本项目作者参考开源自研 | `koubo-studio` 工具本体未随包开源；含 Remotion 需先确认许可 |
 | `ego-browser` | 第三方产品 ego-lite | 无 LICENSE 声明，只给官网 https://lite.ego.app/ 引导 |
 | `remotion` | 非标准开源 | 商用规模超限需购买授权，禁止随意再分发 |
 | `earshot` / `sound-effects` / `engineering-discipline` / `reverse-engineer-anything` | 无 LICENSE 声明 | 未明示授权视为保留权利；只在文档提一句可自行了解 |
