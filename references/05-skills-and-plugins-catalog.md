@@ -74,6 +74,9 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 | `marketing-copy-psychology` | **MIT**（改编自上游） | 软文转化与营销心理学结构 | `optional-growth`，**须保留上游 MIT 声明与改编说明** |
 | `yt-dlp`（可选 CLI） | **Unlicense** | 提取 B站/YouTube 等千站视频字幕、纯音频与元数据 | 需 Python 3.11+；`uv tool install yt-dlp`（或 `brew`/`winget`）；优先 `--skip-download --write-auto-subs` 抽字幕，大视频禁塞热层知识库 |
 | `restic`（可选 CLI） | **BSD-2-Clause** | 加密增量冷备份、快照保留与恢复演练 | 非自动安装；三端包管理器装；口令必须走系统密钥库，禁止写进脚本 |
+| `watch` / `yt-dlp-watch` | **MIT** | 视频抽帧、字幕/音频/元数据提取，配合拉片 | 需 `ffmpeg` + `yt-dlp`；大视频禁塞知识库热层 |
+| `skill-orchestrator` / `kelip-edit` | **MIT** | 任务意图路由编排 / 口播剪辑决策 | 前者装完先跑 `skill-audit.mjs`；后者产出 `plan.json` |
+| `hyperframes` | **Apache-2.0** | 用 HTML/CSS/JS 确定性逐帧渲染视频 | 需 headless Chrome + FFmpeg；**须保留 LICENSE / NOTICE** |
 | `obsidian-clipper`（浏览器扩展） | **MIT** | 网页正文剪藏进知识库 | **不打包**，只给应用商店链接与离线包 sha256 校验；装前核对哈希 |
 
 > **免费硬边界**：学员版只收「免费可用 + MIT / Apache-2.0 / BSD / ISC / Unlicense / CC0」。凡需付费购买或订阅的（付费同步 `ob`、付费 CLI、付费 API 类工具）**一律不进学员清单**，只留本机自用。
@@ -89,6 +92,8 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 | `lieflat-less-ai-tone` | **CC BY-NC 4.0** | NonCommercial：付费社群属商业用途，不得打包分发；如需使用只能引导本人自行安装并署名 |
 
 **给学员的标准话术**：
+**另有三个同样只给链接、不打包**：`koubo-video`（口播工坊，作者基于开源库自研，其 `koubo-studio` 工具本体未随包开源，且内含 Remotion 渲染需先确认其许可）、`ego-browser`（ego-lite 第三方产品，无 LICENSE 声明，只给官网 https://lite.ego.app/ 引导）、`remotion`（非标准开源，商用超限需授权，禁止再分发）。
+
 > 这两个是社区里的参考项目，许可限制不允许我们放进课程包，所以这里只给仓库地址，感兴趣可以按原协议自己去了解。
 
 ## 六、国内网络兜底
@@ -133,15 +138,13 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 ## 七、插件（与技能分开看）
 
 - 插件装的是**能力**（模型接入、工具、连接器），技能装的是**做事方法**。
-- 插件同样遵守「官方通道优先」：优先用产品内的插件管理界面，其次官方命令行；**不从网盘、群文件、陌生链接装插件**。
-- 装插件前先看它要什么权限（读文件 / 跑命令 / 联网）；要全盘读写又说不清用途的，不装。
+- 插件同样遵守「官方通道优先」：优先用产品内的插件管理界面，其次官方命令行；**不从网盘、群文件、陌生链接装插件**。装前先看它要什么权限（读文件 / 跑命令 / 联网），要全盘读写又说不清用途的不装。
 
 ## 八、本步验收清单
 
 - [ ] 每个已装技能都能在 `SKILL.lock` 找到对应条目（commit + sha256）
 - [ ] 隔离区扫描跑过，日志留存
-- [ ] 没有任何 `RESTRICTED-NO-BUNDLE` 条目被复制进技能目录或课程包
-- [ ] 课程包里只有「链接 + 说明」，没有那两个受限项目的文件
+- [ ] 课程包里只有「链接 + 说明」，没有任何 `RESTRICTED-NO-BUNDLE` 条目的文件被复制进技能目录或离线包
 - [ ] 国内镜像只用于传输，校验哈希仍以锁表为准
 - [ ] 各本地 CLI 的技能目录已建软链/联接（记录 `linkMode`），未出现多份副本
 - [ ] 长入口文件（>12,000 字符或 >400 行）已提醒并给出 `better-notes` 拆分方案
