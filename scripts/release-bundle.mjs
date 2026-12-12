@@ -94,17 +94,25 @@ function checkSanitizeScan() {
   } catch {
     return { ok: false, error: `sanitize-scan 输出非 JSON：${proc.stderr || proc.stdout}` };
   }
-  const pngNotes = (parsed.skippedNonTextFiles || []).filter((f) => f.endsWith('.png'));
+  const skipped = parsed.skippedNonTextFiles || [];
+  const pngNotes = skipped.filter((f) => f.endsWith('.png'));
+  const mediaNotes = skipped.filter((f) => /\.(png|gif|jpe?g|webp|mp4|mov)$/i.test(f));
   return {
     ok: proc.status === 0 && parsed.hitCount === 0,
     filesScanned: parsed.filesScanned || 0,
     hitCount: parsed.hitCount ?? -1,
     findings: parsed.findings || [],
-    skippedNonTextFiles: parsed.skippedNonTextFiles || [],
+    skippedNonTextFiles: skipped,
     pngNote:
       pngNotes.length > 0
-        ? `跳过 ${pngNotes.length} 份本地脚本纯几何生成 PNG（零文字、无元数据）`
-        : '无二进制跳过文件',
+        ? `跳过 ${pngNotes.length} 份 PNG（若为脚本纯几何生成、无文字无元数据，可视为安全）`
+        : '无 PNG 跳过文件',
+    // 截图与录屏无法被文本扫描覆盖：必须列出来提醒人工目视确认，禁止让 hitCount: 0 造成“全绿”错觉
+    mediaNeedsHumanReview: mediaNotes,
+    mediaReviewWarning:
+      mediaNotes.length > 0
+        ? `⚠️ 有 ${mediaNotes.length} 份图片/录屏未被自动扫描（文本脱敏对其无效）：交付前必须人工逐张/逐帧确认——无真实姓名、无真实运营数据、无内部模块名、无密钥与路径；确认后在提交说明里注明。`
+        : '无图片/录屏需要人工复核',
   };
 }
 

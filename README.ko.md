@@ -177,6 +177,8 @@ AI 팀 기반을 만들어 줘
 
 <p align="center"><sub>모바일: 같은 파일이 5개 기기 구간에 자동 대응, 홈 화면에 추가 가능</sub></p>
 
+<p align="center"><sub>참고: 위 스크린샷과 녹화는 작성자의 비공개 워크벤치 실례이며 실제 운영 데이터와 작성자 이름이 포함되어 있고, 본인 승인 하에 공개합니다. <code>templates/workbench-shell/</code>을 커스터마이즈한 한 사례로, 템플릿의 기본 모습은 아닙니다.</sub></p>
+
 > 워크벤치 템플릿이 두 가지입니다. 용도가 다르니 헷갈리지 마세요.
 >
 > - **`templates/workbench-starter/`** — 진짜 3종 세트(`index.html` + `app.css` + `app.js`). 순수 정적이라 **Node 불필요**.

@@ -102,7 +102,7 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 
 > 离线包只允许放**有明确商用许可**的内容（MIT / Apache-2.0 等）。禁止把 `RESTRICTED-NO-BUNDLE` 的东西塞进离线包。
 
-### 6.2 全本地 Agent / CLI 统一发现
+### 全本地 Agent / CLI 统一发现
 
 **统一投放位置只有一个**：`~/.agents/skills/<name>/`（Windows：`%USERPROFILE%\.agents\skills\<name>\`）。其余的都是**指向它的软链**，绝不复制多份，避免版本漂移。
 
@@ -119,7 +119,7 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 - **macOS / Linux**：`ln -s`；`ln -sfn` 覆盖旧链，不要 `rm -rf` 目标目录。
 - **与平台原生模型 Bot 的关系**：原生 API 模型 Bot 走平台的**共享能力挂载**（设置 → 连接 / 技能），装一次全体可用，不需要逐个 CLI 建链；本地 CLI 才需要软链。
 
-## 六之三、长 `.md` 入口防截断自动优化
+### 长 `.md` 入口防截断自动优化
 
 本地 CLI 读入口文件时有**上下文截断**风险：文件太长时，后半段直接被截掉，AI 会「没看到」后面的规则。
 
@@ -136,7 +136,7 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 - 插件同样遵守「官方通道优先」：优先用产品内的插件管理界面，其次官方命令行；**不从网盘、群文件、陌生链接装插件**。
 - 装插件前先看它要什么权限（读文件 / 跑命令 / 联网）；要全盘读写又说不清用途的，不装。
 
-## 九、本步验收清单
+## 八、本步验收清单
 
 - [ ] 每个已装技能都能在 `SKILL.lock` 找到对应条目（commit + sha256）
 - [ ] 隔离区扫描跑过，日志留存

@@ -177,6 +177,8 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 
 <p align="center"><sub>Mobile: same file, adapts across five device classes, installable to home screen</sub></p>
 
+<p align="center"><sub>Note: the screenshots and recording above come from the author's private workbench instance and contain real operational data and the author's name, published with his consent. It is one customization of <code>templates/workbench-shell/</code> and does not represent the template's default look.</sub></p>
+
 > There are two workbench templates — don't mix them up:
 >
 > - **`templates/workbench-starter/`** — the real three-file set (`index.html` + `app.css` + `app.js`), pure static, **no Node required**;

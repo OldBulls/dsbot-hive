@@ -177,6 +177,8 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
 <p align="center"><sub>手机端：同一份文件，五档设备自适应，可加桌面图标</sub></p>
 
+<p align="center"><sub>注：以上截图与录屏取自作者的私有工作台实例，含真实运营数据与作者署名，已由本人授权公开；它是基于 <code>templates/workbench-shell/</code> 定制的一例，不代表模板的默认外观。</sub></p>
+
 > 仓库里有两个工作台母版，用途不同，别拿错：
 >
 > - **`templates/workbench-starter/`** —— 真·三件套（`index.html` + `app.css` + `app.js`），纯静态，起个静态服务就能看，**不需要 Node**；
