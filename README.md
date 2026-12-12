@@ -88,9 +88,9 @@ Agent 会按 `references/14-team-bootstrap-execution.md` 一步步带你：检�
 
 ![桌面端工作台](docs/images/workbench-desktop.png)
 
-手机端（同一份文件，五档设备自适应，可加桌面图标）：
+手机端（GIF 演示：同一份文件，五档设备自适应，可加桌面图标）：
 
-<img src="docs/images/workbench-mobile.png" width="360" alt="移动端工作台">
+<img src="docs/images/workbench-mobile.gif" width="320" alt="移动端工作台滚动演示">
 
 > 仓库里有两个工作台母版，用途不同，别拿错：
 > - **`templates/workbench-starter/`** —— 真·三件套（`index.html` + `app.css` + `app.js`），纯静态，起个静态服务就能看，不需要 Node；
