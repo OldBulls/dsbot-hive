@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="#クイックスタート"><img alt="Quick Start" src="https://img.shields.io/badge/%E3%82%AF%E3%82%A4%E3%83%83%E3%82%AF%E3%82%B9%E3%82%BF%E3%83%BC%E3%83%88-3%E3%82%B9%E3%83%86%E3%83%83%E3%83%97-5663DC?style=flat-square"></a>
+  <a href="#deepseek-harness-での使い方ここから始める"><img alt="Quick Start" src="https://img.shields.io/badge/%E3%82%AF%E3%82%A4%E3%83%83%E3%82%AF%E3%82%B9%E3%82%BF%E3%83%BC%E3%83%88-3%E3%82%B9%E3%83%86%E3%83%83%E3%83%97-5663DC?style=flat-square"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-14161A?style=flat-square"></a>
   <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.12-D45044?style=flat-square"></a>
   <img alt="Node" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4B5563?style=flat-square">
@@ -36,16 +36,103 @@
 
 ## 目次
 
+- [DeepSeek Harness での使い方](#deepseek-harness-での使い方ここから始める)
 - [解決する課題](#解決する課題)
 - [30 秒でわかる全体像](#30-秒でわかる全体像)
 - [ワークベンチの見た目](#ワークベンチの見た目)
-- [クイックスタート](#クイックスタート)
 - [含まれるもの](#含まれるもの)
 - [リポジトリ構成](#リポジトリ構成)
 - [サードパーティ依存とライセンス](#サードパーティ依存とライセンス)
 - [XPAN MCP（任意の追加サービス）](#xpan-mcp任意の追加サービス)
 - [よくある質問](#よくある質問)
 - [お問い合わせ](#お問い合わせ)
+
+---
+
+## DeepSeek Harness での使い方（ここから始める）
+
+> ひと言で：このスキルは Markdown とスクリプトの集まりで、スキルディレクトリに入れれば DSH が読みます。**マルチ Bot 連携の機能は DS Bot プラグイン由来**で、なくてもナレッジベースとワークベンチの部分は使えます。
+
+### ステップ 1 · スキルを入れる（30 秒）
+
+**方法 1：コマンドライン**
+
+```bash
+git clone https://github.com/OldBulls/dsbot-hive.git
+cp -R dsbot-hive ~/.agents/skills/dsbot-hive
+```
+
+**方法 2：git を使わない**
+
+ZIP をダウンロードして展開し、`dsbot-hive` フォルダを丸ごと `~/.agents/skills/` に入れます（Windows は `%USERPROFILE%\.agents\skills\`）。
+
+**方法 3：入ったか確認**
+
+新しいチャットで「インストール済みのスキルを一覧して」と聞き、`dsbot-hive` が出れば成功です。
+
+### ステップ 2 · DS Bot プラグインは入っていますか？
+
+2 つのケースがあります。
+
+#### ケース A：入っている → バージョンを確認し、0.4.12 未満なら必ず更新
+
+1. DS Bot の「**設定 → バージョン情報**」でバージョンを確認；
+2. **`0.4.12` 未満なら先に更新**——本スキルの基準は 0.4.12 で、**それ以前は非対応**です：
+   - **デスクトップ版**：設定から更新を確認するか、[Releases](https://github.com/Fei-Craft/DS-Bot/releases) から新しいパッケージを取得して上書きインストール；
+   - **プラグイン版**：`dsh plugin --profile <your-profile> add ds-bot@0.4.12`；
+3. **プラグイン版は更新後に `dsh web` の再起動が必須**です。再起動しないと古いプロセスのまま動きます：
+   ```bash
+   launchctl kickstart -k gui/$(id -u)/com.chengzhen.dsh-web   # macOS
+   ```
+   他の OS では、それぞれのサービス管理方法で再起動してください。
+
+#### ケース B：まだ入っていない → 先に DS Bot を入れてから戻ってくる
+
+コマンドラインを使うかどうかで 2 ルート：
+
+| ルート | 対象 | 方法 |
+|---|---|---|
+| **A · デスクトップ版インストーラ（推奨、約 90%）** | コマンドラインを使いたくない | [Releases](https://github.com/Fei-Craft/DS-Bot/releases) から該当 OS のパッケージを取得。**ランタイム同梱、Node 不要** |
+| **B · CLI + プラグイン** | すでに DSH で開発している | Node ≥ 22.19 + pnpm、その後 `dsh plugin --profile <your-profile> add ds-bot` |
+
+**ルート A で何を落とすか**（DS Bot 公式デスクトップ版。Electron 製でランタイム同梱。当プロジェクトは導線のみ提供）：
+
+| 環境 | ダウンロード |
+|---|---|
+| Windows 10/11（64bit） | `DS-Bot-x.y.z-win-x64.exe`、ダブルクリックでインストール |
+| macOS · Apple シリコン（M 系） | `DS-Bot-x.y.z-mac-arm64.zip` |
+| macOS · Intel | `DS-Bot-x.y.z-mac-x64.zip` |
+| Linux（汎用） | `DS-Bot-x.y.z-linux-x86_64.AppImage` |
+| Linux（Debian / Ubuntu） | `DS-Bot-x.y.z-linux-amd64.deb` |
+| Android（任意、リモート用） | `DS-Bot-x.y.z-android.apk` |
+
+**動作要件**（満たさない場合は先に OS を更新）：Windows 10 **64bit Build ≥ 19041** または Win11、macOS **≥ 13.5 Ventura**、Linux は 64bit。Win7/8 と 32bit は非対応です。
+
+### ステップ 3 · 起動して疎通確認
+
+- **デスクトップ版**：アプリをダブルクリックし、メイン画面が出るまで待つ；
+- **プラグイン版**：再起動後 `http://127.0.0.1:3100` を開く。
+
+新しいチャットでこう言います。
+
+```
+AI チームの基盤を作って
+```
+
+環境確認を始め、ルート A か B を聞いてくれば疎通しています。その後 [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) に沿って Bot・グループ・ディレクトリ・グループ告知まで進みます。
+
+### 他の Agent で使う（Claude Code / Codex / agy / OpenCode）
+
+本スキルはテキストとスクリプトのみで **DSH に縛られません**。各 Agent のスキルディレクトリに入れてください。
+
+| Agent | 置き場所 |
+|---|---|
+| Antigravity（`agy`） | `~/.agents/skills/dsbot-hive/`（このディレクトリを自動走査） |
+| Claude Code | `~/.claude/skills/dsbot-hive/` またはプロジェクト内 `.claude/skills/` |
+| Codex CLI | `~/.codex/skills/dsbot-hive/` |
+| OpenCode / `SKILL.md` を読むその他の Agent | 各 Agent のスキルディレクトリ |
+
+**能力差は明示します**：これらの Agent には `create_bot` / `create_group` がないため、**Bot は作成できません**。その場合は `references/14` に沿って手動チェックリストを出力するので、DS Bot の画面で順にクリックしてください。ナレッジベース・ワークベンチ・バックアップ・スクリプトはそのまま使えます。
 
 ---
 
@@ -94,55 +181,6 @@
 >
 > - **`templates/workbench-starter/`** — 真の 3 点セット（`index.html` + `app.css` + `app.js`）。純静的なので **Node 不要**。
 > - **`templates/workbench-shell/`** — フルスタック版（上の画像）。**Node ≥ 22.19** と `npm start` が必要。5 種のビュー部品、3 グループ以上でトップバー折りたたみ、PWA アイコン、業務キャッシュなしの `sw.js`、パストラバーサル三重防御を備えます。
-
----
-
-## クイックスタート
-
-### ステップ 1 · どちらのルートかを決める
-
-| ルート | 対象 | 方法 |
-|---|---|---|
-| **A · デスクトップ版インストーラ（推奨、約 90%）** | コマンドラインを使いたくない | [DS Bot Releases](https://github.com/Fei-Craft/DS-Bot/releases) から自分の OS 用を取得。**ランタイム同梱、Node 不要** |
-| **B · CLI + プラグイン** | すでに DSH を使っている / カスタマイズしたい | Node ≥ 22.19 + pnpm、その後 DS Bot プラグインを導入 |
-
-**ルート A のインストーラとは**：**DS Bot 公式のデスクトップ版**（Electron 製、ランタイム同梱）です。当プロジェクトは導線と説明を提供するだけで、配布方法は変えていません。
-
-| 環境 | ダウンロード |
-|---|---|
-| Windows 10/11（64bit） | `DS-Bot-x.y.z-win-x64.exe`、ダブルクリックでインストール |
-| macOS · Apple シリコン（M 系） | `DS-Bot-x.y.z-mac-arm64.zip` |
-| macOS · Intel | `DS-Bot-x.y.z-mac-x64.zip` |
-| Linux（汎用） | `DS-Bot-x.y.z-linux-x86_64.AppImage` |
-| Linux（Debian / Ubuntu） | `DS-Bot-x.y.z-linux-amd64.deb` |
-| Android（任意、リモート用） | `DS-Bot-x.y.z-android.apk` |
-
-**動作要件**：Windows 10 **64bit Build ≥ 19041** または Win11、macOS **≥ 13.5 Ventura**、Linux は 64bit。Win7/8 と 32bit は非対応です。
-
-詳細は [`references/00-deployment-fork.md`](references/00-deployment-fork.md)。ルート B の場合：
-
-```bash
-dsh plugin --profile <your-profile> add ds-bot
-```
-
-### ステップ 2 · このスキルをスキルディレクトリへ
-
-```bash
-git clone https://github.com/OldBulls/dsbot-hive.git
-cp -R dsbot-hive ~/.agents/skills/dsbot-hive
-```
-
-git がない場合は ZIP をダウンロードして `~/.agents/skills/dsbot-hive` に展開しても同じです。
-
-### ステップ 3 · 新しいチャットでひと言
-
-```
-AI チームの基盤を作って
-```
-
-Agent は [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) に沿って、環境確認 → Bot 作成 → グループ作成 → ディレクトリ紐付け → グループ告知 → 検収まで案内します。
-
-> DS Bot のツールがない環境（Claude Code / Codex / agy など）でも使えます。手動チェックリストを出力するので、DS Bot の画面で順にクリックしてください。
 
 ---
 

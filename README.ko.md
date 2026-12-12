@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="#빠른-시작"><img alt="Quick Start" src="https://img.shields.io/badge/%EB%B9%A0%EB%A5%B8%20%EC%8B%9C%EC%9E%91-3%EB%8B%A8%EA%B3%84-5663DC?style=flat-square"></a>
+  <a href="#deepseek-harness에서-사용하기-여기서-시작"><img alt="Quick Start" src="https://img.shields.io/badge/%EB%B9%A0%EB%A5%B8%20%EC%8B%9C%EC%9E%91-3%EB%8B%A8%EA%B3%84-5663DC?style=flat-square"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-14161A?style=flat-square"></a>
   <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.12-D45044?style=flat-square"></a>
   <img alt="Node" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4B5563?style=flat-square">
@@ -36,16 +36,103 @@
 
 ## 목차
 
+- [DeepSeek Harness에서 사용하기](#deepseek-harness에서-사용하기-여기서-시작)
 - [해결하는 문제](#해결하는-문제)
 - [30초 요약](#30초-요약)
 - [워크벤치 화면](#워크벤치-화면)
-- [빠른 시작](#빠른-시작)
 - [포함된 것](#포함된-것)
 - [저장소 구조](#저장소-구조)
 - [서드파티 의존성과 라이선스](#서드파티-의존성과-라이선스)
 - [XPAN MCP(선택형 추가 서비스)](#xpan-mcp선택형-추가-서비스)
 - [자주 묻는 질문](#자주-묻는-질문)
 - [문의](#문의)
+
+---
+
+## DeepSeek Harness에서 사용하기 (여기서 시작)
+
+> 한 줄 요약: 이 스킬은 Markdown과 스크립트 모음이라 스킬 디렉터리에 넣기만 하면 DSH가 읽습니다. **멀티 Bot 협업 기능은 DS Bot 플러그인에서 나오며**, 없어도 지식 베이스와 워크벤치 부분은 사용할 수 있습니다.
+
+### 1단계 · 스킬 설치 (30초)
+
+**방법 1: 명령줄**
+
+```bash
+git clone https://github.com/OldBulls/dsbot-hive.git
+cp -R dsbot-hive ~/.agents/skills/dsbot-hive
+```
+
+**방법 2: git 없이**
+
+ZIP을 내려받아 압축을 풀고 `dsbot-hive` 폴더를 통째로 `~/.agents/skills/`에 넣습니다(Windows는 `%USERPROFILE%\.agents\skills\`).
+
+**방법 3: 설치 확인**
+
+새 대화에서 "설치된 스킬 목록 보여줘"라고 물어 `dsbot-hive`가 보이면 성공입니다.
+
+### 2단계 · DS Bot 플러그인이 이미 있나요?
+
+두 가지 경우가 있습니다.
+
+#### 경우 A: 이미 있음 → 버전을 확인하고 0.4.12 미만이면 반드시 업그레이드
+
+1. DS Bot의 **설정 → 정보**에서 버전 확인;
+2. **`0.4.12` 미만이면 먼저 업그레이드** — 이 스킬의 기준은 0.4.12이며 **이전 버전은 지원하지 않습니다**:
+   - **데스크톱 버전**: 설정에서 업데이트를 확인하거나 [Releases](https://github.com/Fei-Craft/DS-Bot/releases)에서 새 패키지를 받아 덮어 설치;
+   - **플러그인 버전**: `dsh plugin --profile <your-profile> add ds-bot@0.4.12`;
+3. **플러그인 버전은 업그레이드 후 `dsh web` 재시작이 필수**입니다. 재시작하지 않으면 구 프로세스가 계속 돕니다:
+   ```bash
+   launchctl kickstart -k gui/$(id -u)/com.chengzhen.dsh-web   # macOS
+   ```
+   다른 OS는 해당 서비스 관리 방식으로 재시작하세요.
+
+#### 경우 B: 아직 없음 → DS Bot을 먼저 설치하고 돌아오기
+
+명령줄을 쓸지에 따라 두 경로:
+
+| 경로 | 대상 | 방법 |
+|---|---|---|
+| **A · 데스크톱 설치본(권장, 약 90%)** | 명령줄을 쓰고 싶지 않음 | [Releases](https://github.com/Fei-Craft/DS-Bot/releases)에서 내 OS용 패키지 받기. **런타임 내장, Node 불필요** |
+| **B · CLI + 플러그인** | 이미 DSH로 개발 중 | Node ≥ 22.19 + pnpm, 이후 `dsh plugin --profile <your-profile> add ds-bot` |
+
+**경로 A에서 무엇을 받나** (DS Bot 공식 데스크톱 빌드. Electron, 런타임 내장. 이 프로젝트는 안내만 제공):
+
+| 내 컴퓨터 | 받을 파일 |
+|---|---|
+| Windows 10/11(64비트) | `DS-Bot-x.y.z-win-x64.exe`, 더블클릭 설치 |
+| macOS · Apple 실리콘(M 시리즈) | `DS-Bot-x.y.z-mac-arm64.zip` |
+| macOS · Intel | `DS-Bot-x.y.z-mac-x64.zip` |
+| Linux(범용) | `DS-Bot-x.y.z-linux-x86_64.AppImage` |
+| Linux(Debian / Ubuntu) | `DS-Bot-x.y.z-linux-amd64.deb` |
+| Android(선택, 원격용) | `DS-Bot-x.y.z-android.apk` |
+
+**최소 사양**(미달이면 OS를 먼저 업그레이드): Windows 10 **64비트 Build ≥ 19041** 또는 Win11, macOS **≥ 13.5 Ventura**, Linux 64비트. Win7/8과 32비트는 지원하지 않습니다.
+
+### 3단계 · 실행하고 연결 확인
+
+- **데스크톱 버전**: 앱을 더블클릭하고 메인 화면이 뜰 때까지 대기;
+- **플러그인 버전**: 재시작 후 `http://127.0.0.1:3100` 열기.
+
+그다음 새 대화에서 이렇게 말합니다.
+
+```
+AI 팀 기반을 만들어 줘
+```
+
+환경 점검을 시작하고 경로 A인지 B인지 물어보면 연결된 것입니다. 이후 [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md)에 따라 Bot·그룹·디렉터리·그룹 공지까지 설정합니다.
+
+### 다른 Agent에서 사용하기 (Claude Code / Codex / agy / OpenCode)
+
+이 스킬은 텍스트와 스크립트뿐이라 **DSH에 묶이지 않습니다**. 각 Agent의 스킬 디렉터리에 넣으세요.
+
+| Agent | 위치 |
+|---|---|
+| Antigravity(`agy`) | `~/.agents/skills/dsbot-hive/` (이 디렉터리를 자동 스캔) |
+| Claude Code | `~/.claude/skills/dsbot-hive/` 또는 프로젝트 내 `.claude/skills/` |
+| Codex CLI | `~/.codex/skills/dsbot-hive/` |
+| OpenCode / `SKILL.md`를 읽는 기타 Agent | 각 Agent의 스킬 디렉터리 |
+
+**능력 차이는 분명히 말합니다**: 이런 Agent에는 `create_bot` / `create_group`이 없어 **Bot을 만들 수 없습니다**. 대신 `references/14`에 따라 수동 체크리스트를 출력하니 DS Bot 화면에서 차례로 클릭하면 됩니다. 지식 베이스·워크벤치·백업·스크립트는 그대로 작동합니다.
 
 ---
 
@@ -94,55 +181,6 @@
 >
 > - **`templates/workbench-starter/`** — 진짜 3종 세트(`index.html` + `app.css` + `app.js`). 순수 정적이라 **Node 불필요**.
 > - **`templates/workbench-shell/`** — 풀스택 버전(위 이미지). **Node ≥ 22.19**와 `npm start`가 필요합니다. 5가지 뷰 부품, 3개 이상 그룹에서 상단 바 접힘, PWA 아이콘, 업무 캐시 없는 `sw.js`, 경로 탈출 삼중 방어를 제공합니다.
-
----
-
-## 빠른 시작
-
-### 1단계 · 어느 경로로 갈지 정하기
-
-| 경로 | 대상 | 방법 |
-|---|---|---|
-| **A · 데스크톱 설치본(권장, 약 90%)** | 명령줄을 쓰고 싶지 않음 | [DS Bot Releases](https://github.com/Fei-Craft/DS-Bot/releases)에서 내 OS용을 받기. **런타임 내장, Node 불필요** |
-| **B · CLI + 플러그인** | 이미 DSH를 쓰고 커스터마이즈를 원함 | Node ≥ 22.19 + pnpm, 이후 DS Bot 플러그인 설치 |
-
-**경로 A 설치본이란**: **DS Bot 공식 데스크톱 빌드**(Electron, 런타임 내장)입니다. 이 프로젝트는 안내만 제공하며 배포 방식을 바꾸지 않습니다.
-
-| 내 컴퓨터 | 받을 파일 |
-|---|---|
-| Windows 10/11(64비트) | `DS-Bot-x.y.z-win-x64.exe`, 더블클릭 설치 |
-| macOS · Apple 실리콘(M 시리즈) | `DS-Bot-x.y.z-mac-arm64.zip` |
-| macOS · Intel | `DS-Bot-x.y.z-mac-x64.zip` |
-| Linux(범용) | `DS-Bot-x.y.z-linux-x86_64.AppImage` |
-| Linux(Debian / Ubuntu) | `DS-Bot-x.y.z-linux-amd64.deb` |
-| Android(선택, 원격용) | `DS-Bot-x.y.z-android.apk` |
-
-**최소 사양**: Windows 10 **64비트 Build ≥ 19041** 또는 Win11, macOS **≥ 13.5 Ventura**, Linux 64비트. Win7/8과 32비트는 지원하지 않습니다.
-
-자세한 내용: [`references/00-deployment-fork.md`](references/00-deployment-fork.md). 경로 B라면:
-
-```bash
-dsh plugin --profile <your-profile> add ds-bot
-```
-
-### 2단계 · 이 스킬을 스킬 디렉터리에 넣기
-
-```bash
-git clone https://github.com/OldBulls/dsbot-hive.git
-cp -R dsbot-hive ~/.agents/skills/dsbot-hive
-```
-
-git이 없다면 ZIP을 받아 `~/.agents/skills/dsbot-hive`에 풀어도 됩니다.
-
-### 3단계 · 새 대화에서 한 문장
-
-```
-AI 팀 기반을 만들어 줘
-```
-
-Agent가 [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md)에 따라 환경 점검 → Bot 생성 → 그룹 생성 → 디렉터리 연결 → 그룹 공지 → 검수까지 안내합니다.
-
-> DS Bot 도구가 없는 환경(Claude Code / Codex / agy 등)에서도 됩니다. 수동 체크리스트를 출력하니 DS Bot 화면에서 차례로 클릭하면 됩니다.
 
 ---
 

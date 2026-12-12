@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start"><img alt="Quick Start" src="https://img.shields.io/badge/quick%20start-3%20steps-5663DC?style=flat-square"></a>
+  <a href="#using-it-inside-deepseek-harness-start-here"><img alt="Quick Start" src="https://img.shields.io/badge/quick%20start-3%20steps-5663DC?style=flat-square"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-14161A?style=flat-square"></a>
   <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.12-D45044?style=flat-square"></a>
   <img alt="Node" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4B5563?style=flat-square">
@@ -36,16 +36,103 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 
 ## Contents
 
+- [Using it inside DeepSeek Harness](#using-it-inside-deepseek-harness-start-here)
 - [The problem it solves](#the-problem-it-solves)
 - [30-second overview](#30-second-overview)
 - [What the workbench looks like](#what-the-workbench-looks-like)
-- [Quick start](#quick-start)
 - [What's inside](#whats-inside)
 - [Repository layout](#repository-layout)
 - [Third-party dependencies & licenses](#third-party-dependencies--licenses)
 - [XPAN MCP (optional add-on)](#xpan-mcp-optional-add-on)
 - [FAQ](#faq)
 - [Contact](#contact)
+
+---
+
+## Using it inside DeepSeek Harness (start here)
+
+> In one line: this skill is just Markdown plus scripts — drop it into your skills directory and DSH reads it. **The multi-bot capability comes from the DS Bot plugin**; without it you can still use the knowledge base and workbench parts.
+
+### Step 1 · Install the skill (30 seconds)
+
+**Option 1: command line**
+
+```bash
+git clone https://github.com/OldBulls/dsbot-hive.git
+cp -R dsbot-hive ~/.agents/skills/dsbot-hive
+```
+
+**Option 2: no git**
+
+Download the ZIP, extract it, and put the whole `dsbot-hive` folder into `~/.agents/skills/` (on Windows: `%USERPROFILE%\.agents\skills\`).
+
+**Option 3: confirm it landed**
+
+Open a new chat and ask "list the skills you have installed" — seeing `dsbot-hive` means you're set.
+
+### Step 2 · Do you already have the DS Bot plugin?
+
+Two cases, pick yours:
+
+#### Case A: already installed → check the version, upgrade if below 0.4.12
+
+1. Open DS Bot → **Settings → About** and read the version;
+2. **Below `0.4.12`? upgrade first** — this skill targets 0.4.12 and **does not support older versions**:
+   - **Desktop build**: check for updates in Settings, or download the new package from [Releases](https://github.com/Fei-Craft/DS-Bot/releases) and install over it;
+   - **Plugin build**: `dsh plugin --profile <your-profile> add ds-bot@0.4.12`;
+3. **After upgrading the plugin build you must restart `dsh web`**, otherwise the old process keeps running:
+   ```bash
+   launchctl kickstart -k gui/$(id -u)/com.chengzhen.dsh-web   # macOS
+   ```
+   On other systems, restart it the way your service manager does.
+
+#### Case B: not installed yet → install DS Bot first, then come back
+
+Two routes — pick by whether you want a terminal:
+
+| Route | For whom | How |
+|---|---|---|
+| **A · Desktop installer (recommended, ~90%)** | Don't want a terminal | Download your platform's package from [Releases](https://github.com/Fei-Craft/DS-Bot/releases) — **runtime included, no Node needed** |
+| **B · CLI + plugin** | Already develop with DSH | Node ≥ 22.19 + pnpm, then `dsh plugin --profile <your-profile> add ds-bot` |
+
+**Which route A package to download** (the official DS Bot desktop build — Electron, bundled runtime; we only adapt and guide):
+
+| Your machine | Download |
+|---|---|
+| Windows 10/11 (64-bit) | `DS-Bot-x.y.z-win-x64.exe`, double-click to install |
+| macOS · Apple silicon (M series) | `DS-Bot-x.y.z-mac-arm64.zip` |
+| macOS · Intel | `DS-Bot-x.y.z-mac-x64.zip` |
+| Linux (generic) | `DS-Bot-x.y.z-linux-x86_64.AppImage` |
+| Linux (Debian / Ubuntu) | `DS-Bot-x.y.z-linux-amd64.deb` |
+| Android (optional, for remote) | `DS-Bot-x.y.z-android.apk` |
+
+**System floor** (upgrade the OS first if below): Windows 10 **64-bit Build ≥ 19041** or Win11; macOS **≥ 13.5 Ventura**; Linux 64-bit. Win7/8 and 32-bit systems are not supported.
+
+### Step 3 · Start it and verify
+
+- **Desktop build**: double-click the app and wait for the main window;
+- **Plugin build**: after restart, open `http://127.0.0.1:3100`.
+
+Then open a new chat and say:
+
+```
+Set up my AI team base
+```
+
+If it starts checking the environment and asks whether you're on route A or B, you're connected. It then follows [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) to set up bots, groups, directories and the group notice.
+
+### Using another agent (Claude Code / Codex / agy / OpenCode)
+
+This skill is plain text plus scripts and **isn't tied to DSH** — drop it into that agent's skills directory:
+
+| Agent | Where |
+|---|---|
+| Antigravity (`agy`) | `~/.agents/skills/dsbot-hive/` (scanned natively) |
+| Claude Code | `~/.claude/skills/dsbot-hive/` or the project's `.claude/skills/` |
+| Codex CLI | `~/.codex/skills/dsbot-hive/` |
+| OpenCode / any agent that reads `SKILL.md` | Its own skills directory |
+
+**Be clear about the capability gap**: those agents have no `create_bot` / `create_group` tools, so **they cannot create bots**. The skill then prints a manual checklist from `references/14` and you click through it in the DS Bot UI. Knowledge base, workbench, backup and scripts all still work.
 
 ---
 
@@ -94,55 +181,6 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 >
 > - **`templates/workbench-starter/`** — the real three-file set (`index.html` + `app.css` + `app.js`), pure static, **no Node required**;
 > - **`templates/workbench-shell/`** — the full-stack template (shown above), needs **Node ≥ 22.19** and `npm start`; adds 5 view primitives, ≥3-group top bar collapse, PWA icons, zero-business-cache `sw.js`, and triple path-traversal protection.
-
----
-
-## Quick start
-
-### Step 1 · Decide which route you're on
-
-| Route | For whom | How |
-|---|---|---|
-| **A · Desktop installer (recommended, ~90% of people)** | Don't want a terminal | Download the package for your OS from [DS Bot Releases](https://github.com/Fei-Craft/DS-Bot/releases) — **runtime included, no Node needed** |
-| **B · CLI + plugin** | Already use DSH, want customization | Node ≥ 22.19 + pnpm, then install the DS Bot plugin |
-
-**What the route A package is**: the **official DS Bot desktop build** (electron-packaged with a bundled runtime). We only adapt and guide; we don't change how it is distributed. Pick your platform:
-
-| Your machine | Download |
-|---|---|
-| Windows 10/11 (64-bit) | `DS-Bot-x.y.z-win-x64.exe`, double-click to install |
-| macOS · Apple silicon (M series) | `DS-Bot-x.y.z-mac-arm64.zip` |
-| macOS · Intel | `DS-Bot-x.y.z-mac-x64.zip` |
-| Linux (generic) | `DS-Bot-x.y.z-linux-x86_64.AppImage` |
-| Linux (Debian / Ubuntu) | `DS-Bot-x.y.z-linux-amd64.deb` |
-| Android (optional, for remote) | `DS-Bot-x.y.z-android.apk` |
-
-**System floor** (upgrade first if below): Windows 10 **64-bit Build ≥ 19041** or Win11; macOS **≥ 13.5 Ventura**; Linux 64-bit. Win7/8 and 32-bit systems are not supported.
-
-See [`references/00-deployment-fork.md`](references/00-deployment-fork.md) for the full decision tree. On route B, install the plugin:
-
-```bash
-dsh plugin --profile <your-profile> add ds-bot
-```
-
-### Step 2 · Drop this skill into your skills directory
-
-```bash
-git clone https://github.com/OldBulls/dsbot-hive.git
-cp -R dsbot-hive ~/.agents/skills/dsbot-hive
-```
-
-No git? Download the ZIP and extract it to `~/.agents/skills/dsbot-hive` — same result.
-
-### Step 3 · Say one sentence in a new chat
-
-```
-Set up my AI team base
-```
-
-The agent follows [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md): check environment → create bots → create group → bind directory → write group notice → verify.
-
-> Works without DS Bot tools too (Claude Code / Codex / agy etc.): it prints a manual checklist you click through in the DS Bot UI.
 
 ---
 

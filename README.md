@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="#快速开始"><img alt="Quick Start" src="https://img.shields.io/badge/%E5%BF%AB%E9%80%9F%E5%BC%80%E5%A7%8B-3%20%E6%AD%A5-5663DC?style=flat-square"></a>
+  <a href="#在-deepseek-harness-里使用从这里开始"><img alt="Quick Start" src="https://img.shields.io/badge/%E5%BF%AB%E9%80%9F%E5%BC%80%E5%A7%8B-3%20%E6%AD%A5-5663DC?style=flat-square"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-14161A?style=flat-square"></a>
   <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.12-D45044?style=flat-square"></a>
   <img alt="Node" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4B5563?style=flat-square">
@@ -36,16 +36,103 @@
 
 ## 目录
 
+- [在 DeepSeek Harness 里使用](#在-deepseek-harness-里使用从这里开始)
 - [它解决什么问题](#它解决什么问题)
 - [30 秒看懂](#30-秒看懂)
 - [工作台长什么样](#工作台长什么样)
-- [快速开始](#快速开始)
 - [它包含什么](#它包含什么)
 - [目录结构](#目录结构)
 - [第三方依赖与许可](#第三方依赖与许可)
 - [XPAN MCP（可选增值服务）](#xpan-mcp可选增值服务)
 - [常见问题](#常见问题)
 - [联系我](#联系我)
+
+---
+
+## 在 DeepSeek Harness 里使用（从这里开始）
+
+> 一句话：这个 Skill 本身就是一堆 Markdown 加脚本，放进技能目录 DSH 就能读到；**「多 Bot 协作」的能力来自 DS Bot 插件**，没装它也能用知识库和工作台那部分。
+
+### 第 1 步 · 装 Skill（30 秒）
+
+**方式一：命令行**
+
+```bash
+git clone https://github.com/OldBulls/dsbot-hive.git
+cp -R dsbot-hive ~/.agents/skills/dsbot-hive
+```
+
+**方式二：不装 git**
+
+下载 ZIP → 解压 → 把整个 `dsbot-hive` 目录放进 `~/.agents/skills/`（Windows 是 `%USERPROFILE%\.agents\skills\`）。
+
+**方式三：确认装上了**
+
+新开一个对话，问一句「列出你已安装的 skill」，列表里能看到 `dsbot-hive` 就对了。
+
+### 第 2 步 · 你已经装了 DS Bot 插件吗？
+
+分两种情况，先对号入座：
+
+#### 情况 A：已经装了 → 先看版本，低于 0.4.12 必须升级
+
+1. 打开 DS Bot 的「**设置 → 关于**」，看版本号；
+2. **低于 `0.4.12` 先升级**——本 Skill 的基线就是 0.4.12，**不兼容更早版本**：
+   - **桌面版**：设置里检查更新，或去 [Releases](https://github.com/Fei-Craft/DS-Bot/releases) 下新包覆盖安装；
+   - **插件版**：`dsh plugin --profile <你的 profile> add ds-bot@0.4.12`；
+3. **插件版升级后必须重启 `dsh web`**，否则跑的还是旧进程：
+   ```bash
+   launchctl kickstart -k gui/$(id -u)/com.chengzhen.dsh-web   # macOS
+   ```
+   其他系统用你自己的服务管理方式重启。
+
+#### 情况 B：还没装 → 先装 DS Bot，再回来
+
+两条路线，按你愿不愿意碰命令行选：
+
+| 路线 | 适合谁 | 怎么装 |
+|---|---|---|
+| **A · 桌面安装包（推荐，约 90%）** | 不想碰命令行 | 从 [Releases](https://github.com/Fei-Craft/DS-Bot/releases) 下对应平台的包，**自带运行时、不用装 Node** |
+| **B · 命令行 + 插件** | 已经用 DSH 开发 | Node ≥ 22.19 + pnpm，再执行 `dsh plugin --profile <你的 profile> add ds-bot` |
+
+**路线 A 该下哪个包**（就是 DS Bot 官方桌面版，Electron 打包、内置运行时；我们只做适配与引导）：
+
+| 你的电脑 | 下载 |
+|---|---|
+| Windows 10/11（64 位） | `DS-Bot-x.y.z-win-x64.exe`，双击安装 |
+| macOS · Apple 芯片（M 系列） | `DS-Bot-x.y.z-mac-arm64.zip` |
+| macOS · Intel 芯片 | `DS-Bot-x.y.z-mac-x64.zip` |
+| Linux（通用） | `DS-Bot-x.y.z-linux-x86_64.AppImage` |
+| Linux（Debian / Ubuntu） | `DS-Bot-x.y.z-linux-amd64.deb` |
+| 安卓手机（可选，配合远程） | `DS-Bot-x.y.z-android.apk` |
+
+**系统门槛**（不满足先升级系统，别硬装）：Windows 10 **64 位 Build ≥ 19041** 或 Win11；macOS **≥ 13.5 Ventura**；Linux 需 64 位。Win7/8 与 32 位系统一律不支持。
+
+### 第 3 步 · 启动并验证接通
+
+- **桌面版**：双击应用图标，等主界面出来；
+- **插件版**：重启后打开 `http://127.0.0.1:3100`。
+
+然后新开一个对话，说：
+
+```
+帮我搭一套 AI 团队底座
+```
+
+它开始检查环境、问你走路线 A 还是 B，就说明接通了。之后它会按 [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) 带你把 Bot、群、目录、群公告一路配完。
+
+### 用其他 Agent 怎么办（Claude Code / Codex / agy / OpenCode）
+
+本 Skill 是纯文本加脚本，**不绑定 DSH**，放进对应技能目录即可：
+
+| Agent | 放到哪 |
+|---|---|
+| Antigravity（`agy`） | `~/.agents/skills/dsbot-hive/`（原生扫描这个目录） |
+| Claude Code | `~/.claude/skills/dsbot-hive/` 或项目内 `.claude/skills/` |
+| Codex CLI | `~/.codex/skills/dsbot-hive/` |
+| OpenCode / 其他支持 `SKILL.md` 的 Agent | 它自己的技能目录 |
+
+**能力差异要说清楚**：这些 Agent 没有 `create_bot` / `create_group` 这类工具，**建不了 Bot**。但 Skill 会按 `references/14` 输出一份手工清单，你在 DS Bot 界面照着点就行；知识库、工作台、备份、脚本这些**照样能用**。
 
 ---
 
@@ -94,55 +181,6 @@
 >
 > - **`templates/workbench-starter/`** —— 真·三件套（`index.html` + `app.css` + `app.js`），纯静态，起个静态服务就能看，**不需要 Node**；
 > - **`templates/workbench-shell/`** —— 完整全栈母版（上图就是它），需要 **Node ≥ 22.19** 与 `npm start`，多出 5 种视图积木、≥3 群顶栏收口、PWA 图标与零业务缓存 `sw.js`、静态路由三重防穿越。
-
----
-
-## 快速开始
-
-### 第 1 步 · 先判断走哪条路线（别跳）
-
-| 路线 | 适合谁 | 怎么装 |
-|---|---|---|
-| **A · 桌面独立安装包（推荐，约 90% 的人）** | 不想碰命令行 | 从 [DS Bot Releases](https://github.com/Fei-Craft/DS-Bot/releases) 下载对应平台的包，**自带运行时、不用装 Node** |
-| **B · 命令行 + 插件** | 已经用 DSH 开发、要自定义 | Node ≥ 22.19 + pnpm，再装 DS Bot 插件 |
-
-**路线 A 的安装包是什么**：就是 **DS Bot 官方的桌面版**（Electron 打包，内置运行环境），我们只做适配与引导，不改它的发行方式。在 Releases 页对本机选一个：
-
-| 你的电脑 | 下载哪个 |
-|---|---|
-| Windows 10/11（64 位） | `DS-Bot-x.y.z-win-x64.exe`，双击安装 |
-| macOS · Apple 芯片（M 系列） | `DS-Bot-x.y.z-mac-arm64.zip` |
-| macOS · Intel 芯片 | `DS-Bot-x.y.z-mac-x64.zip` |
-| Linux（通用） | `DS-Bot-x.y.z-linux-x86_64.AppImage` |
-| Linux（Debian / Ubuntu） | `DS-Bot-x.y.z-linux-amd64.deb` |
-| 安卓手机（可选，配合远程） | `DS-Bot-x.y.z-android.apk` |
-
-**系统门槛**（不满足先升级，别硬装）：Windows 10 **64 位 Build ≥ 19041** 或 Win11；macOS **≥ 13.5 Ventura**；Linux 需 64 位。Win7/8、32 位系统一律不支持。
-
-路线判定与细节见 [`references/00-deployment-fork.md`](references/00-deployment-fork.md)。走 B 路线时装 DS Bot：
-
-```bash
-dsh plugin --profile <你的 profile> add ds-bot
-```
-
-### 第 2 步 · 把这个 Skill 放进技能目录
-
-```bash
-git clone https://github.com/OldBulls/dsbot-hive.git
-cp -R dsbot-hive ~/.agents/skills/dsbot-hive
-```
-
-不想装 git？直接下 ZIP 解压到 `~/.agents/skills/dsbot-hive` 也一样。
-
-### 第 3 步 · 对新会话说一句
-
-```
-帮我搭一套 AI 团队底座
-```
-
-Agent 会按 [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) 一步步带你：检查环境 → 建 Bot → 建群 → 绑目录 → 灌群公告 → 验收。
-
-> 没有 DS Bot 工具的环境（Claude Code / Codex / agy 等）也能用：它会输出一份手工清单，你照着在 DS Bot 界面点就行。
 
 ---
 
