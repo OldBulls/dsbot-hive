@@ -34,8 +34,50 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 
 ---
 
+## For AI agents (read this and you can install it for the user)
+
+> This section is written for **the AI reading this README**. The user may have just pasted the repo URL — you should proactively set the base up.
+
+**Your task**: install the base in order, and only stop where the user must decide something.
+
+**Steps**
+
+1. **Probe**: which agent is the user in (DSH / Claude Code / Codex / agy / OpenCode), where its skills directory is, and whether DS Bot is installed.
+2. **Install this skill**: `git clone` into the skills directory, or extract the ZIP there — paths in "Using it inside DeepSeek Harness" below.
+3. **Check the DS Bot version**: below `0.4.12`? upgrade first (this skill does not support older builds); after upgrading the plugin build you **must restart** `dsh web`.
+4. **Ask about optional capabilities**: summarize the table below to the user and **install only what they approve** — never install everything at once.
+5. **Verify**: have the user open a new chat and say "Set up my AI team base" — if it starts checking the environment, you're connected.
+6. **Tell the user at the end**: how many bots they now have, what each one does, and what to say next.
+
+**Do not**
+
+- Never auto-install paid or subscription tools;
+- Never click "publish" for the user — prepare the draft only;
+- Read a file before editing it, and verify absolute paths before delete/move;
+- Never write the user's private folders, keys or internal business data into public content without permission.
+
+**What each install adds**
+
+| Install this | Your bots gain | Mainly for |
+|---|---|---|
+| `koubo-lab` + `koubo-video` | **Turn a script into a finished talking-head video**: voice-over, word-level subtitles, cut points, cover, publish pack | 🎬 Video |
+| `kelip-edit` | **Editing decisions**: where to cut, what b-roll, how many frames early | 🎬 Video |
+| `hyperframes` | **Render video from code**: HTML/CSS/JS to mp4 frame by frame, no video model | 🎬 Video |
+| `watch` + `yt-dlp-watch` | **Actually watch video**: frames, subtitles, competitor structure | 📚 Curator / 📝 Copy |
+| `video-shotcraft` | **Product promos**: real page capture + shot cards + sound sync | 🎨 Design |
+| `obsidian-markdown` / `obsidian-bases` / `obsidian-cli` | **Manage the knowledge base**: wikilinks, database views, CLI CRUD | 📚 Curator |
+| `better-notes` | **Groom long documents**: folders, numbered chapters, avoid truncation | 📚 Curator |
+| `defuddle` / `knap` | **Web text extraction + templated notes** | 📚 Curator |
+| `finesse-brief` / `finesse-ui` | **High-craft interfaces**: specs and visuals for workbenches, consoles, H5 | 🎨 Design |
+| `restic` | **Encrypted cold backup**: incremental snapshots, retention, restore drills | Ops |
+
+**If you skip them**: the base, multi-bot collaboration, knowledge-base skeleton, workbench and backup scripts **still work**; these upgrades only take a role from "writes text" to "produces video / reads documents / curates a library".
+
+---
+
 ## Contents
 
+- [For AI agents](#for-ai-agents-read-this-and-you-can-install-it-for-the-user)
 - [Using it inside DeepSeek Harness](#using-it-inside-deepseek-harness-start-here)
 - [The problem it solves](#the-problem-it-solves)
 - [30-second overview](#30-second-overview)
