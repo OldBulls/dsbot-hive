@@ -75,7 +75,7 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 | `yt-dlp`（可选 CLI） | **Unlicense** | 提取 B站/YouTube 等千站视频字幕、纯音频与元数据 | 需 Python 3.11+；`uv tool install yt-dlp`（或 `brew`/`winget`）；优先 `--skip-download --write-auto-subs` 抽字幕，大视频禁塞热层知识库 |
 | `restic`（可选 CLI） | **BSD-2-Clause** | 加密增量冷备份、快照保留与恢复演练 | 非自动安装；三端包管理器装；口令必须走系统密钥库，禁止写进脚本 |
 | `watch` / `yt-dlp-watch` | **MIT** | 视频抽帧、字幕/音频/元数据提取，配合拉片 | 需 `ffmpeg` + `yt-dlp`；大视频禁塞知识库热层 |
-| `skill-orchestrator` / `kelip-edit` | **MIT** | 任务意图路由编排 / 口播剪辑决策 | 前者装完先跑 `skill-audit.mjs`；后者产出 `plan.json` |
+| `skill-orchestrator` / `kelip-edit` | **MIT** | 任务意图路由编排（本项目自研）/ 口播剪辑决策（**第三方开源库，非本项目原创**） | 前者装完先跑 `skill-audit.mjs`；后者产出 `plan.json` |
 | `hyperframes` | **Apache-2.0** | 用 HTML/CSS/JS 确定性逐帧渲染视频 | 需 headless Chrome + FFmpeg；**须保留 LICENSE / NOTICE** |
 | `obsidian-clipper`（浏览器扩展） | **MIT** | 网页正文剪藏进知识库 | **不打包**，只给应用商店链接与离线包 sha256 校验；装前核对哈希 |
 
@@ -92,7 +92,7 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 | `lieflat-less-ai-tone` | **CC BY-NC 4.0** | NonCommercial：付费社群属商业用途，不得打包分发；如需使用只能引导本人自行安装并署名 |
 
 **给学员的标准话术**：
-**另有三个同样只给链接、不打包**：`koubo-video`（口播工坊，作者基于开源库自研，其 `koubo-studio` 工具本体未随包开源，且内含 Remotion 渲染需先确认其许可）、`ego-browser`（ego-lite 第三方产品，无 LICENSE 声明，只给官网 https://lite.ego.app/ 引导）、`remotion`（非标准开源，商用超限需授权，禁止再分发）。
+**另有三个同样只给链接、不打包**：`koubo-video`（口播工坊，**本项目作者参考开源库自研**，其 `koubo-studio` 工具本体未随包开源，且内含 Remotion 渲染需先确认其许可）、`ego-browser`（ego-lite 第三方产品，无 LICENSE 声明，只给官网 https://lite.ego.app/ 引导）、`remotion`（非标准开源，商用超限需授权，禁止再分发）。
 
 > 这两个是社区里的参考项目，许可限制不允许我们放进课程包，所以这里只给仓库地址，感兴趣可以按原协议自己去了解。
 
