@@ -9,7 +9,7 @@
 <p align="center">
   <a href="#quick-start"><img alt="Quick Start" src="https://img.shields.io/badge/quick%20start-3%20steps-5663DC?style=flat-square"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-14161A?style=flat-square"></a>
-  <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.10-D45044?style=flat-square"></a>
+  <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.12-D45044?style=flat-square"></a>
   <img alt="Node" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4B5563?style=flat-square">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6E7681?style=flat-square">
 </p>
@@ -85,7 +85,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 </div>
 
 <div align="center">
-  <img src="docs/images/workbench-mobile.gif" alt="Mobile workbench scroll demo" width="320">
+  <img src="docs/images/workbench-tour.gif" alt="Mobile workbench scroll demo" width="320">
 </div>
 
 <p align="center"><sub>Mobile: same file, adapts across five device classes, installable to home screen</sub></p>
@@ -192,7 +192,7 @@ This repository **does not include** the code of the projects below. You install
 | Project | Purpose | License |
 |---|---|---|
 | DeepSeek Harness | Base runtime (desktop / CLI) | Per official release |
-| [DS Bot](https://github.com/Fei-Craft/DS-Bot) ≥ **0.4.10** | Multi-bot plugin (tested on 0.4.11) | Per its repository |
+| [DS Bot](https://github.com/Fei-Craft/DS-Bot) ≥ **0.4.12** | Multi-bot plugin (baseline 0.4.12) | Per its repository |
 | Node.js ≥ 22.19 | Scripts and workbench runtime | MIT |
 | Python 3.11 / 3.12 | Knowledge-base toolchain | PSF |
 | `obsidian-cli` 1.15.1 | Command-line control of Obsidian | Ships with Obsidian |

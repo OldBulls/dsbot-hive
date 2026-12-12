@@ -18,7 +18,7 @@
 | `E203` | Python 版本过新导致依赖装不上 | 用 `uv venv --python 3.12` 隔离 | 系统 Python 被其他软件依赖，不能动 |
 | `E204` | SQLite 缺 FTS5 | 换官方 SQLite 版本 | 系统库被锁、不能替换 |
 | `E205` | 插件报 `engines.node` 不满足 | 读 `package.json` 要求后切版本 | 要求的版本本机装不上 |
-| `E206` | 本地 Agent CLI（如 Antigravity `agy`）报 `Unknown model ID`、`LOCAL_AGENT_MODEL` 或 `plan model not specified` | **无需长期退回 `CLI 默认`**（旧版临时绕法已废弃）：先将 `ds-bot` 升到 `0.4.10+`、CLI 升到最新版（如 `agy 1.5.29+`），在「设置 → 模型 → 本地 Agent」点一次刷新/拉取模型列表让宿主缓存带思考档位的完整清单，再按「**基础模型 + 思考强度**」重选（勿手填 `-high` 后缀旧 ID）并测连通 | 刷新模型列表并重选后仍报模型无效，贴 `agy models` 输出 |
+| `E206` | 本地 Agent CLI（如 Antigravity `agy`）报 `Unknown model ID`、`LOCAL_AGENT_MODEL` 或 `plan model not specified` | **无需长期退回 `CLI 默认`**（旧版临时绕法已废弃）：先将 `ds-bot` 升到 `0.4.12+`、CLI 升到最新版（如 `agy 1.5.29+`），在「设置 → 模型 → 本地 Agent」点一次刷新/拉取模型列表让宿主缓存带思考档位的完整清单，再按「**基础模型 + 思考强度**」重选（勿手填 `-high` 后缀旧 ID）并测连通 | 刷新模型列表并重选后仍报模型无效，贴 `agy models` 输出 |
 | `E207` | 本地 Agent CLI（如 Antigravity）调用 MCP 报 `not enabled` 或尾部工具消失 | 清点全部已启用 MCP 工具总数 ≤ 100（超出会按配置顺序截断尾部服务器），关掉不常用重型 MCP 并将核心 MCP 置前 | ≤ 100 仍缺工具，贴 MCP 列表 |
 
 ## 三、E3xx · 路径与权限

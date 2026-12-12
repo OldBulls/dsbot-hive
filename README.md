@@ -9,7 +9,7 @@
 <p align="center">
   <a href="#快速开始"><img alt="Quick Start" src="https://img.shields.io/badge/%E5%BF%AB%E9%80%9F%E5%BC%80%E5%A7%8B-3%20%E6%AD%A5-5663DC?style=flat-square"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-14161A?style=flat-square"></a>
-  <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.10-D45044?style=flat-square"></a>
+  <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.12-D45044?style=flat-square"></a>
   <img alt="Node" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4B5563?style=flat-square">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6E7681?style=flat-square">
 </p>
@@ -85,7 +85,7 @@
 </div>
 
 <div align="center">
-  <img src="docs/images/workbench-mobile.gif" alt="移动端工作台滚动演示" width="320">
+  <img src="docs/images/workbench-tour.gif" alt="移动端工作台滚动演示" width="320">
 </div>
 
 <p align="center"><sub>手机端：同一份文件，五档设备自适应，可加桌面图标</sub></p>
@@ -192,7 +192,7 @@ dsbot-hive/
 | 项目 | 用途 | 许可 |
 |---|---|---|
 | DeepSeek Harness | 基础运行环境（桌面端 / CLI） | 以官方发布为准 |
-| [DS Bot](https://github.com/Fei-Craft/DS-Bot) ≥ **0.4.10** | 多 Bot 协作插件（实测 0.4.11） | 以官方仓库为准 |
+| [DS Bot](https://github.com/Fei-Craft/DS-Bot) ≥ **0.4.12** | 多 Bot 协作插件（基线 0.4.12） | 以官方仓库为准 |
 | Node.js ≥ 22.19 | 脚本与工作台运行时 | MIT |
 | Python 3.11 / 3.12 | 知识库工具链 | PSF |
 | `obsidian-cli` 1.15.1 | 命令行操作 Obsidian | 随 Obsidian 提供 |

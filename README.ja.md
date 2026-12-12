@@ -9,7 +9,7 @@
 <p align="center">
   <a href="#クイックスタート"><img alt="Quick Start" src="https://img.shields.io/badge/%E3%82%AF%E3%82%A4%E3%83%83%E3%82%AF%E3%82%B9%E3%82%BF%E3%83%BC%E3%83%88-3%E3%82%B9%E3%83%86%E3%83%83%E3%83%97-5663DC?style=flat-square"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-14161A?style=flat-square"></a>
-  <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.10-D45044?style=flat-square"></a>
+  <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.12-D45044?style=flat-square"></a>
   <img alt="Node" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4B5563?style=flat-square">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6E7681?style=flat-square">
 </p>
@@ -85,7 +85,7 @@
 </div>
 
 <div align="center">
-  <img src="docs/images/workbench-mobile.gif" alt="モバイル版ワークベンチ" width="320">
+  <img src="docs/images/workbench-tour.gif" alt="モバイル版ワークベンチ" width="320">
 </div>
 
 <p align="center"><sub>モバイル：同一ファイルが 5 つのデバイス区分に自動対応、ホーム画面に追加可能</sub></p>
@@ -192,7 +192,7 @@ dsbot-hive/
 | プロジェクト | 用途 | ライセンス |
 |---|---|---|
 | DeepSeek Harness | 基盤ランタイム（デスクトップ / CLI） | 公式リリースに準拠 |
-| [DS Bot](https://github.com/Fei-Craft/DS-Bot) ≥ **0.4.10** | マルチ Bot プラグイン（0.4.11 で検証） | 公式リポジトリに準拠 |
+| [DS Bot](https://github.com/Fei-Craft/DS-Bot) ≥ **0.4.12** | マルチ Bot プラグイン（基準 0.4.12） | 公式リポジトリに準拠 |
 | Node.js ≥ 22.19 | スクリプトとワークベンチのランタイム | MIT |
 | Python 3.11 / 3.12 | ナレッジベースのツール群 | PSF |
 | `obsidian-cli` 1.15.1 | コマンドラインから Obsidian を操作 | Obsidian に同梱 |

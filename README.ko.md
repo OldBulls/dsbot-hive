@@ -9,7 +9,7 @@
 <p align="center">
   <a href="#빠른-시작"><img alt="Quick Start" src="https://img.shields.io/badge/%EB%B9%A0%EB%A5%B8%20%EC%8B%9C%EC%9E%91-3%EB%8B%A8%EA%B3%84-5663DC?style=flat-square"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-14161A?style=flat-square"></a>
-  <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.10-D45044?style=flat-square"></a>
+  <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.12-D45044?style=flat-square"></a>
   <img alt="Node" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4B5563?style=flat-square">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6E7681?style=flat-square">
 </p>
@@ -85,7 +85,7 @@
 </div>
 
 <div align="center">
-  <img src="docs/images/workbench-mobile.gif" alt="모바일 워크벤치 스크롤 시연" width="320">
+  <img src="docs/images/workbench-tour.gif" alt="모바일 워크벤치 스크롤 시연" width="320">
 </div>
 
 <p align="center"><sub>모바일: 같은 파일이 5개 기기 구간에 자동 대응, 홈 화면에 추가 가능</sub></p>
@@ -192,7 +192,7 @@ dsbot-hive/
 | 프로젝트 | 용도 | 라이선스 |
 |---|---|---|
 | DeepSeek Harness | 기반 런타임(데스크톱 / CLI) | 공식 릴리스 기준 |
-| [DS Bot](https://github.com/Fei-Craft/DS-Bot) ≥ **0.4.10** | 멀티 Bot 플러그인(0.4.11 검증) | 공식 저장소 기준 |
+| [DS Bot](https://github.com/Fei-Craft/DS-Bot) ≥ **0.4.12** | 멀티 Bot 플러그인(기준 0.4.12) | 공식 저장소 기준 |
 | Node.js ≥ 22.19 | 스크립트와 워크벤치 런타임 | MIT |
 | Python 3.11 / 3.12 | 지식 베이스 도구 체인 | PSF |
 | `obsidian-cli` 1.15.1 | 명령줄로 Obsidian 제어 | Obsidian에 포함 |
