@@ -82,6 +82,8 @@ Agent 会按 `references/14-team-bootstrap-execution.md` 一步步带你：检�
 
 ## 工作台长什么样
 
+下面是**作者自己项目里正在跑的真实工作台**（基于 `templates/workbench-shell/` 定制，数据为公开的知乎问题与内部选题状态）：
+
 桌面端（4 个固定底座 + 热插拔业务空间）：
 
 ![桌面端工作台](docs/images/workbench-desktop.png)
