@@ -21,6 +21,18 @@
 
 ---
 
+## 🚀 One-line install (paste this to your agent)
+
+Send this single sentence to your AI — DeepSeek Harness, Claude Code, Codex or agy all work:
+
+> **Install the AI team base for me: put https://github.com/OldBulls/dsbot-hive into your skills directory, then follow its README and set me up step by step — check the environment first, ask me which optional capabilities I want, and finally build the multi-bot team.**
+
+It will handle: install the skill → check the DS Bot version (upgrade you first if below 0.4.12) → ask which optional capabilities you want → create bots and groups → hand you an acceptance checklist → tell you what you can now do.
+
+> Prefer not to use the one-liner? See [For AI agents](#for-ai-agents-read-this-and-you-can-install-it-for-the-user) (the execution manual written for agents) or [Using it inside DeepSeek Harness](#using-it-inside-deepseek-harness-start-here) (manual steps).
+
+---
+
 **dsbot-hive** is a **team setup guide** for DeepSeek Harness + [DS Bot](https://github.com/Fei-Craft/DS-Bot).
 
 It is not another chatbot. It turns "one person plus a pile of AI assistants" into "a team with roles, discipline, and peer review".
@@ -77,6 +89,7 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 
 ## Contents
 
+- [🚀 One-line install](#-one-line-install-paste-this-to-your-agent)
 - [For AI agents](#for-ai-agents-read-this-and-you-can-install-it-for-the-user)
 - [Using it inside DeepSeek Harness](#using-it-inside-deepseek-harness-start-here)
 - [The problem it solves](#the-problem-it-solves)

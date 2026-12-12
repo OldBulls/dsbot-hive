@@ -21,6 +21,18 @@
 
 ---
 
+## 🚀 一句话安装（复制给 Agent 就行）
+
+把下面这句直接发给你的 AI——DeepSeek Harness、Claude Code、Codex、agy 都可以：
+
+> **帮我装 AI 团队底座：把 https://github.com/OldBulls/dsbot-hive 装进你的技能目录，然后按它的 README 带我一步步配置——先检查环境，再问我要哪些能力，最后把多 Bot 团队建起来。**
+
+它会自动完成：装 Skill → 查 DS Bot 版本（低于 0.4.12 先带你升级）→ 问你要哪些可选能力 → 建 Bot 和群 → 给你验收清单 → 告诉你现在能干什么。
+
+> 不想用一句话？往下看[给 AI Agent 的说明](#给-ai-agent-的说明读完你就能帮用户装好)（写给 Agent 的执行手册）或[在 DeepSeek Harness 里使用](#在-deepseek-harness-里使用从这里开始)（手动步骤）。
+
+---
+
 **dsbot-hive** 是一个面向 DeepSeek Harness + [DS Bot](https://github.com/Fei-Craft/DS-Bot) 的**团队搭建向导**。
 
 它不是又一个聊天机器人，而是把「一个人 + 一堆 AI 助手」组织成「一支有分工、有纪律、能互相审稿的团队」的完整方案。
@@ -77,6 +89,7 @@
 
 ## 目录
 
+- [🚀 一句话安装](#-一句话安装复制给-agent-就行)
 - [给 AI Agent 的说明](#给-ai-agent-的说明读完你就能帮用户装好)
 - [在 DeepSeek Harness 里使用](#在-deepseek-harness-里使用从这里开始)
 - [它解决什么问题](#它解决什么问题)
