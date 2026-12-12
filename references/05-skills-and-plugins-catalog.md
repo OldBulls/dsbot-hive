@@ -77,9 +77,9 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 | `watch` / `yt-dlp-watch` | **MIT** | 视频抽帧、字幕/音频/元数据提取，配合拉片 | 需 `ffmpeg` + `yt-dlp`；大视频禁塞知识库热层 |
 | `skill-orchestrator` / `kelip-edit` | **MIT** | 任务意图路由编排（本项目自研）/ 口播剪辑决策（**第三方开源库，非本项目原创**） | 前者装完先跑 `skill-audit.mjs`；后者产出 `plan.json` |
 | `hyperframes` | **Apache-2.0** | 用 HTML/CSS/JS 确定性逐帧渲染视频 | 需 headless Chrome + FFmpeg；**须保留 LICENSE / NOTICE** |
-| `koubo-video` / `koubo-lab` | **MIT**（本项目作者自研） | 口播工坊：文案→配音/字幕/卡点/封面/发布包全流程代码生成 | 工具本体见 https://github.com/OldBulls/koubo-lab ；需 Python 3.11+ 与 ffmpeg；BGM 与 MiSans 字体需自备 |
 | `obsidian-clipper`（浏览器扩展） | **MIT** | 网页正文剪藏进知识库 | **不打包**，只给应用商店链接与离线包 sha256 校验；装前核对哈希 |
 
+> **不在产线链路上（不必装）**：作者另有独立工具 `koubo-lab`（口播工坊，**MIT**，https://github.com/OldBulls/koubo-lab）——「不用视频模型也能出片」的备选，**不是默认出片链路**（日常走 `kelip-edit` 出计划 + `hyperframes`/`remotion` 渲染），不装不影响任何功能。
 > **免费硬边界**：学员版只收「免费可用 + MIT / Apache-2.0 / BSD / ISC / Unlicense / CC0」。凡需付费购买或订阅的（付费同步 `ob`、付费 CLI、付费 API 类工具）**一律不进学员清单**，只留本机自用。
 > **可选增值（不捆绑）**：XPAN MCP 由本项目作者自研并运营，属可选增值服务，不装也可用全部免费功能 → 见 `references/04g-xpan-mcp-setup.md`。
 
@@ -97,7 +97,7 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 | `sfxmint` | 第三方**免费 CC0 音效素材库**（https://sfxmint.com，非音乐生成、不做人声） | 按描述检索音效并返回可热链的 MP3/WAV；无密钥每日 20 查 5 下，注册后 100 查 20 下；走 API 不适合打包，需时自行接入 |
 | `session-resource-governor` | 作者自研（改编自智码） | 面向多会话并发构建治理，学员单项目场景用不到 |
 
-> 学员包里只放「链接 + 说明」，不放这些项目的任何文件。**和你本地环境的差异**：上表这些是作者本机装了但**不能随包分发**的（许可或私有依赖所致），多为特定场景增强，**不影响底座搭建与日常使用**；本 Skill 功能对所有人一致、不存在付费解锁。真正影响成片的只有 `koubo-lab`、`yt-dlp`、`ffmpeg`，都在可安装清单里，缺什么按官方渠道自行装即可。
+> 学员包里只放「链接 + 说明」，不放这些项目的任何文件。**和你本地环境的差异**：上表这些是作者本机装了但**不能随包分发**的（许可或私有依赖所致），多为特定场景增强，**不影响底座搭建与日常使用**；本 Skill 功能对所有人一致、不存在付费解锁。真正影响成片的只有 `ffmpeg`、`yt-dlp`，以及你选的渲染器（`hyperframes` / `remotion`），缺什么按官方渠道自行装即可。
 
 ## 六、国内网络兜底
 

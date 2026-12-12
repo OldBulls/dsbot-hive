@@ -72,9 +72,9 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 
 | Install this | Your bots gain | Mainly for |
 |---|---|---|
-| `koubo-video` + `koubo-lab` | **Turn a script into a finished talking-head video**: voice-over, word-level subtitles, cut points, cover, publish pack | 🎬 Video |
-| `kelip-edit` | **Editing decisions**: where to cut, what b-roll, how many frames early | 🎬 Video |
-| `hyperframes` | **Render video from code**: HTML/CSS/JS to mp4 frame by frame, no video model | 🎬 Video |
+| `kelip-edit` | **Editing decisions**: where to cut, what b-roll, how many frames early (produces plan.json + plan.md) | 🎬 Video |
+| `hyperframes` | **Render the plan into a video**: HTML/CSS/JS to mp4 frame by frame, no video model | 🎬 Video |
+| `remotion` | **The other render path**: React to mp4, smoothest motion (commercial scale needs a Remotion licence) | 🎬 Video |
 | `watch` + `yt-dlp-watch` | **Actually watch video**: frames, subtitles, competitor structure | 📚 Curator / 📝 Copy |
 | `video-shotcraft` | **Product promos**: real page capture + shot cards + sound sync | 🎨 Design |
 | `obsidian-markdown` / `obsidian-bases` / `obsidian-cli` | **Manage the knowledge base**: wikilinks, database views, CLI CRUD | 📚 Curator |
@@ -82,8 +82,6 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 | `defuddle` / `knap` | **Web text extraction + templated notes** | 📚 Curator |
 | `finesse-brief` / `finesse-ui` | **High-craft interfaces**: specs and visuals for workbenches, consoles, H5 | 🎨 Design |
 | `restic` | **Encrypted cold backup**: incremental snapshots, retention, restore drills | Ops |
-
-> `koubo-video` is the **skill bundled inside** the `koubo-lab` repository: clone the repo (the tool), then copy `skills/koubo-video/` into your skills directory so the agent reacts to "make a talking-head video".
 
 **If you skip them**: the base, multi-bot collaboration, knowledge-base skeleton, workbench and backup scripts **still work**; these upgrades only take a role from "writes text" to "produces video / reads documents / curates a library".
 
@@ -372,7 +370,7 @@ Yes. Scripts ship with `.ps1` variants and the workbench / knowledge base are cr
 
 The author's machine also has skills that **cannot be redistributed with this package** (their licenses forbid it, or they depend on the author's private tooling). Most are scenario-specific extras — sound-effect search, desktop browser automation, multi-session build governance. **They do not affect setup or day-to-day use.**
 
-This skill provides the same features to everyone; there is **no paid tier**. Install whatever you need from each project's official channel. Only `koubo-lab`, `yt-dlp` and `ffmpeg` actually affect video output, and all three are in the installable list.
+This skill provides the same features to everyone; there is **no paid tier**. Install whatever you need from each project's official channel. Only `ffmpeg`, `yt-dlp` and the renderer you choose (`hyperframes` / `remotion`) actually affect video output, and all three are in the installable list.
 </details>
 
 <details>
