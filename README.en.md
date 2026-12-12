@@ -311,6 +311,14 @@ Yes. Scripts ship with `.ps1` variants and the workbench / knowledge base are cr
 </details>
 
 <details>
+<summary><b>Why do I have fewer features than the author's machine?</b></summary>
+
+The author's machine also has skills that **cannot be redistributed with this package** (their licenses forbid it, or they depend on the author's private tooling). Most are scenario-specific extras — sound-effect search, desktop browser automation, multi-session build governance. **They do not affect setup or day-to-day use.**
+
+This skill provides the same features to everyone; there is **no paid tier**. Install whatever you need from each project's official channel. Only `koubo-lab`, `yt-dlp` and `ffmpeg` actually affect video output, and all three are in the installable list.
+</details>
+
+<details>
 <summary><b>Will it mess up my project?</b></summary>
 
 Scripts probe read-only by default, back up before writing, and always confirm deletions. The team rules require reading a file before editing and verifying absolute paths before moving.
