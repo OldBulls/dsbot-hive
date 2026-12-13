@@ -79,7 +79,7 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 | `hyperframes` | **Apache-2.0** | 用 HTML/CSS/JS 确定性逐帧渲染视频 | 需 headless Chrome + FFmpeg；**须保留 LICENSE / NOTICE** |
 | `obsidian-clipper`（浏览器扩展） | **MIT** | 网页正文剪藏进知识库 | **不打包**，只给应用商店链接与离线包 sha256 校验；装前核对哈希 |
 
-> **不在产线链路上（不必装）**：作者另有独立工具 `koubo-lab`（口播工坊，**MIT**，https://github.com/OldBulls/koubo-lab）——「不用视频模型也能出片」的备选，**不是默认出片链路**（日常走 `kelip-edit` 出计划 + `hyperframes`/`remotion` 渲染），不装不影响任何功能。
+> **已停用**：`koubo-lab`（口播工坊）作者自己也不再用，学员**不必装**；出片链路统一走 `kelip-edit` + `hyperframes` / `remotion`。
 > **免费硬边界**：学员版只收「免费可用 + MIT / Apache-2.0 / BSD / ISC / Unlicense / CC0」。凡需付费购买或订阅的（付费同步 `ob`、付费 CLI、付费 API 类工具）**一律不进学员清单**，只留本机自用。
 > **可选增值（不捆绑）**：XPAN MCP 由本项目作者自研并运营，属可选增值服务，不装也可用全部免费功能 → 见 `references/04g-xpan-mcp-setup.md`。
 

@@ -13,7 +13,7 @@
 | 你想要的能力 | 该装什么 | 类别 | 挂给哪个 Bot |
 |---|---|---|---|
 | 让 Bot 能真正「看」视频（抽帧、字幕、拆竞品结构） | `watch` + `yt-dlp-watch` | A + A | 📚知识管家、📝爆款文案 |
-| 把文案做成口播短视频 | `koubo-lab`（仓库）+ `koubo-video`（Skill） | A | 🎬视频剪辑 |
+| 口播成片（不装额外工具） | `kelip-edit`（决策）+ `hyperframes` / `remotion`（渲染） | A | 🎬视频剪辑 |
 | 剪辑决策（哪句切、配什么画面、提前几帧） | `kelip-edit` | A（第三方 MIT，须署名） | 🎬视频剪辑 |
 | 用代码渲染视频（不靠视频模型） | `hyperframes` | A | 🎬视频剪辑 |
 | 做产品宣传片、镜头卡与音效对齐 | `video-shotcraft` | A | 🎨视觉设计 |
