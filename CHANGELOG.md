@@ -23,7 +23,7 @@
 
 ### 修正
 
-- 「群定时任务的四个坑」写进 `references/12-quickstart-playbook-and-prompts.md`：**看门狗自唤醒**（判断必须排除 Bot 自己的发言，否则每 5 分钟自唤醒死循环）、读不到消息不能静默装死、同一件事只叫一次、漏接后必须先回一句「已查，无事」。
+- 「群定时任务的五个坑」写进 `references/12-quickstart-playbook-and-prompts.md`：**看门狗不要建在私聊里**（Bot 用 `post_to_group` 发的话在群记录里可能被记为 `User:`，私聊看门狗会「我回复群 → 被读成用户又发话 → 叫醒私聊」无限循环，真实踩过并已删除该脚本）、必须用**消息序号水位**判断处理到哪、读不到消息不能静默装死、同一件事只叫一次、漏接后必须先回一句「已查，无事」。
 - 出片链路口径改为 `kelip-edit`（出 `plan.json` / `plan.md`）→ `hyperframes` 或 `remotion` 渲染；`koubo-lab` / `koubo-video` 仅作无 Node 环境备选，**不在产线链路上、不必引导安装**，四语 README 与 `05` 分册同步移出推荐安装。
 
 ### 兼容
