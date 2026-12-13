@@ -1,35 +1,5 @@
-:root {
-  color-scheme: light;
-  --bg: #f6f7f9;
-  --card: #ffffff;
-  --card-soft: #f9fafb;
-  --surface-tint: #eef1f5;
-  --ink: #14161a;
-  --t1: #14161a;
-  --t2: #4b5563;
-  --t3: #6e7681;
-  --line: rgba(20, 22, 26, 0.08);
-  --line2: rgba(20, 22, 26, 0.14);
-  --accent: #0071e3;
-  --accent-soft: #eef6ff;
-  --good: #15803d;
-  --good-bg: #dcfce7;
-  --warn: #b45309;
-  --warn-bg: #fef3c7;
-  --crit: #dc2626;
-  --crit-bg: #fdecec;
-  --info: #1d4ed8;
-  --info-bg: #e0edff;
-  --muted-bg: #f1f3f5;
-  --r: 18px;
-  --r-sm: 12px;
-  --r-seg: 14px;
-  --r-seg-item: 10px;
-  --r-pill: 999px;
-  --gap: 16px;
-  --shadow: 0 1px 2px rgba(20, 22, 26, 0.04), 0 8px 24px rgba(20, 22, 26, 0.05);
-  --shadow-hover: 0 4px 12px rgba(20, 22, 26, 0.07), 0 16px 32px rgba(20, 22, 26, 0.08);
-}
+/* 颜色 / 圆角 / 间距 / 字号 / 阴影 token 统一在 tokens.css（必须先于本文件加载）。
+ * 本文件只写选择器与布局，禁止再硬编码品牌色与圆角数值。 */
 
 * {
   box-sizing: border-box;
@@ -172,20 +142,51 @@ body {
   color: var(--t3);
 }
 
-.nav-wrap {
+/* ============ 顶部 Tabbar（可配置入口 + 激活胶囊 + 吸附跟随） ============ */
+.tabbar-wrap {
   position: relative;
   flex: 1 1 320px;
   min-width: 0;
   display: flex;
 }
 
-.nav {
+.tabbar-wrap::before,
+.tabbar-wrap::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 26px;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 2;
+  transition: opacity 160ms var(--ease-out);
+}
+
+.tabbar-wrap::before {
+  left: 0;
+  border-radius: var(--r-pill) 0 0 var(--r-pill);
+  background: linear-gradient(to right, var(--card) 0%, transparent 100%);
+}
+
+.tabbar-wrap::after {
+  right: 0;
+  border-radius: 0 var(--r-pill) var(--r-pill) 0;
+  background: linear-gradient(to left, var(--card) 0%, transparent 100%);
+}
+
+.tabbar-wrap.has-left::before,
+.tabbar-wrap.has-right::after {
+  opacity: 1;
+}
+
+.tabbar {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   padding: 4px;
   border-radius: var(--r-pill);
-  background: rgba(20, 22, 26, 0.06);
+  background: var(--muted-bg);
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scroll-snap-type: x proximity;
@@ -193,31 +194,79 @@ body {
   max-width: 100%;
 }
 
-.nav::-webkit-scrollbar {
+.tabbar::-webkit-scrollbar {
   display: none;
 }
 
-.nav-tab {
+.tabbar-tab {
+  position: relative;
+  flex: none;
   appearance: none;
   border: 0;
   background: transparent;
   color: var(--t2);
   font: inherit;
-  font-size: 13.5px;
-  font-weight: 500;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 8px 14px;
   min-height: 36px;
   border-radius: var(--r-pill);
   white-space: nowrap;
   cursor: pointer;
   scroll-snap-align: center;
-  transition: background-color 160ms ease, color 160ms ease;
+  transition: background-color 160ms var(--ease-out), color 160ms var(--ease-out);
 }
 
-.nav-tab.active {
+.tabbar-tab.is-active {
   background: var(--ink);
-  color: #ffffff;
-  font-weight: 600;
+  color: var(--t-on-dark);
+  font-weight: var(--fw-bold);
+  box-shadow: 0 2px 8px rgba(20, 22, 26, 0.18);
+}
+
+.tabbar-icon {
+  display: inline-flex;
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.tabbar-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.tabbar-label {
+  line-height: 1.2;
+}
+
+/* 徽标贴在右上角，带一圈与胶囊底色同色的描边，绝不与文字粘连 */
+.tabbar-badge {
+  position: absolute;
+  top: -1px;
+  right: -2px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: var(--r-pill);
+  background: var(--crit);
+  color: var(--t-on-dark);
+  font-size: 10px;
+  font-weight: var(--fw-bold);
+  line-height: 1;
+  pointer-events: none;
+  z-index: 3;
+  box-shadow: 0 0 0 1.5px var(--card);
+}
+
+.tabbar-badge.is-empty {
+  display: none;
 }
 
 .status-group {
@@ -692,10 +741,426 @@ body {
   border: 1px dashed var(--line2);
 }
 
+/* ============ 通用组件：分页条 ============ */
+.ui-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: 1px solid var(--line);
+}
+
+.ui-pager-meta {
+  font-size: var(--fs-xs);
+  color: var(--t3);
+  white-space: nowrap;
+}
+
+.ui-pager-btns {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+
+.ui-pager-page {
+  min-width: 54px;
+  text-align: center;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-medium);
+  color: var(--t2);
+  font-variant-numeric: tabular-nums;
+}
+
+.ui-pager-btn {
+  min-height: 34px;
+}
+
+.ui-pager-btn[disabled] {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.ui-pager-size {
+  height: 32px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line2);
+  background: var(--card);
+  color: var(--t2);
+  font-size: var(--fs-xs);
+}
+
+/* ============ 通用组件：状态胶囊 ============ */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding: 2px 9px;
+  border-radius: var(--r-pill);
+  border: 1px solid transparent;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-medium);
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+.chip-good {
+  background: var(--good-bg);
+  color: var(--good);
+  border-color: var(--good-border);
+}
+
+.chip-warn {
+  background: var(--warn-bg);
+  color: var(--warn);
+  border-color: var(--warn-border);
+}
+
+.chip-crit {
+  background: var(--crit-bg);
+  color: var(--crit);
+  border-color: var(--crit-border);
+}
+
+.chip-info {
+  background: var(--info-bg);
+  color: var(--info);
+  border-color: var(--info-border);
+}
+
+.chip-muted {
+  background: var(--muted-bg);
+  color: var(--t3);
+  border-color: var(--muted-border);
+}
+
+.chip-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+
+/* 说明气泡的触发按钮：小圆形问号，不抢主视觉 */
+.help-trigger {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line2);
+  background: var(--card);
+  color: var(--t3);
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* ============ 通用组件：说明弹层 ============ */
+.help-dialog {
+  width: min(460px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-xl);
+  background: var(--card);
+  color: var(--t1);
+  box-shadow: var(--sh-hero);
+}
+
+.help-dialog::backdrop {
+  background: var(--overlay);
+}
+
+.help-body {
+  padding: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.help-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+}
+
+.help-sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.help-sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--card-soft);
+  border: 1px solid var(--line);
+}
+
+.help-sec-head {
+  font-size: var(--fs-sm);
+  color: var(--t1);
+}
+
+.help-sec-text {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--t2);
+  line-height: var(--lh-normal);
+}
+
+.help-ok {
+  align-self: flex-end;
+}
+
+/* ============ 通用组件：封面四套版式 ============ */
+.cv {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--r);
+  background: var(--surface-tint);
+  border: 1px solid var(--line);
+}
+
+.cv > img,
+.cv > picture > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* 竖版：抖音 / 小红书 / 视频号 这类 9:16、3:4、6:7 */
+.cv-portrait {
+  aspect-ratio: 3 / 4;
+}
+
+/* 方形：1:1 主图 */
+.cv-square {
+  aspect-ratio: 1 / 1;
+}
+
+/* 横版：B站 / 知乎 / 公众号 这类 16:9、2.35:1 */
+.cv-landscape {
+  aspect-ratio: 16 / 9;
+}
+
+/* 无封面：留一块等宽占位，不塌陷也不显示破图 */
+.cv-none {
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  color: var(--t3);
+  font-size: var(--fs-xs);
+  background: var(--card-soft);
+  border-style: dashed;
+}
+
+.cv-tag {
+  position: absolute;
+  top: var(--sp-2);
+  left: var(--sp-2);
+  z-index: 1;
+}
+
+/* ============ 通用组件：海报墙（纯 CSS 瀑布流） ============ */
+.poster-wall {
+  column-count: 3;
+  column-gap: var(--gap);
+}
+
+.poster-card {
+  display: block;
+  break-inside: avoid;
+  margin-bottom: var(--gap);
+  padding: var(--sp-3);
+  border-radius: var(--r);
+  background: var(--card);
+  border: 1px solid var(--line);
+  box-shadow: var(--sh-1);
+}
+
+.poster-card .cv {
+  margin-bottom: var(--sp-2);
+}
+
+.poster-title {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  color: var(--t1);
+  line-height: var(--lh-tight);
+}
+
+.poster-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1);
+  font-size: var(--fs-2xs);
+  color: var(--t3);
+}
+
+/* ============ 通用组件：对话框与底部抽屉 ============ */
+.dialog {
+  width: min(520px, calc(100vw - 32px));
+  padding: 0;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-xl);
+  background: var(--card);
+  color: var(--t1);
+  box-shadow: var(--sh-hero);
+}
+
+.dialog::backdrop {
+  background: var(--overlay);
+}
+
+.dialog-body {
+  padding: var(--sp-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+}
+
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+
+.dialog-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--sp-2);
+}
+
+.sheet {
+  width: 100%;
+  max-width: 100%;
+  margin: auto auto 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-xl) var(--r-xl) 0 0;
+  background: var(--card);
+  color: var(--t1);
+  box-shadow: var(--sh-hero);
+}
+
+.sheet::backdrop {
+  background: var(--overlay);
+}
+
+.sheet-body {
+  padding: var(--sp-4) var(--sp-4) max(var(--sp-5), env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+}
+
+.sheet-grabber {
+  width: 40px;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--line3);
+  margin: var(--sp-2) auto 0;
+}
+
+/* ============ 通用组件：空态 / 错误态 / 骨架 ============ */
+.state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-6) var(--sp-4);
+  text-align: center;
+  border-radius: var(--r);
+  border: 1px dashed var(--line2);
+  background: var(--card-soft);
+}
+
+.state-title {
+  font-size: var(--fs-base);
+  font-weight: var(--fw-bold);
+  color: var(--t1);
+}
+
+.state-desc {
+  font-size: var(--fs-sm);
+  color: var(--t3);
+  line-height: var(--lh-normal);
+}
+
+.state-box.is-error {
+  border-style: solid;
+  border-color: var(--crit-border);
+  background: var(--crit-bg);
+}
+
+.state-box.is-error .state-title {
+  color: var(--crit);
+}
+
+.state-action {
+  margin-top: var(--sp-1);
+}
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.skeleton-line {
+  height: 12px;
+  border-radius: var(--r-pill);
+  background: linear-gradient(90deg, var(--muted-bg) 0%, var(--surface-tint) 50%, var(--muted-bg) 100%);
+  background-size: 240% 100%;
+  animation: skeleton-sweep 1.4s var(--ease-out) infinite;
+}
+
+.skeleton-line.is-title {
+  height: 18px;
+  width: 42%;
+}
+
+.skeleton-line.is-short {
+  width: 64%;
+}
+
+@keyframes skeleton-sweep {
+  0% {
+    background-position: 130% 0;
+  }
+  100% {
+    background-position: -30% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-line {
+    animation: none;
+  }
+}
+
 /* ============ Hover Isolation (Zero Top-Level Bare :hover) ============ */
 @media (hover: hover) and (pointer: fine) {
-  .nav-tab:hover {
+  .tabbar-tab:not(.is-active):hover {
     color: var(--t1);
+    background: var(--surface-tint);
   }
 
   .panel:hover {
@@ -708,6 +1173,19 @@ body {
 
   .seg-vertical-btn:hover {
     color: var(--t1);
+  }
+
+  .help-trigger:hover {
+    color: var(--t1);
+    border-color: var(--t3);
+  }
+
+  .poster-card:hover {
+    box-shadow: var(--sh-2);
+  }
+
+  .ui-pager-size:hover {
+    border-color: var(--t3);
   }
 }
 
@@ -836,4 +1314,132 @@ body {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
   }
+}
+
+/* ============ 通用组件响应式（390 / 679 / 1024 / 1440 四档） ============ */
+@media (max-width: 1024px) {
+  .poster-wall {
+    column-count: 2;
+  }
+}
+
+@media (max-width: 679px) {
+  .poster-wall {
+    column-count: 1;
+  }
+
+  /* 390 窄屏：整条压成一行放下，按钮命中区 >= 36px */
+  .ui-pager {
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+
+  .ui-pager-meta {
+    font-size: var(--fs-2xs);
+  }
+
+  .ui-pager-btns {
+    gap: 6px;
+  }
+
+  .ui-pager-btn {
+    min-height: 36px;
+    min-width: 0;
+    padding: 0 8px;
+    font-size: var(--fs-xs);
+  }
+
+  .ui-pager-page {
+    min-width: 34px;
+    font-size: var(--fs-xs);
+  }
+
+  .ui-pager-size {
+    height: 36px;
+    padding: 0 4px;
+    font-size: var(--fs-2xs);
+  }
+
+  .sheet {
+    max-height: 82vh;
+    overflow-y: auto;
+  }
+}
+
+@media (min-width: 1440px) {
+  .shell {
+    max-width: 1320px;
+    margin: 0 auto;
+  }
+
+  .poster-wall {
+    column-count: 4;
+  }
+}
+
+/* ============ 组件示例容器（只服务 overview 的最小示例区） ============ */
+.showcase-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.showcase-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+
+.showcase-row .cv {
+  width: 150px;
+  flex: 0 0 auto;
+}
+
+.showcase-states {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-3);
+  align-items: start;
+}
+
+@media (max-width: 679px) {
+  .showcase-row .cv {
+    width: 112px;
+  }
+
+  /* 手机端海报封面限高，避免一张竖版图占满整屏 */
+  .poster-card .cv {
+    max-height: 340px;
+  }
+
+  .showcase-states {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ============ 标题 + 问号：问号紧跟文字，长标题锚右上角 ============ */
+.help-title-row {
+  /* 用行内流而不是 flex：flex 会让长标题占满整行、把问号挤到下一行最左边 */
+  display: block;
+  min-width: 0;
+}
+
+.help-title-block {
+  display: inline-block;
+  position: relative;
+  max-width: 100%;
+  padding-right: 20px;
+  vertical-align: top;
+}
+
+.help-trigger-inline {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+  display: inline-flex;
 }

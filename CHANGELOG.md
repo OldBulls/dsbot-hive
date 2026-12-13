@@ -12,6 +12,38 @@
 | 1.2.0 | 第 1 期（同课次） | ✅ 兼容 1.1.x 进度 | 补底座自身防灾：团队状态备份 + 每日体检 + 每周上游演进 |
 | 1.3.0 | 第 1 期（同课次） | ✅ 兼容 1.2.x 进度 | 新增团队批量搭建执行手册（自动建 / 手工清单 + 验收） |
 | 1.3.2 | 第 1 期（同课次） | ✅ 兼容 1.3.x 进度 | 知识库总览 Bases 视图 + 看门狗四坑 + 出片链路口径 |
+| 1.3.3 | 第 1 期（同课次） | ✅ 兼容 1.3.x 进度 | 知识库笔记 schema 与四类模板；工作台 GIF 按新 UI 重录 |
+
+## [1.3.3] - 2026-12-13
+
+### 新增（知识库结构化模板与 schema）
+
+- 新增 `references/04i-kb-note-schema.md`（66 行）：讲清「知识库不是一堆 Markdown，而是能被脚本读写的结构化数据」——`doc_type` 与目录对照、18 个 frontmatter 字段的作用与取值、五条写作约定（一段一结论 / 出处带行号 / 双链只连来源与概念 / status 只升不降 / 删除先看 git）、模板怎么用、与总览表的对应关系、验收清单。
+- `templates/vault-skeleton/90_System/Templates/` 新增四类**通用笔记模板**：`wiki-concept.md`、`wiki-entity.md`、`digest.md`、`source.md`，均带完整 frontmatter，复制即用。
+- `SKILL.md` 路由表新增 8c 一行；为守住 85 行，把 12 与 12c 两条合并。
+
+### 变更
+
+- `docs/images/workbench-desktop.gif`（1000×644）与 `workbench-tour.gif`（400×800）按新 UI 重录：封面分档、多条目拆分、海报墙瀑布流、说明气泡；第三方素材页只保留筛选栏，不含他人标题。
+
+### 兼容
+
+- 纯新增模板与文档，1.3.2 学员增量覆盖即可。
+
+## [未发布] · 工作台母版通用底座第 1 批
+
+### 新增（`templates/workbench-shell` 骨架化）
+
+- **后端基础设施**：`src/http/{errors,guard,auth,router,static}.mjs`、`src/db.mjs`、`src/lib/{hash,time,ulid,log,audit,actions,data-version}.mjs` 全部通用化——业务路由外置到 `src/routes/*.mjs` 注册表，母版只带示例；配置支持「环境变量 > config.json > 默认值」，缺配置也能启动，但未配密钥时登录入口直接拒绝（不会静默变成无鉴权可写）。
+- **迁移与安全**：`src/migrations/0001_base.sql` 建 sessions / login_tickets / idempotency_keys / audit_logs / ops_actions / workbench_kv，迁移 checksum 防篡改。
+- **样式 token 层**：新增 `public/tokens.css`（颜色明暗两套、圆角五档、间距九档、字号阶梯、阴影四档、动效、断点索引），`app.css` 改为只引用 `var(--token)`，不再自带 `:root` 品牌色。
+- **通用组件层**：`public/components/` 下 `dom / pager / help / cover / poster / chip / toast / dialog / states` 九个组件，外加 `showcase.js` 在总览页底部渲染每个组件的最小示例；零 HTML 字符串注入、零内联样式。
+- **单测**：`test/` 三组共 24 项（基础设施与鉴权、组件静态契约、实机冒烟），`npm test` 直接跑。
+
+### 说明
+
+- 六平台枚举、合规规则引擎、自动化三段（24h/72h 取样、复盘回流、黄灯降噪）属第 2 批，本批未搬入。
+- 依赖方向单向：母版不引用任何实例业务模块（`src/server.mjs` 已加断言守护）。
 
 ## [1.3.2] - 2026-12-12
 

@@ -1,178 +1,144 @@
-import crypto from 'node:crypto';
+/**
+ * 通用协作工作台 · 服务入口
+ *
+ * 组装顺序：配置 → 数据库与迁移 → 审计 / 鉴权 / 动作追踪 / 数据版本 → 模块注册表 → 路由 → HTTP 服务。
+ * 业务页面与接口不在本文件：业务接口写在 src/routes/*.mjs，业务模块写在 .workbench/modules/*.json。
+ */
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { applySecurityHeaders, checkRequestGuards, GuardError } from './http/guard.mjs';
-import { serveStatic } from './http/static.mjs';
+import { loadConfig, withBoundPort } from './config.mjs';
+import { openDb } from './db.mjs';
+import { RotatingLogger, nullLogger } from './lib/log.mjs';
+import { AuditLogger } from './lib/audit.mjs';
+import { AuthManager } from './http/auth.mjs';
+import { ActionTracker } from './lib/actions.mjs';
+import { DataVersionTracker } from './lib/data-version.mjs';
 import { AutoSyncWorker } from './lib/auto-sync.mjs';
+import { ModuleRegistry } from './lib/module-registry.mjs';
+import { compileRoutes, createAuthRoutes, handleRequest } from './http/router.mjs';
+import { exampleRoutes } from './routes/example.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const ROOT_DIR = path.resolve(__dirname, '..');
+const ROOT_DIR = path.resolve(path.dirname(__filename), '..');
 const PUBLIC_DIR = path.join(ROOT_DIR, 'public');
-const MODULES_DIR = path.resolve(
-  process.env.WORKBENCH_MODULES_DIR || path.join(ROOT_DIR, '.workbench', 'modules')
-);
+const DEFAULT_MODULES_DIR = path.join(ROOT_DIR, '.workbench', 'modules');
 
-const BASE_TABS = [
-  { id: 'overview', label: '总览', kind: 'base' },
-  { id: 'kb', label: '知识库', kind: 'base' },
-  { id: 'team', label: '团队与定时', kind: 'base' },
-  { id: 'ops', label: '运维', kind: 'base' },
-];
-
-function loadModulesSnapshot() {
-  if (!fs.existsSync(MODULES_DIR)) {
-    return { modules: [], invalidFiles: [] };
-  }
-  const modules = [];
-  const invalidFiles = [];
-  const entries = fs.readdirSync(MODULES_DIR, { withFileTypes: true });
-  for (const ent of entries) {
-    if (!ent.isFile() || !ent.name.endsWith('.json') || ent.name.startsWith('.')) continue;
-    const full = path.join(MODULES_DIR, ent.name);
-    try {
-      const raw = JSON.parse(fs.readFileSync(full, 'utf8'));
-      if (!raw || typeof raw !== 'object' || !raw.id || !raw.name) {
-        invalidFiles.push(ent.name);
-        continue;
-      }
-      if (raw.status === 'archived') continue;
-      modules.push({
-        id: String(raw.id),
-        name: String(raw.name),
-        shortName: String(raw.shortName || raw.name).slice(0, 10),
-        summary: String(raw.summary || ''),
-        status: String(raw.status || 'active'),
-        updatedAt: String(raw.updatedAt || ''),
-        widgets: Array.isArray(raw.widgets) ? raw.widgets : [],
-      });
-    } catch {
-      invalidFiles.push(ent.name);
+function listAssetFiles(publicDir) {
+  const files = ['index.html', 'tokens.css', 'app.css', 'shell.js'];
+  const compDir = path.join(publicDir, 'components');
+  try {
+    for (const name of fs.readdirSync(compDir)) {
+      if (name.endsWith('.js')) files.push(`components/${name}`);
     }
+  } catch {
+    // 没有组件目录也不影响启动
   }
-  modules.sort((a, b) => a.id.localeCompare(b.id));
-  return { modules, invalidFiles };
+  return files;
 }
 
-function sendJson(res, status, payload) {
-  const body = Buffer.from(JSON.stringify(payload), 'utf8');
-  res.writeHead(status, {
-    'Content-Type': 'application/json; charset=utf-8',
-    'Content-Length': String(body.length),
+export function createWorkbenchServer({
+  port = Number(process.env.PORT ?? 8788),
+  host = '127.0.0.1',
+  dbPath = null,
+  publicDir = PUBLIC_DIR,
+  modulesDir = null,
+  startTimers = true,
+} = {}) {
+  const cfg = loadConfig({ port });
+  const modulesPath = path.resolve(modulesDir || process.env.WORKBENCH_MODULES_DIR || DEFAULT_MODULES_DIR);
+  const db =
+    dbPath === ':memory:'
+      ? openDb(':memory:')
+      : openDb(dbPath || cfg.db_path);
+  const inMemory = dbPath === ':memory:';
+  const logger = inMemory ? nullLogger : new RotatingLogger(path.join(cfg.logs_dir, 'app.log'));
+  const audit = new AuditLogger(db, inMemory ? null : logger);
+  const auth = new AuthManager(db, cfg, audit);
+  const actions = new ActionTracker(db);
+  const registry = new ModuleRegistry(modulesPath);
+  const dataVersion = new DataVersionTracker({
+    domains: ['overview', 'ops'],
+    publicDir,
+    assetFiles: listAssetFiles(publicDir),
   });
-  res.end(body);
-}
-
-export function createWorkbenchServer({ port = Number(process.env.PORT ?? 8788), host = '127.0.0.1' } = {}) {
-  const startedAt = Date.now();
-  let cachedSnapshot = loadModulesSnapshot();
 
   const syncWorker = new AutoSyncWorker({
-    watchDirs: [{ dir: MODULES_DIR, ext: '.json' }],
-    intervalMs: Number(process.env.WORKBENCH_SYNC_INTERVAL_MS || 5 * 60 * 1000),
+    watchDirs: [{ dir: modulesPath, ext: '.json' }],
+    intervalMs: cfg.sync_interval_ms,
     onChange: () => {
-      cachedSnapshot = loadModulesSnapshot();
-      return { summaryZh: `已加载 ${cachedSnapshot.modules.length} 个活跃业务模块` };
+      const snap = registry.load();
+      dataVersion.bump(['overview']);
+      return { summaryZh: `已加载 ${snap.modules.length} 个活跃业务模块` };
     },
   });
 
-  const extraHosts = String(process.env.WORKBENCH_ALLOWED_HOSTS || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
+  const ctx = {
+    cfg,
+    db,
+    logger,
+    audit,
+    auth,
+    actions,
+    dataVersion,
+    modules: registry,
+    sync: syncWorker,
+    publicDir,
+    startedAt: Date.now(),
+    routes: compileRoutes([...createAuthRoutes(), ...exampleRoutes]),
+  };
 
-  const server = http.createServer(async (req, res) => {
-    const traceId = crypto.randomBytes(6).toString('hex');
-    const addr = server.address();
-    const activePort = typeof addr === 'object' && addr ? addr.port : port;
-    const allowedHosts = [
-      `127.0.0.1:${activePort}`,
-      `localhost:${activePort}`,
-      '127.0.0.1',
-      'localhost',
-      ...extraHosts,
-    ];
-
-    const urlObj = new URL(req.url || '/', `http://127.0.0.1:${activePort}`);
-    const pathname = urlObj.pathname;
-    const isApi = pathname.startsWith('/api/');
-    applySecurityHeaders(res, { isApi, traceId });
-
-    try {
-      checkRequestGuards(req, { allowedHosts });
-    } catch (err) {
-      if (err instanceof GuardError) {
-        sendJson(res, err.status, { ok: false, code: err.code, message: err.message });
-        return;
-      }
-      sendJson(res, 403, { ok: false, code: 'FORBIDDEN', message: '请求被安全策略拦截' });
-      return;
-    }
-
-    const method = (req.method || 'GET').toUpperCase();
-
-    if (pathname === '/api/health' && (method === 'GET' || method === 'HEAD')) {
-      sendJson(res, 200, {
-        ok: true,
-        status: '正常',
-        uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
-        sync: syncWorker.getStatus(),
-      });
-      return;
-    }
-
-    if (pathname === '/api/modules' && (method === 'GET' || method === 'HEAD')) {
-      sendJson(res, 200, {
-        ok: true,
-        baseTabs: BASE_TABS,
-        collapseThreshold: 3,
-        modules: cachedSnapshot.modules,
-        invalidCount: cachedSnapshot.invalidFiles.length,
-        sync: syncWorker.getStatus(),
-      });
-      return;
-    }
-
-    if (pathname === '/api/sync/status' && (method === 'GET' || method === 'HEAD')) {
-      sendJson(res, 200, { ok: true, sync: syncWorker.getStatus() });
-      return;
-    }
-
-    if (pathname === '/api/sync/trigger' && method === 'POST') {
-      const outcome = await syncWorker.syncIfChanged({ force: true });
-      sendJson(res, 200, { ok: true, outcome, sync: syncWorker.getStatus() });
-      return;
-    }
-
-    if (method === 'GET' || method === 'HEAD') {
-      const served = serveStatic(req, res, pathname, PUBLIC_DIR);
-      if (served) return;
-    }
-
-    sendJson(res, 404, { ok: false, code: 'NOT_FOUND', message: '未找到请求的资源' });
+  const server = http.createServer((req, res) => {
+    handleRequest(ctx, req, res);
   });
 
-  const stop = () =>
-    new Promise((resolve) => {
-      syncWorker.stop();
-      server.close(() => resolve());
-    });
+  let cleanupTimer = null;
+  if (startTimers) {
+    cleanupTimer = setInterval(() => {
+      try {
+        auth.cleanupExpired();
+      } catch (err) {
+        logger.warn('清理过期会话失败', { err: String(err?.message || err) });
+      }
+    }, 60 * 60 * 1000);
+    cleanupTimer.unref?.();
+  }
 
   const start = () =>
     new Promise((resolve, reject) => {
       server.once('error', reject);
       server.listen(port, host, () => {
         server.removeListener('error', reject);
-        syncWorker.start();
         const addr = server.address();
         const boundPort = typeof addr === 'object' && addr ? addr.port : port;
+        ctx.cfg = withBoundPort(cfg, boundPort);
+        ctx.auth.cfg = ctx.cfg;
+        syncWorker.start();
+        logger.info('服务已启动', { host, port: boundPort });
         resolve({ host, port: boundPort, url: `http://${host}:${boundPort}` });
       });
     });
 
-  return { server, start, stop, syncWorker };
+  const stop = () =>
+    new Promise((resolve) => {
+      syncWorker.stop();
+      if (cleanupTimer) {
+        clearInterval(cleanupTimer);
+        cleanupTimer = null;
+      }
+      server.closeAllConnections?.();
+      server.close(() => {
+        try {
+          db.close();
+        } catch {
+          // 已关闭则忽略
+        }
+        resolve();
+      });
+    });
+
+  return { server, ctx, start, stop, syncWorker };
 }
 
 const isMain = process.argv[1] && path.resolve(process.argv[1]) === __filename;
@@ -180,17 +146,23 @@ if (isMain) {
   const port = Number(process.env.PORT ?? 8788);
   const host = process.env.HOST || '127.0.0.1';
   if (host !== '127.0.0.1' && host !== 'localhost') {
-    console.error('安全红线：默认仅允许监听回环地址 127.0.0.1 / localhost，远程访问请通过 Tailscale Serve 代理。');
+    console.error('安全红线：默认仅允许监听回环地址 127.0.0.1 / localhost；远程访问请通过 Tailscale Serve 之类的私有代理。');
     process.exit(1);
   }
-  const app = createWorkbenchServer({ port, host });
+  let app;
+  try {
+    app = createWorkbenchServer({ port, host });
+  } catch (err) {
+    console.error('工作台启动失败：', err?.message || err);
+    process.exit(1);
+  }
   app
     .start()
     .then((info) => {
       console.log(`WORKBENCH_READY ${info.url}`);
     })
     .catch((err) => {
-      console.error('工作台启动失败：', err.message);
+      console.error('工作台启动失败：', err?.message || err);
       process.exit(1);
     });
 

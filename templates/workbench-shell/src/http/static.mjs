@@ -1,14 +1,15 @@
+/**
+ * 静态资源与 PWA 外壳（通用层）
+ *
+ * 红线：只发白名单扩展名、只发 public/ 真实路径内的普通文件、ETag 强校验、HTML/JS/CSS 一律 no-cache。
+ * 业务页面全部走同一个 index.html 外壳，不需要在本文件里加任何业务分支。
+ */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const DEFAULT_PUBLIC_DIR = path.resolve(
-  path.dirname(fileURLToPath(import.meta.url)),
-  '..',
-  '..',
-  'public'
-);
+const DEFAULT_PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'public');
 
 const MIME_MAP = {
   '.html': 'text/html; charset=utf-8',
@@ -33,7 +34,12 @@ function matchesIfNoneMatch(headerVal, etag) {
     });
 }
 
-export function serveStatic(req, res, pathname, publicDir = DEFAULT_PUBLIC_DIR) {
+export function resolvePublicDir(publicDir) {
+  const dir = publicDir ? path.resolve(publicDir) : DEFAULT_PUBLIC_DIR;
+  return { dir, real: fs.realpathSync(dir) };
+}
+
+export function serveStatic(req, res, pathname, publicDir = null) {
   const rawPath = String(req.url || '/').split('?')[0];
   if (
     /(?:^|\/)\.\.(?:\/|$)/.test(rawPath) ||
@@ -44,61 +50,36 @@ export function serveStatic(req, res, pathname, publicDir = DEFAULT_PUBLIC_DIR) 
   ) {
     return false;
   }
+  const rel = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+  if (rel.includes('..') || rel.includes('\0') || rel.includes('\\')) return false;
 
-  let decodedPath = pathname;
-  try {
-    decodedPath = decodeURIComponent(pathname);
-  } catch {
-    return false;
-  }
-
-  const rel = decodedPath === '/' ? 'index.html' : decodedPath.replace(/^\/+/, '');
-  if (!rel || rel.includes('..') || rel.includes('\0') || rel.includes('\\')) {
-    return false;
-  }
-
-  const rootResolved = path.resolve(publicDir);
-  if (!fs.existsSync(rootResolved)) return false;
-  const rootReal = fs.realpathSync(rootResolved);
-
-  const full = path.resolve(rootResolved, rel);
-  if (!full.startsWith(rootResolved + path.sep)) return false;
+  const { dir, real } = resolvePublicDir(publicDir);
+  const full = path.resolve(dir, rel);
+  if (!full.startsWith(dir + path.sep)) return false;
   if (!fs.existsSync(full) || !fs.statSync(full).isFile()) return false;
-
   const realFull = fs.realpathSync(full);
-  if (!realFull.startsWith(rootReal + path.sep)) return false;
+  if (!realFull.startsWith(real + path.sep)) return false;
 
   const ext = path.extname(realFull).toLowerCase();
   if (!Object.prototype.hasOwnProperty.call(MIME_MAP, ext)) return false;
 
-  const mime = MIME_MAP[ext];
   const buf = fs.readFileSync(realFull);
   const headers = {
-    'Content-Type': mime,
+    'Content-Type': MIME_MAP[ext],
     'Content-Length': String(buf.length),
   };
-
   if (REVALIDATE_EXTS.has(ext)) {
     const etag = `"${crypto.createHash('sha256').update(buf).digest('hex').slice(0, 16)}"`;
     headers['Cache-Control'] = 'no-cache';
-    headers['ETag'] = etag;
+    headers.ETag = etag;
     if (matchesIfNoneMatch(req.headers['if-none-match'], etag)) {
-      res.writeHead(304, {
-        'Cache-Control': 'no-cache',
-        ETag: etag,
-      });
+      res.writeHead(304, { 'Cache-Control': 'no-cache', ETag: etag });
       res.end();
       return true;
     }
-  } else {
-    headers['Cache-Control'] = 'public, max-age=3600';
   }
-
   res.writeHead(200, headers);
-  if ((req.method || 'GET').toUpperCase() === 'HEAD') {
-    res.end();
-  } else {
-    res.end(buf);
-  }
+  if ((req.method || 'GET').toUpperCase() === 'HEAD') res.end();
+  else res.end(buf);
   return true;
 }

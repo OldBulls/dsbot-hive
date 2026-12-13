@@ -1,30 +1,12 @@
-const STATUS_LABELS = {
-  ok: '正常',
-  active: '运行中',
-  done: '已完成',
-  ready: '就绪',
-  pending: '待处理',
-  todo: '待办',
-  in_progress: '进行中',
-  review: '待验收',
-  warn: '需关注',
-  fail: '异常',
-  archived: '已归档',
-};
-
-const STATUS_TONES = {
-  ok: 'ok',
-  active: 'ok',
-  done: 'ok',
-  ready: 'info',
-  pending: 'warn',
-  todo: 'warn',
-  in_progress: 'info',
-  review: 'warn',
-  warn: 'warn',
-  fail: 'bad',
-  archived: '',
-};
+import {
+  el,
+  showToast,
+  renderBadge,
+  statusText,
+  statusTone,
+  renderComponentShowcase,
+  createTabBar,
+} from './components/index.js';
 
 const state = {
   baseTabs: [
@@ -44,72 +26,61 @@ const state = {
   opsFilter: 'all',
 };
 
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined && text !== null) node.textContent = String(text);
-  return node;
-}
-
-function statusText(raw) {
-  const key = String(raw || '').trim().toLowerCase();
-  return STATUS_LABELS[key] || '进行中';
-}
-
-function statusTone(raw) {
-  const key = String(raw || '').trim().toLowerCase();
-  return STATUS_TONES[key] || '';
-}
-
 function makeBadge(raw, customText) {
-  const tone = statusTone(raw);
-  return el('span', tone ? `badge ${tone}` : 'badge', customText || statusText(raw));
-}
-
-function showToast(message) {
-  const host = document.getElementById('toast-host');
-  if (!host) return;
-  const item = el('div', 'toast-msg', message);
-  host.appendChild(item);
-  setTimeout(() => {
-    item.remove();
-  }, 2400);
+  return renderBadge(raw, customText);
 }
 
 function computeVisibleTabs() {
   const tabs = state.baseTabs.slice();
   if (state.modules.length >= state.collapseThreshold) {
-    tabs.push({ id: 'spaces', label: `我的业务空间（${state.modules.length}）`, kind: 'hub' });
+    tabs.push({ id: 'spaces', label: `我的业务空间（${state.modules.length}）`, kind: 'hub', icon: 'layers' });
   } else {
     for (const mod of state.modules) {
-      tabs.push({ id: `mod:${mod.id}`, label: mod.shortName || mod.name, kind: 'module', moduleId: mod.id });
+      tabs.push({ id: `mod:${mod.id}`, label: mod.shortName || mod.name, kind: 'module', moduleId: mod.id, icon: 'dot' });
     }
   }
   return tabs;
 }
 
+const TAB_ICONS = {
+  overview: 'sun',
+  kb: 'layers',
+  team: 'calendar',
+  ops: 'wrench',
+  spaces: 'layers',
+};
+
+let tabbar = null;
+
+function mountTabBar() {
+  const host = document.getElementById('nav-host');
+  if (!host || tabbar) return;
+  tabbar = createTabBar({
+    tabs: computeVisibleTabs().map((t) => ({
+      id: t.id,
+      label: t.label,
+      route: `#/${t.id}`,
+      icon: TAB_ICONS[t.id] || 'dot',
+    })),
+    active: state.activeTabId,
+    onSelect: (tab) => switchTab(tab.id),
+  });
+  host.appendChild(tabbar.element);
+}
+
 function renderNav() {
-  const nav = document.getElementById('primary-nav');
-  if (!nav) return;
   const tabs = computeVisibleTabs();
   if (!tabs.some((t) => t.id === state.activeTabId)) {
     state.activeTabId = 'overview';
   }
-  const frag = document.createDocumentFragment();
-  for (const tab of tabs) {
-    const btn = el('button', tab.id === state.activeTabId ? 'nav-tab active' : 'nav-tab', tab.label);
-    btn.type = 'button';
-    btn.setAttribute('role', 'tab');
-    btn.setAttribute('aria-selected', tab.id === state.activeTabId ? 'true' : 'false');
-    btn.dataset.tabId = tab.id;
-    btn.addEventListener('click', () => switchTab(tab.id));
-    frag.appendChild(btn);
-  }
-  nav.replaceChildren(frag);
-  const activeBtn = nav.querySelector('.nav-tab.active');
-  if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
-    activeBtn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-  }
+  if (!tabbar) mountTabBar();
+  if (!tabbar) return;
+  tabbar.setTabs(
+    tabs.map((t) => ({ id: t.id, label: t.label, route: `#/${t.id}`, icon: TAB_ICONS[t.id] || 'dot' })),
+    state.activeTabId
+  );
+  if (state.sync?.lastError) tabbar.setBadge('ops', 1);
+  else tabbar.setBadge('ops', 0);
 }
 
 function renderWidget(widget) {
@@ -285,6 +256,8 @@ function renderOverview(root) {
     modPanel.appendChild(list);
   }
   root.appendChild(modPanel);
+
+  renderComponentShowcase(root);
 }
 
 function renderKb(root) {
@@ -524,7 +497,7 @@ function animateEntrance(direction) {
 function switchTab(nextTabId, direction = 0) {
   if (state.activeTabId === nextTabId) return;
   state.activeTabId = nextTabId;
-  renderNav();
+  if (tabbar) tabbar.setActive(nextTabId);
   renderCurrentView();
   if (direction !== 0) {
     animateEntrance(direction);

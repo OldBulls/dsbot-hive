@@ -141,32 +141,31 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
    ```
    其他系统用你自己的服务管理方式重启。
 
-#### 情况 B：还没装 → 先装 DS Bot，再回来
+#### 情况 B：还没装 → 先装 DeepSeek Harness，再加 DS Bot 插件
 
-两条路线，按你愿不愿意碰命令行选：
+**只有一条路：DeepSeek Harness 是官方底座，DS Bot 是它的插件。** 先装底座，再加插件，不要下别的客户端。
 
-| 路线 | 适合谁 | 怎么装 |
-|---|---|---|
-| **A · 桌面安装包（推荐，约 90%）** | 不想碰命令行 | 从 [Releases](https://github.com/Fei-Craft/DS-Bot/releases) 下对应平台的包，**自带运行时、不用装 Node** |
-| **B · 命令行 + 插件** | 已经用 DSH 开发 | Node ≥ 22.19 + pnpm，再执行 `dsh plugin --profile <你的 profile> add ds-bot` |
+1. **装 DeepSeek Harness**（官方底座，提供 `dsh` 命令与 Web 界面）：
+   ```bash
+   npm i -g @deepseek-ai/dsh      # 需要 Node ≥ 22.19
+   dsh --version                  # 能打印版本号就装好了
+   ```
+2. **加 DS Bot 插件**（插件版，和底座同版本线）：
+   ```bash
+   dsh plugin --profile web add ds-bot@0.4.12
+   ```
+3. **起服务**：
+   ```bash
+   dsh web                        # 打开 http://127.0.0.1:3100
+   ```
 
-**路线 A 该下哪个包**（就是 DS Bot 官方桌面版，Electron 打包、内置运行时；我们只做适配与引导）：
-
-| 你的电脑 | 下载 |
-|---|---|
-| Windows 10/11（64 位） | `DS-Bot-x.y.z-win-x64.exe`，双击安装 |
-| macOS · Apple 芯片（M 系列） | `DS-Bot-x.y.z-mac-arm64.zip` |
-| macOS · Intel 芯片 | `DS-Bot-x.y.z-mac-x64.zip` |
-| Linux（通用） | `DS-Bot-x.y.z-linux-x86_64.AppImage` |
-| Linux（Debian / Ubuntu） | `DS-Bot-x.y.z-linux-amd64.deb` |
-| 安卓手机（可选，配合远程） | `DS-Bot-x.y.z-android.apk` |
+> 为什么不再提供「桌面安装包」那条路：两个入口都会装出 DS Bot，学员常在「下哪个」上卡住，也容易出现底座与插件版本错配。统一走 `dsh`，版本只有一处要维护。
 
 **系统门槛**（不满足先升级系统，别硬装）：Windows 10 **64 位 Build ≥ 19041** 或 Win11；macOS **≥ 13.5 Ventura**；Linux 需 64 位。Win7/8 与 32 位系统一律不支持。
 
 ### 第 3 步 · 启动并验证接通
 
-- **桌面版**：双击应用图标，等主界面出来；
-- **插件版**：重启后打开 `http://127.0.0.1:3100`。
+打开 `http://127.0.0.1:3100`，能看到 DS Bot 界面就是接通了。改了插件版本后记得重启 `dsh web`，否则跑的还是旧进程。
 
 然后新开一个对话，说：
 
@@ -174,7 +173,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 帮我搭一套 AI 团队底座
 ```
 
-它开始检查环境、问你走路线 A 还是 B，就说明接通了。之后它会按 [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) 带你把 Bot、群、目录、群公告一路配完。
+它开始检查环境、问你有哪些可选能力，就说明接通了。之后它会按 [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) 带你把 Bot、群、目录、群公告一路配完。
 
 ### 用其他 Agent 怎么办（Claude Code / Codex / agy / OpenCode）
 

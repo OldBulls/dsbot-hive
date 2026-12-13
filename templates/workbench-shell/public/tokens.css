@@ -1,0 +1,229 @@
+/* ============================================================================
+ * 通用工作台 · 设计 token 可变层
+ * ----------------------------------------------------------------------------
+ * 这一层只放「可整体替换」的变量，不放任何选择器样式。
+ * 换品牌只改本文件：颜色、圆角、间距、字号、阴影、断点都在这里定义；
+ * public/app.css 与各组件只允许引用 var(--token)，不允许再写死数值。
+ *
+ * 命名约定
+ *   颜色：--bg / --card / --t1..t3 / --line.. / --accent / --good / --warn / --crit / --info
+ *   圆角：--r-pill(999) → --r-xl(24) → --r(18) → --r-sm(12) → --r-xs(10) 五档，
+ *         其中 999 只用于单行横排胶囊；竖排或会换行的容器必须用 12/14/18（见 app.css 注释）
+ *   间距：--sp-1..--sp-9（4/8/12/16/20/24/32/40/48），页面节奏统一用它们，别写 13px 这种碎值
+ *   字号：--fs-2xs..--fs-3xl（11/12/13/14/15/17/20/24/28）
+ *   阴影：--sh-1 静置 / --sh-2 悬停 / --sh-hero 深色卡 / --sh-cta 强调按钮
+ *
+ * 断点体系（媒体查询不支持变量，这里只做索引，改断点请全局搜索同一数值）
+ *   390  手机标准屏        344–375 折叠屏窄档
+ *   679  手机 / 平板分界   767 竖屏平板
+ *   1024 桌面起点          1440 大桌面
+ * ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* ---------- 画布与容器 ---------- */
+  --bg: #f6f7f9;
+  --card: #ffffff;
+  --card-soft: #f9fafb;
+  --surface-tint: #eef1f5;
+  --overlay: rgba(20, 22, 26, 0.42);
+  --hairline: rgba(255, 255, 255, 0.14);
+
+  /* ---------- 文字 ---------- */
+  --ink: #14161a;
+  --t1: #14161a;
+  --t2: #4b5563;
+  --t3: #6e7681;
+  --t-on-dark: #ffffff;
+  --t-on-dark-2: rgba(255, 255, 255, 0.72);
+
+  /* ---------- 分隔线 ---------- */
+  --line: rgba(20, 22, 26, 0.08);
+  --line2: rgba(20, 22, 26, 0.14);
+  --line3: rgba(20, 22, 26, 0.22);
+
+  /* ---------- 强调色 ---------- */
+  --accent: #0071e3;
+  --accent-hover: #0062c4;
+  --accent-soft: #eef6ff;
+  --accent-border: rgba(0, 113, 227, 0.34);
+
+  /* ---------- 语义色（状态永远只认这四个 + 中性） ---------- */
+  --good: #15803d;
+  --good-bg: #dcfce7;
+  --good-border: #bbf7d0;
+  --warn: #b45309;
+  --warn-bg: #fef3c7;
+  --warn-border: #fde68a;
+  --crit: #dc2626;
+  --crit-bg: #fdecec;
+  --crit-border: #fecaca;
+  --info: #1d4ed8;
+  --info-bg: #e0edff;
+  --info-border: #bfdbfe;
+  --muted-bg: #f1f3f5;
+  --muted-border: #e5e7eb;
+
+  /* ---------- 圆角五档 ---------- */
+  --r-pill: 999px; /* 仅单行横排胶囊、chip、计数徽章 */
+  --r-xl: 24px;    /* 整页卡片、hero 卡 */
+  --r: 18px;       /* 常规卡片 */
+  --r-sm: 12px;    /* 内层块、列表行、输入框 */
+  --r-xs: 10px;    /* 分段控件按钮、迷你标签 */
+  --r-seg: 14px;   /* 竖排分段控件外框（会换行的容器固定用它，禁止 999） */
+  --r-seg-item: 10px;
+
+  /* 语义别名：旧样式里 --r-card / --r-hero / --r-inner 与上面同值，保留是为了不破坏既有引用 */
+  --r-card: var(--r);
+  --r-hero: var(--r-xl);
+  --r-inner: var(--r-sm);
+
+  /* ---------- 间距节奏 ---------- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 40px;
+  --sp-9: 48px;
+  --gap: var(--sp-4);
+  --sec-gap: var(--sp-7);
+  --card-pad: var(--sp-5);
+  --page-pad: var(--sp-4);
+
+  /* ---------- 字号阶梯 ---------- */
+  --fs-2xs: 11px;
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-base: 14px;
+  --fs-md: 15px;
+  --fs-lg: 17px;
+  --fs-xl: 20px;
+  --fs-2xl: 24px;
+  --fs-3xl: 28px;
+  --lh-tight: 1.25;
+  --lh-normal: 1.55;
+  --lh-loose: 1.7;
+  --fw-normal: 400;
+  --fw-medium: 500;
+  --fw-bold: 600;
+
+  /* ---------- 阴影四档 ---------- */
+  --sh-1: 0 1px 2px rgba(20, 22, 26, 0.04), 0 8px 24px rgba(20, 22, 26, 0.05);
+  --sh-2: 0 4px 12px rgba(20, 22, 26, 0.07), 0 16px 32px rgba(20, 22, 26, 0.08);
+  --sh-hero: 0 14px 36px rgba(20, 22, 26, 0.16), 0 2px 6px rgba(20, 22, 26, 0.08);
+  --sh-cta: 0 6px 16px rgba(0, 113, 227, 0.26);
+  --shadow: var(--sh-1);
+  --shadow-hover: var(--sh-2);
+
+  /* ---------- 动效 ---------- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.34, 1.26, 0.64, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 320ms;
+
+  /* ---------- 层级 ---------- */
+  --z-sticky: 20;
+  --z-drawer: 60;
+  --z-dialog: 70;
+  --z-toast: 80;
+}
+
+/* ============================================================================
+ * 暗色层：只覆盖颜色，其它 token 继承。
+ * 触发方式二选一：系统偏好，或 <html data-theme="dark">（用户手动切换用后者）。
+ * ========================================================================== */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0f1115;
+    --card: #171a20;
+    --card-soft: #1c2027;
+    --surface-tint: #20242c;
+    --overlay: rgba(0, 0, 0, 0.6);
+    --hairline: rgba(255, 255, 255, 0.1);
+
+    --ink: #f3f4f6;
+    --t1: #f3f4f6;
+    --t2: #b6bcc6;
+    --t3: #8b929d;
+    --t-on-dark: #ffffff;
+    --t-on-dark-2: rgba(255, 255, 255, 0.72);
+
+    --line: rgba(255, 255, 255, 0.1);
+    --line2: rgba(255, 255, 255, 0.16);
+    --line3: rgba(255, 255, 255, 0.24);
+
+    --accent: #4c9bff;
+    --accent-hover: #6bb0ff;
+    --accent-soft: rgba(76, 155, 255, 0.14);
+    --accent-border: rgba(76, 155, 255, 0.4);
+
+    --good: #4ade80;
+    --good-bg: rgba(74, 222, 128, 0.14);
+    --good-border: rgba(74, 222, 128, 0.34);
+    --warn: #fbbf24;
+    --warn-bg: rgba(251, 191, 36, 0.14);
+    --warn-border: rgba(251, 191, 36, 0.34);
+    --crit: #f87171;
+    --crit-bg: rgba(248, 113, 113, 0.14);
+    --crit-border: rgba(248, 113, 113, 0.34);
+    --info: #7cb2ff;
+    --info-bg: rgba(124, 178, 255, 0.14);
+    --info-border: rgba(124, 178, 255, 0.34);
+    --muted-bg: rgba(255, 255, 255, 0.06);
+    --muted-border: rgba(255, 255, 255, 0.12);
+
+    --sh-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.36);
+    --sh-2: 0 4px 12px rgba(0, 0, 0, 0.44), 0 16px 32px rgba(0, 0, 0, 0.4);
+    --sh-hero: 0 14px 36px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1115;
+  --card: #171a20;
+  --card-soft: #1c2027;
+  --surface-tint: #20242c;
+  --overlay: rgba(0, 0, 0, 0.6);
+  --hairline: rgba(255, 255, 255, 0.1);
+
+  --ink: #f3f4f6;
+  --t1: #f3f4f6;
+  --t2: #b6bcc6;
+  --t3: #8b929d;
+  --t-on-dark: #ffffff;
+  --t-on-dark-2: rgba(255, 255, 255, 0.72);
+
+  --line: rgba(255, 255, 255, 0.1);
+  --line2: rgba(255, 255, 255, 0.16);
+  --line3: rgba(255, 255, 255, 0.24);
+
+  --accent: #4c9bff;
+  --accent-hover: #6bb0ff;
+  --accent-soft: rgba(76, 155, 255, 0.14);
+  --accent-border: rgba(76, 155, 255, 0.4);
+
+  --good: #4ade80;
+  --good-bg: rgba(74, 222, 128, 0.14);
+  --good-border: rgba(74, 222, 128, 0.34);
+  --warn: #fbbf24;
+  --warn-bg: rgba(251, 191, 36, 0.14);
+  --warn-border: rgba(251, 191, 36, 0.34);
+  --crit: #f87171;
+  --crit-bg: rgba(248, 113, 113, 0.14);
+  --crit-border: rgba(248, 113, 113, 0.34);
+  --info: #7cb2ff;
+  --info-bg: rgba(124, 178, 255, 0.14);
+  --info-border: rgba(124, 178, 255, 0.34);
+  --muted-bg: rgba(255, 255, 255, 0.06);
+  --muted-border: rgba(255, 255, 255, 0.12);
+  --sh-1: 0 1px 2px rgba(0, 0, 0, 0.4), 0 8px 24px rgba(0, 0, 0, 0.36);
+  --sh-2: 0 4px 12px rgba(0, 0, 0, 0.44), 0 16px 32px rgba(0, 0, 0, 0.4);
+  --sh-hero: 0 14px 36px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4);
+}

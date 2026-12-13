@@ -11,6 +11,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/tokens.css" />
     <link rel="stylesheet" href="/app.css" />
   </head>
   <body>
@@ -25,9 +26,7 @@
           </div>
         </div>
 
-        <div class="nav-wrap" id="nav-wrap">
-          <nav class="nav" id="primary-nav" role="tablist" aria-label="主导航"></nav>
-        </div>
+        <div class="nav-wrap" id="nav-host"></div>
 
         <div class="status-group" aria-live="polite">
           <span class="status-pill ok" id="sync-indicator">自动同步正常</span>

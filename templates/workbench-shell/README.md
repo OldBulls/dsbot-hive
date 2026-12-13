@@ -1,6 +1,6 @@
 # 通用协作工作台母版（workbench-shell）
 
-一套**零第三方依赖、Node 22+ 原生可独立启动**的个人与团队协作工作台母版，桌面端与移动端共用同一份 HTML / CSS / JS，内置五档折叠屏与全屏 PWA 适配、热插拔业务模块槽位、5 种通用视图积木及本地安全外壳。
+一套**零第三方依赖、Node 22+ 原生可独立启动**的个人与团队协作工作台母版，桌面端与移动端共用同一份 HTML / CSS / JS，内置五档折叠屏与全屏 PWA 适配、热插拔业务模块槽位、5 种通用视图积木、通用组件层与本地安全外壳。
 
 ## 核心架构
 
@@ -12,19 +12,67 @@
 3. **5 种通用视图积木**：`board`（看板墙）、`list`（编辑清单）、`calendar`（日历时间轴）、`metrics`（指标趋势卡）、`form`（表单审批）。
 4. **后台指纹静默自同步**：`src/lib/auto-sync.mjs` 每 5 分钟核对模块目录文件指纹，变更后静默更新数据版本号。
 
+## 目录结构（可分发骨架）
+
+```
+src/
+  config.mjs            配置加载（环境变量 > config.json > 默认值，缺配置也能起）
+  db.mjs                内置 node:sqlite 封装 + 迁移执行（含 checksum 防篡改）
+  migrations/0001_base.sql  sessions / tickets / idempotency / audit / ops_actions / kv
+  server.mjs            组装：配置 → 库 → 审计/鉴权/动作/版本 → 模块注册表 → 路由 → HTTP
+  http/
+    errors.mjs          统一错误码与中文出口
+    guard.mjs           Host 白名单、跨站拦截、Origin/Content-Type、2MiB 体积上限
+    auth.mjs            会话 Cookie + CSRF + 一次性登录票据 + 机器客户端 Bearer
+    router.mjs          路由内核（业务路由外置）+ 登录三件套
+    static.mjs          静态资源与 PWA（扩展名白名单、强 ETag、no-cache）
+  lib/
+    hash / time / ulid / log / audit / actions / data-version / auto-sync / module-registry
+  routes/example.mjs    业务路由注册表的最小样板（照它新增自己的接口）
+public/
+  tokens.css            设计 token 可变层（颜色 / 圆角五档 / 间距 / 字号 / 阴影 / 明暗 / 断点）
+  app.css               选择器与布局，只引用 var(--token)
+  shell.js              外壳与导航（业务页面从这里挂）
+  components/           通用组件层，可单独引入到任何业务页面
+    dom.js              el() 节点工厂（零 HTML 字符串注入）
+    pager.js            分页（1 页隐藏、翻页回列表顶部）
+    help.js             说明气泡（文案由调用方注入）
+    cover.js            封面四套版式 + 配置化平台比例
+    poster.js           海报墙（纯 CSS 瀑布流）
+    chip.js             状态胶囊 / 徽章（枚举统一翻中文）
+    toast.js            单行 Toast
+    dialog.js           对话框 + 手机底部抽屉
+    states.js           空态 / 错误态 / 骨架屏
+    showcase.js         每个组件的最小示例（挂在总览页底部）
+test/                   基础设施、组件静态契约、实机冒烟三组单测
+```
+
+## 怎么加自己的业务
+
+1. **加接口**：新建 `src/routes/your.mjs` 导出路由数组，在 `src/server.mjs` 里
+   `compileRoutes([...createAuthRoutes(), ...exampleRoutes, ...yourRoutes])`。写接口里第一行调
+   `ctx.auth.requireBrowserAuth(req, { requireAdmin: true })` 即可获得会话 + CSRF + 角色校验。
+2. **加页面空间**：在 `.workbench/modules/` 放一个 JSON（字段见 `example-module.json`），
+   用 5 种 `widgets.type` 组合即可，不用改代码。
+3. **换品牌**：只改 `public/tokens.css`；不要往 `app.css` 里写死颜色与圆角。
+
 ## 安全与前端红线
 
 - 默认仅监听 `127.0.0.1` 单回环，手机远程访问配合 Tailscale Serve 私有 HTTPS 与 `WORKBENCH_ALLOWED_HOSTS` 白名单。
 - 严格 CSP、Host/Origin 校验、Android 全屏 PWA 顶层无参导航放行。
 - 静态服务强制扩展名白名单、路径防穿越、`Cache-Control: no-cache` + 强 `ETag` / `304`。
 - `sw.js` 仅缓存 5 份中性几何图标，严禁缓存 HTML 或任何接口数据。
-- 前端严格零 `innerHTML`、零 `.style.`、零静态 `style=`、零外链、顶层裸露 `:hover` 为 0、全简体中文状态标签。
+- 前端只用 `textContent` / `className` 建节点：零 HTML 字符串注入、零节点内联样式、零外链、顶层裸露 `:hover` 为 0、全简体中文状态标签。
+- 密钥只存 sha256；未配置登录密钥时相关入口直接拒绝，不会静默放行成无鉴权可写。
 
-## 快速启动
+## 快速启动与自检
 
 ```bash
 cd templates/workbench-shell
+node --test test/*.test.mjs   # 24 项单测：基础设施 / 组件契约 / 实机冒烟
 PORT=8788 node src/server.mjs
 ```
 
-启动后在浏览器打开 `http://127.0.0.1:8788`。如需自定义模块目录，可设置环境变量 `WORKBENCH_MODULES_DIR`。
+启动后在浏览器打开 `http://127.0.0.1:8788`，总览页底部就是组件最小示例区。
+如需自定义模块目录，可设置环境变量 `WORKBENCH_MODULES_DIR`；数据库与日志默认落在
+`~/.local/share/workbench-shell/`，可用 `WORKBENCH_DB_PATH`、`WORKBENCH_LOG_DIR` 改。
