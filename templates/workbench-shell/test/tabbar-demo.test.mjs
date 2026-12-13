@@ -52,9 +52,14 @@ test('标题问号：inline-block + 绝对定位，绝不用 flex 把问号挤�
   assert.ok(!/\.help-title-row\s*\{[^}]*display: flex/.test(css), '标题行不能用 flex');
 });
 
-test('静态演示版：六入口、经典脚本、示例数据、无真实标题', () => {
-  const demoDir = path.join(ROOT, '..', 'workbench-demo');
-  assert.ok(fs.existsSync(demoDir), '缺少 templates/workbench-demo');
+// 演示版与发布清单只在「整套仓库」里才有：单独分发母版时不强制存在
+const DEMO_DIR = path.join(ROOT, '..', 'workbench-demo');
+const REPO_MANIFEST = path.join(ROOT, '..', '..', 'versions.manifest.json');
+const HAS_DEMO = fs.existsSync(DEMO_DIR);
+const HAS_REPO_MANIFEST = fs.existsSync(REPO_MANIFEST);
+
+test('静态演示版：六入口、经典脚本、示例数据、无真实标题', { skip: !HAS_DEMO && '未安装演示版，跳过' }, () => {
+  const demoDir = DEMO_DIR;
   const appJs = fs.readFileSync(path.join(demoDir, 'app.js'), 'utf8');
   const html = fs.readFileSync(path.join(demoDir, 'index.html'), 'utf8');
 
@@ -71,8 +76,8 @@ test('静态演示版：六入口、经典脚本、示例数据、无真实标�
   }
 });
 
-test('静态演示版与母版同源：组件源码改动后必须重新 build', () => {
-  const demoDir = path.join(ROOT, '..', 'workbench-demo');
+test('静态演示版与母版同源：组件源码改动后必须重新 build', { skip: !HAS_DEMO && '未安装演示版，跳过' }, () => {
+  const demoDir = DEMO_DIR;
   const appJs = fs.readFileSync(path.join(demoDir, 'app.js'), 'utf8');
   const order = ['dom', 'chip', 'toast', 'dialog', 'help', 'states', 'pager', 'cover', 'poster', 'tabbar'];
   for (const name of order) {
@@ -88,10 +93,10 @@ test('静态演示版与母版同源：组件源码改动后必须重新 build',
   }
 });
 
-test('旧版静态骨架已删除且清单已改指向演示版', () => {
+test('旧版静态骨架已删除且清单已改指向演示版', { skip: !HAS_REPO_MANIFEST && '未在完整仓库内，跳过' }, () => {
   const starterDir = path.join(ROOT, '..', STARTER_DIR_NAME);
   assert.ok(!fs.existsSync(starterDir), '旧版骨架目录应已删除');
-  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, '..', '..', 'versions.manifest.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(REPO_MANIFEST, 'utf8'));
   assert.ok(manifest.templateVersions.workbenchDemo, 'manifest 应登记 workbenchDemo');
   assert.equal(manifest.templateVersions[STARTER_KEY], undefined, 'manifest 不应再登记旧键');
 });

@@ -73,10 +73,26 @@ test/                   基础设施、组件静态契约、实机冒烟三组�
 
 ```bash
 cd templates/workbench-shell
-node --test test/*.test.mjs   # 24 项单测：基础设施 / 组件契约 / 实机冒烟
+node --test test/*.test.mjs   # 29 项单测：基础设施 / 组件契约 / 实机冒烟
 PORT=8788 node src/server.mjs
 ```
 
 启动后在浏览器打开 `http://127.0.0.1:8788`，总览页底部就是组件最小示例区。
 如需自定义模块目录，可设置环境变量 `WORKBENCH_MODULES_DIR`；数据库与日志默认落在
 `~/.local/share/workbench-shell/`，可用 `WORKBENCH_DB_PATH`、`WORKBENCH_LOG_DIR` 改。
+
+## 升级（只覆盖通用层，业务层不动）
+
+已经装过旧版、又在上面写了业务代码的学员，**不要整目录覆盖**，用增量升级脚本：
+
+```bash
+# 发布方：先为新版生成通用层指纹清单（发布包里要有 core-manifest.json）
+node scripts/build-manifest.mjs
+
+# 学员：先看计划，再真正执行
+node <dsbot-hive>/scripts/upgrade-workbench.mjs --target <你的工作台目录> --package <新版发布目录> --dry-run
+node <dsbot-hive>/scripts/upgrade-workbench.mjs --target <你的工作台目录> --package <新版发布目录>
+```
+
+**工作台升级只覆盖通用层（后端基础设施、样式 token、通用组件），业务层（`src/routes/`、`src/modules/`、`public/pages/`、`config.json`）与数据一行不动。**
+改过的通用文件会被跳过并把新版放进 `.upgrade/conflicts/`；本版删掉的文件移到 `.upgrade/removed/`；升级前自动整目录备份，自检失败自动回滚。

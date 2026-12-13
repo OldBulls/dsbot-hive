@@ -118,6 +118,16 @@ bot-roster.json(version)  vs  list_bots 实际在用的 Bot 阵型
 
 > 这次会更新 **X 个通用文件**（界面、组件、后端基础），**跳过 Y 个你自己改过的文件**，你的业务代码和数据一行不动。升级前我会先备份，出错能一条命令退回去。
 
+**脚本用法（已实现，勿手搓覆盖命令）**
+
+```bash
+node templates/workbench-shell/scripts/build-manifest.mjs      # 发布方：生成 core-manifest.json
+node scripts/upgrade-workbench.mjs --target <工作台> --package <新版> --dry-run   # 先看计划
+node scripts/upgrade-workbench.mjs --target <工作台> --package <新版>             # 再执行
+```
+
+`--dry-run` 只打计划不写文件；升级前整目录备份到 `~/.dsh/backups/`（`--backup-dir` 可改），失败自动回滚；没有上一版清单时默认保守（已存在文件一律当改过、只加新增），确认没动过通用层才加 `--assume-pristine`；成功后写回新版清单与 `state.json`，冲突/移除/报告都在 `<target>/.upgrade/`。
+
 **验收**：升级后让他打开工作台看一眼——他自己的业务页面照常、新组件能用；`.upgrade/conflicts/` 里有东西就必须逐条说明，不许"跳过了"却不解释。
 
 ## 九、收尾（必须做）

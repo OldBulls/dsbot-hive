@@ -229,6 +229,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
   <img src="docs/images/workbench-tour.gif" alt="移动端工作台滚动演示" width="320">
 </div>
 
+<p align="center"><sub>上面两段录屏演示：顶部入口切换 → 点「抖音 / B站 / 公众号 / 视频号」切换重点作品 → 页内上下滑动看数据与待推进事项 → 内容与把关 / 发稿排期 / 选题弹药库 / 通道与运维</sub></p>
 <p align="center"><sub>手机端：同一份文件，五档设备自适应，可加桌面图标</sub></p>
 
 <p align="center"><sub>注：以上截图与录屏取自作者的私有工作台实例，含真实运营数据与作者署名，已由本人授权公开；它是基于 <code>templates/workbench-shell/</code> 定制的一例，不代表模板的默认外观。</sub></p>
@@ -237,6 +238,8 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 >
 > - **`templates/workbench-demo/`** —— 静态演示版：双击 `index.html` 就能看（无需 Node、无需起服务），六个入口可点、卡片/分页/说明气泡都是真组件，**数据全是示例**；
 > - **`templates/workbench-shell/`** —— 完整全栈母版（上图就是它），需要 **Node ≥ 22.19** 与 `npm start`，带本地 SQLite、会话与 CSRF、PWA 图标、零业务缓存 `sw.js`、静态路由三重防穿越。
+>
+> 已经装过旧版工作台？别整目录覆盖：`node scripts/upgrade-workbench.mjs --target <工作台目录> --package <新版目录>` 只覆盖通用层（基础设施、token、组件），**业务层与数据一行不动**，改过的文件跳过、失败自动回滚。
 
 ---
 
