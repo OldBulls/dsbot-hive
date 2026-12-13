@@ -1392,8 +1392,9 @@ body {
     margin: 0 auto;
   }
 
+  /* 大屏从 4 列收成 3 列：每列约 320–340px，标题基本一行放得下 */
   .poster-wall {
-    column-count: 4;
+    column-count: 3;
   }
 }
 

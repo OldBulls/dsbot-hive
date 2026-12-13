@@ -130,3 +130,20 @@ test('服务端基础设施文件齐全且不引用实例业务模块', () => {
     assert.ok(!server.includes(banned), `server.mjs 不应引用业务模块：${banned}`);
   }
 });
+
+test('海报墙：大屏 1440 是 3 列，不允许 4 列', () => {
+  const css = read('public/app.css');
+  assert.match(css, /\.poster-wall\s*\{[^}]*column-count:\s*3\s*;/, '海报墙基准应为 3 列');
+  const large = css.match(/@media\s*\(min-width:\s*1440px\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(large, '应保留 ≥1440px 断点');
+  assert.match(large[0], /\.poster-wall\s*\{[^}]*column-count:\s*3\s*;/, '≥1440px 必须是 3 列');
+  assert.ok(!/column-count:\s*4\s*;/.test(css), '不允许再出现 4 列');
+});
+
+test('局部筛选激活态：通用 .seg 保持白胶囊，filter-seg 才用砖红', () => {
+  const css = read('public/app.css');
+  assert.match(css, /\.btn-primary\s*\{[^}]*background:\s*var\(--accent\)/, '主按钮仍走主色');
+  if (/\.seg\s+button\.on\s*\{/.test(css)) {
+    assert.match(css, /\.seg\s+button\.on\s*\{[^}]*background:\s*var\(--card\)/, '通用分段控件不许被改成砖红');
+  }
+});
