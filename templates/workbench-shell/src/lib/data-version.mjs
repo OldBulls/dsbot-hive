@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { nowMs } from './time.mjs';
 
 const DEFAULT_PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'public');
-const DEFAULT_ASSET_FILES = ['index.html', 'tokens.css', 'app.css', 'shell.js'];
+export const DEFAULT_ASSET_FILES = ['index.html', 'tokens.css', 'app.css', 'shell.js'];
 
 export function computeAssetVersion(publicDir = DEFAULT_PUBLIC_DIR, assetFiles = DEFAULT_ASSET_FILES) {
   const hash = crypto.createHash('sha256');

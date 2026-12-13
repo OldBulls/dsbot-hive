@@ -1,6 +1,6 @@
 {
   "name": "ai-team-workbench-shell",
-  "version": "1.3.3",
+  "version": "1.3.7",
   "private": true,
   "type": "module",
   "description": "零依赖通用个人与团队协作工作台母版（基础设施 + 样式 token + 通用组件 + 热插拔业务空间）",

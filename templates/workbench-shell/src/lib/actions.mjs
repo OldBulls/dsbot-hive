@@ -18,11 +18,13 @@ export const DEFAULT_ACTION_LABELS = {
   jobs_replay_all: '批量重放任务',
 };
 
+export const DEFAULT_MUTEX_ACTIONS = ['import', 'outbox_retry_all', 'check_all', 'jobs_replay_all'];
+
 export class ActionTracker {
   constructor(db = null, { labels = {}, mutexActions = null } = {}) {
     this._db = db;
     this._labels = { ...DEFAULT_ACTION_LABELS, ...labels };
-    this._mutex = new Set(mutexActions || ['import', 'outbox_retry_all', 'check_all', 'jobs_replay_all']);
+    this._mutex = new Set(mutexActions || DEFAULT_MUTEX_ACTIONS);
     this._items = [];
     this._runningMutex = new Set();
   }

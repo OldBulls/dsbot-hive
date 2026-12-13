@@ -7,7 +7,7 @@ import path from 'node:path';
 const MAX_LOG_BYTES = 10 * 1024 * 1024;
 const MAX_BACKUPS = 5;
 
-const REDACT_RULES = [
+export const DEFAULT_REDACT_RULES = [
   [/([?&]key=)[^&\s"']+/gi, '$1***'],
   [/(Bearer\s+)[A-Za-z0-9._~+/=-]+/gi, '$1***'],
   [/(wb_sid=)[^;\s"']+/gi, '$1***'],
@@ -15,9 +15,29 @@ const REDACT_RULES = [
   [/(sk-)[A-Za-z0-9]{12,}/g, '$1***'],
 ];
 
-export function redactText(text) {
+const EXTRA_GLOBAL_RULES = [];
+
+function normalizeRules(rules) {
+  if (!Array.isArray(rules)) return [];
+  return rules.filter((r) => Array.isArray(r) && r[0] instanceof RegExp && typeof r[1] === 'string');
+}
+
+/** 注册进程级额外脱敏规则（供实例注入自家令牌前缀，使 audit.mjs 等调用 redactText 时一并生效）。 */
+export function registerRedactRules(rules = []) {
+  for (const pair of normalizeRules(rules)) {
+    const [re, rep] = pair;
+    const exists = EXTRA_GLOBAL_RULES.some(
+      ([r, p]) => r.source === re.source && r.flags === re.flags && p === rep
+    );
+    if (!exists) EXTRA_GLOBAL_RULES.push([re, rep]);
+  }
+}
+
+export function redactText(text, extraRules = []) {
   let out = String(text ?? '');
-  for (const [re, rep] of REDACT_RULES) out = out.replace(re, rep);
+  for (const [re, rep] of DEFAULT_REDACT_RULES) out = out.replace(re, rep);
+  for (const [re, rep] of EXTRA_GLOBAL_RULES) out = out.replace(re, rep);
+  for (const [re, rep] of normalizeRules(extraRules)) out = out.replace(re, rep);
   return out;
 }
 
@@ -39,8 +59,9 @@ function rotateIfNeeded(filePath) {
 }
 
 export class RotatingLogger {
-  constructor(filePath) {
+  constructor(filePath, { redactRules = [] } = {}) {
     this.filePath = filePath;
+    this.redactRules = normalizeRules(redactRules);
     if (filePath) fs.mkdirSync(path.dirname(filePath), { recursive: true });
   }
 
@@ -48,8 +69,8 @@ export class RotatingLogger {
     if (!this.filePath) return;
     rotateIfNeeded(this.filePath);
     const ts = new Date().toISOString();
-    const cleanMsg = redactText(msg);
-    const suffix = extra ? ' ' + redactText(JSON.stringify(extra)) : '';
+    const cleanMsg = redactText(msg, this.redactRules);
+    const suffix = extra ? ' ' + redactText(JSON.stringify(extra), this.redactRules) : '';
     fs.appendFileSync(this.filePath, `${ts} ${String(level).toUpperCase()} ${cleanMsg}${suffix}\n`, { mode: 0o600 });
   }
 
@@ -72,3 +93,9 @@ export const nullLogger = {
   warn() {},
   error() {},
 };
+
+/** 工厂函数：创建带可注入脱敏规则的滚动日志器；未传文件路径时返回 nullLogger。 */
+export function createLogger(filePath, { redactRules = [] } = {}) {
+  if (!filePath) return nullLogger;
+  return new RotatingLogger(filePath, { redactRules });
+}
