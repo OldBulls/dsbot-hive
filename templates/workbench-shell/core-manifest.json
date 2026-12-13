@@ -2,14 +2,14 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "1.3.3",
-  "generatedAt": "2026-12-13T03:09:17.703Z",
-  "fileCount": 46,
-  "totalBytes": 197484,
+  "generatedAt": "2026-12-13T03:41:16.413Z",
+  "fileCount": 52,
+  "totalBytes": 251753,
   "files": [
     {
       "path": "public/app.css",
-      "sha256": "9bfffcc5d62e9e2d64d13231f7ec393a061227edb5987b7f90196e30c1b31779",
-      "bytes": 26329
+      "sha256": "97ec77c0022171a26339fbd30a3a84347dc6fa26f5b952353e7ea9ac956acd9d",
+      "bytes": 27468
     },
     {
       "path": "public/components/chip.js",
@@ -113,8 +113,8 @@
     },
     {
       "path": "public/shell.js",
-      "sha256": "47d3fa553b100ce308dd008fd78b9ea1ef1c6b8df40cf72eeb12f03212723b33",
-      "bytes": 22922
+      "sha256": "dabfd82edfd5f6d88628971317a55fbc33465433c64716f7d3c92eb7854a9440",
+      "bytes": 27550
     },
     {
       "path": "public/sw.js",
@@ -127,9 +127,14 @@
       "bytes": 7577
     },
     {
+      "path": "rules/default-lexicon.json",
+      "sha256": "513bcdc64114afe61501f518cb358101557ea5d63fa691a52dec4e242b32e55b",
+      "bytes": 2336
+    },
+    {
       "path": "src/config.mjs",
-      "sha256": "a9b634b1d991b4456a9b07db879bd3905d5550d91fa9a9f4b1bba9371ca4220f",
-      "bytes": 3758
+      "sha256": "4ba04a1e5230c3b1025f889f82682fc0bed4ca457427026fd16e0ba97b260207",
+      "bytes": 4339
     },
     {
       "path": "src/db.mjs",
@@ -177,6 +182,16 @@
       "bytes": 4422
     },
     {
+      "path": "src/lib/automation-source.mjs",
+      "sha256": "f3a9335c5e68048e78208930fc7641d2cb84a933b2fc22099524d90df641fa85",
+      "bytes": 3712
+    },
+    {
+      "path": "src/lib/automation.mjs",
+      "sha256": "1bd054f0cd85625fc6b3511ece8adf40a5061a6fb1c8250506270c7544131506",
+      "bytes": 19391
+    },
+    {
       "path": "src/lib/data-version.mjs",
       "sha256": "5c97be7cd3419e33b0ccc5b3bddabefbc1760560cf43611d6c0a4e6c5720248d",
       "bytes": 2870
@@ -212,9 +227,24 @@
       "bytes": 2829
     },
     {
+      "path": "src/migrations/0002_automation.sql",
+      "sha256": "8a99f230069f1a8ea4a034a4f45ccc6da7a6ed59eb3c3a27b45c34d08ed68c0f",
+      "bytes": 2354
+    },
+    {
       "path": "src/server.mjs",
-      "sha256": "120e4ba78b2be8ba99c6c5eccee47d3b1cc5b87e69fb5f56005a65f4361011e5",
-      "bytes": 5583
+      "sha256": "56183b96b38805d9ddf0817cf8c14743cda0568102d4ecdb6cc617d667ad059d",
+      "bytes": 7120
+    },
+    {
+      "path": "test/automation.test.mjs",
+      "sha256": "7aed5306243e8c9af2a0f02e72123d0c157e643d84e55411949e90cdbf8b8b67",
+      "bytes": 12867
+    },
+    {
+      "path": "test/compliance.test.mjs",
+      "sha256": "6cb740962ad36bf7795f547250909be3de0f17d5d2a668e64a1f122ad42d9cf6",
+      "bytes": 5724
     },
     {
       "path": "test/components-static.test.mjs",

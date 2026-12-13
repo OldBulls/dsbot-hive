@@ -8,8 +8,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { WbError } from './http/errors.mjs';
 import { randomToken, sha256Hex } from './lib/hash.mjs';
+import { normalizeAutomationConfig, DEFAULTS as AUTOMATION_DEFAULTS } from './lib/automation.mjs';
+
+const PROJECT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export function resolveHomeDir() {
   return path.resolve(process.env.WORKBENCH_HOME || path.join(os.homedir(), '.local', 'share', 'workbench-shell'));
@@ -59,9 +63,16 @@ export function loadConfig({ homeDir = resolveHomeDir(), port = null } = {}) {
     bot_sha256: process.env.WORKBENCH_BOT_SHA256 || fileCfg?.keys?.bot_sha256 || null,
   };
 
+  const automationRaw = { ...(fileCfg.automation || {}) };
+  if (process.env.WORKBENCH_AUTOMATION === '0') automationRaw.enabled = false;
+
   return {
     version: 1,
+    root_dir: PROJECT_ROOT,
     home_dir: homeDir,
+    rules_dir: path.join(PROJECT_ROOT, 'rules'),
+    user_dir: path.join(PROJECT_ROOT, 'user'),
+    automation: { ...AUTOMATION_DEFAULTS, ...normalizeAutomationConfig(automationRaw) },
     db_path: process.env.WORKBENCH_DB_PATH || fileCfg.db_path || path.join(homeDir, 'workbench.sqlite'),
     logs_dir: process.env.WORKBENCH_LOG_DIR || fileCfg.logs_dir || path.join(homeDir, 'logs'),
     listen: { host, port: listenPort },

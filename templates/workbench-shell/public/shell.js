@@ -6,6 +6,9 @@ import {
   statusTone,
   renderComponentShowcase,
   createTabBar,
+  renderTitleWithHelp,
+  renderChip,
+  registerHelp,
 } from './components/index.js';
 
 const state = {
@@ -377,6 +380,8 @@ function renderOps(root) {
   head.appendChild(triggerBtn);
   root.appendChild(head);
 
+  root.appendChild(renderAutomationPanel());
+
   root.appendChild(
     renderWidget({
       type: 'list',
@@ -390,6 +395,101 @@ function renderOps(root) {
       ],
     })
   );
+}
+
+
+/** 自动化调度面板（只读）：下次 tick、上次计数、补发队列、最近 5 次执行。 */
+function renderAutomationPanel() {
+  const box = el('section', 'panel');
+  const head = el('div', 'panel-head');
+  head.appendChild(renderTitleWithHelp({ text: '自动化调度', helpKey: 'automation', helpLabel: '查看自动化调度说明' }));
+  head.appendChild(el('span', { class: 'panel-note', text: '只读，无操作按钮' }));
+  box.appendChild(head);
+
+  const stats = el('div', 'auto-stats');
+  const body = el('div', 'auto-body');
+  const runs = el('div', 'list-stack');
+  box.appendChild(stats);
+  box.appendChild(body);
+  box.appendChild(runs);
+
+  const setStat = (label, value, hint, tone) => {
+    const cell = el('div', 'auto-stat');
+    cell.appendChild(el('span', { class: 'auto-stat-label', text: label }));
+    cell.appendChild(el('strong', { class: 'auto-stat-value', text: value }));
+    if (hint) cell.appendChild(el('span', { class: `auto-stat-hint${tone ? ' ' + tone : ''}`, text: hint }));
+    stats.appendChild(cell);
+  };
+
+  const fmtTime = (ms) => {
+    if (!ms) return '尚未执行';
+    const d = new Date(Number(ms));
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mm = String(d.getMinutes()).padStart(2, '0');
+    const ss = String(d.getSeconds()).padStart(2, '0');
+    return `${hh}:${mm}:${ss}`;
+  };
+  const inText = (ms) => {
+    if (!ms) return '等首轮';
+    const diff = Number(ms) - Date.now();
+    if (diff <= 0) return '即将执行';
+    return `${Math.ceil(diff / 1000)} 秒后`;
+  };
+
+  const load = async () => {
+    try {
+      const resp = await fetch('/api/automation/summary', { cache: 'no-store' });
+      if (!resp.ok) throw new Error('接口不可用');
+      const data = await resp.json();
+      const s = data.summary || {};
+      stats.replaceChildren();
+      runs.replaceChildren();
+      body.replaceChildren();
+
+      setStat('下次巡检', inText(s.nextTickAt), `每 ${s.intervalSec || 60} 秒一轮`);
+      const c = s.lastCounts || {};
+      setStat('上次扫描', String(c.scanned ?? 0), s.lastRunAt ? `于 ${fmtTime(s.lastRunAt)}` : '尚未执行');
+      setStat('取样 / 无数据', `${c.sampled ?? 0} / ${c.noData ?? 0}`, `里程碑 ${(s.milestones || []).join('h、')}h`);
+      setStat('补发队列', String(s.queuePending ?? 0), s.queuePending > 0 ? '等待重试' : '无积压', s.queuePending > 0 ? 'is-warn' : '');
+      setStat('复盘卡', String(c.retroDone ?? 0), s.retroPendingData ? `另有 ${s.retroPendingData} 张待补数据` : '数据完整');
+      setStat('黄灯降噪', String(c.downgraded ?? 0), `满 ${s.thresholds?.yellowDowngradeHours ?? 48}h 自动降级`);
+      setStat('过期跳过', String(c.staleSkipped ?? 0), `超 ${s.thresholds?.staleSkipDays ?? 7} 天不补跑`);
+      setStat('状态', s.enabled ? '运行中' : '已停用', s.lease?.held ? `租约：${s.lease.owner}` : '租约空闲');
+
+      const recent = Array.isArray(s.recentRuns) ? s.recentRuns : [];
+      if (recent.length === 0) {
+        runs.appendChild(el('div', { class: 'list-sub', text: '最近还没有执行记录；首轮巡检后会出现在这里。' }));
+      } else {
+        for (const run of recent) {
+          const row = el('div', 'list-row');
+          const main = el('div', 'list-main');
+          main.appendChild(el('div', { class: 'list-title', text: fmtTime(run.startedAt) }));
+          main.appendChild(el('div', { class: 'list-sub', text: run.message || '已完成' }));
+          row.appendChild(main);
+          row.appendChild(renderChip({ tone: run.ok ? 'good' : 'crit', text: run.ok ? '正常' : '异常' }));
+          runs.appendChild(row);
+        }
+      }
+    } catch {
+      stats.replaceChildren();
+      body.replaceChildren(
+        el('div', { class: 'list-sub', text: '自动化未启用或接口暂不可用；这不会影响其它功能。' })
+      );
+    }
+  };
+
+  registerHelp('automation', {
+    title: '自动化在做什么',
+    sections: [
+      ['三段', '里程碑取样（24h/72h）→ 复盘卡回流知识库 → 黄灯到期降噪。'],
+      ['阈值在哪改', '改 config.json 的 automation 段：取样时点、复盘时点、降噪小时数、过期天数，改完即生效。'],
+      ['为什么重启也不丢', '按发布时间算到期，用条目 + 阶段的幂等键记录，错过会补跑。'],
+      ['过期不补', '超过配置天数还没取到的，标 skipped_stale 留痕，不伪造数据。'],
+    ],
+  });
+
+  load();
+  return box;
 }
 
 function renderModuleDetail(root, mod) {

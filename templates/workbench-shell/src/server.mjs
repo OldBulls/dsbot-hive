@@ -19,6 +19,10 @@ import { AutoSyncWorker } from './lib/auto-sync.mjs';
 import { ModuleRegistry } from './lib/module-registry.mjs';
 import { compileRoutes, createAuthRoutes, handleRequest } from './http/router.mjs';
 import { exampleRoutes } from './routes/example.mjs';
+import { automationRoutes } from './routes/automation.mjs';
+import { loadLexicon, createEngine } from './rules/engine.mjs';
+import { AutomationEngine } from './lib/automation.mjs';
+import { TableAutomationSource } from './lib/automation-source.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const ROOT_DIR = path.resolve(path.dirname(__filename), '..');
@@ -64,6 +68,16 @@ export function createWorkbenchServer({
     assetFiles: listAssetFiles(publicDir),
   });
 
+  const lexicon = loadLexicon({ rootDir: cfg.root_dir });
+  const compliance = createEngine({ lexicon });
+  const automation = new AutomationEngine({
+    db,
+    cfg,
+    source: new TableAutomationSource(db),
+    audit,
+    logger,
+  });
+
   const syncWorker = new AutoSyncWorker({
     watchDirs: [{ dir: modulesPath, ext: '.json' }],
     intervalMs: cfg.sync_interval_ms,
@@ -86,7 +100,9 @@ export function createWorkbenchServer({
     sync: syncWorker,
     publicDir,
     startedAt: Date.now(),
-    routes: compileRoutes([...createAuthRoutes(), ...exampleRoutes]),
+    compliance,
+    automation,
+    routes: compileRoutes([...createAuthRoutes(), ...exampleRoutes, ...automationRoutes]),
   };
 
   const server = http.createServer((req, res) => {
@@ -94,6 +110,23 @@ export function createWorkbenchServer({
   });
 
   let cleanupTimer = null;
+  let automationTimer = null;
+  async function runAutomationTick(trigger = 'schedule') {
+    if (!automation.config.enabled) return null;
+    return actions.run('automation_tick', { targetId: trigger, traceId: `auto-${Date.now()}` }, async () => {
+      const res = await automation.tick();
+      const c = res.counts;
+      return {
+        body: res,
+        message_zh: `自动巡检 ${c.scanned} 条：取样 ${c.sampled}、无数据 ${c.noData}、复盘 ${c.retroDone}、降噪 ${c.downgraded}`,
+      };
+    }).catch((err) => {
+      logger.warn('自动化 tick 失败', { err: String(err?.message || err) });
+      return null;
+    });
+  }
+  ctx.runAutomationTick = runAutomationTick;
+
   if (startTimers) {
     cleanupTimer = setInterval(() => {
       try {
@@ -103,6 +136,12 @@ export function createWorkbenchServer({
       }
     }, 60 * 60 * 1000);
     cleanupTimer.unref?.();
+    if (automation.config.enabled) {
+      automationTimer = setInterval(() => {
+        runAutomationTick('schedule');
+      }, automation.intervalMs);
+      automationTimer.unref?.();
+    }
   }
 
   const start = () =>
@@ -123,6 +162,10 @@ export function createWorkbenchServer({
   const stop = () =>
     new Promise((resolve) => {
       syncWorker.stop();
+      if (automationTimer) {
+        clearInterval(automationTimer);
+        automationTimer = null;
+      }
       if (cleanupTimer) {
         clearInterval(cleanupTimer);
         cleanupTimer = null;

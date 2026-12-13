@@ -1,0 +1,71 @@
+{
+  "schema": 1,
+  "version": "1.0.0",
+  "description": "默认违规词表（通用版）。整份可被 user/lexicon.json 覆盖：只要该文件存在，就完全以它为准，不再与默认表合并。",
+  "rules": [
+    {
+      "id": "contact-phone",
+      "level": "red",
+      "type": "regex",
+      "pattern": "(?<!\\d)1[3-9]\\d{9}(?!\\d)",
+      "why": "出现手机号，公域平台大概率限流",
+      "fields": ["title", "body"]
+    },
+    {
+      "id": "contact-wechat-id",
+      "level": "red",
+      "type": "regex",
+      "pattern": "(?:微信|weixin|wechat|vx|v信)\\s*[:：]?\\s*[A-Za-z0-9_-]{5,20}",
+      "why": "出现微信号，属于导流联系方式",
+      "fields": ["title", "body"]
+    },
+    {
+      "id": "external-link",
+      "level": "red",
+      "type": "regex",
+      "pattern": "https?://[^\\s）)】\\]]+",
+      "why": "出现站外链接，多数平台判定为导流",
+      "fields": ["title", "body"]
+    },
+    {
+      "id": "qr-code",
+      "level": "red",
+      "type": "keyword",
+      "words": ["二维码", "扫码", "扫一扫", "长按识别"],
+      "why": "引导扫码，属于站外导流",
+      "fields": ["title", "body"]
+    },
+    {
+      "id": "extreme-words",
+      "level": "yellow",
+      "type": "keyword",
+      "words": ["第一", "国家级", "顶级", "绝对", "唯一", "永久", "100%", "最便宜", "史上最低"],
+      "why": "绝对化用语，广告法高风险",
+      "fields": ["title", "body"]
+    },
+    {
+      "id": "platform-names",
+      "level": "yellow",
+      "type": "keyword",
+      "words": ["公众号", "知乎", "抖音", "小红书", "B站", "视频号"],
+      "why": "正文出现其他平台名，可能被判推广其他平台",
+      "fields": ["title", "body"]
+    },
+    {
+      "id": "price-quote",
+      "level": "yellow",
+      "type": "regex",
+      "pattern": "(?:报价|售价|原价|特价|\\d+\\s*元\\s*(?:起|/|每))",
+      "why": "出现报价信息，公域容易触发商业限流",
+      "fields": ["title", "body"]
+    },
+    {
+      "id": "induce-interaction",
+      "level": "yellow",
+      "type": "keyword",
+      "words": ["私信我", "加我", "点关注", "转发", "点赞收藏", "扣1"],
+      "why": "诱导互动/诱导关注，平台明确限制",
+      "fields": ["title", "body"]
+    }
+  ]
+}

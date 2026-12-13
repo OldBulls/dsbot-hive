@@ -1,5 +1,5 @@
 {
-  "skillVersion": "1.3.4",
+  "skillVersion": "1.3.5",
   "updatedAt": "2026-12-12",
   "components": {
     "dsh": {
@@ -67,16 +67,16 @@
     }
   },
   "templateVersions": {
-    "vaultSkeleton": "1.3.4",
-    "privateVaultSkeleton": "1.3.4",
-    "obsidianPreset": "1.3.4",
-    "workbenchShell": "1.3.4",
-    "workbenchDemo": "1.3.4",
-    "automationRecipes": "1.3.4",
-    "autostart": "1.3.4",
-    "kbEngineConfig": "1.3.4",
-    "posterStarter": "1.3.4",
-    "webClipperDefault": "1.3.4"
+    "vaultSkeleton": "1.3.5",
+    "privateVaultSkeleton": "1.3.5",
+    "obsidianPreset": "1.3.5",
+    "workbenchShell": "1.3.5",
+    "workbenchDemo": "1.3.5",
+    "automationRecipes": "1.3.5",
+    "autostart": "1.3.5",
+    "kbEngineConfig": "1.3.5",
+    "posterStarter": "1.3.5",
+    "webClipperDefault": "1.3.5"
   },
   "botRosterVersion": "1.0.0",
   "skillLockRevision": "2026-12-10",

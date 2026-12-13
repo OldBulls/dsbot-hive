@@ -24,6 +24,7 @@ const INCLUDE_PREFIXES = [
   'src/migrations/',
   'public/components/',
   'public/icons/',
+  'rules/',
   'test/',
 ];
 const INCLUDE_FILES = [
@@ -39,7 +40,16 @@ const INCLUDE_FILES = [
 ];
 
 // 永不进清单（业务层 / 数据层 / 发布工具自身）
-const EXCLUDE_PREFIXES = ['src/routes/', 'src/modules/', 'public/pages/', '.workbench/', 'scripts/', 'node_modules/'];
+const EXCLUDE_PREFIXES = [
+  'src/routes/',
+  'src/modules/',
+  'public/pages/',
+  '.workbench/',
+  'scripts/',
+  'node_modules/',
+  // 用户自己的词表与覆盖层：永不进清单、永不覆盖
+  'user/',
+];
 const EXCLUDE_FILES = ['core-manifest.json', 'package.json', 'README.md'];
 
 // 只登记文本与常见静态资源，跳过二进制大件（图标除外）

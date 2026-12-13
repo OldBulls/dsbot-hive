@@ -81,6 +81,60 @@ PORT=8788 node src/server.mjs
 如需自定义模块目录，可设置环境变量 `WORKBENCH_MODULES_DIR`；数据库与日志默认落在
 `~/.local/share/workbench-shell/`，可用 `WORKBENCH_DB_PATH`、`WORKBENCH_LOG_DIR` 改。
 
+
+## 合规红线与自动化（都可配置）
+
+### 合规引擎
+
+```js
+import { loadLexicon, createEngine } from './src/rules/engine.mjs';
+const engine = createEngine({ lexicon: loadLexicon({ rootDir: '.' }) });
+engine.check({ title, body, platform });
+// → { level: 'red'|'yellow'|'green', hits: [{ rule, line, text, why }], checkedAt }
+```
+
+- 词表：默认 `rules/default-lexicon.json`；**只要 `user/lexicon.json` 存在就整份替换默认表**（不合并，避免残留词）。
+- 规则三类：`keyword`（关键词）、`regex`（正则）、`checker`（用 `engine.registerChecker(id, fn)` 注册的自定义检查器，可查尺寸、时长等外部条件）。
+- 判定：任一 `red` → red；否则任一 `yellow` → yellow；否则 green。引擎不硬编码任何具体词。
+
+### 自动化三段（阈值全在 `config.json`）
+
+```json
+{
+  "automation": {
+    "enabled": true,
+    "sampleMilestones": [24, 72],
+    "retroAtHours": 72,
+    "yellowDowngradeHours": 48,
+    "staleSkipDays": 7,
+    "tickCron": "every-minute",
+    "intervalSec": 60,
+    "leaseTtlSec": 90,
+    "retroDir": "",
+    "retroFilePrefix": "复盘"
+  }
+}
+```
+
+| 配置项 | 作用 | 默认 |
+|---|---|---|
+| `sampleMilestones` | 发布后第几小时取样（可增减，最多 5 个） | `[24, 72]` |
+| `retroAtHours` | 满几小时生成复盘卡 | `72` |
+| `yellowDowngradeHours` | 黄灯满几小时降级为「观察中」不再占待办 | `48` |
+| `staleSkipDays` | 超过几天还没取到就没意义，标 `skipped_stale` 不补 | `7` |
+| `tickCron` / `intervalSec` | 巡检节奏（预设 every-minute / every-5-minutes / every-15-minutes，或用 intervalSec 自定义） | 60 秒 |
+| `leaseTtlSec` | 租约 TTL，防止 CLI 与常驻服务同跑 | `90` |
+| `retroDir` | 复盘卡落盘目录，空则用 `<WORKBENCH_HOME>/digests` | 空 |
+
+- 幂等键 = 条目 + 阶段（`automation_marks` 主键），重启或双跑都不会重复写；
+- 错过补跑按发布时间算；超过 `staleSkipDays` 标过期，**不伪造数据**；
+- 无数据时仍落一条「无数据可取样」样本；复盘卡两个取样点都没数据时先写 `status: raw` 的「数据待补」卡，数据到齐后自动补齐；
+- 时间判断统一 Asia/Shanghai。
+
+### 只读调度面板
+
+运维页顶部「自动化调度」面板：下次巡检、上次扫描、取样/无数据、补发队列、复盘卡、黄灯降噪、过期跳过、运行状态，以及最近 5 次执行结果。**纯只读**，数据只来自 `workbench_kv` 与 `ops_actions`。
+
 ## 升级（只覆盖通用层，业务层不动）
 
 已经装过旧版、又在上面写了业务代码的学员，**不要整目录覆盖**，用增量升级脚本：

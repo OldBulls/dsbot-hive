@@ -1461,3 +1461,69 @@ body {
   font-size: 10px;
   display: inline-flex;
 }
+
+/* ============ 自动化只读面板 ============ */
+.auto-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+}
+
+.auto-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-3);
+  border-radius: var(--r-sm);
+  background: var(--card-soft);
+  border: 1px solid var(--line);
+  min-width: 0;
+}
+
+.auto-stat-label {
+  font-size: var(--fs-2xs);
+  color: var(--t3);
+}
+
+.auto-stat-value {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
+  color: var(--t1);
+  font-variant-numeric: tabular-nums;
+}
+
+.auto-stat-hint {
+  font-size: var(--fs-2xs);
+  color: var(--t3);
+  overflow-wrap: anywhere;
+}
+
+.auto-stat-hint.is-warn {
+  color: var(--warn);
+}
+
+.auto-body {
+  margin-top: var(--sp-2);
+}
+
+@media (max-width: 1024px) {
+  .auto-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 679px) {
+  .auto-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--sp-2);
+  }
+
+  .auto-stat {
+    padding: var(--sp-2) var(--sp-3);
+  }
+
+  .auto-stat-value {
+    font-size: var(--fs-base);
+  }
+}
