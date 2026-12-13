@@ -2,14 +2,14 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "1.3.3",
-  "generatedAt": "2026-12-13T03:41:16.413Z",
+  "generatedAt": "2026-12-13T04:10:57.317Z",
   "fileCount": 52,
-  "totalBytes": 251753,
+  "totalBytes": 252816,
   "files": [
     {
       "path": "public/app.css",
-      "sha256": "97ec77c0022171a26339fbd30a3a84347dc6fa26f5b952353e7ea9ac956acd9d",
-      "bytes": 27468
+      "sha256": "b5087b6cfd4094e17cb9b1e153aebcf7d0fdca1055ebba843e407955361ff61e",
+      "bytes": 27532
     },
     {
       "path": "public/components/chip.js",
@@ -123,8 +123,8 @@
     },
     {
       "path": "public/tokens.css",
-      "sha256": "4299decf6f0b4416d1af3eca52b7a23c731cb749e8c30dc5308b6456d457b126",
-      "bytes": 7577
+      "sha256": "79e15618e8ad73069a6a5c123cb3d1836a7fb2177de157df61afa67affdd55ce",
+      "bytes": 8576
     },
     {
       "path": "rules/default-lexicon.json",

@@ -234,10 +234,10 @@ body {
 }
 
 .tabbar-tab.is-active {
-  background: var(--ink);
+  background: var(--accent);
   color: var(--t-on-dark);
   font-weight: var(--fw-bold);
-  box-shadow: 0 2px 8px rgba(20, 22, 26, 0.18);
+  box-shadow: var(--sh-cta-soft);
 }
 
 .tabbar-icon {
@@ -427,10 +427,12 @@ body {
 }
 
 .kpi-value {
-  font-size: 26px;
-  font-weight: 700;
+  font-size: 28px;
+  line-height: 1.05;
+  font-weight: 800;
   letter-spacing: -0.02em;
   color: var(--t1);
+  font-variant-numeric: tabular-nums;
 }
 
 .kpi-trend {
@@ -551,8 +553,8 @@ body {
 }
 
 .btn-primary {
-  background: var(--ink);
-  border-color: var(--ink);
+  background: var(--accent);
+  border-color: var(--accent);
   color: #ffffff;
 }
 
@@ -1487,8 +1489,9 @@ body {
 }
 
 .auto-stat-value {
-  font-size: var(--fs-lg);
-  font-weight: var(--fw-bold);
+  font-size: var(--fs-xl);
+  line-height: 1.05;
+  font-weight: 800;
   color: var(--t1);
   font-variant-numeric: tabular-nums;
 }

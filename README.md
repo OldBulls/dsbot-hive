@@ -239,7 +239,14 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 > - **`templates/workbench-demo/`** —— 静态演示版：双击 `index.html` 就能看（无需 Node、无需起服务），六个入口可点、卡片/分页/说明气泡都是真组件，**数据全是示例**；
 > - **`templates/workbench-shell/`** —— 完整全栈母版（上图就是它），需要 **Node ≥ 22.19** 与 `npm start`，带本地 SQLite、会话与 CSRF、PWA 图标、零业务缓存 `sw.js`、静态路由三重防穿越。
 >
-> 已经装过旧版工作台？别整目录覆盖：`node scripts/upgrade-workbench.mjs --target <工作台目录> --package <新版目录>` 只覆盖通用层（基础设施、token、组件），**业务层与数据一行不动**，改过的文件跳过、失败自动回滚。
+> 已经装过旧版工作台？别整目录覆盖：
+> ```bash
+> node scripts/upgrade-workbench.mjs --target <工作台目录> --package <新版目录> --dry-run   # 先看计划
+> node scripts/upgrade-workbench.mjs --target <工作台目录> --package <新版目录>             # 真升级
+> ```
+> 它只覆盖通用层（基础设施、token、组件），**业务层与数据一行不动**：改过的文件跳过并放到 `.upgrade/conflicts/`，旧版独有的文件移到 `.upgrade/removed/`（不删），自检失败自动回滚。回滚命令在输出第一段就打印，形如 `cp -R "<备份目录>/." "<工作台目录>/"`。
+>
+> **一种情况要你亲自判断**：如果工作台是**很早期装的、没有 `core-manifest.json`**，脚本拿不到指纹，默认只会「加新文件」而不敢覆盖旧文件（dry-run 会显示大量「跳过」）。确认自己**没改过通用层**后，才加 `--assume-pristine` 让它覆盖；只要动过组件或基础设施，就别加，让脚本把新版放进 `.upgrade/conflicts/` 由你比对。
 
 ---
 
