@@ -233,10 +233,10 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
 <p align="center"><sub>注：以上截图与录屏取自作者的私有工作台实例，含真实运营数据与作者署名，已由本人授权公开；它是基于 <code>templates/workbench-shell/</code> 定制的一例，不代表模板的默认外观。</sub></p>
 
-> 仓库里有两个工作台母版，用途不同，别拿错：
+> 仓库里有**一套源码 + 一个静态演示产物**，别拿错：
 >
-> - **`templates/workbench-starter/`** —— 真·三件套（`index.html` + `app.css` + `app.js`），纯静态，起个静态服务就能看，**不需要 Node**；
-> - **`templates/workbench-shell/`** —— 完整全栈母版（上图就是它），需要 **Node ≥ 22.19** 与 `npm start`，多出 5 种视图积木、≥3 群顶栏收口、PWA 图标与零业务缓存 `sw.js`、静态路由三重防穿越。
+> - **`templates/workbench-demo/`** —— 静态演示版：双击 `index.html` 就能看（无需 Node、无需起服务），六个入口可点、卡片/分页/说明气泡都是真组件，**数据全是示例**；
+> - **`templates/workbench-shell/`** —— 完整全栈母版（上图就是它），需要 **Node ≥ 22.19** 与 `npm start`，带本地 SQLite、会话与 CSRF、PWA 图标、零业务缓存 `sw.js`、静态路由三重防穿越。
 
 ---
 

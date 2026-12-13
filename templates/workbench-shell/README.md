@@ -12,6 +12,8 @@
 3. **5 种通用视图积木**：`board`（看板墙）、`list`（编辑清单）、`calendar`（日历时间轴）、`metrics`（指标趋势卡）、`form`（表单审批）。
 4. **后台指纹静默自同步**：`src/lib/auto-sync.mjs` 每 5 分钟核对模块目录文件指纹，变更后静默更新数据版本号。
 
+> 只想看效果不想装 Node？直接用同源的静态演示版 `templates/workbench-demo/`（双击 `index.html` 即可）。
+
 ## 目录结构（可分发骨架）
 
 ```
@@ -35,8 +37,9 @@ public/
   shell.js              外壳与导航（业务页面从这里挂）
   components/           通用组件层，可单独引入到任何业务页面
     dom.js              el() 节点工厂（零 HTML 字符串注入）
+    tabbar.js           顶部入口条：可配置 label/route/icon/徽标 + 激活胶囊 + 吸附跟随
     pager.js            分页（1 页隐藏、翻页回列表顶部）
-    help.js             说明气泡（文案由调用方注入）
+    help.js             说明气泡 + 标题问号（问号紧跟标题文字）
     cover.js            封面四套版式 + 配置化平台比例
     poster.js           海报墙（纯 CSS 瀑布流）
     chip.js             状态胶囊 / 徽章（枚举统一翻中文）
@@ -55,6 +58,7 @@ test/                   基础设施、组件静态契约、实机冒烟三组�
 2. **加页面空间**：在 `.workbench/modules/` 放一个 JSON（字段见 `example-module.json`），
    用 5 种 `widgets.type` 组合即可，不用改代码。
 3. **换品牌**：只改 `public/tokens.css`；不要往 `app.css` 里写死颜色与圆角。
+4. **改顶部入口**：`createTabBar({ tabs: [{ id, label, route, icon, badge }] })`，默认六入口见 `components/tabbar.js` 的 `DEFAULT_TABS`，增删改名都只动这个数组。
 
 ## 安全与前端红线
 

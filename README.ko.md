@@ -234,10 +234,10 @@ AI 팀 기반을 만들어 줘
 
 <p align="center"><sub>참고: 위 스크린샷과 녹화는 작성자의 비공개 워크벤치 실례이며 실제 운영 데이터와 작성자 이름이 포함되어 있고, 본인 승인 하에 공개합니다. <code>templates/workbench-shell/</code>을 커스터마이즈한 한 사례로, 템플릿의 기본 모습은 아닙니다.</sub></p>
 
-> 워크벤치 템플릿이 두 가지입니다. 용도가 다르니 헷갈리지 마세요.
+> 워크벤치는 **하나의 소스 + 하나의 정적 데모**로 제공합니다. 헷갈리지 마세요.
 >
-> - **`templates/workbench-starter/`** — 진짜 3종 세트(`index.html` + `app.css` + `app.js`). 순수 정적이라 **Node 불필요**.
-> - **`templates/workbench-shell/`** — 풀스택 버전(위 이미지). **Node ≥ 22.19**와 `npm start`가 필요합니다. 5가지 뷰 부품, 3개 이상 그룹에서 상단 바 접힘, PWA 아이콘, 업무 캐시 없는 `sw.js`, 경로 탈출 삼중 방어를 제공합니다.
+> - **`templates/workbench-demo/`** — 정적 데모: `index.html`을 더블클릭하면 바로 보입니다(**Node 불필요**, 서버 불필요). 6개 탭 전환, 카드·페이지네이션·설명 말풍선은 실제 컴포넌트이며 **데이터는 전부 샘플**입니다.
+> - **`templates/workbench-shell/`** — 풀스택 버전(위 이미지). **Node ≥ 22.19**와 `npm start`가 필요합니다. 로컬 SQLite, 세션과 CSRF, PWA 아이콘, 업무 캐시 없는 `sw.js`, 경로 탈출 삼중 방어를 제공합니다.
 
 ---
 

@@ -134,6 +134,8 @@ export function createTabBar({ tabs = DEFAULT_TABS, active = '', onSelect = null
     const n = Math.max(0, Math.floor(Number(count) || 0));
     badge.textContent = n > 0 ? String(n > 99 ? '99+' : n) : '';
     badge.classList.toggle('is-empty', n <= 0);
+    const tabNode = tabNodes.get(id);
+    if (tabNode) tabNode.classList.toggle('has-badge', n > 0);
   };
 
   const render = () => {
@@ -147,8 +149,12 @@ export function createTabBar({ tabs = DEFAULT_TABS, active = '', onSelect = null
       btn.appendChild(el('span', { class: 'tabbar-icon' }, [renderIcon(tab.icon)]));
       btn.appendChild(el('span', { class: 'tabbar-label', text: tab.label }));
       const badge = el('span', { class: 'tabbar-badge', attrs: { 'aria-hidden': 'true' } });
-      if (tab.badge > 0) badge.textContent = tab.badge > 99 ? '99+' : String(tab.badge);
-      else badge.classList.add('is-empty');
+      if (tab.badge > 0) {
+        badge.textContent = tab.badge > 99 ? '99+' : String(tab.badge);
+        btn.classList.add('has-badge');
+      } else {
+        badge.classList.add('is-empty');
+      }
       btn.appendChild(badge);
       badgeNodes.set(tab.id, badge);
       tabNodes.set(tab.id, btn);

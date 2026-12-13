@@ -6,8 +6,8 @@
 
 **桌面端与移动端共用同一份单文件响应式 HTML / CSS / JS**，零外部依赖、零内联 `style`、状态标签纯中文：
 
-- **纯静态起步**：`templates/workbench-starter/`（`index.html` + `app.css` + `app.js` + `README.md`，直接打开即可看 4 底座与基础业务卡）
-- **完整全栈母版（推荐）**：`templates/workbench-shell/`（需 Node 22.19+，`npm start` 启动；内置 5 种视图积木、活跃群 ≥3 顶栏收口、PWA 图标与零业务缓存 `sw.js`、单回环安全外壳与防穿越静态路由）
+- **只想看效果**：`templates/workbench-demo/`（纯静态，双击 `index.html` 就能看六个入口、卡片、分页与说明气泡，**不需要 Node**；数据全是示例）
+- **要真用 → 装完整全栈母版（推荐）**：`templates/workbench-shell/`（需 Node 22.19+，`npm start` 启动；内置 5 种视图积木、可配置 tabbar、通用组件层、PWA 图标与零业务缓存 `sw.js`、单回环安全外壳与防穿越静态路由）
 - 结构：**4 个固定通用底座**（总览 / 知识库 / 团队与定时 / 运维）+ 移动端顶栏**平滑横滑**
 - 业务模块**热插拔**：`.workbench/modules/<id>.json`，群建了加一张卡、群删了归档消失，**不报错不白屏**
 - **后台静默同步**：页面可见时每 30 秒重读模块清单，不用用户手动刷新

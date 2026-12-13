@@ -1,3 +1,8 @@
+> One source of truth plus one static demo — don't mix them up:
+>
+> - **`templates/workbench-demo/`** — static demo: double-click `index.html` (no Node, no server needed); six switchable tabs, real cards/pager/help bubbles, **all sample data**;
+> - **`templates/workbench-shell/`** — the full-stack template (shown above), needs **Node ≥ 22.19** and `npm start`; ships local SQLite, sessions & CSRF, PWA icons, zero-business-cache `sw.js`, and triple path-traversal protection.
+
 <div align="center">
   <img src="docs/images/banner-intl.svg" alt="dsbot-hive · DS Bot Hive" width="100%">
 </div>
@@ -234,10 +239,251 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 
 <p align="center"><sub>Note: the screenshots and recording above come from the author's private workbench instance and contain real operational data and the author's name, published with his consent. It is one customization of <code>templates/workbench-shell/</code> and does not represent the template's default look.</sub></p>
 
-> There are two workbench templates — don't mix them up:
+> One source of truth plus one static demo — don't mix them up:
 >
-> - **`templates/workbench-starter/`** — the real three-file set (`index.html` + `app.css` + `app.js`), pure static, **no Node required**;
-> - **`templates/workbench-shell/`** — the full-stack template (shown above), needs **Node ≥ 22.19** and `npm start`; adds 5 view primitives, ≥3-group top bar collapse, PWA icons, zero-business-cache `sw.js`, and triple path-traversal protection.
+> - **`templates/workbench-demo/`** — static demo: double-click `index.html` (no Node, no server needed); six switchable tabs, real cards/pager/help bubbles, **all sample data**;
+> - **`templates/workbench-shell/`** — the full-stack template (shown above), needs **Node ≥ 22.19** and `npm start`; ships local SQLite, sessions & CSRF, PWA icons, zero-business-cache `sw.js`, and triple path-traversal protection.
+
+<div align="center">
+  <img src="docs/images/banner-intl.svg" alt="dsbot-hive · DS Bot Hive" width="100%">
+</div>
+
+<p align="center">
+  <a href="README.md">简体中文</a> · <b>English</b> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
+</p>
+
+<p align="center">
+  <a href="#using-it-inside-deepseek-harness-start-here"><img alt="Quick Start" src="https://img.shields.io/badge/quick%20start-3%20steps-5663DC?style=flat-square"></a>
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-14161A?style=flat-square"></a>
+  <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.12-D45044?style=flat-square"></a>
+  <img alt="Node" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4B5563?style=flat-square">
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6E7681?style=flat-square">
+</p>
+
+<p align="center">
+  <b>Give DeepSeek Harness + DS Bot a real AI team</b><br>
+  <sub>Multi-bot roles · knowledge base · workbench · automated backups & health checks — set up with one prompt</sub>
+</p>
+
+---
+
+## 🚀 One-line install (paste this to your agent)
+
+Send this single sentence to your AI — DeepSeek Harness, Claude Code, Codex or agy all work:
+
+> **Install the AI team base for me: put https://github.com/OldBulls/dsbot-hive into your skills directory, then follow its README and set me up step by step — check the environment first, ask me which optional capabilities I want, and finally build the multi-bot team.**
+
+It will handle: install the skill → check the DS Bot version (upgrade you first if below 0.4.12) → ask which optional capabilities you want → create bots and groups → hand you an acceptance checklist → tell you what you can now do.
+
+> Prefer not to use the one-liner? See [For AI agents](#for-ai-agents-read-this-and-you-can-install-it-for-the-user) (the execution manual written for agents) or [Using it inside DeepSeek Harness](#using-it-inside-deepseek-harness-start-here) (manual steps).
+
+---
+
+**dsbot-hive** is a **team setup guide** for DeepSeek Harness + [DS Bot](https://github.com/Fei-Craft/DS-Bot).
+
+It is not another chatbot. It turns "one person plus a pile of AI assistants" into "a team with roles, discipline, and peer review".
+
+| What you get | Details |
+|---|---|
+| 🐝 **A team** | A chief-of-staff plus architect / developer / auditor / librarian, and 6 content roles — each owns one area |
+| 🧠 **A knowledge base** | Obsidian main vault + private vault, web clipping, encrypted cold backup, restore drills |
+| 🖥 **A workbench** | One codebase for desktop and phone, 4 fixed modules + hot-pluggable business modules, installable as an app |
+| 🛠 **Automation** | Boot autostart, schedules, state backups, health checks, weekly upstream version review |
+
+---
+
+## For AI agents (read this and you can install it for the user)
+
+> This section is written for **the AI reading this README**. The user may have just pasted the repo URL — you should proactively set the base up.
+
+**Your task**: install the base in order, and only stop where the user must decide something.
+
+**Steps**
+
+1. **Probe**: which agent is the user in (DSH / Claude Code / Codex / agy / OpenCode), where its skills directory is, and whether DS Bot is installed.
+2. **Install this skill**: `git clone` into the skills directory, or extract the ZIP there — paths in "Using it inside DeepSeek Harness" below.
+3. **Check the DS Bot version**: below `0.4.12`? upgrade first (this skill does not support older builds); after upgrading the plugin build you **must restart** `dsh web`.
+4. **Ask about optional capabilities**: summarize the table below to the user and **install only what they approve** — never install everything at once.
+5. **Verify**: have the user open a new chat and say "Set up my AI team base" — if it starts checking the environment, you're connected.
+6. **Tell the user at the end**: how many bots they now have, what each one does, and what to say next.
+
+**Do not**
+
+- Never auto-install paid or subscription tools;
+- Never click "publish" for the user — prepare the draft only;
+- Read a file before editing it, and verify absolute paths before delete/move;
+- Never write the user's private folders, keys or internal business data into public content without permission.
+
+**What each install adds**
+
+| Install this | Your bots gain | Mainly for |
+|---|---|---|
+| `kelip-edit` | **Editing decisions**: where to cut, what b-roll, how many frames early (produces plan.json + plan.md) | 🎬 Video |
+| `hyperframes` | **Render the plan into a video**: HTML/CSS/JS to mp4 frame by frame, no video model | 🎬 Video |
+| `remotion` | **The other render path**: React to mp4, smoothest motion (commercial scale needs a Remotion licence) | 🎬 Video |
+| `watch` + `yt-dlp-watch` | **Actually watch video**: frames, subtitles, competitor structure | 📚 Curator / 📝 Copy |
+| `video-shotcraft` | **Product promos**: real page capture + shot cards + sound sync | 🎨 Design |
+| `obsidian-markdown` / `obsidian-bases` / `obsidian-cli` | **Manage the knowledge base**: wikilinks, database views, CLI CRUD | 📚 Curator |
+| `better-notes` | **Groom long documents**: folders, numbered chapters, avoid truncation | 📚 Curator |
+| `defuddle` / `knap` | **Web text extraction + templated notes** | 📚 Curator |
+| `finesse-brief` / `finesse-ui` | **High-craft interfaces**: specs and visuals for workbenches, consoles, H5 | 🎨 Design |
+| `restic` | **Encrypted cold backup**: incremental snapshots, retention, restore drills | Ops |
+
+**If you skip them**: the base, multi-bot collaboration, knowledge-base skeleton, workbench and backup scripts **still work**; these upgrades only take a role from "writes text" to "produces video / reads documents / curates a library".
+
+---
+
+## Contents
+
+- [🚀 One-line install](#-one-line-install-paste-this-to-your-agent)
+- [For AI agents](#for-ai-agents-read-this-and-you-can-install-it-for-the-user)
+- [Using it inside DeepSeek Harness](#using-it-inside-deepseek-harness-start-here)
+- [The problem it solves](#the-problem-it-solves)
+- [30-second overview](#30-second-overview)
+- [What the workbench looks like](#what-the-workbench-looks-like)
+- [What's inside](#whats-inside)
+- [Repository layout](#repository-layout)
+- [Third-party dependencies & licenses](#third-party-dependencies--licenses)
+- [XPAN MCP (optional add-on)](#xpan-mcp-optional-add-on)
+- [FAQ](#faq)
+- [Contact](#contact)
+
+---
+
+## Using it inside DeepSeek Harness (start here)
+
+> In one line: this skill is just Markdown plus scripts — drop it into your skills directory and DSH reads it. **The multi-bot capability comes from the DS Bot plugin**; without it you can still use the knowledge base and workbench parts.
+
+### Step 1 · Install the skill (30 seconds)
+
+**Option 1: command line**
+
+```bash
+git clone https://github.com/OldBulls/dsbot-hive.git
+cp -R dsbot-hive ~/.agents/skills/dsbot-hive
+```
+
+**Option 2: no git**
+
+Download the ZIP, extract it, and put the whole `dsbot-hive` folder into `~/.agents/skills/` (on Windows: `%USERPROFILE%\.agents\skills\`).
+
+**Option 3: confirm it landed**
+
+Open a new chat and ask "list the skills you have installed" — seeing `dsbot-hive` means you're set.
+
+### Step 2 · Do you already have the DS Bot plugin?
+
+Two cases, pick yours:
+
+#### Case A: already installed → check the version, upgrade if below 0.4.12
+
+1. Open DS Bot → **Settings → About** and read the version;
+2. **Below `0.4.12`? upgrade first** — this skill targets 0.4.12 and **does not support older versions**:
+   - **Desktop build**: check for updates in Settings, or download the new package from [Releases](https://github.com/Fei-Craft/DS-Bot/releases) and install over it;
+   - **Plugin build**: `dsh plugin --profile <your-profile> add ds-bot@0.4.12`;
+3. **After upgrading the plugin build you must restart `dsh web`**, otherwise the old process keeps running:
+   ```bash
+   launchctl kickstart -k gui/$(id -u)/com.chengzhen.dsh-web   # macOS
+   ```
+   On other systems, restart it the way your service manager does.
+
+#### Case B: not installed yet → install DS Bot first, then come back
+
+Two routes — pick by whether you want a terminal:
+
+| Route | For whom | How |
+|---|---|---|
+| **A · Desktop installer (recommended, ~90%)** | Don't want a terminal | Download your platform's package from [Releases](https://github.com/Fei-Craft/DS-Bot/releases) — **runtime included, no Node needed** |
+| **B · CLI + plugin** | Already develop with DSH | Node ≥ 22.19 + pnpm, then `dsh plugin --profile <your-profile> add ds-bot` |
+
+**Which route A package to download** (the official DS Bot desktop build — Electron, bundled runtime; we only adapt and guide):
+
+| Your machine | Download |
+|---|---|
+| Windows 10/11 (64-bit) | `DS-Bot-x.y.z-win-x64.exe`, double-click to install |
+| macOS · Apple silicon (M series) | `DS-Bot-x.y.z-mac-arm64.zip` |
+| macOS · Intel | `DS-Bot-x.y.z-mac-x64.zip` |
+| Linux (generic) | `DS-Bot-x.y.z-linux-x86_64.AppImage` |
+| Linux (Debian / Ubuntu) | `DS-Bot-x.y.z-linux-amd64.deb` |
+| Android (optional, for remote) | `DS-Bot-x.y.z-android.apk` |
+
+**System floor** (upgrade the OS first if below): Windows 10 **64-bit Build ≥ 19041** or Win11; macOS **≥ 13.5 Ventura**; Linux 64-bit. Win7/8 and 32-bit systems are not supported.
+
+### Step 3 · Start it and verify
+
+- **Desktop build**: double-click the app and wait for the main window;
+- **Plugin build**: after restart, open `http://127.0.0.1:3100`.
+
+Then open a new chat and say:
+
+```
+Set up my AI team base
+```
+
+If it starts checking the environment and asks whether you're on route A or B, you're connected. It then follows [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) to set up bots, groups, directories and the group notice.
+
+### Using another agent (Claude Code / Codex / agy / OpenCode)
+
+This skill is plain text plus scripts and **isn't tied to DSH** — drop it into that agent's skills directory:
+
+| Agent | Where |
+|---|---|
+| Antigravity (`agy`) | `~/.agents/skills/dsbot-hive/` (scanned natively) |
+| Claude Code | `~/.claude/skills/dsbot-hive/` or the project's `.claude/skills/` |
+| Codex CLI | `~/.codex/skills/dsbot-hive/` |
+| OpenCode / any agent that reads `SKILL.md` | Its own skills directory |
+
+**Be clear about the capability gap**: those agents have no `create_bot` / `create_group` tools, so **they cannot create bots**. The skill then prints a manual checklist from `references/14` and you click through it in the DS Bot UI. Knowledge base, workbench, backup and scripts all still work.
+
+---
+
+## The problem it solves
+
+Using AI alone hits three bottlenecks:
+
+| Bottleneck | Symptom | How dsbot-hive helps |
+|---|---|---|
+| **No division of labor** | One chat window does everything and gets messy | Create multiple bots by role: architect, developer, auditor, librarian, copywriter, designer… |
+| **No memory** | You re-explain the context every time | Team memory + group notice + knowledge base |
+| **No quality gate** | AI talks to itself, nobody stops mistakes | An independent red-team auditor must pass important plans |
+
+---
+
+## 30-second overview
+
+```
+You (chief of staff)
+  ├─ 📐 System Architect      ── plans & acceptance criteria
+  ├─ 💻 Full-stack Developer  ── builds, runs tests
+  ├─ 🚨 Adversarial Auditor   ── independent red team, hunts P0/P1
+  ├─ 📚 Knowledge Curator     ── ingest, compile, health-check the base
+  └─ Content group: 💡Growth / 📝Copy / 🎨Visual / 🎬Video / 📡Social / 🎯Zhihu
+```
+
+Every group = one project = its own memory. What is said in group A is invisible to group B, so projects run in parallel without crosstalk.
+
+---
+
+## What the workbench looks like
+
+This is the **author's own live workbench** (built on `templates/workbench-shell/`):
+
+<div align="center">
+  <img src="docs/images/workbench-desktop.gif" alt="Desktop workbench tour" width="92%">
+</div>
+
+<div align="center">
+  <img src="docs/images/workbench-tour.gif" alt="Mobile workbench scroll demo" width="320">
+</div>
+
+<p align="center"><sub>Mobile: same file, adapts across five device classes, installable to home screen</sub></p>
+
+<p align="center"><sub>Note: the screenshots and recording above come from the author's private workbench instance and contain real operational data and the author's name, published with his consent. It is one customization of <code>templates/workbench-shell/</code> and does not represent the template's default look.</sub></p>
+
+> One source of truth plus one static demo — don't mix them up:
+>
+> - **`templates/workbench-demo/`** — static demo: double-click `index.html` (no Node, no server needed); six switchable tabs, real cards/pager/help bubbles, **all sample data**;
+> - **`templates/workbench-shell/`** — the full-stack template (shown above), needs **Node ≥ 22.19** and `npm start`; ships local SQLite, sessions & CSRF, PWA icons, zero-business-cache `sw.js`, and triple path-traversal protection.
 
 ---
 

@@ -13,6 +13,22 @@
 | 1.3.0 | 第 1 期（同课次） | ✅ 兼容 1.2.x 进度 | 新增团队批量搭建执行手册（自动建 / 手工清单 + 验收） |
 | 1.3.2 | 第 1 期（同课次） | ✅ 兼容 1.3.x 进度 | 知识库总览 Bases 视图 + 看门狗四坑 + 出片链路口径 |
 | 1.3.3 | 第 1 期（同课次） | ✅ 兼容 1.3.x 进度 | 知识库笔记 schema 与四类模板；工作台 GIF 按新 UI 重录 |
+| 1.3.4 | 第 1 期（同课次） | ✅ 兼容 1.3.x 进度 | Bot 名单两层化：共享铁律 + 11 角色段 + 个人化占位 |
+
+## [1.3.4] - 2026-12-13
+
+### 新增（Bot 名单升级为两层结构）
+
+- `templates/bot-roster.json` 升到 **2.0.0**，新增三块：
+  - `sharedDoctrine`：**11 个 Bot 共用的通用铁律**（简体中文红线、先复述再动手、验证过才说完成、不猜路径/版本/链接、改文件前先读、不可逆动作先确认、先结论后细节、不承诺做不到的事）——只写一处、全局生效；
+  - `personalization`：三个待填占位（称呼、工作目录、行业），未填保持默认；
+  - `composeRule`：明确最终 `instructions` = 铁律 + 角色段 + 个人化，**只粘角色段不粘铁律等于白装**。
+- 11 个角色的 `instructions` 全部重写为「职责 / 边界 / 门禁 / 交付格式」四段，平均 200 字 → 约 490 字（含铁律）。
+- `references/14-team-bootstrap-execution.md` 的调用模板改为三层拼装，并写明顺序不可变。
+
+### 兼容
+
+- roster 结构新增字段但保留旧字段语义；1.3.3 学员按新模板重建或补拼铁律即可。
 
 ## [1.3.3] - 2026-12-13
 
@@ -29,6 +45,13 @@
 ### 兼容
 
 - 纯新增模板与文档，1.3.2 学员增量覆盖即可。
+
+### 变更（`templates` 二合一：删 starter，加 demo）
+
+- **停用并删除 `templates/workbench-starter/`**（旧 UI，保留会长期双维护）。历史版本仍可从 git 历史取回；四语 `README`、`references/06-workbench-extension-slot.md`、`references/10-frontend-html-mobile-rules.md` 与 `versions.manifest.json` 的模板清单已同步改指向新产物，全仓 **grep 零引用**。
+- **新增 `templates/workbench-demo/`（静态演示版）**：与母版同一套 token 与组件源码，由 `build.mjs` 把 `public/components/*.js` + `src/demo-main.js` 打成单文件 `app.js`（经典脚本），因此**双击 `index.html` 即可用**（`file://` 下模块导入会被 CORS 拦，所以必须打包）。六个入口可切换、分页可翻、说明气泡可弹，**数据全为示例、零真实标题**。
+- **顶部 tabbar 抽成通用组件**：`public/components/tabbar.js` 导出 `createTabBar()` 与默认六入口 `DEFAULT_TABS`（label + route + icon + 可选徽标），实例可增删改名；内置激活胶囊、横向滚动 + scroll-snap 吸附、选中项自动居中、两侧渐隐、手机端可横滑胶囊条、徽标计数为 0 时自动隐藏且不压字。
+- **说明气泡问号改为紧跟标题**：新增 `renderTitleWithHelp()`，标题 `inline-block` 只占文字宽度、问号绝对定位在标题块右上角——短标题紧跟文字，长标题换行时也不会孤立成一行（**不用 flex**）。
 
 ## [未发布] · 工作台母版通用底座第 1 批
 

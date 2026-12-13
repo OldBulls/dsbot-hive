@@ -118,6 +118,19 @@ body {
   flex-shrink: 0;
 }
 
+.brand-icon.as-text {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-sm);
+  background: var(--ink);
+  color: var(--t-on-dark);
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
+  letter-spacing: 0.02em;
+}
+
 .brand-icon {
   width: 30px;
   height: 30px;
@@ -243,21 +256,26 @@ body {
   line-height: 1.2;
 }
 
+/* 有徽标的 tab 右侧留出位置：徽标落在胶囊内部，绝不压到下一个入口的文字 */
+.tabbar-tab.has-badge {
+  padding-right: 28px;
+}
+
 /* 徽标贴在右上角，带一圈与胶囊底色同色的描边，绝不与文字粘连 */
 .tabbar-badge {
   position: absolute;
-  top: -1px;
-  right: -2px;
+  top: 2px;
+  right: 4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 16px;
-  height: 16px;
-  padding: 0 4px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
   border-radius: var(--r-pill);
   background: var(--crit);
   color: var(--t-on-dark);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: var(--fw-bold);
   line-height: 1;
   pointer-events: none;

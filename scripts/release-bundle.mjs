@@ -17,6 +17,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const REPO_ROOT = path.resolve(__dirname, '..');
 const WORKBENCH_SHELL_DIR = path.join(REPO_ROOT, 'templates', 'workbench-shell');
+const WORKBENCH_DEMO_DIR = path.join(REPO_ROOT, 'templates', 'workbench-demo');
 
 const MAX_REF_LINES = 150;
 const FORBIDDEN_BUNDLE_EXTS = new Set(['.zip', '.crx', '.dmg', '.xpi']);
@@ -160,7 +161,7 @@ function countBareHoverInCss(cssText) {
   return { bareHoverCount, scopedHoverCount, bareSelectors };
 }
 
-// 门禁 3：templates/workbench-shell/ 前端与母版红线检查
+// 门禁 3：templates/workbench-shell/ 与 templates/workbench-demo/ 前端红线检查
 function checkWorkbenchRedlines() {
   const issues = [];
   const checkExts = new Set(['.html', '.css', '.js', '.mjs', '.svg', '.webmanifest', '.json']);
@@ -168,14 +169,14 @@ function checkWorkbenchRedlines() {
   let bareHoverTotal = 0;
   let scopedHoverTotal = 0;
 
-  function walk(dir) {
+  function walk(dir, rootDir = WORKBENCH_SHELL_DIR) {
     if (!fs.existsSync(dir)) return;
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
       if (ent.name === 'node_modules' || ent.name === '.DS_Store') continue;
       const full = path.join(dir, ent.name);
-      const rel = path.relative(WORKBENCH_SHELL_DIR, full);
+      const rel = path.relative(rootDir, full);
       if (ent.isDirectory()) {
-        walk(full);
+        walk(full, rootDir);
       } else if (ent.isFile()) {
         const ext = path.extname(ent.name).toLowerCase();
         if (FORBIDDEN_BUNDLE_EXTS.has(ext)) {
@@ -226,6 +227,11 @@ function checkWorkbenchRedlines() {
     issues.push({ file: 'templates/workbench-shell', rule: 'missing-dir', detail: '缺少母版目录' });
   } else {
     walk(WORKBENCH_SHELL_DIR);
+  }
+  if (!fs.existsSync(WORKBENCH_DEMO_DIR)) {
+    issues.push({ file: 'templates/workbench-demo', rule: 'missing-dir', detail: '缺少静态演示目录' });
+  } else {
+    walk(WORKBENCH_DEMO_DIR, WORKBENCH_DEMO_DIR);
   }
 
   return {
@@ -284,7 +290,7 @@ function checkManifestValidation() {
 
   const requiredEngineeringTemplates = [
     ['workbenchShell', 'templates/workbench-shell/src/server.mjs'],
-    ['workbenchStarter', 'templates/workbench-starter/index.html'],
+    ['workbenchDemo', 'templates/workbench-demo/index.html'],
     ['automationRecipes', 'templates/automation-recipes/01-daily-inbox-digest.json'],
     ['autostart', 'templates/autostart/macos-launchagent.plist.tmpl'],
     ['kbEngineConfig', 'templates/kb-engine-config.example.yaml'],

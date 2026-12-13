@@ -1,7 +1,7 @@
 # 10 · 纯 HTML / CSS / JS 前端硬铁律（含移动端）
 
 > 适用：任何网页、工作台、看板、H5。**先查官方文档，再写代码**——这条能省掉一半返工。
-> 配套骨架：`templates/workbench-starter/`（单文件响应式，桌面与移动共用）。
+> 配套产物：`templates/workbench-demo/`（静态演示，双击即看）+ `templates/workbench-shell/`（同一套源码的全栈母版，含通用组件层）。
 
 ## 一、动手前必做的三件事
 
