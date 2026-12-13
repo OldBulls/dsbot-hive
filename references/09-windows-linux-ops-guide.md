@@ -139,3 +139,7 @@ services.msc → OpenSSH SSH Server → 启动类型「自动」→ 启动
 - [ ] Linux 用 `.deb` 或 AppImage，未用 Flatpak；无桌面机已声明降级
 - [ ] 备份口令存储方式已定（keyring 或 600 口令文件）并离线备份
 - [ ] 端口未暴露公网，隧道参数齐全
+
+## 脚本报错怎么修
+
+三端脚本对应关系与六类报错的三段式处理见 `references/15-script-troubleshooting.md`；修不好时让学员跑 `node scripts/collect-env.mjs` 把输出整段贴回（不含密钥）。

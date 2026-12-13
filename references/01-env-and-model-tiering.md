@@ -7,6 +7,7 @@
 | 形态 | 用在 | 怎么跑 |
 |---|---|---|
 | `probe.sh` | macOS / Linux | `bash scripts/probe.sh` |
+| `collect-env.mjs` | macOS / Linux / Windows | `node scripts/collect-env.mjs`（报错时整段粘给 Agent，不含密钥） |
 | `probe.ps1` | Windows | `powershell -ExecutionPolicy Bypass -File .\scripts\probe.ps1`（**单次 Bypass，绝不改系统全局执行策略**） |
 | `probe.mjs` | 有 Node 的机器兜底 | `node scripts/probe.mjs` |
 

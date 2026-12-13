@@ -48,6 +48,12 @@ if [ ! -d "$BACKUP_DEST" ]; then
   fi
 fi
 
+# 配了 restic 仓库但没装 restic：明确告警，避免“以为加密了、其实明文”
+if [ -n "$RESTIC_REPO" ] && ! command -v restic >/dev/null 2>&1; then
+  log "WARN: 已配置 RESTIC_REPO 但系统里没有 restic，本轮会降级成 tar.gz 明文备份。"
+  log "      安装：macOS「brew install restic」；Windows「winget install restic.restic」；Linux「sudo apt install restic」或 https://restic.net"
+fi
+
 # 优先 restic
 if [ -n "$RESTIC_REPO" ] && command -v restic >/dev/null 2>&1; then
   log "模式：restic 增量备份 -> $RESTIC_REPO"

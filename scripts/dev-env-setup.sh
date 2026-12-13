@@ -101,8 +101,17 @@ fi
 if [ "$NEED_NODE" = "true" ]; then
   if [ "$OS_NAME" = "darwin" ] && command -v brew >/dev/null 2>&1; then
     brew install node@22
+  elif [ "$OS_NAME" = "linux" ]; then
+    if command -v apt-get >/dev/null 2>&1; then
+      echo "[MANUAL] 请安装 Node.js 22：推荐用 nvm（curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.1/install.sh | bash && nvm install 22）；"
+      echo "         或用系统源：sudo apt-get install -y nodejs npm（版本可能偏旧，需 >= 22.19）。"
+    elif command -v dnf >/dev/null 2>&1; then
+      echo "[MANUAL] 请安装 Node.js 22：sudo dnf install -y nodejs，或 nvm install 22（需 >= 22.19）。"
+    else
+      echo "[MANUAL] 请安装 Node.js 22.19+ LTS（nvm install 22 或 https://nodejs.org/zh-cn）。"
+    fi
   else
-    echo "[MANUAL] 请手动安装 Node.js 22.19+ LTS（如 nvm install 22 或官方安装包）。"
+    echo "[MANUAL] 请安装 Node.js 22.19+ LTS（nvm install 22 或 https://nodejs.org/zh-cn）。"
   fi
 fi
 

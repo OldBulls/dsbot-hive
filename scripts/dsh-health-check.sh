@@ -8,6 +8,8 @@
 #   BACKUP_LOG      备份日志路径，默认 ~/.local/state/dsh-ops/state-backup.log
 #   MIN_FREE_PERCENT 磁盘最低剩余百分比，默认 10
 #   STALE_HOURS     备份超过多少小时算过期，默认 48
+#   CRITICAL_JOBS   macOS：要检查的 launchd 任务名（空格分隔）
+#   CRITICAL_SYSTEMD_UNITS  Linux：要检查的 systemd --user 单元名（空格分隔）
 set -uo pipefail
 
 DSH_HOME="${DSH_HOME:-$HOME/.dsh}"
@@ -48,7 +50,16 @@ if [ -n "${AVAIL:-}" ] && [ "$AVAIL" -lt "$MIN_FREE_PERCENT" ] 2>/dev/null; then
   ALERTS+=("系统盘剩余空间仅 ${AVAIL}%（低于 ${MIN_FREE_PERCENT}%）")
 fi
 
-# 4) 关键定时任务上次退出码（macOS launchd）
+# 4a) 关键定时任务上次退出码（Linux systemd --user）
+if [ "$(uname -s)" = "Linux" ] && command -v systemctl >/dev/null 2>&1; then
+  for U in ${CRITICAL_SYSTEMD_UNITS:-}; do
+    if ! systemctl --user is-active --quiet "$U" 2>/dev/null; then
+      ALERTS+=("systemd 任务 $U 未在运行（systemctl --user status $U 看原因）")
+    fi
+  done
+fi
+
+# 4b) 关键定时任务上次退出码（macOS launchd）
 if [ "$(uname -s)" = "Darwin" ] && command -v launchctl >/dev/null 2>&1; then
   for L in ${CRITICAL_JOBS:-}; do
     ST=$(launchctl list "$L" 2>/dev/null | awk -F'= ' '/LastExitStatus/{gsub(/[;"]/,"",$2); print $2}')
