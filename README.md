@@ -129,13 +129,18 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
 分两种情况，先对号入座：
 
-#### 情况 A：已经装了 → 先看版本，低于 0.4.12 必须升级
+#### 情况 A：已经装了 → 先看版本
 
 1. 打开 DS Bot 的「**设置 → 关于**」，看版本号；
-2. **低于 `0.4.12` 先升级**——本 Skill 的基线就是 0.4.12，**不兼容更早版本**：
+2. **版本和本 Skill 基线（`0.4.12`）一致** → 不用动，直接进第 3 步；
+3. **版本不一致** → 点 Bot 列表顶部最左边的小云朵，一键升级：
+
+<img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
+
+   升完仍不放心、或者你是插件版，再走命令（本 Skill 基线就是 0.4.12，**不兼容更早版本**）：
    - **桌面版**：设置里检查更新，或去 [Releases](https://github.com/Fei-Craft/DS-Bot/releases) 下新包覆盖安装；
    - **插件版**：`dsh plugin --profile <你的 profile> add ds-bot@0.4.12`；
-3. **插件版升级后必须重启 `dsh web`**，否则跑的还是旧进程：
+4. **插件版升级后必须重启 `dsh web`**，否则跑的还是旧进程：
    ```bash
    launchctl kickstart -k gui/$(id -u)/com.chengzhen.dsh-web   # macOS
    ```
