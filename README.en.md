@@ -276,8 +276,9 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 | **Multi-bot team** | 5 core roles (architect / developer / auditor / curator / chief) + 6 content roles, each with model slot, permission advice, and behavior instructions |
 | **Group collaboration** | One group per project, group notice as the battle map, group memory, bots delegating to each other |
 | **Knowledge base** | Obsidian main + private vault, seven-folder convention, web clipping, encrypted cold backup, restore drills |
-| **Workbench** | Zero-dependency single-file workbench (desktop + mobile), 4 fixed modules + hot-pluggable business modules + PWA |
-| **Automation** | Boot autostart, schedules, state backup, health checks, weekly upstream version review |
+| **Workbench** | Zero-dependency single-file workbench (desktop + mobile), 4 fixed modules + hot-pluggable business modules + PWA; plus publish auto-detection (one tap confirms a post went live), portrait + landscape covers, and a topic dispatch queue |
+| **Automation** | Boot autostart, schedules, state backup, health checks, weekly upstream version review; daily 09:30 topic selection → 09:45 dispatch to the matching content bot |
+| **Experience library** | `references/17-playbook/`: real lessons on platform throttling and collapse, knowledge-base pitfalls, DS Bot permissions and session resets, content production loop; scanned weekly and shipped with every release |
 | **Quality gates** | Independent audit flow, pre-release checklist, UI visual acceptance rules |
 
 <details>

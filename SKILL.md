@@ -57,6 +57,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 | 建队 | `references/14-team-bootstrap-execution.md` | 学员说「帮我搭多 Bot 团队」时（有工具自动建 / 无工具出手工清单，含槽位、权限、群公告、验收） |
 | 可选增值 / 开发前 | `references/04g-xpan-mcp-setup.md`；`references/04f-github-and-workspace-permissions.md` | 接 XPAN MCP（作者自研可选服务，不捆绑）/ 做项目前配 Git、工作目录与权限 |
 | 升级 / 报错 | `references/08-incremental-upgrade.md`；`references/07-error-codes-and-evolution.md` | 已有 `state.json` 要升级（**替代**首次安装）或遇到报错分诊 |
+| 经验库 | `references/17-playbook/README.md` | 遇到平台限流/折叠、知识库踩坑、DS Bot 权限与换段、内容生产闭环问题时先查这里（真实踩坑沉淀，随发版更新；`platforms/` 各平台、`dsbot/` 运行时、`workbench/` 工作台） |
 
 ## 安全红线（写死，任何情况不许破）
 
