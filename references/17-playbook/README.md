@@ -40,6 +40,7 @@
 | 文件 | 内容 |
 |---|---|
 | [platforms/zhihu.md](platforms/zhihu.md) | 知乎账号级折叠识别、五类二次扣分动作、14 天养号、发稿节奏、验收闸门 |
+| [platforms/channels.md](platforms/channels.md) | 视频号单条数据采集：首页总数≠单条、必须进详情页读六项、三级兜底 |
 | [dsbot/permissions.md](dsbot/permissions.md) | 权限四档实际行为、完全权限不是自动同意、宿主级动作被拒、create_bot 改不了权限 |
 | [dsbot/sessions-and-schedules.md](dsbot/sessions-and-schedules.md) | /new-part 让定时任务失效、切引擎更狠、群聊过长卡死 |
 | [UPDATE-PROCESS.md](UPDATE-PROCESS.md) | 三层沉淀机制：当场留痕、每周扫描、发版固化 |
