@@ -57,6 +57,14 @@ const FORBIDDEN_LITERALS = [
   { id: 'private-domain-2', text: b64('Y2hlbmd6aGVuLnZpcA==') },
   { id: 'private-domain-3', text: b64('eHBhbi5vbmU=') },
   { id: 'private-feishu', text: b64('Y2hlbmd6aGVuLWFpLmZlaXNodS5jbg==') },
+  // 批 1 增补：私有服务名前缀、内网知识库/工作台专属地址、实例个人目录名（均 base64 编码）
+  { id: 'private-service-prefix', text: b64('Y29tLmNoZW5nemhlbi4=') },
+  { id: 'private-kb-dir', text: b64('Y2hlbmd6aGVuLWti') },
+  { id: 'private-wb-dir-1', text: b64('eHBhbi13b3JrYmVuY2g=') },
+  { id: 'private-wb-dir-2', text: b64('eHBhbl93b3JrYmVuY2g=') },
+  { id: 'private-asset-dir', text: b64('WFBBTuWPmOeOsOWinumVvw==') },
+  { id: 'private-kb-endpoint', text: b64('MTI3LjAuMC4xOjg3OTAvYXBpL3Yx') },
+  { id: 'private-wb-endpoint', text: b64('MTI3LjAuMC4xOjg3OTE=') },
 ];
 
 const SAFE_USER_PLACEHOLDERS = new Set([

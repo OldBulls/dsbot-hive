@@ -137,7 +137,7 @@ ZIP을 내려받아 압축을 풀고 `dsbot-hive` 폴더를 통째로 `~/.agents
    - **플러그인 버전**: `dsh plugin --profile <your-profile> add ds-bot@0.4.12`;
 3. **플러그인 버전은 업그레이드 후 `dsh web` 재시작이 필수**입니다. 재시작하지 않으면 구 프로세스가 계속 돕니다:
    ```bash
-   launchctl kickstart -k gui/$(id -u)/com.chengzhen.dsh-web   # macOS
+   launchctl kickstart -k gui/$(id -u)/com.local.dsh-web   # macOS
    ```
    다른 OS는 해당 서비스 관리 방식으로 재시작하세요.
 

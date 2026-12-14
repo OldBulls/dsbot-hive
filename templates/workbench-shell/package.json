@@ -9,7 +9,7 @@
   },
   "scripts": {
     "start": "node src/server.mjs",
-    "test": "node --test test/*.test.mjs",
+    "test": "node --test --test-concurrency=1",
     "manifest": "node scripts/build-manifest.mjs"
   }
 }

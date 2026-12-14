@@ -142,7 +142,7 @@ Two cases, pick yours:
    - **Plugin build**: `dsh plugin --profile <your-profile> add ds-bot@0.4.12`;
 3. **After upgrading the plugin build you must restart `dsh web`**, otherwise the old process keeps running:
    ```bash
-   launchctl kickstart -k gui/$(id -u)/com.chengzhen.dsh-web   # macOS
+   launchctl kickstart -k gui/$(id -u)/com.local.dsh-web   # macOS
    ```
    On other systems, restart it the way your service manager does.
 

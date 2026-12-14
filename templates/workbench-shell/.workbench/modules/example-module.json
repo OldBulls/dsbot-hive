@@ -1,10 +1,14 @@
 {
   "id": "example-module",
+  "schemaVersion": 2,
+  "visibility": "public",
+  "kind": "widgets",
   "name": "示例业务空间",
   "shortName": "示例业务",
   "summary": "演示 5 种通用视图积木（指标趋势卡、看板墙、编辑清单、日历时间轴、表单审批）的脱敏样例模块",
   "status": "active",
   "updatedAt": "2026-12-11",
+  "requires": { "adapters": [], "tables": [] },
   "widgets": [
     {
       "type": "metrics",
