@@ -154,16 +154,36 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
    npm i -g @deepseek-ai/dsh      # 需要 Node ≥ 22.19
    dsh --version                  # 能打印版本号就装好了
    ```
-2. **加 DS Bot 插件**（插件版，和底座同版本线）：
+2. **装 DS Bot 插件**——两种方式，**优先用界面点**：
+
+   **方式一：界面（推荐，不碰命令行）**
+
+   a. 打开 DeepSeek Harness，点左侧「插件」：
+
+   <img src="docs/images/dsh-plugin-menu.png" width="300" alt="DSH 左侧的插件入口（红框处）">
+
+   b. 点右上角「+ 添加插件」：
+
+   <img src="docs/images/dsh-plugin-page.png" width="760" alt="插件页右上角的添加插件按钮（红框处）">
+
+   c. 输入框填 `ds-bot`，安装源选「中国大陆镜像源」，点「安装」：
+
+   <img src="docs/images/dsh-plugin-add-dialog.png" width="620" alt="添加插件弹窗，输入 ds-bot 后点安装">
+
+   **方式二：终端命令**
+
    ```bash
    dsh plugin --profile web add ds-bot@0.4.12
    ```
+
+   **要卸载插件**：插件页 → 已安装插件 → 点对应插件进去 → 卸载按钮。
+
 3. **起服务**：
    ```bash
    dsh web                        # 打开 http://127.0.0.1:3100
    ```
 
-> 为什么不再提供「桌面安装包」那条路：两个入口都会装出 DS Bot，学员常在「下哪个」上卡住，也容易出现底座与插件版本错配。统一走 `dsh`，版本只有一处要维护。
+> 桌面版和命令行版都能用，**二者择一，不要混装**：桌面版有图形界面，装插件、配模型都在界面里点就行，适合大多数人；命令行版用 `dsh`，适合喜欢终端、或者要配手机端远程的人。混装容易出现底座与插件版本错配。
 
 **系统门槛**（不满足先升级系统，别硬装）：Windows 10 **64 位 Build ≥ 19041** 或 Win11；macOS **≥ 13.5 Ventura**；Linux 需 64 位。Win7/8 与 32 位系统一律不支持。
 
