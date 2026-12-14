@@ -1,6 +1,13 @@
 {
   "skillVersion": "1.3.8",
-  "updatedAt": "2026-12-13",
+  "updatedAt": "2026-12-15",
+  "workbenchSchema": {
+    "current": 2,
+    "readable": [
+      1,
+      2
+    ]
+  },
   "components": {
     "dsh": {
       "verified": "0.2.2-rc.5",

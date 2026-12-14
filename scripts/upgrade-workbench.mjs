@@ -26,6 +26,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const DEFAULT_BACKUP_ROOT = path.join(os.homedir(), '.dsh', 'backups');
 const MANIFEST_NAME = 'core-manifest.json';
 const UPGRADE_DIR = '.upgrade';
+const INSTALLED_REL = path.join('.workbench', 'installed.json');
 
 function parseArgs(argv) {
   const opts = { target: '', packageDir: '', dryRun: false, backupDir: '', assumePristine: false, skipSelftest: false, json: false, help: false };
@@ -297,7 +298,15 @@ async function runSelfTest(target) {
     const child = spawn(process.execPath, ['src/server.mjs'], {
       cwd: target,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, PORT: String(port), WB_TEST_PORT: String(port), HOST: '127.0.0.1' },
+      env: {
+        ...process.env,
+        PORT: String(port),
+        WB_TEST_PORT: String(port),
+        WB_ALLOW_DEFAULT_CONFIG: '1',
+        WB_HOME: target,
+        WORKBENCH_HOME: target,
+        HOST: '127.0.0.1',
+      },
     });
     let stderr = '';
     child.stderr.on('data', (c) => (stderr += c.toString('utf8')));
@@ -359,6 +368,18 @@ function rollback({ target, backupDir, addedFiles }) {
 }
 
 function readVersion(target) {
+  // 2.0 优先读取唯一版本基准 .workbench/installed.json（P1-16）
+  const installedPath = path.join(target, INSTALLED_REL);
+  try {
+    if (fs.existsSync(installedPath)) {
+      const inst = readJson(installedPath);
+      if (inst && inst.workbenchVersion) {
+        return { version: String(inst.workbenchVersion), source: '.workbench/installed.json' };
+      }
+    }
+  } catch {
+    // ignore
+  }
   const statePath = path.join(target, 'state.json');
   try {
     const st = readJson(statePath);
@@ -375,7 +396,68 @@ function readVersion(target) {
   return { version: 'unknown', source: '未找到' };
 }
 
+function archiveLegacyRootState(target) {
+  const legacyPath = path.join(target, 'state.json');
+  if (!fs.existsSync(legacyPath)) return null;
+  let destName = 'state.json.1x-bak';
+  let destPath = path.join(target, destName);
+  if (fs.existsSync(destPath)) {
+    destName = `state.json.1x-bak-${timestamp()}`;
+    destPath = path.join(target, destName);
+  }
+  moveFile(legacyPath, destPath);
+  return destName;
+}
+
 function writeState(target, { version, previousVersion }) {
+  const installedPath = path.join(target, INSTALLED_REL);
+  const nowIso = new Date().toISOString();
+
+  // 2.0+：当 .workbench/installed.json 存在时，只读写 installed.json，并归档残留 state.json.1x-bak（§7.5 P1-16）
+  if (fs.existsSync(installedPath)) {
+    let current = {};
+    try {
+      current = readJson(installedPath) || {};
+    } catch {
+      current = {};
+    }
+    const manifestPath = path.join(target, MANIFEST_NAME);
+    const coreManifestSha256 = fs.existsSync(manifestPath) ? sha256File(manifestPath) : current?.components?.core?.coreManifestSha256 || null;
+    const prevHistory = Array.isArray(current.history) ? current.history : [];
+    const next = {
+      ...current,
+      schema: Number.isInteger(current.schema) ? current.schema : 2,
+      workbenchVersion: version,
+      updatedAt: nowIso,
+      components: {
+        ...(current.components || {}),
+        core: {
+          ...((current.components && current.components.core) || {}),
+          version,
+          ...(coreManifestSha256 ? { coreManifestSha256 } : {}),
+        },
+      },
+      history: [
+        ...prevHistory,
+        {
+          at: nowIso,
+          from: previousVersion,
+          to: version,
+          path: 'incremental-v2',
+          result: 'ok',
+          report: '.upgrade/last-report.json',
+        },
+      ],
+    };
+    mkdirp(path.dirname(installedPath));
+    const tmp = `${installedPath}.tmp-${process.pid}`;
+    fs.writeFileSync(tmp, JSON.stringify(next, null, 2) + '\n', 'utf8');
+    fs.renameSync(tmp, installedPath);
+    const archivedLegacyState = archiveLegacyRootState(target);
+    return { target: '.workbench/installed.json', installed: next, archivedLegacyState };
+  }
+
+  // 1.x 回落兼容（无 installed.json 时保持原 state.json 行为）
   const statePath = path.join(target, 'state.json');
   let current = {};
   try {
@@ -387,7 +469,7 @@ function writeState(target, { version, previousVersion }) {
     ...current,
     workbenchVersion: version,
     workbenchPreviousVersion: previousVersion,
-    workbenchUpgradedAt: new Date().toISOString(),
+    workbenchUpgradedAt: nowIso,
   };
   const tmp = `${statePath}.tmp-${process.pid}`;
   fs.writeFileSync(tmp, JSON.stringify(next, null, 2) + '\n', 'utf8');
@@ -522,6 +604,7 @@ export async function upgrade(opts) {
     }
 
     const state = writeState(target, { version: pkgManifest.version, previousVersion: oldVersion });
+    const archivedLegacyState = state && typeof state === 'object' && 'archivedLegacyState' in state ? state.archivedLegacyState : null;
 
     const report = {
       ok: true,
@@ -538,6 +621,7 @@ export async function upgrade(opts) {
       },
       conflicts,
       removed: moved,
+      ...(archivedLegacyState ? { archivedLegacyState } : {}),
       state,
     };
     mkdirp(upgradeDir);
