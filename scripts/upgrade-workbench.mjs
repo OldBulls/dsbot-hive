@@ -274,9 +274,21 @@ async function runSelfTest(target) {
 
   const testDir = path.join(target, 'test');
   if (fs.existsSync(testDir)) {
-    const res = await runCommand(process.execPath, ['--test', 'test'], { cwd: target });
-    report.tests = { ok: res.code === 0, code: res.code, tail: (res.out + res.err).split('\n').slice(-6).join('\n') };
-    if (!report.tests.ok) return { ok: false, report, error: '目标项目单测未通过' };
+    // Node 22 / 24 不认 `node --test <目录>` 这种写法（会报 MODULE_NOT_FOUND），
+    // 只有较新的 Node 才支持。这里显式列出测试文件，保证 Node >= 22.19 都能跑。
+    const testFiles = fs
+      .readdirSync(testDir)
+      .filter((name) => name.endsWith('.test.mjs'))
+      .sort();
+    if (testFiles.length > 0) {
+      const res = await runCommand(
+        process.execPath,
+        ['--test', '--test-concurrency=1', ...testFiles.map((name) => path.join('test', name))],
+        { cwd: target }
+      );
+      report.tests = { ok: res.code === 0, code: res.code, tail: (res.out + res.err).split('\n').slice(-6).join('\n') };
+      if (!report.tests.ok) return { ok: false, report, error: '目标项目单测未通过' };
+    }
   }
 
   const serverEntry = path.join(target, 'src', 'server.mjs');
