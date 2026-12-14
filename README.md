@@ -57,7 +57,7 @@
 1. **探环境**：确认用户在哪个 Agent 里（DSH / Claude Code / Codex / agy / OpenCode）、技能目录在哪、有没有 DS Bot。
 2. **先问模型来源（别跳过）**：本 Skill 不含任何模型额度，每个 Bot 都得绑一个能用的模型。先确认用户手上有没有 **API Key**（DeepSeek / OpenAI / Claude / Gemini 等）或 **已订阅的 AI 会员 CLI**（Claude Code / Codex / Gemini CLI 这类）。两样都没有，就把「要去买或订阅」讲清楚，**别继续装**——装完 Bot 也回不了话。
 3. **装本 Skill**：`git clone` 到技能目录，或把 ZIP 解压进去；路径见下方「在 DeepSeek Harness 里使用」。
-4. **查 DS Bot 版本**：低于 `0.4.12` 先带用户升级（本 Skill 不兼容更早版本）；插件版升级后**必须重启** `dsh web`。
+4. **查 DS Bot 版本**：低于 `0.4.12` 先带用户升级（本 Skill 不兼容更早版本）。**桌面版装完重启应用即可，不用重启 `dsh web`**；只有用户明确要用手机端远程（dsh-Go / DS Bot 手机端）时，才需要切到 `dsh web` 模式并重启服务，见 [`references/04d`](references/04d-mobile-remote-access.md)。
 5. **问用户要不要可选能力**：把下面「装了它就多什么能力」的表摘要给用户，**只装他点头的**，别一股脑全装。
 6. **装完验证**：让用户新开对话说「帮我搭一套 AI 团队底座」，能正常开始就是通了。
 7. **最后告诉用户**：他现在有几个 Bot、各自能干什么、下一步该说什么。
@@ -143,11 +143,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
    升完仍不放心、或者你是插件版，再走命令（本 Skill 基线就是 0.4.12，**不兼容更早版本**）：
    - **桌面版**：设置里检查更新，或去 [Releases](https://github.com/Fei-Craft/DS-Bot/releases) 下新包覆盖安装；
    - **插件版**：`dsh plugin --profile <你的 profile> add ds-bot@0.4.12`；
-4. **插件版升级后必须重启 `dsh web`**，否则跑的还是旧进程：
-   ```bash
-   launchctl kickstart -k gui/$(id -u)/com.chengzhen.dsh-web   # macOS
-   ```
-   其他系统用你自己的服务管理方式重启。
+4. **只有一种情况需要重启 `dsh web`**：你打算用手机端远程访问（dsh-Go 或 DS Bot 手机端）。**桌面版装完插件重启应用即可，不用管这一步**。手机端属于高阶玩法，见下面「手机端远程（可选，高阶玩法）」，不想折腾可以完全跳过。
 
 #### 情况 B：还没装 → 先装 DeepSeek Harness，再加 DS Bot 插件
 
@@ -173,13 +169,13 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
 ### 第 3 步 · 启动并验证接通
 
-打开 `http://127.0.0.1:3100`，能看到 DS Bot 界面就是接通了。改了插件版本后记得重启 `dsh web`，否则跑的还是旧进程。
+打开 `http://127.0.0.1:3100`，能看到 DS Bot 界面就是接通了。桌面版改完插件重启应用就行；如果你走的是 `dsh web` 网页模式，重启一下服务，否则跑的还是旧进程。
 
 **如果你看到的是 DeepSeek Harness 主界面**，点左下角的「返回 DS Bot」就能进到 Bot 列表：
 
 <img src="docs/images/dsbot-return-button.png" width="760" alt="DeepSeek Harness 左下角的「返回 DS Bot」按钮（红框处）">
 
-进到 Bot 列表后，最上面那个带星标的小鲸鱼就是主 Bot——默认叫「十一」，你可以自己改名。后面的安装引导都由它带队：
+进到 Bot 列表后，最上面那个带星标的小鲸鱼就是主 Bot。它装好就自带一个默认名字，你可以改成自己喜欢的（比如「十一」）。后面的安装引导都由它带队：
 
 <img src="docs/images/dsbot-main-bot.png" width="330" alt="DS Bot 列表里最上面的主 Bot 十一（小鲸鱼头像）">
 
@@ -190,6 +186,30 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 ```
 
 它开始检查环境、问你有哪些可选能力，就说明接通了。之后它会按 [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) 带你把 Bot、群、目录、群公告一路配完。
+
+### 手机端远程（可选，高阶玩法）
+
+**先问自己一句：你需要随时随地用手机打开这个工作台吗？**
+
+| 你的情况 | 怎么做 |
+|---|---|
+| 不需要，或者只在同一个 Wi-Fi 下用 | **跳过本节**。桌面版自带内置手机访问，够用。 |
+| 要满血移动端、要外网随时用 | 往下看，需要额外折腾。 |
+
+**走这条路的代价，先说清楚：**
+
+- 要下载 `dsh-Go`（安卓）或 DS Bot 自己的手机端远程软件；
+- 电脑端要从桌面 App **切成终端常驻的 `dsh web` 网页模式**——两者共用同一把 `state.lock`，同时跑会互相顶掉（表现：网页打不开、会话被抢）；
+- 终端一关网页就断，所以还得配开机自启，不能靠每次手敲命令；
+- 手机端要填地址、账号、端口这些，第一次配会比较绕。
+
+**一共三步，按顺序做：**
+
+1. **配开机自启**（这样才不用一直开着终端）：看 [`references/04e-dsh-web-autostart.md`](references/04e-dsh-web-autostart.md)，macOS / Windows / Linux 三端都有完整方案。
+2. **关掉桌面端 DS Bot / DeepSeek Harness**，避免抢锁。
+3. **下载手机端并连接**：看 [`references/04d-mobile-remote-access.md`](references/04d-mobile-remote-access.md)，里面有选型、局域网直连、外网三种方式。
+
+**验通标准**：手机浏览器能打开 `http://<你的电脑IP>:3100`，并且能正常发一句话拿到回复。
 
 ### 用其他 Agent 怎么办（Claude Code / Codex / agy / OpenCode）
 
