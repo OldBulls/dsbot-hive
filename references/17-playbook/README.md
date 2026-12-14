@@ -37,6 +37,7 @@
 
 ## 当前收录
 
+<!-- PLAYBOOK-INDEX:START -->
 | 文件 | 内容 |
 |---|---|
 | [platforms/zhihu.md](platforms/zhihu.md) | 知乎账号级折叠识别、五类二次扣分动作、14 天养号、发稿节奏、验收闸门 |
@@ -47,3 +48,4 @@
 | [knowledge-base/kb-pitfalls.md](knowledge-base/kb-pitfalls.md) | 知识库踩坑：长文截断、token 0600、掉线兜底、多版本归档、冷热分层 |
 | [workbench/content-production-loop.md](workbench/content-production-loop.md) | 内容生产闭环：写稿→出图→合规→待发，封面不能漏 |
 | [UPDATE-PROCESS.md](UPDATE-PROCESS.md) | 三层沉淀机制：当场留痕、每周扫描、发版固化 |
+<!-- PLAYBOOK-INDEX:END -->

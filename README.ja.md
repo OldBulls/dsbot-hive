@@ -137,7 +137,7 @@ ZIP をダウンロードして展開し、`dsbot-hive` フォルダを丸ごと
    - **プラグイン版**：`dsh plugin --profile <your-profile> add ds-bot@0.4.12`；
 3. **プラグイン版は更新後に `dsh web` の再起動が必須**です。再起動しないと古いプロセスのまま動きます：
    ```bash
-   launchctl kickstart -k gui/$(id -u)/com.chengzhen.dsh-web   # macOS
+   launchctl kickstart -k gui/$(id -u)/com.local.dsh-web   # macOS
    ```
    他の OS では、それぞれのサービス管理方法で再起動してください。
 
