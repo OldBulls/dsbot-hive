@@ -167,6 +167,14 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
 打开 `http://127.0.0.1:3100`，能看到 DS Bot 界面就是接通了。改了插件版本后记得重启 `dsh web`，否则跑的还是旧进程。
 
+**如果你看到的是 DeepSeek Harness 主界面**，点左下角的「返回 DS Bot」就能进到 Bot 列表：
+
+<img src="docs/images/dsbot-return-button.png" width="760" alt="DeepSeek Harness 左下角的「返回 DS Bot」按钮（红框处）">
+
+进到 Bot 列表后，最上面那个带星标的小鲸鱼就是主 Bot——默认叫「十一」，你可以自己改名。后面的安装引导都由它带队：
+
+<img src="docs/images/dsbot-main-bot.png" width="330" alt="DS Bot 列表里最上面的主 Bot 十一（小鲸鱼头像）">
+
 然后新开一个对话，说：
 
 ```
