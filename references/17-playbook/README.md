@@ -44,4 +44,5 @@
 | [dsbot/permissions.md](dsbot/permissions.md) | 权限四档实际行为、完全权限不是自动同意、宿主级动作被拒、create_bot 改不了权限 |
 | [dsbot/env-and-secrets.md](dsbot/env-and-secrets.md) | 不同 Bot 会话的密钥注入差异：别假设 `$DSH_SECRET_*` 存在，定时任务优先用本地 CLI |
 | [dsbot/sessions-and-schedules.md](dsbot/sessions-and-schedules.md) | /new-part 让定时任务失效、切引擎更狠、群聊过长卡死 |
+| [workbench/content-production-loop.md](workbench/content-production-loop.md) | 内容生产闭环：写稿→出图→合规→待发，封面不能漏 |
 | [UPDATE-PROCESS.md](UPDATE-PROCESS.md) | 三层沉淀机制：当场留痕、每周扫描、发版固化 |
