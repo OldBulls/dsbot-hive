@@ -15,6 +15,7 @@
 | `platforms/` | 各平台的审核、限流、折叠、养号、发稿节奏 |
 | `knowledge-base/` | 知识库同步、修复、踩坑 |
 | `workbench/` | 工作台使用与运维 |
+| `dsbot/` | DS Bot 自身的运行时规则：权限档位、换段、定时任务 |
 
 ## 写作规则
 
@@ -39,3 +40,6 @@
 | 文件 | 内容 |
 |---|---|
 | [platforms/zhihu.md](platforms/zhihu.md) | 知乎账号级折叠识别、五类二次扣分动作、14 天养号、发稿节奏、验收闸门 |
+| [dsbot/permissions.md](dsbot/permissions.md) | 权限四档实际行为、完全权限不是自动同意、宿主级动作被拒、create_bot 改不了权限 |
+| [dsbot/sessions-and-schedules.md](dsbot/sessions-and-schedules.md) | /new-part 让定时任务失效、切引擎更狠、群聊过长卡死 |
+| [UPDATE-PROCESS.md](UPDATE-PROCESS.md) | 三层沉淀机制：当场留痕、每周扫描、发版固化 |
