@@ -618,7 +618,7 @@ async function executePathA({
     });
     v2Created = true;
 
-    // A3：搬用户层（user/、src/routes/、rules/ 自定义覆盖、.upgrade/conflicts/；排除 config.json、public/pages/*、state.json）
+    // A3：搬用户层（user/、src/routes/、rules/ 学员改过或新增的文件、.upgrade/conflicts/；排除 config.json、public/pages/*、state.json）
     const copyTreeIfExists = (rel) => {
       const s = path.join(absTarget, rel);
       if (!fs.existsSync(s)) return;
@@ -630,6 +630,39 @@ async function executePathA({
     copyTreeIfExists('user');
     copyTreeIfExists(path.join('src', 'routes'));
     copyTreeIfExists(path.join('.upgrade', 'conflicts'));
+
+    // A3-rules（C1）：搬运 rules/ 下学员改过、自建或 2.0 模板中无同名默认覆盖的文件（不拿未改过的 1.x 旧文件倒盖 2.0 新默认）
+    const oldRulesDir = path.join(absTarget, 'rules');
+    if (fs.existsSync(oldRulesDir)) {
+      const oldManifest = readJsonSafe(path.join(absTarget, 'core-manifest.json'));
+      const prevShaMap = new Map(
+        Array.isArray(oldManifest?.files) ? oldManifest.files.map((f) => [String(f.path), String(f.sha256)]) : []
+      );
+      const walkRules = (dir) => {
+        for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+          if (ent.name === '.DS_Store') continue;
+          const full = path.join(dir, ent.name);
+          if (ent.isDirectory()) {
+            walkRules(full);
+            continue;
+          }
+          if (!ent.isFile()) continue;
+          const relPosix = path.relative(absTarget, full).split(path.sep).join('/');
+          const destAbs = path.join(v2Dir, relPosix);
+          const prevSha = prevShaMap.get(relPosix);
+          const localSha = sha256File(full);
+          const isModifiedByUser = Boolean(prevSha && localSha !== prevSha);
+          const isUserAdded = !prevSha;
+          const missingInV2 = !fs.existsSync(destAbs);
+          if (isModifiedByUser || isUserAdded || missingInV2) {
+            fs.mkdirSync(path.dirname(destAbs), { recursive: true });
+            fs.copyFileSync(full, destAbs);
+            movedFiles.push(relPosix);
+          }
+        }
+      };
+      walkRules(oldRulesDir);
+    }
 
     // 记录旧目录 public/pages/* 但不搬进 v2（§7.4 A3）
     const legacyPagesDir = path.join(absTarget, 'public', 'pages');

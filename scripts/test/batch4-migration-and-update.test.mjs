@@ -217,13 +217,20 @@ async function createV1FixtureWorkbench(dir, { seedKind = 'normal' } = {}) {
     'utf8'
   );
 
-  // 学员自定义文件：src/routes/custom.mjs + .workbench/modules/my-space.json
+  // 学员自定义文件：src/routes/custom.mjs + .workbench/modules/my-space.json + 改动 rules/default-lexicon.json 与自建 rules/
   writeFile(dir, 'src/routes/custom.mjs', 'export const routes = [{ method: "GET", pattern: "/api/custom/ping", handler: () => {} }];\n');
   writeFile(
     dir,
     '.workbench/modules/my-space.json',
     JSON.stringify({ id: 'my-space', name: '我的空间', widgets: [{ type: 'kpi', title: '总数' }] }, null, 2)
   );
+  const lexPath = path.join(dir, 'rules', 'default-lexicon.json');
+  if (fs.existsSync(lexPath)) {
+    const lex = JSON.parse(fs.readFileSync(lexPath, 'utf8'));
+    lex.studentCustomNote = '学员本地改过的词表规则';
+    fs.writeFileSync(lexPath, JSON.stringify(lex, null, 2) + '\n', 'utf8');
+  }
+  writeFile(dir, 'rules/custom-rules.json', JSON.stringify({ customFlag: true, owner: 'student' }, null, 2) + '\n');
   return { adminKeyHash, botKeyHash };
 }
 
@@ -244,6 +251,17 @@ test('批 4 验收 ①：用 1.3.7 母版造 3 份带数据夹具库走路径 A�
     assert.equal(fs.existsSync(path.join(wb1, 'state.json')), false, '2.0 目录不得残留根目录 state.json');
     assert.equal(fs.existsSync(path.join(wb1, res1.reportRel)), true, '必须生成迁移报告');
     assert.equal(fs.existsSync(path.join(wb1, 'src/routes/custom.mjs')), true, '自定义路由必须搬运保留');
+
+    // C1：校验 rules/ 下学员改过的 default-lexicon.json 与自建 rules/custom-rules.json 完整搬入 v2
+    const migratedLexPath = path.join(wb1, 'rules', 'default-lexicon.json');
+    assert.equal(fs.existsSync(migratedLexPath), true, 'A3 必须搬运学员改过的 rules/default-lexicon.json');
+    const migratedLex = JSON.parse(fs.readFileSync(migratedLexPath, 'utf8'));
+    assert.equal(migratedLex.studentCustomNote, '学员本地改过的词表规则', 'rules/default-lexicon.json 学员改动必须完整保留');
+    const migratedCustomRulePath = path.join(wb1, 'rules', 'custom-rules.json');
+    assert.equal(fs.existsSync(migratedCustomRulePath), true, 'A3 必须搬运学员自建的 rules/custom-rules.json');
+    assert.equal(JSON.parse(fs.readFileSync(migratedCustomRulePath, 'utf8')).customFlag, true);
+    assert.ok(res1.movedFiles.includes('rules/default-lexicon.json'), 'movedFiles 必须记录搬运的 rules/default-lexicon.json');
+    assert.ok(res1.movedFiles.includes('rules/custom-rules.json'), 'movedFiles 必须记录搬运的 rules/custom-rules.json');
 
     // 校验 config.json：0600、旧 adminKeyHash 保留、补齐 2.0 新键
     const cfg1Path = path.join(wb1, 'config.json');
@@ -598,6 +616,30 @@ test('批 4 验收 ④：伪造 schema 3/0/"2" 均返回 blocked、高 semver �
     assert.equal(fs.readFileSync(path.join(localSkill, 'scripts/tool.mjs'), 'utf8'), 'export const v = 2;\n');
     assert.equal(fs.existsSync(path.join(localSkill, 'local-note.txt')), false);
     assert.equal(g(localSkill, ['status', '--porcelain']), '', '升级后技能目录必须干净');
+
+    // 额外验证 stash 与 merge-md 两条出口
+    writeFile(seed, 'scripts/tool.mjs', 'export const v = 3;\n');
+    g(seed, ['add', '-A']);
+    g(seed, ['commit', '-m', 'upstream v3']);
+    g(seed, ['push', 'origin', 'main']);
+
+    writeFile(localSkill, 'README.md', '# v1 + local stash\n');
+    const stashRes = runSelfUpdate({ skillDir: localSkill, onDirty: 'stash', backupDir: path.join(tmp, 'skill-bks') });
+    assert.equal(stashRes.ok, true);
+    assert.equal(stashRes.mode, 'stash');
+    assert.equal(fs.readFileSync(path.join(localSkill, 'scripts/tool.mjs'), 'utf8'), 'export const v = 3;\n');
+
+    writeFile(seed, 'scripts/tool.mjs', 'export const v = 4;\n');
+    g(seed, ['add', '-A']);
+    g(seed, ['commit', '-m', 'upstream v4']);
+    g(seed, ['push', 'origin', 'main']);
+
+    writeFile(localSkill, 'README.md', '# v1 + local md note\n');
+    const mergeMdRes = runSelfUpdate({ skillDir: localSkill, onDirty: 'merge-md', backupDir: path.join(tmp, 'skill-bks') });
+    assert.equal(mergeMdRes.ok, true);
+    assert.equal(mergeMdRes.mode, 'merge-md');
+    assert.equal(fs.readFileSync(path.join(localSkill, 'scripts/tool.mjs'), 'utf8'), 'export const v = 4;\n');
+    assert.equal(fs.readFileSync(path.join(localSkill, 'README.md'), 'utf8'), '# v1 + local md note\n');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
