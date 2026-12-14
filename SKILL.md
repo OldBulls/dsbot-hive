@@ -48,14 +48,15 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 | 8b | `references/04h-bases-knowledge-overview.md` | 想让知识库有「总览表格」时（Obsidian 内置 Bases，零插件、七个视图） |
 | 8c | `references/04i-kb-note-schema.md` | 新建知识库笔记前（frontmatter 字段、目录对照、四类模板、写作约定） |
 | 出图 | `references/04j-platform-visual-specs.md`；`references/13-image-generation-capability.md` | 做封面/配图前：先探生图能力（L0–L3），再按六平台尺寸与张数口径出图 |
-| 装技能 | `references/16-skill-attachment-matrix.md` | 学员问「这个能力装什么 / 挂给哪个 Bot」时（能力→Skill→Bot 矩阵，含不可分发技能的自装引导） |
+| 知乎防折 | `references/04k-zhihu-anti-ai-rules.md` | 写稿与预填知乎草稿前必读（交给 `🎯知乎增长` 写稿、`📡社媒运营` 预填，两边共用）：5 类 11 条防 AI 折叠规则、粘贴去符号与内链卡片 SOP |
 | 9 | `references/04c-kb-tiers-and-cold-backup.md` | 选档位、要不要外接盘 |
-| 10 | `references/05-skills-and-plugins-catalog.md` | 装第三方 Skill / 插件（锁表 + 隔离扫描） |
+| 10 / 装技能 | `references/05-skills-and-plugins-catalog.md`；`references/16-skill-attachment-matrix.md` | 装第三方 Skill / 插件（锁表 + 隔离扫描），或查「能力→Skill→Bot」挂载矩阵与自装引导 |
 | 11a/11b | `references/04e-dsh-web-autostart.md`；`references/04d-mobile-remote-access.md` | 可选：`dsh web` 开机自启 / 手机远程与隧道 |
 | 12 | `references/06-workbench-extension-slot.md`；`references/10-frontend-html-mobile-rules.md`；`references/11-mobile-foldable-and-pwa-guide.md` | 接通用工作台 / 做网页与 H5 / 折叠屏与 PWA 前（布局动效、移动端防放大、五档设备与 manifest） |
 | 开箱 | `references/12-quickstart-playbook-and-prompts.md` | 学员装完要立刻开跑时（五步编排 + 五套开场提示词 + 日周月定时） |
 | 建队 | `references/14-team-bootstrap-execution.md` | 学员说「帮我搭多 Bot 团队」时（有工具自动建 / 无工具出手工清单，含槽位、权限、群公告、验收） |
-| 可选增值 / 开发前 | `references/04g-xpan-mcp-setup.md`；`references/04f-github-and-workspace-permissions.md` | 接 XPAN MCP（作者自研可选服务，不捆绑）/ 做项目前配 Git、工作目录与权限 || 升级 / 报错 | `references/08-incremental-upgrade.md`；`references/07-error-codes-and-evolution.md` | 已有 `state.json` 要升级（**替代**首次安装）或遇到报错分诊 |
+| 可选增值 / 开发前 | `references/04g-xpan-mcp-setup.md`；`references/04f-github-and-workspace-permissions.md` | 接 XPAN MCP（作者自研可选服务，不捆绑）/ 做项目前配 Git、工作目录与权限 |
+| 升级 / 报错 | `references/08-incremental-upgrade.md`；`references/07-error-codes-and-evolution.md` | 已有 `state.json` 要升级（**替代**首次安装）或遇到报错分诊 |
 
 ## 安全红线（写死，任何情况不许破）
 
