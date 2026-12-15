@@ -9,6 +9,13 @@
 3. **建完立刻 `schedule_list` 回读验真**：逐条核对两行 `rrule`、归属 Bot 与 `status` 为启用；没回读不算建好。
 4. **换段或切引擎后立刻重建**：执行 `/new-part` 翻新会话段或切换底层模型引擎后，绑定旧会话的任务会失效——换段后第一件事就是跑 `schedule_list` 核对并重建。
 5. **同一时段只建一次 + 静默原则**：先查 `schedule_list` 防重；无待办或无差异时只回 `[PASS]`，真正失败必须显式报因。
+6. **调工作台 Bot API 必须带两个头**：`Authorization: Bearer $WORKBENCH_BOT_TOKEN`（token 用 `scripts/secret.mjs get WORKBENCH_BOT_TOKEN` 读）+ `X-Bot-Name: <英文 Bot 名，如 shiyi / growth / social_ops>`（**缺这个头会 403**）。例：
+
+```bash
+TOKEN="$(node ~/.agents/skills/dsbot-hive/scripts/secret.mjs get WORKBENCH_BOT_TOKEN)"
+curl -s -H "Authorization: Bearer $TOKEN" -H "X-Bot-Name: growth" \
+  "http://127.0.0.1:8788/api/works/production-queue?undispatched=1"
+```
 
 ---
 
@@ -28,7 +35,7 @@ RRULE:FREQ=DAILY;BYHOUR=9;BYMINUTE=30
    - 周排期优先：先读 admission.weeklyPlanSource 当周排期，已定题的平台直接按排期落库，不得覆盖。
    - 平台冻结窗硬拦截：检查 admission.platformFreezeWindows，处于冻结窗内的平台一律跳过，不转也不派。
 2. 转前余量确认：先查选题弹药库可用待转候选数；若可用候选为 0，直接报「选题库空，今日未转出选题，请补充弹药库」并立即结束，不空跑重试。
-3. 若你的工作台提供灵感精选命令或接口（如 node <工作目录>/workbench/bin/wb.mjs inspiration auto-pick --plan-date <明天 YYYY-MM-DD>，或经 node ~/.agents/skills/dsbot-hive/scripts/secret.mjs 读取 WORKBENCH_BOT_TOKEN 调 HTTP 接口），仅对明天仍有缺口的平台转选题；若无此能力则提示跳过。
+3. 若你的工作台提供灵感精选命令或接口（如 node <工作目录>/workbench/bin/wb.mjs inspiration auto-pick --plan-date <明天 YYYY-MM-DD>，或经 node ~/.agents/skills/dsbot-hive/scripts/secret.mjs 读取 WORKBENCH_BOT_TOKEN 调 HTTP 接口——**必须同时带 `Authorization: Bearer $WORKBENCH_BOT_TOKEN` 与 `X-Bot-Name: <英文 Bot 名，如 growth>`，缺 X-Bot-Name 会 403**），仅对明天仍有缺口的平台转选题；若无此能力则提示跳过。
 4. 选题准入硬门槛（见 references/21-inspiration-pool-gates.md）：候选必须命中 admission.anchorKeywords 变现锚点且排除内部文档/复盘；若均未命中锚点，允许返回 0 条，直接报「今日无合格候选（无变现锚点）」并结束，绝不降门槛硬凑，也不空重试。
 5. 若弹药库有合格候选但调用报错，自动重试 2 次（每次间隔 2 分钟）；连续 3 次失败则汇报关键报错摘要，严禁静默。
 6. 转出成功后写入握手标记 <工作目录>/workbench/.workbench/state/kb_convert-YYYY-MM-DD.json（格式：{"date":"<今天>","ok":true,"count":<条数>,"workIds":["<ID>"],"at":"<ISO8601时间>"}），并输出 2 行以内摘要。
@@ -49,9 +56,12 @@ RRULE:FREQ=DAILY;BYHOUR=9;BYMINUTE=45
 ```text
 执行每日 09:45 选题自动派单与防漏自补（统一对齐「明天」储备），严格按以下顺序：
 1. 前置校验明日储备：检查 <工作目录>/workbench/.workbench/state/kb_convert-YYYY-MM-DD.json 及工作台明天（YYYY-MM-DD）待制作作品是否存在今日新转出的有效选题；若缺失且工作台提供自动精选能力，主助理当场按模板 A 的冻结窗与变现锚点硬门槛自己补跑一次（--plan-date <明天 YYYY-MM-DD>）并补写标记；补跑后仍无作品则明确报「选题库无货，需手动补选题」并结束。
-2. 若你的工作台提供生产队列接口，通过 node ~/.agents/skills/dsbot-hive/scripts/secret.mjs 读取 WORKBENCH_BOT_TOKEN，请求 GET /api/works/production-queue?undispatched=1（该接口不带 limit 查询参数，按返回顺序只取前 dispatch.maxPerRun 条，读取 user/workbench.json，默认 10 条）；若无该接口则提示跳过；若返回 0 条未派选题，直接回复 [PASS] 结束。
+2. 若你的工作台提供生产队列接口，通过 node ~/.agents/skills/dsbot-hive/scripts/secret.mjs 读取 WORKBENCH_BOT_TOKEN，请求 GET /api/works/production-queue?undispatched=1 —— 必须同时带两个头：`Authorization: Bearer $WORKBENCH_BOT_TOKEN` 与 `X-Bot-Name: <英文 Bot 名，如 shiyi>`（缺 X-Bot-Name 会 403）。例：
+   TOKEN="$(node ~/.agents/skills/dsbot-hive/scripts/secret.mjs get WORKBENCH_BOT_TOKEN)"
+   curl -s -H "Authorization: Bearer $TOKEN" -H "X-Bot-Name: shiyi" "http://127.0.0.1:8788/api/works/production-queue?undispatched=1"
+   （该接口不带 limit 查询参数，按返回顺序只取前 dispatch.maxPerRun 条，读取 user/workbench.json，默认 10 条）；若无该接口则提示跳过；若返回 0 条未派选题，直接回复 [PASS] 结束。
 3. 先调用 list_bots 确认在场 Bot 名单，再按队列返回的 suggested_assignee（或 user/workbench.json 的平台→内容 Bot 映射）逐条检查：
-   - 目标内容 Bot 存在：调用 delegate_work 派单（写清作品 ID、标题、平台、计划日期，并注明「接单先推进 drafting、成稿推进 ready、严禁自动点发布」），派单成功立即调用 POST /api/works/:id/dispatch（请求体 {"to":"<Bot名>"}）打已派标记；
+   - 目标内容 Bot 存在：调用 delegate_work 派单（写清作品 ID、标题、平台、计划日期，并注明「接单先推进 drafting、成稿推进 ready、严禁自动点发布」），派单成功立即调用 POST /api/works/:id/dispatch（请求体 {"to":"<Bot名>"}，**同样带 `Authorization: Bearer $WORKBENCH_BOT_TOKEN` 与 `X-Bot-Name: <英文 Bot 名>`**）打已派标记；
    - 目标内容 Bot 不存在：跳过且不调 dispatch、不中断其余条目，末尾用一句话汇总提醒用户手动认领。
 4. 同一条作品只派一次，已标记 dispatched 或非 idea 状态的作品一律跳过。
 ```
