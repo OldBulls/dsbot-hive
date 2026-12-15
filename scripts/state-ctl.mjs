@@ -283,6 +283,28 @@ export function clearWorkbenchDirInState(stateFile, expectedDir = '') {
   return { updated: true, state: saved };
 }
 
+function redactErrorSnippet(raw, homeDir = getHomeDir()) {
+  let text = String(raw ?? '');
+  const patterns = [
+    [/Bearer\s+[A-Za-z0-9._~+/-]{8,}=*/gi, 'Bearer ***'],
+    [new RegExp(['s', 'k-'].join('') + '[A-Za-z0-9_-]{6,}', 'g'), 'sk-***'],
+    [new RegExp(['gh', 'p_'].join('') + '[A-Za-z0-9]{10,}', 'g'), 'ghp_***'],
+    [new RegExp(['github_', 'pat_'].join('') + '[A-Za-z0-9_]{10,}', 'g'), 'github_pat_***'],
+    [new RegExp(['AK', 'IA'].join('') + '[0-9A-Z]{16}', 'g'), 'AKIA***'],
+    [new RegExp('-----' + ['BEG', 'IN'].join('') + '[\\s\\S]*?' + ['END'].join('') + '[^-]*-----', 'g'), '[REDACTED_KEY]'],
+    [/((?:token|secret|password|passwd|api_?key)\s*[=:]\s*)([^\s"',;]+)/gi, '$1***'],
+  ];
+  for (const [re, rep] of patterns) {
+    text = text.replace(re, rep);
+  }
+  // 兜底打码无路径分隔符的高熵随机串（避免被 assertNoSensitiveData 拒绝落盘）
+  text = text.replace(/\b[A-Za-z0-9+/=_-]{32,}\b/g, (tok) => (shannonEntropy(tok) >= 4.2 ? '[REDACTED_TOKEN]' : tok));
+  if (homeDir && homeDir.length > 1) {
+    text = text.split(homeDir).join('~');
+  }
+  return text.slice(0, 500);
+}
+
 export function recordLastErrorInState(stateFile, summary) {
   const existing = readState(stateFile) || defaultBaseState();
   existing.lastError = {
@@ -290,8 +312,8 @@ export function recordLastErrorInState(stateFile, summary) {
     step: String(summary?.step || ''),
     code: String(summary?.code || 'E699'),
     class: String(summary?.class || 'unknown'),
-    tried: Array.isArray(summary?.tried) ? summary.tried.map(String) : [],
-    snippet: String(summary?.snippet || '').slice(0, 500),
+    tried: Array.isArray(summary?.tried) ? summary.tried.map((t) => redactErrorSnippet(t)) : [],
+    snippet: redactErrorSnippet(summary?.snippet || ''),
   };
   return writeStateAtomic(stateFile, existing);
 }
@@ -370,6 +392,32 @@ function verifyStepObjective(step, state, opts) {
       if (major < 22 || (major === 22 && minor < 19)) {
         return { ok: false, detail: `Node 版本 ${process.versions.node} 低于 22.19 门槛` };
       }
+      if (process.platform === 'darwin') {
+        const ver = runCmdQuiet('sw_vers', ['-productVersion']);
+        const [maj = 0, min = 0] = ver.split('.').map((x) => Number.parseInt(x, 10) || 0);
+        if (ver && (maj < 13 || (maj === 13 && min < 5))) {
+          return { ok: false, detail: `macOS 版本 ${ver} 低于 13.5 门槛` };
+        }
+      } else if (process.platform === 'win32') {
+        const parts = os.release().split('.');
+        const build = Number.parseInt(parts[2] || '0', 10) || 0;
+        if (build < 19041) {
+          return { ok: false, detail: `Windows Build ${build} 低于 19041 门槛` };
+        }
+      } else if (process.platform === 'linux') {
+        if (process.arch === 'ia32' || process.arch === 'arm') {
+          return { ok: false, detail: `Linux 架构 ${process.arch} 不支持` };
+        }
+        const libc = runCmdQuiet('getconf', ['GNU_LIBC_VERSION']);
+        const ldd = runCmdQuiet('ldd', ['--version']);
+        if (/musl/i.test(ldd) || (fs.existsSync('/lib') && fs.readdirSync('/lib').some((n) => /^ld-musl-/.test(n)))) {
+          return { ok: false, detail: '当前为 musl 系统（如 Alpine），暂不支持' };
+        }
+        const gm = /(\d+)\.(\d+)/.exec(libc);
+        if (gm && (Number(gm[1]) < 2 || (Number(gm[1]) === 2 && Number(gm[2]) < 28))) {
+          return { ok: false, detail: `Linux glibc ${gm[0]} 低于 2.28 门槛` };
+        }
+      }
       return { ok: true, detail: `阶段 0 环境门槛校验通过（Node ${process.versions.node}，OS ${process.platform}）` };
     }
 
@@ -447,34 +495,43 @@ function verifyStepObjective(step, state, opts) {
         return { ok: false, detail: 's5-team 必须提供非空 --evidence <list_bots 回执文件>' };
       }
       const raw = fs.readFileSync(evidencePath, 'utf8').trim();
+      const REQUIRED_ROLES = [
+        '系统架构', '全栈研发', '对抗审计', '知识管家', '增长策划',
+        '爆款文案', '视觉设计', '视频剪辑', '社媒运营', '知乎增长',
+      ];
       try {
         const parsed = JSON.parse(raw);
         const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.bots) ? parsed.bots : null;
-        if (list && list.length !== 11) {
-          return { ok: false, detail: `list_bots 回执中 Bot 数量为 ${list.length}（要求 11 个）` };
+        if (!list || list.length !== 11) {
+          return { ok: false, detail: `list_bots 回执中 Bot 数量为 ${list ? list.length : 0}（要求 11 个）` };
+        }
+        const names = list.map((b) => (typeof b === 'string' ? b : String(b?.name || ''))).join(' ');
+        const missing = REQUIRED_ROLES.filter((r) => !names.includes(r));
+        if (missing.length > 0) {
+          return { ok: false, detail: `list_bots 回执缺少花名册角色：${missing.join('、')}` };
         }
       } catch {
-        // 允许纯文本脱敏回执
+        const missing = REQUIRED_ROLES.filter((r) => !raw.includes(r));
+        if (missing.length > 0) {
+          return { ok: false, detail: `纯文本回执未覆盖全部 10 个固定角色（缺少：${missing.join('、')}）` };
+        }
       }
       const digest = sha256File(evidencePath);
       return { ok: true, detail: `11 个 Bot 建队证据校验通过（sha256=${digest.slice(0, 12)}）`, patchComponents: { botRosterEvidenceSha256: digest } };
     }
 
     case 's6-verify': {
-      if (opts.evidence) {
-        if (!fs.existsSync(opts.evidence) || fs.statSync(opts.evidence).size === 0) {
-          return { ok: false, detail: `s6-verify 验收报告不存在或为空：${opts.evidence}` };
-        }
-        return { ok: true, detail: '阶段 6 验收报告校验通过', patchComponents: { s6VerifySha256: sha256File(opts.evidence) } };
+      if (!opts.evidence || !fs.existsSync(opts.evidence) || fs.statSync(opts.evidence).size === 0) {
+        return { ok: false, detail: 's6-verify 必须提供非空 --evidence <阶段 6 验收三栏表报告文件>' };
       }
       const targetDir = opts.target || state.workbenchDir || '';
       if (targetDir) {
         const inst = readJsonSafe(path.join(path.resolve(targetDir), '.workbench', 'installed.json'));
-        if (inst?.schema === 2) {
-          return { ok: true, detail: '阶段 6 工作台基础验收校验通过' };
+        if (!inst || inst.schema !== 2) {
+          return { ok: false, detail: `s6-verify 校验工作台失败：${targetDir}/.workbench/installed.json 缺失或 schema 非 2` };
         }
       }
-      return { ok: false, detail: 's6-verify 须提供 --evidence <验收记录文件> 或有效工作台目录' };
+      return { ok: true, detail: '阶段 6 验收报告与工作台基准校验通过', patchComponents: { s6VerifySha256: sha256File(opts.evidence) } };
     }
 
     case 's7-first-run': {

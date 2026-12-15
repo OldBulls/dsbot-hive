@@ -10,7 +10,7 @@
   <array>
     <string>/bin/sh</string>
     <string>-c</string>
-    <string>test -f "{{WORKDIR}}/src/server.mjs" || exit 0; cd "{{WORKDIR}}" || exit 0; exec "{{NODE_BIN}}" "{{WORKDIR}}/src/server.mjs"</string>
+    <string>test -f "{{WORKDIR_SH}}/src/server.mjs" || exit 0; cd "{{WORKDIR_SH}}" || exit 0; exec "{{NODE_BIN_SH}}" "{{WORKDIR_SH}}/src/server.mjs"</string>
   </array>
   <key>WorkingDirectory</key>
   <string>{{HOME_DIR}}</string>

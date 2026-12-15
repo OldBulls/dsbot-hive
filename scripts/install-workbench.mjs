@@ -8,6 +8,9 @@
  *        [--autostart-dir <目录>] [--no-load-autostart] [--json]
  *        [--migrate-from <1.x 工作台目录>] [--accept-system-drive] [--template-dir <模板目录>]
  *   node scripts/install-workbench.mjs --refresh-deps --target <工作台目录> [--no-restart] [--json]
+ *   node scripts/install-workbench.mjs --configure-detect --target <工作台目录>
+ *        [--bilibili-mid <UID>] [--enable-wechat-mp] [--wechat-mp-mode freepublish|masssend]
+ *        [--enable-deep zhihu,douyin,...] [--disable-detect ...] [--json]
  *   node scripts/install-workbench.mjs --status --target <工作台目录> [--json]
  */
 import crypto from 'node:crypto';
@@ -17,6 +20,7 @@ import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import {
   escapeXml,
@@ -61,6 +65,8 @@ const PLATFORM_LABELS_ZH = Object.freeze({
   zhihu: '知乎',
 });
 
+const ALLOWED_DEEP_PLATFORMS = new Set(['zhihu', 'douyin', 'xiaohongshu', 'channels', 'wechat_mp']);
+
 function getHomeDir() {
   return process.env.HOME || process.env.USERPROFILE || os.homedir();
 }
@@ -79,6 +85,13 @@ function readJsonSafe(file) {
   } catch {
     return null;
   }
+}
+
+function writeJsonAtomic(file, obj) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const tmp = `${file}.tmp.${process.pid}.${Date.now()}`;
+  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + '\n', 'utf8');
+  fs.renameSync(tmp, file);
 }
 
 function locateExecutable(name, extraCandidates = []) {
@@ -165,7 +178,11 @@ function escapeShellDoubleQuoted(str) {
 }
 
 function escapeSystemdInner(str) {
-  return quoteSystemd(str).slice(1, -1);
+  return quoteSystemd(str).slice(1, -1).replace(/%/g, '%%');
+}
+
+function escapeCmdValue(str) {
+  return String(str ?? '').replace(/%/g, '%%');
 }
 
 export function defaultServiceName(platform = process.platform) {
@@ -200,7 +217,10 @@ function replacePlaceholders(template, vars) {
 }
 
 /**
- * 渲染三端自启模板（macOS launchd plist 做 XML 转义；Linux systemd 做双引号转义；Windows 生成 .cmd + .xml）
+ * 渲染三端自启模板：
+ * - macOS plist：拆分 WORKDIR_SH/NODE_BIN_SH（shell + XML 转义）与 WORKDIR（仅 XML 转义，避免污染 WB_HOME）
+ * - Linux systemd：双引号 + % -> %% 转义
+ * - Windows：.cmd 包装（% -> %% 转义）+ UTF-16LE（带 BOM）计划任务 XML
  */
 export function renderAutostartFiles({
   dest,
@@ -226,12 +246,13 @@ export function renderAutostartFiles({
 
   if (platform === 'darwin') {
     const tmpl = fs.readFileSync(path.join(AUTOSTART_TMPL_DIR, 'macos-launchagent.plist.tmpl'), 'utf8');
-    // ProgramArguments 中 /bin/sh -c 内的双引号字符串先做 shell 转义再整体 XML 转义
     const content = replacePlaceholders(tmpl, {
       APP_ID: escapeXml(serviceId),
       APP_NAME: escapeXml(appName),
-      WORKDIR: escapeXml(escapeShellDoubleQuoted(resolvedDest)),
-      NODE_BIN: escapeXml(escapeShellDoubleQuoted(nodeBin)),
+      WORKDIR: escapeXml(resolvedDest),
+      WORKDIR_SH: escapeXml(escapeShellDoubleQuoted(resolvedDest)),
+      NODE_BIN: escapeXml(nodeBin),
+      NODE_BIN_SH: escapeXml(escapeShellDoubleQuoted(nodeBin)),
       HOME_DIR: escapeXml(homeDir),
       DEP_PATH: escapeXml(effectiveDepPath),
       PORT: escapeXml(String(port)),
@@ -272,11 +293,11 @@ export function renderAutostartFiles({
   const cmdTmpl = fs.readFileSync(path.join(AUTOSTART_TMPL_DIR, 'windows-start-workbench.cmd.tmpl'), 'utf8');
   const xmlTmpl = fs.readFileSync(path.join(AUTOSTART_TMPL_DIR, 'windows-scheduled-task.xml.tmpl'), 'utf8');
   const cmdContent = replacePlaceholders(cmdTmpl, {
-    WORKDIR: resolvedDest,
-    NODE_BIN: nodeBin,
-    DEP_PATH: effectiveDepPath,
+    WORKDIR: escapeCmdValue(resolvedDest),
+    NODE_BIN: escapeCmdValue(nodeBin),
+    DEP_PATH: escapeCmdValue(effectiveDepPath),
     PORT: String(port),
-    ALLOWED_HOSTS: allowedHosts,
+    ALLOWED_HOSTS: escapeCmdValue(allowedHosts),
   });
   const xmlContent = replacePlaceholders(xmlTmpl, {
     APP_ID: escapeXml(serviceId),
@@ -363,7 +384,8 @@ export function installAutostart({
     const cmdObj = rendered.files.find((f) => f.kind === 'cmd');
     const xmlObj = rendered.files.find((f) => f.kind === 'xml');
     fs.writeFileSync(wrapperPath, cmdObj.content, 'utf8');
-    fs.writeFileSync(targetFile, xmlObj.content, 'utf16le');
+    // UTF-16LE with BOM，确保 Windows schtasks /xml 正常识别编码
+    fs.writeFileSync(targetFile, '\uFEFF' + xmlObj.content, 'utf16le');
   } else {
     fs.writeFileSync(targetFile, rendered.files[0].content, 'utf8');
   }
@@ -381,7 +403,7 @@ export function installAutostart({
     depPath,
     updatedAt: new Date().toISOString(),
   };
-  fs.writeFileSync(path.join(wbMetaDir, 'autostart.json'), JSON.stringify(meta, null, 2) + '\n', 'utf8');
+  writeJsonAtomic(path.join(wbMetaDir, 'autostart.json'), meta);
 
   if (fs.existsSync(userCfgPath)) {
     const nextCfg = {
@@ -395,7 +417,7 @@ export function installAutostart({
         },
       },
     };
-    fs.writeFileSync(userCfgPath, JSON.stringify(nextCfg, null, 2) + '\n', 'utf8');
+    writeJsonAtomic(userCfgPath, nextCfg);
   }
 
   let loaded = false;
@@ -415,7 +437,6 @@ export function installAutostart({
       }
       const boot = runQuiet('launchctl', ['bootstrap', domain, targetFile]);
       if (boot.ok) {
-        // plist 已声明 RunAtLoad=true，bootstrap 即刻拉起；避免立刻 kickstart -k 触发 ThrottleInterval
         loaded = true;
         loadDetail = `launchctl bootstrap (${serviceTarget})`;
       } else {
@@ -446,7 +467,7 @@ export function installAutostart({
   };
 }
 
-function isPortFree(port, host = '127.0.0.1') {
+export function isPortFree(port, host = '127.0.0.1') {
   return new Promise((resolve) => {
     const srv = net.createServer();
     srv.once('error', () => resolve(false));
@@ -481,6 +502,133 @@ function httpStatus(port, urlPath, timeoutMs = 1500) {
     req.on('error', () => resolve(0));
     req.end();
   });
+}
+
+async function waitServiceReady(port, { timeoutMs = 8000, child = null } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  let up = false;
+  while (Date.now() < deadline) {
+    if ((await httpStatus(port, '/api/health')) === 200) {
+      up = true;
+      break;
+    }
+    if (child && child.exitCode !== null) break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const homeStatus = up ? await httpStatus(port, '/') : 0;
+  const healthStatus = up ? await httpStatus(port, '/api/health') : 0;
+  return { ok: up && homeStatus === 200 && healthStatus === 200, homeStatus, healthStatus, port };
+}
+
+function isPidAlive(pid) {
+  if (!Number.isInteger(pid) || pid <= 1) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function isPidRunningWorkbench(pid, targetDir) {
+  if (!isPidAlive(pid)) return false;
+  if (process.platform === 'win32') return true;
+  const realTarget = fs.existsSync(targetDir) ? fs.realpathSync(targetDir) : path.resolve(targetDir);
+  const ps = runQuiet('ps', ['-p', String(pid), '-o', 'command=']);
+  const cmd = ps.stdout || '';
+  const exactAbs1 = path.join(path.resolve(targetDir), 'src', 'server.mjs');
+  const exactAbs2 = path.join(realTarget, 'src', 'server.mjs');
+  if (cmd.includes(exactAbs1) || cmd.includes(exactAbs2)) return true;
+  if (/\bsrc\/server\.mjs\b/.test(cmd)) {
+    const cwdOut = runQuiet('lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn']);
+    const cwdLine = cwdOut.stdout.split(/\r?\n/).find((l) => l.startsWith('n'));
+    if (cwdLine && cwdLine.slice(1) === realTarget) return true;
+  }
+  return false;
+}
+
+/**
+ * 常驻拉起本地工作台（detached 后台进程，写 .workbench/server.pid，验真 / 与 /api/health 返回 200）
+ */
+async function startDetachedWorkbench(destDir, port, { depPath = '', homeDir = getHomeDir() } = {}) {
+  const realDest = fs.existsSync(destDir) ? fs.realpathSync(destDir) : path.resolve(destDir);
+  const serverScript = path.join(realDest, 'src', 'server.mjs');
+  if (!fs.existsSync(serverScript)) {
+    return { ok: false, homeStatus: 0, healthStatus: 0, port, pid: null, reason: '缺少 src/server.mjs' };
+  }
+  const wbMetaDir = path.join(realDest, '.workbench');
+  fs.mkdirSync(wbMetaDir, { recursive: true });
+  const logFile = path.join(wbMetaDir, 'server.log');
+  const logFd = fs.openSync(logFile, 'a');
+  let child;
+  try {
+    child = spawn(process.execPath, [serverScript], {
+      cwd: realDest,
+      detached: true,
+      stdio: ['ignore', logFd, logFd],
+      env: {
+        ...process.env,
+        ...(depPath ? { PATH: depPath } : {}),
+        HOME: homeDir,
+        WB_HOME: realDest,
+        WORKBENCH_HOME: realDest,
+        PORT: String(port),
+        WB_TEST_PORT: String(port),
+        HOST: '127.0.0.1',
+      },
+    });
+  } finally {
+    fs.closeSync(logFd);
+  }
+
+  const smoke = await waitServiceReady(port, { timeoutMs: 8000, child });
+  if (!smoke.ok) {
+    try {
+      if (child.pid && isPidAlive(child.pid)) process.kill(child.pid, 'SIGTERM');
+      await new Promise((r) => setTimeout(r, 150));
+      if (child.pid && isPidAlive(child.pid)) process.kill(child.pid, 'SIGKILL');
+    } catch {
+      // ignore
+    }
+    return { ...smoke, pid: null, logFile };
+  }
+
+  child.unref();
+  const pidInfo = {
+    pid: child.pid,
+    port,
+    serverScript,
+    logFile,
+    startedAt: new Date().toISOString(),
+  };
+  writeJsonAtomic(path.join(wbMetaDir, 'server.pid'), pidInfo);
+  return { ...smoke, pid: child.pid, logFile, detached: true };
+}
+
+function issueOneTimeLoginTicket(destDir, ttlMs = 300000) {
+  const dbPath = path.join(destDir, 'workbench.sqlite');
+  if (!fs.existsSync(dbPath)) return '';
+  let db;
+  try {
+    db = new DatabaseSync(dbPath);
+    const hasTable = db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='login_tickets'")
+      .get();
+    if (!hasTable) return '';
+    // 遵循 0001_base.sql CHECK (expires_at - created_at BETWEEN 1000 AND 300000)
+    const clampedTtl = Math.max(1000, Math.min(300000, ttlMs));
+    const ticket = `lt_${crypto.randomBytes(24).toString('base64url')}`;
+    const ticketSha = sha256Hex(ticket);
+    const now = Date.now();
+    db.prepare(
+      'INSERT INTO login_tickets(ticket_sha256, role, created_at, expires_at, used_at) VALUES (?, ?, ?, ?, NULL)'
+    ).run(ticketSha, 'admin', now, now + clampedTtl);
+    return ticket;
+  } catch {
+    return '';
+  } finally {
+    try { db?.close(); } catch { /* ignore */ }
+  }
 }
 
 function copyTemplateTree(srcRoot, destRoot) {
@@ -520,6 +668,38 @@ function resolveTemplateVersion(templateDir) {
   return '2.0.0';
 }
 
+function buildPortAltCmd(originalArgs, nextPort) {
+  const out = ['node', 'scripts/install-workbench.mjs'];
+  let replaced = false;
+  for (let i = 0; i < originalArgs.length; i += 1) {
+    if (originalArgs[i] === '--port' && i + 1 < originalArgs.length) {
+      out.push('--port', String(nextPort));
+      replaced = true;
+      i += 1;
+    } else {
+      out.push(originalArgs[i]);
+    }
+  }
+  if (!replaced) out.push('--port', String(nextPort));
+  return out.join(' ');
+}
+
+function rollbackDestDir(destDir, existedBefore) {
+  try {
+    if (!fs.existsSync(destDir)) return;
+    if (!existedBefore) {
+      fs.rmSync(destDir, { recursive: true, force: true });
+    } else {
+      for (const ent of fs.readdirSync(destDir)) {
+        if (ent === '.DS_Store') continue;
+        fs.rmSync(path.join(destDir, ent), { recursive: true, force: true });
+      }
+    }
+  } catch {
+    // ignore cleanup errors
+  }
+}
+
 export async function installWorkbench({
   dest,
   brand = '我的工作台',
@@ -551,6 +731,43 @@ export async function installWorkbench({
   }
 
   const destDir = check.dest;
+  const existedBefore = fs.existsSync(destDir);
+
+  // P1-5：落盘前先校验指定端口是否空闲（非迁移且会占用端口时），占用则零写入并给出可直接复制的替代命令
+  let chosenPort;
+  if (Number.isInteger(port) && port > 0) {
+    if (!migrateFrom && (!noStart || autostart)) {
+      const free = await isPortFree(port);
+      if (!free) {
+        let suggestedPort = null;
+        try {
+          suggestedPort = await findFreePortInRange(8788, 8799);
+        } catch {
+          suggestedPort = null;
+        }
+        const altLine = suggestedPort
+          ? `建议改用空闲端口 ${suggestedPort}，可直接执行：${buildPortAltCmd(originalArgs, suggestedPort)}`
+          : '8788–8799 端口均已被占用，请释放一个端口后重试';
+        const err = new Error(
+          `端口 ${port} 已被占用（EADDRINUSE / E-PORT），尚未写入任何文件，可直接换端口重试。\n${altLine}`
+        );
+        err.code = 'EADDRINUSE';
+        err.port = port;
+        err.suggestedPort = suggestedPort;
+        throw err;
+      }
+    }
+    chosenPort = port;
+  } else {
+    chosenPort = await findFreePortInRange(8788, 8799);
+  }
+
+  const deps = probeLocalDeps({ homeDir });
+  const skillMeta = readSkillMeta();
+  const wbVersion = resolveTemplateVersion(srcTemplate);
+  const nowIso = new Date().toISOString();
+  const effectiveServiceName = serviceName || defaultServiceName(process.platform);
+
   // §4.1 P0-3：若落在 /Users/Shared/ai-team-<uid>，创建后立即 chmod 700
   if (process.platform === 'darwin' && /^\/Users\/Shared\/ai-team-\d+(?:\/|$)/.test(destDir)) {
     const sharedRoot = destDir.match(/^(\/Users\/Shared\/ai-team-\d+)/)[1];
@@ -562,180 +779,178 @@ export async function installWorkbench({
     }
   }
 
-  const chosenPort = Number.isInteger(port) && port > 0 ? port : await findFreePortInRange(8788, 8799);
-  const deps = probeLocalDeps({ homeDir });
-  const skillMeta = readSkillMeta();
-  const wbVersion = resolveTemplateVersion(srcTemplate);
-  const nowIso = new Date().toISOString();
-  const effectiveServiceName = serviceName || defaultServiceName(process.platform);
-
-  // 1. 复制模板骨架（不带私有层、不带旧数据）
-  copyTemplateTree(srcTemplate, destDir);
-
-  // 2. 生成 user/workbench.json（schema 2）
-  const userDir = path.join(destDir, 'user');
-  fs.mkdirSync(userDir, { recursive: true });
-  const platList = Array.isArray(platforms)
-    ? platforms.map((s) => String(s).trim()).filter(Boolean)
-    : String(platforms || '')
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-
-  const userConfig = {
-    schema: 2,
-    brand: { name: String(brand || '我的工作台'), subtitle: '个人与团队协作工作台' },
-    listen: { host: '127.0.0.1', port: chosenPort },
-    platforms: { use: platList, overrides: {} },
-    adapters: {
-      kb: { mode: kbVault ? 'obsidian-local' : 'none', vaultDir: kbVault ? path.resolve(kbVault) : '' },
-      session: { mode: 'manual' },
-      mediaProbe: { ffprobe: deps.ffprobe },
-      videoAi: { mode: 'none' },
-      supervisor: { mode: 'auto', serviceName: effectiveServiceName },
-    },
-    publishDetect: {
-      enabled: true,
-      deep: {
-        enabled: false,
-        egoBrowserBin: deps.egoBrowser,
-        maxDailyRuns: 4,
-        reserveNightSlot: { count: 1, hour: '22:00' },
-      },
-      match: { l4Fallback: false },
-      editWindowDays: 3,
-      connectors: {},
-    },
-    depsRefreshedAt: deps.probedAt,
-  };
-  fs.writeFileSync(path.join(userDir, 'workbench.json'), JSON.stringify(userConfig, null, 2) + '\n', 'utf8');
-
-  // 3. 仅非 --migrate-from 时生成新 config.json（0600，只存 sha256）；迁移模式交由 A3b 字段级迁移产出
   let credentials = null;
   let loginUrl = '';
-  if (!migrateFrom) {
-    const adminKey = randomKey('wba_');
-    const readonlyKey = randomKey('wbr_');
-    const botKey = randomKey('wbb_');
-    const cfgObj = {
-      version: 2,
-      schema: 2,
-      listen: { host: '127.0.0.1', port: chosenPort },
-      allowed_hosts: ['127.0.0.1', 'localhost', `127.0.0.1:${chosenPort}`, `localhost:${chosenPort}`],
-      keys: {
-        admin_sha256: sha256Hex(adminKey),
-        readonly_sha256: sha256Hex(readonlyKey),
-        bot_sha256: sha256Hex(botKey),
-      },
-      session_ttl_sec: 604800,
-    };
-    const cfgPath = path.join(destDir, 'config.json');
-    fs.writeFileSync(cfgPath, JSON.stringify(cfgObj, null, 2) + '\n', 'utf8');
-    try {
-      fs.chmodSync(cfgPath, 0o600);
-    } catch {
-      // ignore on filesystems without POSIX mode
-    }
-    credentials = { adminKey, readonlyKey, botKey };
-    loginUrl = `http://127.0.0.1:${chosenPort}/?key=${adminKey}`;
-  }
-
-  // 4. 写 .workbench/installed.json（唯一版本基准，§7.1）
-  const wbMetaDir = path.join(destDir, '.workbench');
-  fs.mkdirSync(wbMetaDir, { recursive: true });
-  const manifestPath = path.join(destDir, 'core-manifest.json');
-  const coreManifestSha256 = fs.existsSync(manifestPath) ? sha256Hex(fs.readFileSync(manifestPath)) : null;
-
-  const installed = {
-    schema: 2,
-    workbenchVersion: wbVersion,
-    skillVersion: skillMeta.skillVersion,
-    installedAt: nowIso,
-    updatedAt: nowIso,
-    installMode: migrateFrom ? 'migrated-from-1.x' : 'fresh',
-    migratedFrom: migrateFrom ? { fromDir: path.resolve(migrateFrom), at: nowIso, report: null } : null,
-    components: {
-      core: { version: wbVersion, coreManifestSha256 },
-      db: { chain: 'v2', lastMigration: '0005_leads_qa', path: 'workbench.sqlite' },
-      views: {
-        overview: wbVersion,
-        works: wbVersion,
-        calendar: wbVersion,
-        inspirations: wbVersion,
-        qa: wbVersion,
-        ops: wbVersion,
-      },
-      adapters: {
-        kb: userConfig.adapters.kb.mode,
-        session: userConfig.adapters.session.mode,
-        mediaProbe: deps.ffprobe ? 'ffprobe' : 'none',
-        videoAi: 'none',
-        supervisor: process.platform === 'darwin' ? 'launchd' : process.platform === 'win32' ? 'task-scheduler' : 'systemd',
-      },
-      modules: [],
-      userConfigSchema: 2,
-    },
-    history: [
-      {
-        at: nowIso,
-        from: null,
-        to: wbVersion,
-        path: migrateFrom ? 'migrate-1x-to-2' : 'fresh',
-        result: 'ok',
-        report: null,
-      },
-    ],
-  };
-  fs.writeFileSync(path.join(wbMetaDir, 'installed.json'), JSON.stringify(installed, null, 2) + '\n', 'utf8');
-
-  // 5. 若非 --no-start，做一次服务启动验真（验 / 与 /api/health 返回 200）
+  let installed = null;
   let smoke = null;
-  if (!noStart && fs.existsSync(path.join(destDir, 'src', 'server.mjs'))) {
-    const child = spawn(process.execPath, ['src/server.mjs'], {
-      cwd: destDir,
-      stdio: ['ignore', 'pipe', 'pipe'],
-      env: {
-        ...process.env,
-        WB_HOME: destDir,
-        WORKBENCH_HOME: destDir,
-        PORT: String(chosenPort),
-        WB_TEST_PORT: String(chosenPort),
-        HOST: '127.0.0.1',
-      },
-    });
-    let up = false;
-    for (let i = 0; i < 40; i += 1) {
-      if ((await httpStatus(chosenPort, '/api/health')) === 200) {
-        up = true;
-        break;
-      }
-      if (child.exitCode !== null) break;
-      await new Promise((r) => setTimeout(r, 200));
-    }
-    const homeStatus = up ? await httpStatus(chosenPort, '/') : 0;
-    const healthStatus = up ? await httpStatus(chosenPort, '/api/health') : 0;
-    child.kill('SIGTERM');
-    await new Promise((r) => setTimeout(r, 150));
-    if (child.exitCode === null) child.kill('SIGKILL');
-    smoke = { ok: up && homeStatus === 200 && healthStatus === 200, homeStatus, healthStatus, port: chosenPort };
-    if (!smoke.ok) {
-      throw new Error(`工作台启动冒烟失败（首页 ${homeStatus} / 健康检查 ${healthStatus}）`);
-    }
-  }
-
-  // 6. 可选开机自启（§4.3 第 7 步：注入 DEP_PATH + 入口文件存在性守卫）
   let autostartResult = null;
-  if (autostart) {
-    autostartResult = installAutostart({
-      target: destDir,
-      port: chosenPort,
-      appId: effectiveServiceName,
-      appName: String(brand || '我的工作台'),
+
+  try {
+    // 1. 复制模板骨架（不带私有层、不带旧数据）
+    copyTemplateTree(srcTemplate, destDir);
+
+    // 2. 生成 user/workbench.json（schema 2）
+    // P1-2：安装时只记 depsProbedAt，不写 depsRefreshedAt（置 null），必须等阶段 3 运行 --refresh-deps 才写入，保证 s3-deps 闸门真实生效
+    const userDir = path.join(destDir, 'user');
+    fs.mkdirSync(userDir, { recursive: true });
+    const platList = Array.isArray(platforms)
+      ? platforms.map((s) => String(s).trim()).filter(Boolean)
+      : String(platforms || '')
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
+
+    const userConfig = {
+      schema: 2,
+      brand: { name: String(brand || '我的工作台'), subtitle: '个人与团队协作工作台' },
+      listen: { host: '127.0.0.1', port: chosenPort },
+      platforms: { use: platList, overrides: {} },
+      adapters: {
+        kb: { mode: kbVault ? 'obsidian-local' : 'none', vaultDir: kbVault ? path.resolve(kbVault) : '' },
+        session: { mode: 'manual' },
+        mediaProbe: { ffprobe: deps.ffprobe },
+        videoAi: { mode: 'none' },
+        supervisor: { mode: 'auto', serviceName: effectiveServiceName },
+      },
+      publishDetect: {
+        enabled: true,
+        deep: {
+          enabled: false,
+          egoBrowserBin: deps.egoBrowser,
+          maxDailyRuns: 4,
+          reserveNightSlot: { count: 1, hour: '22:00' },
+        },
+        match: { l4Fallback: false },
+        editWindowDays: 3,
+        connectors: {},
+      },
+      depsProbedAt: deps.probedAt,
+      depsRefreshedAt: null,
+    };
+    writeJsonAtomic(path.join(userDir, 'workbench.json'), userConfig);
+
+    // 3. 仅非 --migrate-from 时生成新 config.json（0600，只存 sha256）；迁移模式交由 A3b 字段级迁移产出
+    if (!migrateFrom) {
+      const adminKey = randomKey('wba_');
+      const readonlyKey = randomKey('wbr_');
+      const botKey = randomKey('wbb_');
+      const cfgObj = {
+        version: 2,
+        schema: 2,
+        listen: { host: '127.0.0.1', port: chosenPort },
+        allowed_hosts: ['127.0.0.1', 'localhost', `127.0.0.1:${chosenPort}`, `localhost:${chosenPort}`],
+        keys: {
+          admin_sha256: sha256Hex(adminKey),
+          readonly_sha256: sha256Hex(readonlyKey),
+          bot_sha256: sha256Hex(botKey),
+        },
+        session_ttl_sec: 604800,
+      };
+      const cfgPath = path.join(destDir, 'config.json');
+      fs.writeFileSync(cfgPath, JSON.stringify(cfgObj, null, 2) + '\n', 'utf8');
+      try {
+        fs.chmodSync(cfgPath, 0o600);
+      } catch {
+        // ignore on filesystems without POSIX mode
+      }
+      credentials = { adminKey, readonlyKey, botKey };
+      loginUrl = `http://127.0.0.1:${chosenPort}/#/login`;
+    }
+
+    // 4. 写 .workbench/installed.json（唯一版本基准，§7.1）
+    const wbMetaDir = path.join(destDir, '.workbench');
+    fs.mkdirSync(wbMetaDir, { recursive: true });
+    const manifestPath = path.join(destDir, 'core-manifest.json');
+    const coreManifestSha256 = fs.existsSync(manifestPath) ? sha256Hex(fs.readFileSync(manifestPath)) : null;
+
+    installed = {
+      schema: 2,
+      workbenchVersion: wbVersion,
+      skillVersion: skillMeta.skillVersion,
+      installedAt: nowIso,
+      updatedAt: nowIso,
+      installMode: migrateFrom ? 'migrated-from-1.x' : 'fresh',
+      migratedFrom: migrateFrom ? { fromDir: path.resolve(migrateFrom), at: nowIso, report: null } : null,
+      components: {
+        core: { version: wbVersion, coreManifestSha256 },
+        db: { chain: 'v2', lastMigration: '0005_leads_qa', path: 'workbench.sqlite' },
+        views: {
+          overview: wbVersion,
+          works: wbVersion,
+          calendar: wbVersion,
+          inspirations: wbVersion,
+          qa: wbVersion,
+          ops: wbVersion,
+        },
+        adapters: {
+          kb: userConfig.adapters.kb.mode,
+          session: userConfig.adapters.session.mode,
+          mediaProbe: deps.ffprobe ? 'ffprobe' : 'none',
+          videoAi: 'none',
+          supervisor: process.platform === 'darwin' ? 'launchd' : process.platform === 'win32' ? 'task-scheduler' : 'systemd',
+        },
+        modules: [],
+        userConfigSchema: 2,
+      },
+      history: [
+        {
+          at: nowIso,
+          from: null,
+          to: wbVersion,
+          path: migrateFrom ? 'migrate-1x-to-2' : 'fresh',
+          result: 'ok',
+          report: null,
+        },
+      ],
+    };
+    writeJsonAtomic(path.join(wbMetaDir, 'installed.json'), installed);
+
+    // 5. 启动服务（P1-3）：
+    //    - 开启 --autostart：由系统自启（launchd/systemd/schtasks）接管拉起，并在 !noStart && loadAutostart 时等待 /api/health 200
+    //    - 未开启 --autostart 且未指定 --no-start：以 detached 后台进程常驻启动并记录 .workbench/server.pid，返回时服务真正活着、loginUrl 立即可打开
+    const depPath = buildDepPath({
+      nodeBin: process.execPath,
+      ffprobe: deps.ffprobe,
+      egoBrowser: deps.egoBrowser,
+      git: deps.git,
       homeDir,
-      autostartDir,
-      loadService: loadAutostart,
-      deps,
     });
+
+    if (autostart) {
+      autostartResult = installAutostart({
+        target: destDir,
+        port: chosenPort,
+        appId: effectiveServiceName,
+        appName: String(brand || '我的工作台'),
+        homeDir,
+        autostartDir,
+        loadService: loadAutostart,
+        deps,
+      });
+      if (!noStart && loadAutostart && fs.existsSync(path.join(destDir, 'src', 'server.mjs'))) {
+        smoke = await waitServiceReady(chosenPort, { timeoutMs: 10000 });
+        if (!smoke.ok) {
+          throw new Error(`工作台自启拉起验真失败（首页 ${smoke.homeStatus} / 健康检查 ${smoke.healthStatus}）`);
+        }
+      }
+    } else if (!noStart && fs.existsSync(path.join(destDir, 'src', 'server.mjs'))) {
+      smoke = await startDetachedWorkbench(destDir, chosenPort, { depPath, homeDir });
+      if (!smoke.ok) {
+        throw new Error(`工作台启动验真失败（首页 ${smoke.homeStatus} / 健康检查 ${smoke.healthStatus}，日志：${smoke.logFile || '无'}）`);
+      }
+    }
+
+    // 签发真正的一次性 lt_ 登录票据（5 分钟有效，满足 0001_base.sql CHECK 约束，不把长期 adminKey 放进 URL）
+    if (!migrateFrom && smoke?.ok) {
+      const ticket = issueOneTimeLoginTicket(destDir, 300000);
+      if (ticket) {
+        loginUrl = `http://127.0.0.1:${chosenPort}/?key=${ticket}`;
+      }
+    }
+  } catch (err) {
+    // P1-5：启动失败自动回滚清理新建目录，确保重试不会撞 E-DEST-NOT-EMPTY
+    rollbackDestDir(destDir, existedBefore);
+    throw err;
   }
 
   return {
@@ -749,6 +964,8 @@ export async function installWorkbench({
     configCreated: !migrateFrom,
     credentials,
     loginUrl,
+    running: Boolean(smoke?.ok),
+    pid: smoke?.pid ?? null,
     smoke,
     autostart: autostartResult,
   };
@@ -776,10 +993,10 @@ function findExistingAutostartMeta(dir, { platform = process.platform, homeDir =
 }
 
 /**
- * §4.3 第 8 步（P0-4）：重探 ffprobe / ego-browser 写入 user/workbench.json，
- * 若已配置开机自启则重写 DEP_PATH 并重启服务，输出中文能力摘要。
+ * §4.3 第 8 步（P0-4 + P1-2 + P2-9）：重探 ffprobe / ego-browser 写回 user/workbench.json（含 depsRefreshedAt），
+ * 若已配自启则重写 DEP_PATH 并经自启重启；未配自启但后台常驻进程在跑时自动以新 DEP_PATH 重启后台进程。
  */
-export function refreshWorkbenchDeps(
+export async function refreshWorkbenchDeps(
   target,
   {
     restart = true,
@@ -789,8 +1006,14 @@ export function refreshWorkbenchDeps(
     loadService = true,
   } = {}
 ) {
+  if (!target || !String(target).trim()) {
+    throw new Error('缺少必需参数 --target <工作台目录>');
+  }
   const rawDir = path.resolve(target);
   const dir = fs.existsSync(rawDir) ? fs.realpathSync(rawDir) : rawDir;
+  if (!fs.existsSync(dir)) {
+    throw new Error(`工作台目录不存在：${dir}`);
+  }
   const cfgPath = path.join(dir, 'user', 'workbench.json');
   const current = readJsonSafe(cfgPath) || { schema: 2 };
   const deps = probeLocalDeps({ platform, homeDir });
@@ -809,11 +1032,14 @@ export function refreshWorkbenchDeps(
     },
     depsRefreshedAt: deps.probedAt,
   };
-  fs.mkdirSync(path.dirname(cfgPath), { recursive: true });
-  fs.writeFileSync(cfgPath, JSON.stringify(next, null, 2) + '\n', 'utf8');
+  writeJsonAtomic(cfgPath, next);
 
   let autostartUpdated = false;
   let autostartResult = null;
+  let detachedRestarted = false;
+  let newPid = null;
+  let restartStatusLine = '未运行后台服务（已写回配置，启动工作台后生效）';
+
   const existingAuto = findExistingAutostartMeta(dir, { platform, homeDir, autostartDir });
   if (existingAuto) {
     autostartResult = installAutostart({
@@ -829,13 +1055,47 @@ export function refreshWorkbenchDeps(
       logDir: existingAuto.logDir || '',
     });
     autostartUpdated = true;
+    restartStatusLine = `开机自启 PATH 已重写并${restart && loadService ? '重载服务' : '跳过重启'}`;
+  } else if (restart) {
+    // P2-9：未配自启但 .workbench/server.pid 指向当前工作台的常驻进程在跑 → 优雅重启并注入新 DEP_PATH
+    const pidFile = path.join(dir, '.workbench', 'server.pid');
+    const pidMeta = readJsonSafe(pidFile);
+    const oldPid = Number(pidMeta?.pid || 0);
+    const runPort = Number(pidMeta?.port || next?.listen?.port || 8788);
+    if (oldPid && isPidRunningWorkbench(oldPid, dir)) {
+      try {
+        process.kill(oldPid, 'SIGTERM');
+      } catch {
+        // ignore
+      }
+      const deadline = Date.now() + 3000;
+      while (Date.now() < deadline && !(await isPortFree(runPort))) {
+        await new Promise((r) => setTimeout(r, 150));
+      }
+      const depPath = buildDepPath({
+        nodeBin: process.execPath,
+        ffprobe: deps.ffprobe,
+        egoBrowser: deps.egoBrowser,
+        git: deps.git,
+        platform,
+        homeDir,
+      });
+      const restarted = await startDetachedWorkbench(dir, runPort, { depPath, homeDir });
+      if (restarted.ok) {
+        detachedRestarted = true;
+        newPid = restarted.pid;
+        restartStatusLine = `后台常驻工作台已用新 PATH 重启（PID ${newPid}，端口 ${runPort}）`;
+      } else {
+        restartStatusLine = `已写回配置，但后台重启未就绪（端口 ${runPort}），请手动重启工作台`;
+      }
+    }
   }
 
   const ffprobeOk = Boolean(deps.ffprobe && fs.existsSync(deps.ffprobe));
   const summaryLines = [
     `媒体规格检查：${ffprobeOk ? `可用（${deps.ffprobe}）` : '不可用（未安装 ffprobe）'}`,
-    `ego-browser：${deps.egoBrowser ? `已识别（${deps.egoBrowser}）` : deps.egoLite?.installed ? `已装应用（via=${deps.egoLite.via}，需完成首启后命令行才进 PATH）` : '未安装'}`,
-    `开机自启 PATH：${autostartUpdated ? `已重写并${restart && loadService ? '尝试重启服务' : '跳过重启'}` : '未配置自启（已跳过）'}`,
+    `ego-browser：${deps.egoBrowser ? `已识别（${deps.egoBrowser}${deps.egoLite?.version ? `，v${deps.egoLite.version}` : ''}）` : deps.egoLite?.installed ? `已装应用（via=${deps.egoLite.via}，需完成首启后命令行才进 PATH）` : '未安装'}`,
+    `服务刷新：${restartStatusLine}`,
   ];
 
   return {
@@ -843,9 +1103,107 @@ export function refreshWorkbenchDeps(
     target: dir,
     deps,
     configPath: cfgPath,
+    depsRefreshedAt: next.depsRefreshedAt,
     autostartUpdated,
     autostart: autostartResult,
+    detachedRestarted,
+    pid: newPid,
     summaryLines,
+  };
+}
+
+/**
+ * P1-6：写入发布自动检测配置（user/workbench.json 的 publishDetect.connectors 与 deep.enabled），
+ * 绝不写入任何明文密钥（公众号凭据只放 DS Bot 安全保险箱）。
+ */
+export function configurePublishDetect(
+  target,
+  {
+    bilibiliMid = '',
+    enableWechatMp = false,
+    wechatMpMode = 'freepublish',
+    enableDeep = [],
+    disableDetect = [],
+    platform = process.platform,
+    homeDir = getHomeDir(),
+    autostartDir = process.env.WB_AUTOSTART_DIR || '',
+  } = {}
+) {
+  if (!target || !String(target).trim()) {
+    throw new Error('缺少必需参数 --target <工作台目录>');
+  }
+  const rawDir = path.resolve(target);
+  const dir = fs.existsSync(rawDir) ? fs.realpathSync(rawDir) : rawDir;
+  const cfgPath = path.join(dir, 'user', 'workbench.json');
+  if (!fs.existsSync(cfgPath)) {
+    throw new Error(`未找到工作台配置文件：${cfgPath}`);
+  }
+  const current = readJsonSafe(cfgPath);
+  if (!current || typeof current !== 'object') {
+    throw new Error(`工作台配置文件格式无效：${cfgPath}`);
+  }
+
+  const pd = current.publishDetect && typeof current.publishDetect === 'object' ? { ...current.publishDetect } : { enabled: true };
+  const deep = pd.deep && typeof pd.deep === 'object' ? { ...pd.deep } : { enabled: false, maxDailyRuns: 4 };
+  const connectors = pd.connectors && typeof pd.connectors === 'object' ? { ...pd.connectors } : {};
+
+  if (bilibiliMid) {
+    const cleanMid = String(bilibiliMid).trim();
+    if (!/^\d{1,20}$/.test(cleanMid)) {
+      throw new Error(`B站主页数字 ID（--bilibili-mid）格式非法：${cleanMid}`);
+    }
+    connectors.bilibili = { ...(connectors.bilibili || {}), enabled: true, mid: cleanMid };
+  }
+
+  if (enableWechatMp) {
+    const mode = wechatMpMode === 'masssend' ? 'masssend' : 'freepublish';
+    connectors.wechat_mp = {
+      ...(connectors.wechat_mp || {}),
+      enabled: true,
+      publishMode: mode,
+      credentialsViaSecretVault: ['WECHAT_MP_APPID', 'WECHAT_MP_APPSECRET'],
+    };
+  }
+
+  const deepList = (Array.isArray(enableDeep) ? enableDeep : String(enableDeep || '').split(','))
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const plat of deepList) {
+    if (!ALLOWED_DEEP_PLATFORMS.has(plat)) {
+      throw new Error(`不支持深查配置的平台：${plat}（允许：${[...ALLOWED_DEEP_PLATFORMS].join(', ')}）`);
+    }
+    connectors[plat] = { ...(connectors[plat] || {}), enabled: true, deepEnabled: true };
+    deep.enabled = true;
+  }
+
+  const disableList = (Array.isArray(disableDetect) ? disableDetect : String(disableDetect || '').split(','))
+    .map((s) => s.trim())
+    .filter(Boolean);
+  for (const plat of disableList) {
+    connectors[plat] = { ...(connectors[plat] || {}), enabled: false, deepEnabled: false };
+  }
+  if (!Object.values(connectors).some((v) => v && v.deepEnabled === true)) {
+    deep.enabled = false;
+  }
+
+  const next = {
+    ...current,
+    publishDetect: {
+      ...pd,
+      enabled: true,
+      deep,
+      connectors,
+    },
+  };
+  writeJsonAtomic(cfgPath, next);
+
+  const status = readWorkbenchStatus(dir, { platform, homeDir, autostartDir });
+  return {
+    ok: true,
+    target: dir,
+    configPath: cfgPath,
+    publishDetect: next.publishDetect,
+    status,
   };
 }
 
@@ -853,9 +1211,21 @@ export function readWorkbenchStatus(
   target,
   { platform = process.platform, homeDir = getHomeDir(), autostartDir = process.env.WB_AUTOSTART_DIR || '' } = {}
 ) {
+  if (!target || !String(target).trim()) {
+    throw new Error('缺少必需参数 --target <工作台目录>');
+  }
   const rawDir = path.resolve(target);
   const dir = fs.existsSync(rawDir) ? fs.realpathSync(rawDir) : rawDir;
-  const cfg = readJsonSafe(path.join(dir, 'user', 'workbench.json')) || {};
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) {
+    throw new Error(`工作台目录不存在：${dir}`);
+  }
+  const cfgPath = path.join(dir, 'user', 'workbench.json');
+  const instPath = path.join(dir, '.workbench', 'installed.json');
+  if (!fs.existsSync(cfgPath) && !fs.existsSync(instPath)) {
+    throw new Error(`目录不是有效工作台（缺少 user/workbench.json 与 .workbench/installed.json）：${dir}`);
+  }
+
+  const cfg = readJsonSafe(cfgPath) || {};
   const ffprobePath = cfg?.adapters?.mediaProbe?.ffprobe || '';
   const ffprobeOk = Boolean(ffprobePath && fs.existsSync(ffprobePath));
   let mediaProbeLine;
@@ -868,9 +1238,10 @@ export function readWorkbenchStatus(
       : '媒体规格检查：不可用（未安装）';
   }
 
+  // P2-10：严格以 enabled === true || deepEnabled === true 判为已启用（不把禁用状态的旧 mid 计入）
   const connectors = cfg?.publishDetect?.connectors || {};
   const enabledPlatforms = Object.entries(connectors)
-    .filter(([, v]) => v && (v.enabled === true || v.deepEnabled === true || v.mid))
+    .filter(([, v]) => v && (v.enabled === true || v.deepEnabled === true))
     .map(([k]) => k);
   const enabledLabels = enabledPlatforms.map((id) => PLATFORM_LABELS_ZH[id] || id);
 
@@ -911,6 +1282,12 @@ function parseArgs(argv) {
     migrateFrom: '',
     acceptSystemDrive: false,
     refreshDeps: false,
+    configureDetect: false,
+    bilibiliMid: '',
+    enableWechatMp: false,
+    wechatMpMode: 'freepublish',
+    enableDeep: '',
+    disableDetect: '',
     status: false,
     templateDir: process.env.WB_TEMPLATE_DIR || DEFAULT_TEMPLATE_DIR,
     originalArgs: [...argv],
@@ -933,6 +1310,12 @@ function parseArgs(argv) {
     else if (a === '--migrate-from') opts.migrateFrom = argv[++i] || '';
     else if (a === '--accept-system-drive') opts.acceptSystemDrive = true;
     else if (a === '--refresh-deps') opts.refreshDeps = true;
+    else if (a === '--configure-detect') opts.configureDetect = true;
+    else if (a === '--bilibili-mid') opts.bilibiliMid = argv[++i] || '';
+    else if (a === '--enable-wechat-mp') opts.enableWechatMp = true;
+    else if (a === '--wechat-mp-mode') opts.wechatMpMode = argv[++i] || 'freepublish';
+    else if (a === '--enable-deep') opts.enableDeep = argv[++i] || '';
+    else if (a === '--disable-detect') opts.disableDetect = argv[++i] || '';
     else if (a === '--status') opts.status = true;
     else if (a === '--template-dir') opts.templateDir = argv[++i] || opts.templateDir;
     else throw new Error(`未知参数：${a}`);
@@ -948,8 +1331,20 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename
       console.log(opts.json ? JSON.stringify(res, null, 2) : res.lines.join('\n'));
       return;
     }
+    if (opts.configureDetect) {
+      const res = configurePublishDetect(opts.target || opts.dest, {
+        bilibiliMid: opts.bilibiliMid,
+        enableWechatMp: opts.enableWechatMp,
+        wechatMpMode: opts.wechatMpMode,
+        enableDeep: opts.enableDeep,
+        disableDetect: opts.disableDetect,
+        autostartDir: opts.autostartDir,
+      });
+      console.log(opts.json ? JSON.stringify(res, null, 2) : res.status.lines.join('\n'));
+      return;
+    }
     if (opts.refreshDeps) {
-      const res = refreshWorkbenchDeps(opts.target || opts.dest, {
+      const res = await refreshWorkbenchDeps(opts.target || opts.dest, {
         restart: opts.restart,
         autostartDir: opts.autostartDir,
         loadService: opts.loadAutostart,
@@ -962,8 +1357,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename
       console.log(JSON.stringify(res, null, 2));
     } else {
       console.log(`工作台安装完成：${res.dest}（版本 ${res.workbenchVersion}，端口 ${res.port}）`);
+      if (res.running) {
+        console.log(`服务状态：运行中（127.0.0.1:${res.port}${res.pid ? `，PID ${res.pid}` : ''}）`);
+      }
       if (res.loginUrl) {
-        console.log(`一次性登录链接（10 分钟内有效，请尽快打开）：${res.loginUrl}`);
+        console.log(`一次性登录链接（5 分钟内有效，用一次即失效，请尽快打开）：${res.loginUrl}`);
       }
       if (res.autostart) {
         console.log(`开机自启已配置：${res.autostart.appId}（${res.autostart.filePath}）`);

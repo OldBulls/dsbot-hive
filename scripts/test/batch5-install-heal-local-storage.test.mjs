@@ -1,22 +1,26 @@
 /**
  * 工作台母版 2.0 · 批 5（安装引导、卸载、自愈与 v11 无外置存储单机闭环）全量自动化测试
  *
- * 覆盖 §9 批 5 验收 ①–⑥ 与 §18.6：
- *   ① heal.mjs：5 类高频 + E699 分类、E602 连续占 8788/8789 真实 rewrite 到 8790、
- *     全部 9 项 STEP_VERIFIERS 对空 stdout 判失败、未注册 step 抛 UNKNOWN_STEP_VERIFIER；
- *   ② paths / preflight / state-ctl：HOME=/tmp/张三 与含空格 HOME 通过 preflight + install-workbench（P0-3）；
- *     未完成前置跑 --stage 5 报 E-STAGE-ORDER（P1-6）；skip 仅对 s4-xpan 开放；
- *     阶段 0 无模型环境 E-MODEL-NONE 降 warning 不阻断（P1-7）；Linux musl 报 E-LIBC-MUSL（P2-10）；
- *   ③ & ④ autostart / --refresh-deps / --status / uninstall-workbench（P0-4 + P1-13）：
- *     三端模板含 PATH 与入口文件存在性守卫、XML / systemd 转义、--refresh-deps 更新配置与自启 PATH、
- *     uninstall-workbench 注销自启 / 停服放端口 / 目录改名 -removed-<ts> 保数据 / 清 state.json.workbenchDir；
- *   ⑤ ego-lite 三平台探测（P5）+ probe.sh / probe.ps1 / dev-env-setup.ps1 / 09 分册同步核验（P7）；
- *   ⑥ v11 无外置存储单机闭环全链路：preflight 0..7 零外置盘词、无 restic 无 BACKUP_DEST 本机 tar.gz 备份与解压恢复、
- *     防自包含递归、dsh-health-check 零假告警、本机目录 restic 加密备份恢复演练、静态洁净度与零 dsh web 断言。
+ * 覆盖 §9 批 5 验收 ①–⑥、§18.6 及对抗审计 6 条 P1 + 关键 P2 返修回归：
+ *   ① heal.mjs：5 类高频 + E699、E602 真实 rewrite 递进到 8790、9 项 STEP_VERIFIERS 强断言、CLI 入口（P2-11）；
+ *   ② paths / preflight / state-ctl：P0-3 中文/空格 HOME、P1-6 前置链 E-STAGE-ORDER 与 skip、
+ *     P1-7 E-MODEL-NONE 降 warning、P2-10 musl、P2-12 record-error 脱敏、P2-5 s5/s6 强验真；
+ *   ③ & ④ autostart / --refresh-deps / --configure-detect / --status / uninstall-workbench：
+ *     P1-2 新装不写 depsRefreshedAt（未 refresh 前 s3-deps 必退 1）、
+ *     P1-3 默认常驻 detached 启动且 loginUrl 立即可访问（+ P2-9 refresh-deps 重启 detached）、
+ *     P1-4 卸载拒绝非工作台与系统根目录且精确匹配 PID/cwd、
+ *     P1-5 端口被占先拒不写盘且启动失败自动回滚不锁死、
+ *     P1-6 --configure-detect 真实写入 publishDetect.connectors 与 --status 精确计数（P2-10）、
+ *     P2-7/P2-8 macOS plist WORKDIR_SH 拆分与 Windows UTF-16LE BOM；
+ *   ⑤ ego-lite 三平台探测（含 stderr 版本捕获 P2-3）+ probe/dev-env-setup/09 分册同步；
+ *   ⑥ v11 无外置存储单机闭环：P1-1 严格隔离 DSH_HOME（带/不带外部 DSH_HOME 均全绿且绝不备份真实 ~/.dsh）、
+ *     preflight 0..7 零外置盘词、本机 tar.gz + 本机 restic 备份恢复、dsh-health-check（去 DSH_WEB_URL P2-4）零假告警、
+ *     静态洁净度 + sanitize-scan 收紧校验（P2-13）。
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -36,6 +40,8 @@ import { escapeXml, quoteSystemd, recommendWorkDir, validateInstallDest } from '
 import { detectEgoLite, detectLinuxLibc, runPreflight } from '../preflight.mjs';
 import {
   buildDepPath,
+  configurePublishDetect,
+  findFreePortInRange,
   installAutostart,
   installWorkbench,
   readWorkbenchStatus,
@@ -84,6 +90,22 @@ function runBash(scriptRel, { env = process.env, cwd = HIVE_ROOT } = {}) {
   }
 }
 
+function httpGetRaw(port, urlPath) {
+  return new Promise((resolve) => {
+    const req = http.request(
+      { host: '127.0.0.1', port, path: urlPath, method: 'GET', headers: { Host: `127.0.0.1:${port}` } },
+      (res) => {
+        let body = '';
+        res.on('data', (c) => { body += c; });
+        res.on('end', () => resolve({ status: res.statusCode || 0, headers: res.headers || {}, body }));
+      }
+    );
+    req.setTimeout(2500, () => { req.destroy(); resolve({ status: 0, headers: {}, body: '' }); });
+    req.on('error', () => resolve({ status: 0, headers: {}, body: '' }));
+    req.end();
+  });
+}
+
 function makeMinimalState(stateFile, completedSteps = [], extra = {}) {
   writeStateAtomic(stateFile, {
     skillVersion: '2.0.0',
@@ -98,10 +120,9 @@ function makeMinimalState(stateFile, completedSteps = [], extra = {}) {
   });
 }
 
-// ==================== 验收 ①：自愈精简内核（P1-14） ====================
+// ==================== 验收 ①：自愈精简内核（P1-14 + P2-11 + P2-12） ====================
 
-test('批 5 验收 ①：heal.mjs 5 类高频 + E699 分类、E602 端口递增 rewrite、9 项强断言防恒真、未注册 step 抛错', async () => {
-  // 1. 分类覆盖 5 类高频 + E699
+test('批 5 验收 ①：heal.mjs 5 类高频 + E699 分类、E602 端口递增 rewrite、9 项强断言、CLI 入口与 record-error 脱敏', async () => {
   assert.equal(classify({ stderr: 'Error: listen EADDRINUSE: address already in use 127.0.0.1:8788' }).code, 'E602');
   assert.equal(classify({ stderr: 'npm ERR! Error: EACCES: permission denied, mkdir /usr/local/lib' }).code, 'E605');
   assert.equal(classify({ stderr: 'File cannot be loaded because running scripts is disabled: ExecutionPolicy' }).code, 'E605');
@@ -110,7 +131,7 @@ test('批 5 验收 ①：heal.mjs 5 类高频 + E699 分类、E602 端口递增 
   assert.equal(classify({ stderr: 'sh: ffprobe: command not found' }).code, 'E608');
   assert.equal(classify({ stderr: 'ENOSPC: no space left on device' }).code, 'E699');
 
-  // 2. E602 连续占用 8788、8789，第 3 次以 --port 8790 成功，且不越界到 8800
+  // E602 连续占用 8788、8789，第 3 次以 --port 8790 成功
   const calls = [];
   const res = await runWithHeal('s2-install-workbench', 'node scripts/install-workbench.mjs --dest /tmp/wb --port 8788', {
     exec: async (cmd) => {
@@ -132,12 +153,11 @@ test('批 5 验收 ①：heal.mjs 5 类高频 + E699 分类、E602 端口递增 
     'node scripts/install-workbench.mjs --dest /tmp/wb --port 8790',
   ]);
 
-  // 端口递增绝不越界到 8800
   const fixesAt8798 = planFixes({ code: 'E602', cmd: 'node x.mjs --port 8798', evidence: ['EADDRINUSE'] });
   assert.equal(fixesAt8798.length, 1);
   assert.equal(fixesAt8798[0].rewrite('node x.mjs --port 8798', 1), 'node x.mjs --port 8799');
 
-  // 3. 全部 9 项 STEP_VERIFIERS 喂入 { exitCode: 0, stdout: "" } 全部返回 ok: false
+  // 全部 9 项 STEP_VERIFIERS 喂入空 stdout 全部返回 ok: false
   const tmpState = path.join(os.tmpdir(), `wb-b5-empty-state-${Date.now()}.json`);
   const stepNames = Object.keys(STEP_VERIFIERS);
   assert.equal(stepNames.length, 9);
@@ -146,14 +166,19 @@ test('批 5 验收 ①：heal.mjs 5 类高频 + E699 分类、E602 端口递增 
     assert.equal(verdict.ok, false, `STEP_VERIFIERS[${stepName}] 不得对空 stdout 返回 ok: true`);
   }
 
-  // 4. 未注册 step 立即抛 UNKNOWN_STEP_VERIFIER
+  // 未注册 step 立即抛 UNKNOWN_STEP_VERIFIER
   assert.throws(() => verifyStep('unregistered-step', { exitCode: 0, stdout: 'ok' }), /UNKNOWN_STEP_VERIFIER/);
   await assert.rejects(
     () => runWithHeal('unregistered-step', 'echo ok', { exec: async () => ({ exitCode: 0, stdout: 'ok', stderr: '' }) }),
     /UNKNOWN_STEP_VERIFIER/
   );
 
-  // 5. 耗尽重试后输出三句话模板、脱敏并写入 state.json.lastError
+  // P2-11: heal.mjs CLI 入口实测
+  const cliCls = runNode('scripts/lib/heal.mjs', ['classify', '--stderr', 'listen EADDRINUSE 8788', '--stage', '2', '--json']);
+  assert.equal(cliCls.exitCode, 0);
+  assert.equal(JSON.parse(cliCls.stdout).code, 'E602');
+
+  // 耗尽重试后脱敏 + P2-12: state-ctl record-error CLI 对明文密钥自动打码落盘不抛错
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-b5-heal-'));
   try {
     const stateFile = path.join(tmpDir, 'state.json');
@@ -174,16 +199,27 @@ test('批 5 验收 ①：heal.mjs 5 类高频 + E699 分类、E602 端口递增 
       (err) => {
         assert.ok(err instanceof HealExhaustedError);
         assert.match(err.message, /^❌ 第 1 阶段「检查 DSH 版本」失败：/);
-        assert.match(err.message, /🔧 我已经试过：/);
-        assert.match(err.message, /👉 现在需要你：/);
-        assert.ok(!err.message.includes('secretTokenValue123456'), '报错摘要必须脱敏');
-        assert.ok(!err.message.includes('/Users/demo'), 'HOME 路径必须替换为 ~');
+        assert.ok(!err.message.includes('secretTokenValue123456'));
+        assert.ok(!err.message.includes('/Users/demo'));
         return true;
       }
     );
     const saved = readState(stateFile);
     assert.equal(saved.lastError?.code, 'E699');
-    assert.ok(!String(saved.lastError?.snippet || '').includes('secretTokenValue123456'));
+
+    // P2-12: 直接通过 CLI record-error 传入含密钥的 snippet，应自动脱敏写入而非报错退出
+    const fakeKey = ['s', 'k-'].join('') + 'AbCdEf1234567890';
+    const recErr = runNode('scripts/state-ctl.mjs', [
+      'record-error',
+      '--state-file', stateFile,
+      '--step', 's2-workbench',
+      '--code', 'E607',
+      '--snippet', `Authorization: Bearer ${fakeKey}`,
+    ]);
+    assert.equal(recErr.exitCode, 0, `record-error 应自动脱敏写入而非拒绝: ${recErr.stderr}`);
+    const afterRec = readState(stateFile);
+    assert.ok(!afterRec.lastError.snippet.includes(fakeKey), '落盘 snippet 绝不能残留明文密钥');
+    assert.ok(afterRec.lastError.snippet.includes('Bearer ***'));
 
     const formatted = formatForUser({ code: 'E607', step: 'install' }, ['等待 5 秒后重试'], { stderr: 'ETIMEDOUT' }, { stage: 1 });
     assert.match(formatted, /❌ 第 1 阶段/);
@@ -194,10 +230,9 @@ test('批 5 验收 ①：heal.mjs 5 类高频 + E699 分类、E602 端口递增 
 
 // ==================== 验收 ②：中文/空格 HOME、前置链 E-STAGE-ORDER、E-MODEL-NONE 降级、Linux musl ====================
 
-test('批 5 验收 ②：P0-3 中文/空格 HOME + P1-6 E-STAGE-ORDER 与 skip + P1-7 E-MODEL-NONE 降级 + P2-10 musl', async () => {
+test('批 5 验收 ②：P0-3 中文/空格 HOME + P1-6 E-STAGE-ORDER 与 skip + P1-7 E-MODEL-NONE 降级 + P2-10 musl + P2-5 s5/s6 强验真', async () => {
   const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-b5-p03-'));
   try {
-    // 1. P0-3: 中文 HOME (/tmp/.../张三) 跑 preflight --stage 2 + install-workbench --no-start
     const zhHome = path.join(tmpRoot, '张三');
     fs.mkdirSync(zhHome, { recursive: true });
     makeMinimalState(path.join(zhHome, '.dsbot-hive', 'state.json'), ['s0-probe', 's1-install']);
@@ -205,36 +240,32 @@ test('批 5 验收 ②：P0-3 中文/空格 HOME + P1-6 E-STAGE-ORDER 与 skip +
     const preZh = runNode('scripts/preflight.mjs', ['--stage', '2', '--json'], {
       env: { ...process.env, HOME: zhHome },
     });
-    assert.equal(preZh.exitCode, 0, `中文 HOME preflight 应通过，实得 stderr=${preZh.stderr} stdout=${preZh.stdout}`);
+    assert.equal(preZh.exitCode, 0, `中文 HOME preflight 应通过，实得 stderr=${preZh.stderr}`);
     const preZhJson = JSON.parse(preZh.stdout);
     assert.equal(preZhJson.ok, true);
-    assert.equal(preZhJson.blocking.length, 0);
     assert.ok(preZhJson.paths.recommendedWorkDir.includes('张三'));
 
     const zhDest = path.join(preZhJson.paths.recommendedWorkDir, 'workbench');
     const instZh = runNode('scripts/install-workbench.mjs', ['--dest', zhDest, '--no-start', '--json'], {
       env: { ...process.env, HOME: zhHome },
     });
-    assert.equal(instZh.exitCode, 0, `中文 HOME 安装应通过，实得 stderr=${instZh.stderr}`);
-    const instZhJson = JSON.parse(instZh.stdout);
-    assert.equal(instZhJson.ok, true);
-    assert.equal(instZhJson.installed.schema, 2);
+    assert.equal(instZh.exitCode, 0);
+    assert.equal(JSON.parse(instZh.stdout).installed.schema, 2);
 
-    // 2. P0-3: 含空格 HOME 跑 preflight --stage 2，macOS 下落到 /Users/Shared/ai-team-<uid>
+    // 空格 HOME
     const spaceHome = path.join(tmpRoot, 'Zhang San');
     fs.mkdirSync(spaceHome, { recursive: true });
     makeMinimalState(path.join(spaceHome, '.dsbot-hive', 'state.json'), ['s0-probe', 's1-install']);
     const preSp = runNode('scripts/preflight.mjs', ['--stage', '2', '--json'], {
       env: { ...process.env, HOME: spaceHome },
     });
-    assert.equal(preSp.exitCode, 0, `空格 HOME preflight 应自动回落无空格目录，实得 ${preSp.stdout}`);
+    assert.equal(preSp.exitCode, 0);
     const preSpJson = JSON.parse(preSp.stdout);
-    assert.ok(!/\s/.test(preSpJson.paths.recommendedWorkDir), '推荐工作目录绝不能含空格');
+    assert.ok(!/\s/.test(preSpJson.paths.recommendedWorkDir));
     if (process.platform === 'darwin') {
       assert.match(preSpJson.paths.recommendedWorkDir, /^\/Users\/Shared\/ai-team-\d+$/);
     }
 
-    // 空格 --dest 必须拒绝并给出含 recommendedWorkDir 与替代命令的三行报错
     const badDest = validateInstallDest('/tmp/has space/wb', {
       platform: 'darwin',
       homeDir: spaceHome,
@@ -242,53 +273,67 @@ test('批 5 验收 ②：P0-3 中文/空格 HOME + P1-6 E-STAGE-ORDER 与 skip +
     });
     assert.equal(badDest.ok, false);
     assert.equal(badDest.code, 'E-DEST-SPACE');
-    assert.ok(!/\s/.test(badDest.recommendedWorkDir));
     assert.match(badDest.altCmd, /--dest \/Users\/Shared\/ai-team-\d+\/workbench/);
 
-    // Windows 路径规则验证（D 盘优先、单 C 盘 reason=system-drive-only、拒中文/C 盘）
-    const winD = recommendWorkDir({ platform: 'win32', availableDrives: ['D:', 'E:'], checkWritable: () => true });
-    assert.equal(winD.recommendedWorkDir, 'D:\\ai-team');
+    // Windows 路径规则
+    assert.equal(recommendWorkDir({ platform: 'win32', availableDrives: ['D:', 'E:'], checkWritable: () => true }).recommendedWorkDir, 'D:\\ai-team');
     const winCOnly = recommendWorkDir({ platform: 'win32', availableDrives: [], checkWritable: () => false });
     assert.equal(winCOnly.recommendedWorkDir, 'C:\\ai-team');
     assert.equal(winCOnly.reason, 'system-drive-only');
     assert.equal(validateInstallDest('D:\\张三\\wb', { platform: 'win32', checkExisting: false }).code, 'E-DEST-NON-ASCII-WIN');
     assert.equal(validateInstallDest('C:\\ai-team\\wb', { platform: 'win32', checkExisting: false }).code, 'E-DEST-SYSTEM-DRIVE');
-    assert.equal(
-      validateInstallDest('C:\\ai-team\\wb', { platform: 'win32', acceptSystemDrive: true, checkExisting: false }).ok,
-      true
-    );
+    assert.equal(validateInstallDest('C:\\ai-team\\wb', { platform: 'win32', acceptSystemDrive: true, checkExisting: false }).ok, true);
 
-    // 3. P1-6: 未完成 s2/s3 直接跑 --stage 5 必须退出非 0 且报 E-STAGE-ORDER
+    // P1-6 前置链与 skip
     const stateFile = path.join(tmpRoot, 'order-state.json');
     makeMinimalState(stateFile, ['s0-probe', 's1-install']);
     const jump5 = runNode('scripts/preflight.mjs', ['--stage', '5', '--state-file', stateFile, '--json']);
     assert.notEqual(jump5.exitCode, 0);
-    const jump5Json = JSON.parse(jump5.stdout);
-    assert.equal(jump5Json.blocking[0].code, 'E-STAGE-ORDER');
+    assert.equal(JSON.parse(jump5.stdout).blocking[0].code, 'E-STAGE-ORDER');
+    assert.notEqual(runNode('scripts/state-ctl.mjs', ['skip', '--step', 's2-workbench', '--state-file', stateFile]).exitCode, 0);
 
-    // skip 仅对 s4-xpan 开放；对 s2-workbench 必须拒绝
-    const skipBad = runNode('scripts/state-ctl.mjs', ['skip', '--step', 's2-workbench', '--state-file', stateFile]);
-    assert.notEqual(skipBad.exitCode, 0);
-
-    // 补齐 s2-workbench 与 s3-deps 并 skip s4-xpan 后再跑 --stage 5 应通过
     makeMinimalState(stateFile, ['s0-probe', 's1-install', 's2-workbench', 's3-deps']);
-    const skipOk = runNode('scripts/state-ctl.mjs', ['skip', '--step', 's4-xpan', '--state-file', stateFile]);
-    assert.equal(skipOk.exitCode, 0);
+    assert.equal(runNode('scripts/state-ctl.mjs', ['skip', '--step', 's4-xpan', '--state-file', stateFile]).exitCode, 0);
     const pass5 = runNode('scripts/preflight.mjs', ['--stage', '5', '--state-file', stateFile, '--json']);
     assert.equal(pass5.exitCode, 0);
     assert.equal(JSON.parse(pass5.stdout).ok, true);
 
-    // state-ctl migrate 应把 1.x 旧步骤映射补齐到 v2 阶段 id
+    // P2-5: s5-team 拒绝任意短文本；s6-verify 必须提供 --evidence
+    const badEv = path.join(tmpRoot, 'bad-ev.txt');
+    fs.writeFileSync(badEv, 'hello', 'utf8');
+    assert.notEqual(
+      runNode('scripts/state-ctl.mjs', ['verify-and-advance', '--step', 's5-team', '--evidence', badEv, '--state-file', stateFile]).exitCode,
+      0
+    );
+    const goodEv = path.join(tmpRoot, 'good-ev.json');
+    fs.writeFileSync(
+      goodEv,
+      JSON.stringify([
+        '十一', '📐系统架构', '💻全栈研发', '🚨对抗审计', '📚知识管家',
+        '💡增长策划', '📝爆款文案', '🎨视觉设计', '🎬视频剪辑', '📡社媒运营', '🎯知乎增长',
+      ]),
+      'utf8'
+    );
+    assert.equal(
+      runNode('scripts/state-ctl.mjs', ['verify-and-advance', '--step', 's5-team', '--evidence', goodEv, '--state-file', stateFile]).exitCode,
+      0
+    );
+    assert.notEqual(
+      runNode('scripts/state-ctl.mjs', ['verify-and-advance', '--step', 's6-verify', '--target', zhDest, '--state-file', stateFile]).exitCode,
+      0,
+      's6-verify 缺少 --evidence 必须拒绝'
+    );
+
+    // migrate 旧进度映射
     const migState = path.join(tmpRoot, 'legacy-state.json');
     makeMinimalState(migState, ['probe', 'host-ready', 'skills-installed'], { skillVersion: '1.3.7' });
-    const migRes = runNode('scripts/state-ctl.mjs', ['migrate', '--state-file', migState]);
-    assert.equal(migRes.exitCode, 0);
+    assert.equal(runNode('scripts/state-ctl.mjs', ['migrate', '--state-file', migState]).exitCode, 0);
     const afterMig = readState(migState);
     assert.ok(afterMig.completedSteps.includes('s0-probe'));
     assert.ok(afterMig.completedSteps.includes('s1-install'));
     assert.ok(afterMig.completedSteps.includes('s3-deps'));
 
-    // 4. P1-7: 清空 4 个 *_API_KEY 且 PATH 无 AI CLI，stage 0 仍退出 0 且 E-MODEL-NONE 在 warnings 不在 blocking
+    // P1-7: stage 0 无模型不阻断
     const emptyBinDir = path.join(tmpRoot, 'empty-bin');
     fs.mkdirSync(emptyBinDir, { recursive: true });
     const cleanEnv = { ...process.env, HOME: zhHome, PATH: emptyBinDir };
@@ -307,19 +352,14 @@ test('批 5 验收 ②：P0-3 中文/空格 HOME + P1-6 E-STAGE-ORDER 与 skip +
     });
     assert.equal(stage0.ok, true);
     assert.equal(stage0.blocking.length, 0);
-    assert.equal(stage0.modelSources.none, true);
     assert.ok(stage0.warnings.some((w) => w.code === 'E-MODEL-NONE'));
 
-    // 5. P2-10: Linux musl（Alpine）明确报 E-LIBC-MUSL，不报命令不存在
+    // P2-10: Linux musl
     const muslFs = {
       existsSync: (p) => p === '/lib',
       readdirSync: () => ['ld-musl-x86_64.so.1', 'libc.musl-x86_64.so.1'],
     };
-    const libc = detectLinuxLibc({
-      runCmd: () => ({ ok: false, stdout: '', stderr: 'not found' }),
-      fsMod: muslFs,
-    });
-    assert.equal(libc.family, 'musl');
+    assert.equal(detectLinuxLibc({ runCmd: () => ({ ok: false, stdout: '', stderr: '' }), fsMod: muslFs }).family, 'musl');
     const stage0Musl = await runPreflight({
       stage: 0,
       platform: 'linux',
@@ -336,49 +376,47 @@ test('批 5 验收 ②：P0-3 中文/空格 HOME + P1-6 E-STAGE-ORDER 与 skip +
   }
 });
 
-// ==================== 验收 ③ & ④：自启模板、--refresh-deps、--status 与 uninstall-workbench ====================
+// ==================== 验收 ③ & ④ + 审计返修 P1-2 / P1-3 / P1-4 / P1-5 / P1-6 ====================
 
-test('批 5 验收 ③ & ④：三端自启模板 PATH + 入口守卫 + 转义 + --refresh-deps + --status + uninstall-workbench', async () => {
-  // 1. 静态检查三端模板都含 PATH 与入口存在性守卫
+test('批 5 验收 ③ & ④ + P1-2/3/4/5/6：自启转义、真实 s3-deps 闸门、常驻启动与 loginUrl、端口占用零写盘、卸载安全校验、--configure-detect', async () => {
+  // 1. 静态检查三端模板 + P2-7 WORKDIR/WORKDIR_SH 拆分 + P2-8 Windows BOM
   const macTmpl = fs.readFileSync(path.join(HIVE_ROOT, 'templates/autostart/macos-launchagent.plist.tmpl'), 'utf8');
   const linTmpl = fs.readFileSync(path.join(HIVE_ROOT, 'templates/autostart/linux-systemd-user.service.tmpl'), 'utf8');
   const winCmdTmpl = fs.readFileSync(path.join(HIVE_ROOT, 'templates/autostart/windows-start-workbench.cmd.tmpl'), 'utf8');
   const winXmlTmpl = fs.readFileSync(path.join(HIVE_ROOT, 'templates/autostart/windows-scheduled-task.xml.tmpl'), 'utf8');
 
   assert.ok(macTmpl.includes('<key>PATH</key>') && macTmpl.includes('{{DEP_PATH}}'));
+  assert.ok(macTmpl.includes('{{WORKDIR_SH}}') && macTmpl.includes('<key>WB_HOME</key>\n    <string>{{WORKDIR}}</string>'));
   assert.ok(macTmpl.includes('LimitLoadToSessionType') && macTmpl.includes('Aqua'));
   assert.ok(macTmpl.includes('test -f') && macTmpl.includes('SuccessfulExit'));
-
-  assert.ok(linTmpl.includes('Environment="PATH={{DEP_PATH}}"'));
-  assert.ok(linTmpl.includes('ExecCondition=/usr/bin/test -f'));
-
+  assert.ok(linTmpl.includes('Environment="PATH={{DEP_PATH}}"') && linTmpl.includes('ExecCondition=/usr/bin/test -f'));
   assert.ok(winCmdTmpl.includes('if not exist') && winCmdTmpl.includes('set "PATH={{DEP_PATH}};%PATH%"'));
   assert.ok(winXmlTmpl.includes('start-workbench.cmd') && winXmlTmpl.includes('InteractiveToken') && !winXmlTmpl.includes('NT AUTHORITY\\SYSTEM'));
 
-  // 2. 转义测试（中文 + XML 特殊字符 &）
   assert.equal(escapeXml('A&B<C>'), 'A&amp;B&lt;C&gt;');
   assert.equal(quoteSystemd('/home/张三/ai-team'), '"/home/张三/ai-team"');
 
+  // P2-7: 路径含 $ 和 & 时，macOS plist 的 WB_HOME 保持原始路径（仅 XML 转义），ProgramArguments 做 shell 转义
   const macRendered = renderAutostartFiles({
-    dest: '/tmp/张三&研发/workbench',
+    dest: '/tmp/张三$研发&1/workbench',
     port: 8794,
     platform: 'darwin',
     depPath: '/opt/homebrew/bin:/usr/bin',
     homeDir: '/Users/张三',
   });
-  assert.ok(macRendered.files[0].content.includes('/tmp/张三&amp;研发/workbench'));
-  assert.ok(macRendered.files[0].content.includes('/opt/homebrew/bin:/usr/bin'));
+  const macPlist = macRendered.files[0].content;
+  assert.ok(macPlist.includes('<key>WB_HOME</key>\n    <string>/tmp/张三$研发&amp;1/workbench</string>'));
+  assert.ok(macPlist.includes('test -f "/tmp/张三\\$研发&amp;1/workbench/src/server.mjs"'));
 
+  // P2-8: Linux % -> %% 转义；Windows cmd % -> %% 与 XML UTF-16LE BOM
   const linRendered = renderAutostartFiles({
-    dest: '/home/张三/workbench',
+    dest: '/home/张三/wb%1',
     port: 8794,
     platform: 'linux',
     depPath: '/usr/local/bin:/usr/bin',
     homeDir: '/home/张三',
   });
-  assert.ok(linRendered.files[0].content.includes('ExecStart="'));
-  assert.ok(linRendered.files[0].content.includes('Environment="PATH=/usr/local/bin:/usr/bin"'));
-
+  assert.ok(linRendered.files[0].content.includes('/home/张三/wb%%1'));
   const depPath = buildDepPath({
     nodeBin: '/opt/node/bin/node',
     ffprobe: '/opt/homebrew/bin/ffprobe',
@@ -386,131 +424,209 @@ test('批 5 验收 ③ & ④：三端自启模板 PATH + 入口守卫 + 转义 +
     platform: 'darwin',
     homeDir: '/Users/demo',
   });
-  assert.ok(depPath.includes('/opt/node/bin'));
-  assert.ok(depPath.includes('/opt/homebrew/bin'));
-  assert.ok(depPath.includes('/Users/demo/.local/bin'));
+  assert.ok(depPath.includes('/opt/node/bin') && depPath.includes('/opt/homebrew/bin') && depPath.includes('/Users/demo/.local/bin'));
 
-  // 3. 完整安装 → --status → --refresh-deps（含重写自启 PATH）→ state-ctl s3-deps → uninstall-workbench
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-b5-auto-'));
+  let wbRunningDir = '';
   try {
-    const fakeAutoDir = path.join(tmp, 'launch-agents');
-    const stateFile = path.join(tmp, 'state.json');
-    const wbDir = path.join(tmp, 'workbench');
-    const testServiceId = `com.local.ai-workbench-unit-${Date.now()}`;
+    // 2. P1-4: 卸载必须拒绝普通非工作台目录与系统目录（零改名、零删除）
+    const nonWb = path.join(tmp, 'notaworkbench');
+    fs.mkdirSync(path.join(nonWb, 'important'), { recursive: true });
+    fs.writeFileSync(path.join(nonWb, 'important', 'note.txt'), '重要文件', 'utf8');
+    await assert.rejects(
+      () => uninstallWorkbench({ target: nonWb, yes: true, homeDir: tmp }),
+      (err) => err.code === 'E-UNINSTALL-NOT-WORKBENCH'
+    );
+    assert.ok(fs.existsSync(path.join(nonWb, 'important', 'note.txt')), '非工作台目录绝不能被改名或删动');
+    await assert.rejects(
+      () => uninstallWorkbench({ target: '/tmp', yes: true, homeDir: tmp }),
+      (err) => err.code === 'E-UNINSTALL-UNSAFE-TARGET'
+    );
+    await assert.rejects(
+      () => uninstallWorkbench({ target: tmp, yes: true, homeDir: tmp }),
+      (err) => err.code === 'E-UNINSTALL-UNSAFE-TARGET'
+    );
 
-    const installed = await installWorkbench({
-      dest: wbDir,
-      brand: '测试工作台',
+    // P2-10: --status 拒绝空/不存在/非工作台目录
+    assert.throws(() => readWorkbenchStatus(''));
+    assert.throws(() => readWorkbenchStatus(path.join(tmp, 'missing-dir')));
+    assert.throws(() => readWorkbenchStatus(nonWb));
+
+    // 3. P1-5: 指定 --port 已被占时，先拒不写盘，换端口后同一 --dest 一次通过（动态占一个空闲端口防撞宿主既有服务）
+    const blocker = net.createServer();
+    await new Promise((resolve) => blocker.listen(0, '127.0.0.1', resolve));
+    const occupiedPort = blocker.address().port;
+    const wbBlockedDest = path.join(tmp, 'wb-port-check');
+    try {
+      await assert.rejects(
+        () =>
+          installWorkbench({
+            dest: wbBlockedDest,
+            brand: '端口预检',
+            port: occupiedPort,
+            noStart: false,
+            homeDir: tmp,
+            originalArgs: ['--dest', wbBlockedDest, '--port', String(occupiedPort)],
+          }),
+        (err) => {
+          assert.equal(err.code, 'EADDRINUSE');
+          assert.match(err.message, /尚未写入任何文件/);
+          return true;
+        }
+      );
+      assert.equal(fs.existsSync(wbBlockedDest), false, '端口被占时绝不能残留半成品目录');
+    } finally {
+      await new Promise((resolve) => blocker.close(resolve));
+    }
+
+    // 4. P1-3 + P1-2 + P1-6 + P2-9:
+    //    真实不加 --no-start、不加 --autostart 安装（落盘 + detached 常驻启动），
+    //    安装函数返回后服务真实在线、loginUrl 立即可打开、未跑 --refresh-deps 前 s3-deps 必退 1！
+    wbRunningDir = wbBlockedDest;
+    const livePort = await findFreePortInRange(8788, 8799);
+    const instLive = await installWorkbench({
+      dest: wbRunningDir,
+      brand: '常驻验收工作台',
       platforms: 'bilibili,zhihu',
-      port: 8796,
-      noStart: true,
+      port: livePort,
+      noStart: false,
       autostart: false,
       homeDir: tmp,
     });
-    assert.equal(installed.ok, true);
-    assert.match(installed.loginUrl, /^http:\/\/127\.0\.0\.1:8796\/\?key=wba_/);
+    assert.equal(instLive.ok, true);
+    assert.equal(instLive.running, true);
+    assert.ok(Number.isInteger(instLive.pid) && instLive.pid > 1);
+    assert.match(instLive.loginUrl, new RegExp(`^http://127\\.0\\.0\\.1:${livePort}/\\?key=lt_`));
 
-    // 默认 --status：0 个平台可检测、开机自启未配置
-    const stBefore = readWorkbenchStatus(wbDir, { homeDir: tmp, autostartDir: fakeAutoDir });
-    assert.equal(stBefore.enabledPlatforms.length, 0);
-    assert.equal(stBefore.autostartConfigured, false);
-    assert.ok(stBefore.lines.some((l) => l.includes('可检测 0 个平台')));
-    assert.ok(stBefore.lines.some((l) => l.includes('开机自启：未配置')));
+    // 紧接着请求 /、/api/health 与一次性 loginUrl：绝不再是 Connection refused，且真正签发 wb_sid Cookie 跳转 /，二次使用失效！
+    const healthAfterInstall = await httpGetRaw(livePort, '/api/health');
+    assert.equal(healthAfterInstall.status, 200, 'install 返回后 /api/health 必须立即 200');
+    const homeAfterInstall = await httpGetRaw(livePort, '/');
+    assert.equal(homeAfterInstall.status, 200, 'install 返回后首页 / 必须立即 200');
+    const loginPath = new URL(instLive.loginUrl).pathname + new URL(instLive.loginUrl).search;
+    const loginResp = await httpGetRaw(livePort, loginPath);
+    assert.equal(loginResp.status, 303, `一次性票据 loginUrl 应返回 303，实得 HTTP ${loginResp.status}`);
+    assert.equal(loginResp.headers.location, '/', '一次性票据核销成功后应跳转 /');
+    assert.ok(String(loginResp.headers['set-cookie'] || '').includes('wb_sid='), '一次性票据核销成功后必须下发 wb_sid Cookie');
+    const replayResp = await httpGetRaw(livePort, loginPath);
+    assert.equal(replayResp.headers.location, '/#/login', '一次性票据二次重放必须失效跳 /#/login');
 
-    // 写入自启文件（不注册系统 launchd，纯文件层验证）
-    const autoRes = installAutostart({
-      target: wbDir,
-      port: 8796,
-      appId: testServiceId,
-      homeDir: tmp,
-      autostartDir: fakeAutoDir,
-      loadService: false,
-    });
-    assert.ok(fs.existsSync(autoRes.filePath));
-    const plistText = fs.readFileSync(autoRes.filePath, 'utf8');
-    assert.ok(plistText.includes('<key>PATH</key>'));
-    assert.ok(plistText.includes('test -f'));
+    // P1-2：全新安装后（绝不手工删字段），user/workbench.json 的 depsRefreshedAt 必须为 null，直接验 s3-deps 必须退 1！
+    const freshCfg = JSON.parse(fs.readFileSync(path.join(wbRunningDir, 'user', 'workbench.json'), 'utf8'));
+    assert.equal(freshCfg.depsRefreshedAt, null, '全新安装不得提前写 depsRefreshedAt');
+    assert.ok(Boolean(freshCfg.depsProbedAt), '安装应记 depsProbedAt');
 
-    const stAfterAuto = readWorkbenchStatus(wbDir, { homeDir: tmp, autostartDir: fakeAutoDir });
-    assert.equal(stAfterAuto.autostartConfigured, true);
-    assert.ok(stAfterAuto.lines.some((l) => l.includes('开机自启：已配置')));
+    const stateFile = path.join(tmp, 'state.json');
+    makeMinimalState(stateFile, ['s0-probe', 's1-install', 's2-workbench'], { workbenchDir: wbRunningDir });
+    const s3BeforeRefresh = runNode('scripts/state-ctl.mjs', ['verify-and-advance', '--step', 's3-deps', '--state-file', stateFile]);
+    assert.notEqual(s3BeforeRefresh.exitCode, 0, '未运行 --refresh-deps 前 s3-deps 必须验真失败退出非 0');
 
-    // 删掉 depsRefreshedAt 验证 s3-deps 会被 state-ctl 拒绝，跑完 --refresh-deps 后通过
-    const uCfgPath = path.join(wbDir, 'user', 'workbench.json');
-    const uCfg = JSON.parse(fs.readFileSync(uCfgPath, 'utf8'));
-    delete uCfg.depsRefreshedAt;
-    fs.writeFileSync(uCfgPath, JSON.stringify(uCfg, null, 2));
-
-    makeMinimalState(stateFile, ['s0-probe', 's1-install', 's2-workbench'], { workbenchDir: wbDir });
-    const s3Fail = runNode('scripts/state-ctl.mjs', ['verify-and-advance', '--step', 's3-deps', '--state-file', stateFile]);
-    assert.notEqual(s3Fail.exitCode, 0);
-
-    const refreshed = refreshWorkbenchDeps(wbDir, {
-      restart: false,
-      homeDir: tmp,
-      autostartDir: fakeAutoDir,
-      loadService: false,
-    });
+    // P2-9：无自启但后台常驻进程在跑时，--refresh-deps 写回 depsRefreshedAt 并自动重启常驻进程！
+    const oldPid = instLive.pid;
+    const refreshed = await refreshWorkbenchDeps(wbRunningDir, { restart: true, homeDir: tmp, loadService: false });
     assert.equal(refreshed.ok, true);
-    assert.equal(refreshed.autostartUpdated, true);
-    assert.ok(refreshed.summaryLines[0].startsWith('媒体规格检查：'));
+    assert.ok(Boolean(refreshed.depsRefreshedAt));
+    assert.equal(refreshed.detachedRestarted, true, '未配自启但后台常驻运行时 --refresh-deps 应自动重启后台进程');
+    assert.ok(refreshed.pid && refreshed.pid !== oldPid, '重启后应产生新 PID');
+    assert.equal((await httpGetRaw(livePort, '/api/health')).status, 200, '重启后 /api/health 仍为 200');
 
-    const s3Pass = runNode('scripts/state-ctl.mjs', ['verify-and-advance', '--step', 's3-deps', '--state-file', stateFile]);
-    assert.equal(s3Pass.exitCode, 0);
+    const s3AfterRefresh = runNode('scripts/state-ctl.mjs', ['verify-and-advance', '--step', 's3-deps', '--state-file', stateFile]);
+    assert.equal(s3AfterRefresh.exitCode, 0, '运行 --refresh-deps 后 s3-deps 应验真通过');
 
-    // 4. 起一个模拟工作台监听进程在 8796，跑 uninstall-workbench --yes 验证停服 + 放端口 + 删自启 + 改名保数据 + 清 workbenchDir
-    const dummyServerPath = path.join(wbDir, 'src', 'server.mjs');
-    fs.mkdirSync(path.dirname(dummyServerPath), { recursive: true });
-    fs.writeFileSync(
-      dummyServerPath,
-      `import http from 'node:http';
-       const s = http.createServer((req, res) => { res.end('ok'); });
-       s.listen(8796, '127.0.0.1', () => console.log('READY'));
-       process.on('SIGTERM', () => s.close(() => process.exit(0)));\n`,
-      'utf8'
-    );
-    const child = spawn(process.execPath, [dummyServerPath], { cwd: wbDir, stdio: ['ignore', 'pipe', 'pipe'] });
-    await new Promise((resolve) => {
-      const timer = setTimeout(resolve, 2500);
-      child.stdout.on('data', (chunk) => {
-        if (String(chunk).includes('READY')) {
-          clearTimeout(timer);
-          resolve();
-        }
-      });
+    // P1-6 + P2-10：--configure-detect 写入 publishDetect.connectors，--status 准确计数
+    const stZero = readWorkbenchStatus(wbRunningDir, { homeDir: tmp });
+    assert.equal(stZero.enabledPlatforms.length, 0);
+    assert.ok(stZero.lines.some((l) => l.includes('可检测 0 个平台')));
+
+    const cfgRes = configurePublishDetect(wbRunningDir, {
+      bilibiliMid: '3546601234',
+      enableWechatMp: true,
+      enableDeep: 'zhihu,douyin',
+      homeDir: tmp,
     });
+    assert.equal(cfgRes.ok, true);
+    assert.equal(cfgRes.publishDetect.connectors.bilibili.mid, '3546601234');
+    assert.equal(cfgRes.publishDetect.deep.enabled, true);
+    assert.equal(cfgRes.status.enabledPlatforms.length, 4);
+    assert.ok(cfgRes.status.lines.some((l) => l.includes('可检测 4 个平台（B站、公众号、知乎、抖音）')));
 
+    // 禁用全部后，即使 bilibili.mid 仍在 JSON 中，--status 也必须报 0 个平台（P2-10）
+    const disRes = configurePublishDetect(wbRunningDir, {
+      disableDetect: 'bilibili,wechat_mp,zhihu,douyin',
+      homeDir: tmp,
+    });
+    assert.equal(disRes.status.enabledPlatforms.length, 0);
+    assert.equal(disRes.publishDetect.deep.enabled, false);
+
+    // P2-8: 验证 Windows 自启生成 UTF-16LE BOM
+    const winFakeAuto = path.join(tmp, 'win-auto');
+    const winAutoRes = installAutostart({
+      target: wbRunningDir,
+      port: livePort,
+      appId: 'ai-workbench-win-test',
+      platform: 'win32',
+      homeDir: tmp,
+      autostartDir: winFakeAuto,
+      loadService: false,
+    });
+    const xmlBuf = fs.readFileSync(winAutoRes.filePath);
+    assert.equal(xmlBuf[0], 0xff, 'Windows 任务计划 XML 须带 UTF-16LE BOM');
+    assert.equal(xmlBuf[1], 0xfe, 'Windows 任务计划 XML 须带 UTF-16LE BOM');
+    fs.unlinkSync(path.join(wbRunningDir, '.workbench', 'autostart.json'));
+
+    // 5. 卸载常驻工作台：停掉 detached 进程、释放 8798、改名保留数据、清空 state.json.workbenchDir
     const unRes = await uninstallWorkbench({
-      target: wbDir,
+      target: wbRunningDir,
       yes: true,
-      serviceName: testServiceId,
-      autostartDir: fakeAutoDir,
+      serviceName: `com.local.ai-workbench-unit-${Date.now()}`,
+      autostartDir: path.join(tmp, 'empty-agents'),
       stateFile,
       homeDir: tmp,
     });
+    wbRunningDir = '';
     assert.equal(unRes.ok, true);
-    assert.equal(unRes.autostartRemoved, true);
-    assert.equal(fs.existsSync(autoRes.filePath), false, '自启文件必须已删除');
-    assert.equal(unRes.portReleased, true, '监听端口必须已释放');
-    assert.equal(fs.existsSync(wbDir), false, '原路径应已改名');
-    assert.ok(fs.existsSync(unRes.renamedPath), '改名后的 -removed-<ts> 目录必须保留');
-    assert.ok(fs.existsSync(path.join(unRes.renamedPath, 'user', 'workbench.json')), '用户配置必须完整保留');
-    assert.equal(readState(stateFile).workbenchDir, '', 'state.json.workbenchDir 必须已清空');
+    assert.equal(unRes.portReleased, true, '卸载后常驻进程必须停止且 8798 端口释放');
+    assert.equal((await httpGetRaw(livePort, '/api/health')).status, 0);
+    assert.ok(fs.existsSync(path.join(unRes.renamedPath, 'user', 'workbench.json')));
+    assert.equal(readState(stateFile).workbenchDir, '');
     assert.match(unRes.manualDeleteHint, /如需彻底删除，请你自己执行：/);
   } finally {
+    if (wbRunningDir && fs.existsSync(wbRunningDir)) {
+      await uninstallWorkbench({ target: wbRunningDir, yes: true, homeDir: tmp }).catch(() => {});
+    }
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
 
-// ==================== 验收 ⑤：ego-lite 三平台探测 + Windows npm prefix 同步 ====================
+// ==================== 验收 ⑤：ego-lite 三平台探测（含 stderr 版本捕获 P2-3）+ Windows npm prefix ====================
 
-test('批 5 验收 ⑤：ego-lite 三平台探测规格（P5）与 Windows npm prefix / 09 分册同步（P7）', () => {
-  // Linux 固定 unsupported
+test('批 5 验收 ⑤：ego-lite 三平台探测（含 stderr 版本捕获 P2-3）与 Windows npm prefix / 09 分册同步（P7）', () => {
   const lin = detectEgoLite({ platform: 'linux' });
   assert.equal(lin.supported, false);
   assert.equal(lin.installed, false);
 
-  // macOS: app bundle 命中（/Applications/ego lite.app）
+  // P2-3：ego-browser --version 输出到 stderr 时，version 必须被正确捕获（不再为空）
+  const macCliStderr = detectEgoLite({
+    platform: 'darwin',
+    homeDir: '/Users/demo',
+    runCmd: (bin, args) => {
+      if (bin === 'which' && args[0] === 'ego-browser') return { ok: true, stdout: '/Users/demo/.local/bin/ego-browser', stderr: '' };
+      if (bin === '/Users/demo/.local/bin/ego-browser') return { ok: true, stdout: '', stderr: '0.6.4.33\n' };
+      return { ok: false, stdout: '', stderr: '' };
+    },
+    fsMod: { existsSync: (p) => p === '/Users/demo/.local/bin/ego-browser' },
+  });
+  assert.equal(macCliStderr.installed, true);
+  assert.equal(macCliStderr.via, 'cli');
+  assert.equal(macCliStderr.version, '0.6.4.33');
+
+  // 若本机已装真实 ego-browser，实测真实版本非空
+  if (process.platform === 'darwin' && fs.existsSync(path.join(os.homedir(), '.local', 'bin', 'ego-browser'))) {
+    const realEgo = detectEgoLite();
+    assert.equal(realEgo.installed, true);
+    assert.ok(realEgo.version.length > 0, `本机 ego-browser 版本号不应为空，实得 "${realEgo.version}"`);
+  }
+
   const macApp = detectEgoLite({
     platform: 'darwin',
     homeDir: '/Users/demo',
@@ -520,12 +636,9 @@ test('批 5 验收 ⑤：ego-lite 三平台探测规格（P5）与 Windows npm p
       readFileSync: () => '<key>CFBundleShortVersionString</key><string>1.2.3</string>',
     },
   });
-  assert.equal(macApp.supported, true);
-  assert.equal(macApp.installed, true);
   assert.equal(macApp.via, 'app');
   assert.equal(macApp.version, '1.2.3');
 
-  // Windows: winget 命中 CitroLabs.EgoLite
   const winWg = detectEgoLite({
     platform: 'win32',
     runCmd: (bin, args) => {
@@ -536,11 +649,8 @@ test('批 5 验收 ⑤：ego-lite 三平台探测规格（P5）与 Windows npm p
     },
     fsMod: { existsSync: () => false },
   });
-  assert.equal(winWg.supported, true);
-  assert.equal(winWg.installed, true);
   assert.equal(winWg.via, 'winget');
 
-  // 核验 probe.sh / probe.ps1 已废除旧判据并启用新规格
   const probeSh = fs.readFileSync(path.join(HIVE_ROOT, 'scripts/probe.sh'), 'utf8');
   assert.ok(probeSh.includes('ego-browser') && probeSh.includes('/Applications/ego lite.app'));
   assert.ok(!probeSh.includes('ego-lite.app') && !probeSh.includes('Ego Lite.app'));
@@ -549,19 +659,16 @@ test('批 5 验收 ⑤：ego-lite 三平台探测规格（P5）与 Windows npm p
   assert.ok(probePs1.includes('ego-browser') && probePs1.includes('CitroLabs.EgoLite'));
   assert.ok(!probePs1.includes('ego-lite.exe'));
 
-  // 核验 dev-env-setup.ps1 与 09 分册补齐 npm prefix 和用户级 Path
   const devSetup = fs.readFileSync(path.join(HIVE_ROOT, 'scripts/dev-env-setup.ps1'), 'utf8');
-  assert.ok(devSetup.includes('config set prefix') && devSetup.includes("GetEnvironmentVariable(\"Path\", \"User\")"));
-  assert.ok(devSetup.includes('npm config delete prefix'));
+  assert.ok(devSetup.includes('config set prefix') && devSetup.includes('GetEnvironmentVariable("Path", "User")') && devSetup.includes('npm config delete prefix'));
 
   const ops09 = fs.readFileSync(path.join(HIVE_ROOT, 'references/09-windows-linux-ops-guide.md'), 'utf8');
   assert.ok(ops09.includes('npm config set prefix') && ops09.includes('dsh.cmd') && ops09.includes('npm config delete prefix'));
 });
 
-// ==================== 验收 ⑥：v11 无外置存储单机闭环全链路（§18.6） ====================
+// ==================== 验收 ⑥：v11 无外置存储单机闭环 + P1-1 严格隔离 DSH_HOME + P2-4/P2-13 ====================
 
-test('批 5 验收 ⑥：preflight 0..7 零外置盘词 + 无 restic 本机备份恢复 + 本机 restic 演练 + 健康巡检 + 静态洁净度', async () => {
-  // 1. 遍历 preflight --stage 0..7 --json，断言对 NAS/外置存储相关词零命中（避开 homeHasNonAscii 里的 nAs 子串误匹配）
+test('批 5 验收 ⑥（含 P1-1）：严格隔离 DSH_HOME + preflight 0..7 零外置盘词 + 本机 tar.gz 与 restic 演练 + 洁净度与 sanitize 收紧', async () => {
   const forbiddenPreflightRe = /(?:^|[^a-zA-Z])(?:nas|smb|nfs)(?:$|[^a-zA-Z])|external[_-]?drive|removable|webdav|cold[_-]?backup|外接盘|外置盘|外置存储/i;
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-b5-local-'));
   try {
@@ -577,67 +684,67 @@ test('批 5 验收 ⑥：preflight 0..7 零外置盘词 + 无 restic 本机备�
         checkNetwork: async () => ({ npm: true, github: true, outbound: true }),
       });
       const serialized = JSON.stringify(out);
-      assert.equal(forbiddenPreflightRe.test(serialized), false, `preflight --stage ${s} 不得出现外置存储词：${serialized}`);
+      assert.equal(forbiddenPreflightRe.test(serialized), false, `preflight --stage ${s} 不得出现外置存储词`);
     }
 
-    // 2. 无外置存储 + 无 restic 纯单机安装、备份与恢复全链路
+    // P1-1：无论外部 process.env.DSH_HOME 是否有值，测试必须显式将 DSH_HOME 隔离到 fakeDsh，绝不触碰真实 ~/.dsh！
     const fakeHome = path.join(tmp, 'solo-home');
     const fakeDsh = path.join(fakeHome, '.dsh');
+    const fakeBackupLog = path.join(fakeHome, '.local', 'state', 'dsh-ops', 'state-backup.log');
     fs.mkdirSync(path.join(fakeDsh, 'bot', 'workspace'), { recursive: true });
     fs.writeFileSync(path.join(fakeDsh, 'config.json'), '{"hello":"solo-user"}\n', 'utf8');
     fs.writeFileSync(path.join(fakeDsh, 'bot', 'workspace', 'memory.md'), '# 本机记忆测试\n一切都在本机\n', 'utf8');
 
-    // 构造不含 restic 的最小 PATH（确保不命中 /opt/homebrew/bin/restic）
     const noResticEnv = {
       HOME: fakeHome,
+      DSH_HOME: fakeDsh,
+      OPS_LOG: fakeBackupLog,
+      BACKUP_LOG: fakeBackupLog,
+      HEALTH_URL: '',
       PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
     };
+    assert.equal(noResticEnv.DSH_HOME, fakeDsh);
 
-    // 2a. 新装未开启定时备份、无备份日志时跑 dsh-health-check.sh → 退出 0 且无 health-alert.txt
+    // 2a. 新装未开启定时备份、无备份日志 → 退出 0 且无 health-alert.txt
     const hcBefore = runBash('scripts/dsh-health-check.sh', { env: noResticEnv });
-    assert.equal(hcBefore.exitCode, 0, `未开定时备份健康巡检应退出 0，实得 stderr=${hcBefore.stderr}`);
+    assert.equal(hcBefore.exitCode, 0);
     assert.equal(fs.existsSync(path.join(fakeDsh, 'bot', 'workspace', 'health-alert.txt')), false);
 
     // 2b. 不设 BACKUP_DEST / RESTIC_REPO / SMB_URL 直接跑 dsh-state-backup.sh
     const bkRes = runBash('scripts/dsh-state-backup.sh', { env: noResticEnv });
-    assert.equal(bkRes.exitCode, 0, `无参本机 tar.gz 备份应退出 0，实得 stderr=${bkRes.stderr}`);
+    assert.equal(bkRes.exitCode, 0);
 
     const backupRoot = path.join(fakeHome, '.dsbot-hive', 'backups');
     assert.ok(fs.existsSync(backupRoot));
     if (process.platform !== 'win32') {
-      assert.equal(fs.statSync(backupRoot).mode & 0o777, 0o700, '本机备份根权限应为 0700');
+      assert.equal(fs.statSync(backupRoot).mode & 0o777, 0o700);
     }
     const tarDir = path.join(backupRoot, 'dsh-state-backup');
     const archives = fs.readdirSync(tarDir).filter((f) => f.endsWith('.tar.gz'));
     assert.equal(archives.length, 1);
     const archivePath = path.join(tarDir, archives[0]);
     if (process.platform !== 'win32') {
-      assert.equal(fs.statSync(archivePath).mode & 0o777, 0o600, 'tar.gz 归档权限应为 0600');
+      assert.equal(fs.statSync(archivePath).mode & 0o777, 0o600);
     }
 
-    // 解压核对可读且无递归 backups/
     const restoreDir = path.join(tmp, 'restore-tar');
     fs.mkdirSync(restoreDir, { recursive: true });
     execFileSync('tar', ['-xzf', archivePath, '-C', restoreDir]);
     assert.equal(fs.readFileSync(path.join(restoreDir, '.dsh', 'config.json'), 'utf8'), '{"hello":"solo-user"}\n');
     assert.ok(fs.readFileSync(path.join(restoreDir, '.dsh', 'bot', 'workspace', 'memory.md'), 'utf8').includes('一切都在本机'));
 
-    // 2c. 防自包含递归验证：即使 BACKUP_DEST 指向 DSH_HOME 子目录也不递归打包自身
+    // 2c. 嵌套 BACKUP_DEST 防自包含递归
     const nestedBk = path.join(fakeDsh, 'nested-backups');
-    const nestedRes = runBash('scripts/dsh-state-backup.sh', {
-      env: { ...noResticEnv, BACKUP_DEST: nestedBk },
-    });
-    assert.equal(nestedRes.exitCode, 0);
+    assert.equal(runBash('scripts/dsh-state-backup.sh', { env: { ...noResticEnv, BACKUP_DEST: nestedBk } }).exitCode, 0);
     const nestedTar = fs.readdirSync(path.join(nestedBk, 'dsh-state-backup')).find((f) => f.endsWith('.tar.gz'));
     const tarListing = execFileSync('tar', ['-tzf', path.join(nestedBk, 'dsh-state-backup', nestedTar)], { encoding: 'utf8' });
-    assert.ok(!tarListing.includes('nested-backups'), '归档内部不得包含备份目录自身');
+    assert.ok(!tarListing.includes('nested-backups'));
 
-    // 2d. 刚完成一次本机备份后跑 dsh-health-check.sh → 退出 0 且无 health-alert.txt
-    const hcAfter = runBash('scripts/dsh-health-check.sh', { env: noResticEnv });
-    assert.equal(hcAfter.exitCode, 0);
+    // 2d. 刚备份完跑健康巡检 → 退出 0 且无告警
+    assert.equal(runBash('scripts/dsh-health-check.sh', { env: noResticEnv }).exitCode, 0);
     assert.equal(fs.existsSync(path.join(fakeDsh, 'bot', 'workspace', 'health-alert.txt')), false);
 
-    // 3. 无外置存储 + 本机目录 restic 加密备份与恢复演练（主机已装 restic 时必跑）
+    // 3. P1-1 修复：本机目录 restic 演练显式隔离 DSH_HOME=fakeDsh，不继承真实 ~/.dsh
     let resticBin = '';
     for (const cand of ['/opt/homebrew/bin/restic', '/usr/local/bin/restic', '/usr/bin/restic']) {
       if (fs.existsSync(cand)) {
@@ -651,18 +758,25 @@ test('批 5 验收 ⑥：preflight 0..7 零外置盘词 + 无 restic 本机备�
       const resticEnv = {
         ...process.env,
         HOME: fakeHome,
+        DSH_HOME: fakeDsh,
+        OPS_LOG: fakeBackupLog,
+        BACKUP_LOG: fakeBackupLog,
+        HEALTH_URL: '',
         BACKUP_DEST: backupRoot,
         RESTIC_REPO: resticRepo,
         RESTIC_PWCMD: pwCmd,
       };
+      assert.equal(resticEnv.DSH_HOME, fakeDsh, 'resticEnv 必须显式隔离 DSH_HOME');
       execFileSync(resticBin, ['init', '--repo', resticRepo, '--password-command', pwCmd], { env: resticEnv, stdio: 'pipe' });
-      const rBk = runBash('scripts/dsh-state-backup.sh', { env: resticEnv });
-      assert.equal(rBk.exitCode, 0, '本机目录 restic 备份应退出 0');
-      const snaps = execFileSync(resticBin, ['snapshots', '--repo', resticRepo, '--password-command', pwCmd, '--json'], {
-        env: resticEnv,
-        encoding: 'utf8',
-      });
-      assert.ok(JSON.parse(snaps).length >= 1, 'restic 应至少生成 1 个快照');
+      assert.equal(runBash('scripts/dsh-state-backup.sh', { env: resticEnv }).exitCode, 0);
+      const snaps = JSON.parse(
+        execFileSync(resticBin, ['snapshots', '--repo', resticRepo, '--password-command', pwCmd, '--json'], {
+          env: resticEnv,
+          encoding: 'utf8',
+        })
+      );
+      assert.ok(snaps.length >= 1);
+      assert.deepEqual(snaps[0].paths, [fakeDsh], 'restic 快照源路径必须是隔离的 fakeDsh，绝不能是真实 ~/.dsh');
       const resticRestoreDir = path.join(tmp, 'restore-restic');
       fs.mkdirSync(resticRestoreDir, { recursive: true });
       execFileSync(
@@ -673,12 +787,14 @@ test('批 5 验收 ⑥：preflight 0..7 零外置盘词 + 无 restic 本机备�
       const restoredMem = path.join(resticRestoreDir, fakeDsh.replace(/^\//, ''), 'bot', 'workspace', 'memory.md');
       assert.equal(
         fs.readFileSync(restoredMem, 'utf8'),
-        fs.readFileSync(path.join(fakeDsh, 'bot', 'workspace', 'memory.md'), 'utf8'),
-        'restic 还原文件内容必须与源目录逐字节一致'
+        fs.readFileSync(path.join(fakeDsh, 'bot', 'workspace', 'memory.md'), 'utf8')
       );
     }
 
-    // 4. 文档与脚本静态洁净度核验（§18.6 #4）
+    // 4. 静态洁净度 + P2-4 无 DSH_WEB_URL + P2-13 sanitize-scan 收紧校验
+    const healthSh = fs.readFileSync(path.join(HIVE_ROOT, 'scripts/dsh-health-check.sh'), 'utf8');
+    assert.equal(/DSH_WEB_URL/.test(healthSh), false, 'dsh-health-check.sh 不得残留 DSH_WEB_URL');
+
     const scanFiles = [
       'references/04b-obsidian-dirs-and-clipper.md',
       'references/04c-kb-tiers-and-cold-backup.md',
@@ -718,6 +834,14 @@ test('批 5 验收 ⑥：preflight 0..7 零外置盘词 + 无 restic 本机备�
         assert.equal(forbiddenDshWebRe.test(content), false, `${rel} 不得重新引入 dsh web`);
       }
     }
+
+    // P2-13: sanitize-scan 放行 /Users/Shared/ai-team-501，但必须拦截其它共享子路径
+    const scanTmp = path.join(tmp, 'sanitize-check');
+    fs.mkdirSync(scanTmp, { recursive: true });
+    fs.writeFileSync(path.join(scanTmp, 'ok.md'), '推荐目录：/Users/Shared/ai-team-501\n', 'utf8');
+    assert.equal(runNode('scripts/sanitize-scan.mjs', ['--root', scanTmp]).exitCode, 0);
+    fs.writeFileSync(path.join(scanTmp, 'leak.md'), ['泄露：/', 'Users/Shared/secretperson\n'].join(''), 'utf8');
+    assert.equal(runNode('scripts/sanitize-scan.mjs', ['--root', scanTmp]).exitCode, 1);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

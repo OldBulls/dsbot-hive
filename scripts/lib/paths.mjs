@@ -240,7 +240,7 @@ export function recommendWorkDir({
       return {
         recommendedWorkDir: sharedCand,
         reason: 'home-has-space-shared-fallback',
-        warnings: ['用户主目录包含空格，已自动改用 /Users/Shared 下独立目录（创建后自动设 chmod 700 仅当前用户可读）'],
+        warnings: [`用户主目录包含空格，已自动改用 ${sharedCand}（创建后自动设 chmod 700 仅当前用户可读）`],
         blocking: null,
       };
     }

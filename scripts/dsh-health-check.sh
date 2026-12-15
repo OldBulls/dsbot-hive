@@ -14,7 +14,7 @@
 set -uo pipefail
 
 DSH_HOME="${DSH_HOME:-$HOME/.dsh}"
-HEALTH_URL="${HEALTH_URL:-${DSH_WEB_URL:-}}"
+HEALTH_URL="${HEALTH_URL:-}"
 BACKUP_CHECK_ENABLED="${BACKUP_CHECK_ENABLED:-auto}"
 BACKUP_LOG="${BACKUP_LOG:-$HOME/.local/state/dsh-ops/state-backup.log}"
 MIN_FREE_PERCENT="${MIN_FREE_PERCENT:-10}"

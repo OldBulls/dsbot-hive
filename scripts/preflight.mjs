@@ -16,7 +16,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { recommendWorkDir, validateInstallDest } from './lib/paths.mjs';
 
@@ -74,13 +74,16 @@ function cmpMajorMinor(verA, verB) {
 
 function defaultRunCmd(bin, args = [], timeoutMs = 4000, env = process.env) {
   try {
-    const out = execFileSync(bin, args, {
+    const res = spawnSync(bin, args, {
       encoding: 'utf8',
       timeout: timeoutMs,
       env,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    return { ok: true, stdout: String(out || '').trim(), stderr: '' };
+    const stdout = String(res.stdout || '').trim();
+    const stderr = String(res.stderr || '').trim();
+    const ok = !res.error && res.status === 0;
+    return { ok, stdout, stderr };
   } catch (err) {
     return {
       ok: false,

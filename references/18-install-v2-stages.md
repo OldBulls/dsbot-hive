@@ -1,4 +1,4 @@
-# 18 · 2.0 七阶段安装引导（路由表与细则）
+# 18 · 2.0 安装引导（阶段 0–7 路由表与细则）
 
 > 本篇为阶段 0–7 执行手册，按阶段按需阅读；所有阶段先跑 `node scripts/preflight.mjs --stage <N> --json`，结束再跑 `state-ctl.mjs verify-and-advance --step <id>`。**全程全本机闭环，绝不把 NAS 或外置硬盘作为前提，也不主动追问。**
 
@@ -26,11 +26,12 @@
 
 ## 第 2 节 · 装工作台、开机自启、发布检测与卸载
 
-1. **安装**：`node scripts/install-workbench.mjs --dest <推荐工作目录>/workbench --brand "<名称>" --platforms <逗号平台>`。
-   - 路径规则（`scripts/lib/paths.mjs`）：全平台禁空格；Windows 禁中文与 C 盘（单 C 盘确认后加 `--accept-system-drive`）；macOS / Linux 放行中文并由自启模板自动转义。被拒时直接执行输出中的替代命令。
+1. **安装与常驻启动**：`node scripts/install-workbench.mjs --dest <推荐工作目录>/workbench --brand "<名称>" --platforms <逗号平台>`。
+   - 路径规则（`scripts/lib/paths.mjs`）：全平台禁空格；Windows 禁中文与 C 盘（单 C 盘确认后加 `--accept-system-drive`）；macOS / Linux 放行中文并由自启模板自动转义。被拒或 `--port` 已被占用时不会落盘任何文件，直接执行输出中的替代命令。
+   - 默认不加 `--no-start` 时，安装器会以 detached 后台进程常驻启动工作台（记录 `.workbench/server.pid`）并验证 `/` 与 `/api/health` 均返回 200，输出的一次性登录链接立即可打开。阶段 2 结束验真须带 `--target`：`node scripts/state-ctl.mjs verify-and-advance --step s2-workbench --target <工作台目录>`。
 2. **开机自启（可选）**：询问用户是否开启开机自启；同意则追加 `--autostart`（服务名 `com.local.ai-workbench` / `ai-workbench`），自动写入含绝对 `DEP_PATH` 与入口文件存在性守卫的自启配置（macOS `launchd Aqua` / Linux `systemd --user` / Windows 任务计划包装脚本）。
-3. **发布自动检测**：不配则无法自动检测；B站零作品须填 UID；公众号用 `request_secret` 收 `WECHAT_MP_APPID` / `WECHAT_MP_APPSECRET` 并说明「群发方式不覆盖自动检测」；知乎/抖音/小红书/视频号深查逐个询问、默认关闭（共享单日 4 次配额且在独立后台空间运行）。配完运行 `install-workbench.mjs --status --target <工作台目录>` 报可检测平台数。
-4. **卸载（安全保数据）**：`node scripts/uninstall-workbench.mjs --target <工作台目录> --yes` — 注销自启 → 停服务放端口 → 目录改名 `<目录>-removed-<ts>` 不删数据 → 清空 `state.json.workbenchDir`。
+3. **发布自动检测**：不配则无法自动检测；使用 `node scripts/install-workbench.mjs --configure-detect --target <工作台目录> [--bilibili-mid <UID>] [--enable-wechat-mp] [--enable-deep zhihu,douyin,xiaohongshu,channels]` 将配置写入 `user/workbench.json`（公众号 AppID/AppSecret 只存 DS Bot 安全保险箱 `WECHAT_MP_APPID`/`WECHAT_MP_APPSECRET`，绝不进明文 JSON；并说明「群发方式不覆盖自动检测」）。配完运行 `--status --target <工作台目录>` 报可检测平台数（该配置由 2.0 工作台内核消费，1.x 外壳升级到 2.0 内核后自动接管）。
+4. **卸载（安全保数据）**：`node scripts/uninstall-workbench.mjs --target <工作台目录> --yes` — 先校验目标确为工作台目录（拒绝根目录与普通目录）→ 注销自启 → 停服务放端口 → 目录改名 `<目录>-removed-<ts>` 不删数据 → 清空 `state.json.workbenchDir`。
 
 ## 第 3 节 · 依赖表与刷新
 
@@ -59,8 +60,8 @@
 
 | # | 检查项 | 证据 |
 |---|---|---|
-| 1 | DS Bot 版本 ≥ `0.4.12` | 设置 → 关于或 `preflight` |
-| 2 | 技能目录存在且 `SKILL.md` 可读 | `preflight --stage 6` |
+| 1 | DS Bot 版本 ≥ `0.4.12` | 设置 → 关于或 `preflight --stage 0 --json` |
+| 2 | 技能目录存在且 `SKILL.md` 可读 | `preflight --stage 1 --json` 或 `ls ~/.agents/skills/dsbot-hive/SKILL.md` |
 | 3 | `state.json` 记录 `s0`–`s5` 已完成（`s4` 完成或跳过） | `state-ctl.mjs read` |
 | 4 | 工作台 `GET /api/health` 返回 200，`installed.json.schema === 2` | 接口输出与文件 |
 | 5 | 浏览器打开工作台，导航全中文无英文枚举 | 截图核验 |

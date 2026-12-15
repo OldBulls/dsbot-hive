@@ -70,8 +70,14 @@ const FORBIDDEN_LITERALS = [
 ];
 
 const SAFE_USER_PLACEHOLDERS = new Set([
-  'user', 'username', 'yourname', 'your_name', 'your-name', 'alice', 'bob', 'demo', 'example', 'student', 'tunnel', 'shared',
+  'user', 'username', 'yourname', 'your_name', 'your-name', 'alice', 'bob', 'demo', 'example', 'student', 'tunnel',
 ]);
+
+// 仅放行 macOS 规范推荐的无空格共享工作目录 ai-team-<uid|数字>，绝不放行任意其它子路径
+const SAFE_SHARED_WORKDIR_RE = new RegExp(
+  ['/Users', '/Shared/ai-team-'].join('') + '(?:\\d+|<uid>|\\\\d\\+|\\$\\{uidNum\\})',
+  'g'
+);
 
 const ABS_USER_PATH_RE = /(?:\/Users\/|\/home\/|[A-Za-z]:\\Users\\)([A-Za-z0-9._-]{2,32})(?=[/\\\s"'`]|$)/g;
 const IPV4_RE = /\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/g;
@@ -153,8 +159,9 @@ function scanRepo(rootDir) {
           }
 
           ABS_USER_PATH_RE.lastIndex = 0;
+          const pathScanLine = stripped.replace(SAFE_SHARED_WORKDIR_RE, '/Users/demo/ai-team');
           let m;
-          while ((m = ABS_USER_PATH_RE.exec(stripped)) !== null) {
+          while ((m = ABS_USER_PATH_RE.exec(pathScanLine)) !== null) {
             const uname = m[1].toLowerCase();
             if (!SAFE_USER_PLACEHOLDERS.has(uname)) {
               findings.push({ file: rel, line: i + 1, rule: 'abs-user-path', detail: 'username segment detected' });

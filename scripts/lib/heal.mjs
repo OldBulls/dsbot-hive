@@ -11,7 +11,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { exec as cpExec } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { recordLastErrorInState } from '../state-ctl.mjs';
+
+const __filename = fileURLToPath(import.meta.url);
 
 export const DEPS_INSTALL_MAP = Object.freeze({
   ffmpeg: {
@@ -533,4 +536,73 @@ export async function runWithHeal(step, initialCmd, ctx = {}) {
     tried,
     lastResult: r,
   });
+}
+
+// ==================== CLI 入口（P2-11：方便 Agent 单行调用分类或自愈执行） ====================
+function parseHealCli(argv) {
+  const cmd = argv[0] || '';
+  const opts = { json: false };
+  for (let i = 1; i < argv.length; i += 1) {
+    const a = argv[i];
+    if (a.startsWith('--')) {
+      const k = a.slice(2);
+      if (k === 'json' || k === 'help') {
+        opts[k] = true;
+      } else {
+        opts[k] = argv[++i] ?? '';
+      }
+    }
+  }
+  return { cmd, opts };
+}
+
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
+if (isMain) {
+  const { cmd, opts } = parseHealCli(process.argv.slice(2));
+  if (cmd === 'classify') {
+    const cls = classify({
+      step: opts.step || '',
+      cmd: opts.cmd || '',
+      exitCode: opts['exit-code'] !== undefined ? Number(opts['exit-code']) : 1,
+      stdout: opts.stdout || '',
+      stderr: opts.stderr || '',
+      platform: opts.platform || process.platform,
+    });
+    const fixes = planFixes(cls, {});
+    const out = {
+      ...cls,
+      fixes: fixes.map((f) => ({ id: f.id, desc: f.desc })),
+      userMessage: formatForUser(cls, [], { stdout: opts.stdout || '', stderr: opts.stderr || '' }, {
+        stage: opts.stage ?? '?',
+        stepLabel: opts['step-label'] || opts.step || '当前步骤',
+      }),
+    };
+    console.log(opts.json ? JSON.stringify(out, null, 2) : out.userMessage);
+    process.exit(0);
+  } else if (cmd === 'run') {
+    if (!opts.step || !opts.cmd) {
+      console.error('用法：node scripts/lib/heal.mjs run --step <step> --cmd "<命令>" [--stage <N>] [--state-file <path>] [--json]');
+      process.exit(2);
+    }
+    runWithHeal(opts.step, opts.cmd, {
+      stage: opts.stage ?? '?',
+      stepLabel: opts['step-label'] || opts.step,
+      stateFile: opts['state-file'] || '',
+      dest: opts.dest || '',
+      skillDir: opts['skill-dir'] || '',
+    })
+      .then((r) => {
+        console.log(opts.json ? JSON.stringify({ ok: true, ...r }, null, 2) : r.stdout);
+        process.exit(0);
+      })
+      .catch((err) => {
+        console.error(opts.json ? JSON.stringify({ ok: false, code: err.code || 'E699', message: err.message }, null, 2) : err.message);
+        process.exit(1);
+      });
+  } else {
+    console.log(
+      '用法：\n  node scripts/lib/heal.mjs classify --stderr "<报错>" [--cmd "<命令>"] [--step "<步骤>"] [--stage <N>] [--json]\n  node scripts/lib/heal.mjs run --step <step> --cmd "<命令>" [--stage <N>] [--state-file <path>] [--json]'
+    );
+    process.exit(cmd === '-h' || cmd === '--help' || opts.help ? 0 : 2);
+  }
 }

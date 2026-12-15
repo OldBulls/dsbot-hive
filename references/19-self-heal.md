@@ -44,7 +44,14 @@
 {stderr 摘要，已脱敏}
 ```
 
-## 五、安全红线与环境初始化分工
+## 五、单行 CLI 调用与安全红线
+
+```bash
+# 仅分类并输出三句话汇报（不改任何文件）
+node <技能目录>/scripts/lib/heal.mjs classify --stderr "<报错文本>" --cmd "<失败命令>" --stage 2 --json
+# 带强断言与自动重试执行（失败自动脱敏记入 state.json.lastError）
+node <技能目录>/scripts/lib/heal.mjs run --step s2-install-workbench --cmd "<命令>" --stage 2 --json
+```
 
 - **严禁**：`sudo`、`rm -rf` 用户目录、强杀无关进程、静默修改全局 npm / git / shell rc 配置。
 - **分工**：修改 npm 全局前缀或用户 `PATH` 属于**环境初始化**（见 `references/18-install-v2-stages.md` 第 1a 节），不算自愈动作；任何阶段遇到都必须先征求用户同意再执行，并记入 `state.json.envChanges[]`。

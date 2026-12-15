@@ -23,23 +23,24 @@
 3. 不删除我的任何文件；覆盖前先备份；不替我点任何「发布」按钮。
 4. 命令失败时，按 references/19-self-heal.md 处理：先分类、自动修复、重试，同一个错误最多自动修 2 次；修不好就用三句话告诉我——哪一步错了、你试过什么、现在需要我做什么——并把关键报错原文（不超过 5 行）贴进聊天，因为我在界面里看不到终端输出；再不行，就请我把报错文字或截图发给你，你接着诊断，直到成功。
 5. 每个阶段开始前，先运行 node <技能目录>/scripts/preflight.mjs --stage <阶段号> --json；不满足条件就先说明，不要装到一半才报错。
-6. 每个阶段结束时运行 state-ctl.mjs verify-and-advance --step <阶段 id>，脚本通过了才算这一阶段完成。
+6. 每个阶段结束时运行 `state-ctl.mjs verify-and-advance --step <阶段 id>`（`s2-workbench` 与 `s3-deps` 必须附带 `--target <你的工作目录>/workbench`；`s5-team` / `s6-verify` 附带 `--evidence <回执文件>`），脚本通过了才算这一阶段完成。
 7. 我要求跳过某个阶段、或直接做后面的事时：preflight 会返回 E-STAGE-ORDER，照它的提示先补齐前置阶段；只有阶段 4（XPAN MCP）可以跳过，跳过要用 state-ctl.mjs skip --step s4-xpan 登记。我中途关掉窗口、改了主意再回来时，一律先 state-ctl.mjs read，从断点继续，不要重头做。
 
 【阶段 2 · 装工作台】（阶段 id：s2-workbench）
 用两个选择卡片问我：工作台叫什么名字（默认「我的工作台」）；要启用哪些平台（抖音、B站、小红书、视频号、知乎、公众号，可多选，以后还能改）。然后运行：
 node <技能目录>/scripts/install-workbench.mjs --dest <你的工作目录>/workbench --brand "<名字>" --platforms <逗号分隔的平台 id>
-它会复制母版、生成 user/workbench.json 和 config.json、写入 .workbench/installed.json，并启动服务。如果它因为路径问题拒绝，会同时给出一条可以直接复制的替代命令，照它执行，并把新路径告诉我，请我把你的工作目录也改成同一个。把它输出的一次性登录链接发给我，提醒我十分钟内打开。最后按 references/18-install-v2-stages.md 第 2 节问我要不要开机自动启动工作台。
-然后问我要不要开「发布自动检测」——我在平台上发完稿，工作台会自动把作品标成已上线。先说清楚：不配就检测不了，要检测就现在配（以后也能在运维页配）：
-- B站：要自动检测就请填主页的数字 ID；不填的话，要等我先手动登记过至少一条 B站作品，系统才能从它反查。
-- 公众号：AppID 和 AppSecret 用 request_secret 收（名称 WECHAT_MP_APPID、WECHAT_MP_APPSECRET），并提醒我去公众号后台把本机出口 IP 加进白名单。再告诉我：如果我平时用「群发」发文，官方接口查不到群发记录，公众号这一路会显示「群发方式不覆盖自动检测」，发完需要我手动记一下上线链接。
-- 知乎、抖音、小红书、视频号：靠我本机 ego-lite 里的登录态「深查」，前提是我已装 ego-lite 并在里面登录了对应平台。逐个平台问我开不开，默认不开。开了以后，所有深查（定时、手动、补救）合计每天最多 4 次，每次在 ego-lite 的独立后台空间里只读查看，不会切走我正在看的页面。
-配完运行 node <技能目录>/scripts/install-workbench.mjs --status --target <你的工作目录>/workbench，把「当前可自动检测 N 个平台」告诉我；N 为 0 就直说「自动检测还没启用」。
-我说都不要，就全部跳过，以后可以在运维页再开。
+它会复制母版、生成 user/workbench.json 和 config.json、写入 .workbench/installed.json，并常驻启动后台服务（写 `.workbench/server.pid`）。如果因路径或端口被占被拒绝，不会残留半成品文件并会给出可直接复制的替代命令，照它执行；若换了目录，请我把你的工作目录也改成同一个。确认服务已就绪后，把它输出的一次性登录链接发给我，提醒我五分钟内打开（用一次即失效）。最后按 references/18-install-v2-stages.md 第 2 节问我要不要开启开机自启。
+然后问我要不要现在写入「发布自动检测」配置——我在平台上发完稿，2.0 工作台内核会自动把作品标成已上线（若当前仍是 1.x 母版外壳，配置会先落盘到 `user/workbench.json`，升级 2.0 内核后自动生效；不配也能跳过以后在运维页开）：
+- B站：要自动检测请填主页数字 ID，用 `--bilibili-mid <UID>` 写入；
+- 公众号：AppID 和 AppSecret 用 `request_secret` 收进安全保险箱（名称 `WECHAT_MP_APPID`、`WECHAT_MP_APPSECRET`，绝不写入明文 JSON），加 `--enable-wechat-mp`（平时用「群发」则加 `--wechat-mp-mode masssend` 并说明群发方式不覆盖自动检测），并提醒我去公众号后台把本机出口 IP 加进白名单；
+- 知乎、抖音、小红书、视频号：靠我本机 ego-lite 登录态「深查」，逐个平台问我开不开（默认不开），同意后通过 `--enable-deep <逗号平台>` 写入（每日所有深查合计最多 4 次，独立后台空间运行不抢页面）。
+落盘命令：`node <技能目录>/scripts/install-workbench.mjs --configure-detect --target <你的工作目录>/workbench [以上参数]`。
+配完运行 `node <技能目录>/scripts/install-workbench.mjs --status --target <你的工作目录>/workbench`，把「当前可自动检测 N 个平台」告诉我；N 为 0 就直说「自动检测还没启用」。
+最后跑 `node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s2-workbench --target <你的工作目录>/workbench`。
 
 【阶段 3 · 装依赖】（阶段 id：s3-deps）
 按 references/18-install-v2-stages.md 第 3 节的依赖表，逐项检测：Obsidian；ego-lite 浏览器（Windows 先用 winget install -e --id CitroLabs.EgoLite，装完要我自己完成一次首次启动引导；macOS 去官网下载；Linux 暂时不支持，直接跳过）；FFmpeg；yt-dlp；Remotion（只在第一次做视频项目时按需装）；`restic`（纯可选加密备份工具，不装会自动走本机 tar.gz/.zip 备份，无需外置盘）；以及各 Bot 用到的本机技能（用 install-skills.mjs 装进技能目录，所有 Bot 都能自动发现，不用逐个挂）。能用包管理器从官方源装的，征得我同意后代装；协议不许分发、或需要我自己登录下载的，一步一步带我去官方渠道装。每装完一项都要验证版本号。我说不要的直接跳过，并告诉我跳过后少了什么能力。
-依赖都处理完之后，运行 node <技能目录>/scripts/install-workbench.mjs --refresh-deps --target <你的工作目录>/workbench：它会把 ffprobe、ego-browser 的绝对路径写进工作台配置、重写开机自启里的 PATH 并重启服务。跑完把它输出的「媒体规格检查：可用 / 不可用（原因）」告诉我。
+依赖都处理完之后，运行 `node <技能目录>/scripts/install-workbench.mjs --refresh-deps --target <你的工作目录>/workbench`：它会把 ffprobe、ego-browser 的绝对路径与 `depsRefreshedAt` 写进工作台配置、刷新自启或后台常驻服务的 PATH 并重启服务。跑完把它输出的「媒体规格检查：可用 / 不可用（原因）」告诉我，并运行 `node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s3-deps --target <你的工作目录>/workbench`。
 
 【阶段 4 · XPAN MCP（可选）】（阶段 id：s4-xpan）
 先问我：「你是 XPAN 会员吗？」

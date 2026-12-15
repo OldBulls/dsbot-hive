@@ -1,17 +1,14 @@
 #!/usr/bin/env node
 /**
- * dsbot-hive 2.0 工作台卸载脚本（scripts/uninstall-workbench.mjs · §4.3a / P1-13）
+ * dsbot-hive 2.0 工作台卸载脚本（scripts/uninstall-workbench.mjs · §4.3a / P1-13 / P1-4）
  *
- * 原则：只停服务、只移除开机自启、绝不删除用户数据。
+ * 原则：先校验目标确实是工作台目录（绝不误动普通目录或系统根目录），只停服务、只移除开机自启、绝不删除用户数据。
  * 顺序：
+ *   0. 安全校验：拒绝根目录/系统目录/家目录，并校验工作台标记（.workbench/installed.json 或 user/workbench.json+src/server.mjs 或 core-manifest.json+src/server.mjs）
  *   1. 注销并删除自启（macOS launchctl bootout + 删 plist；Linux systemctl --user disable --now + 删 unit + daemon-reload；Windows schtasks /delete）
- *   2. 若端口仍在监听且进程属于该工作台目录，停止进程并确认端口释放
+ *   2. 停止该工作台对应的常驻进程（精确匹配 .workbench/server.pid 或 server.mjs 路径/cwd，绝不误杀同名目录前缀进程）并确认端口释放
  *   3. 将目录改名为 <目录>-removed-<ts>（不删），并清空 ~/.dsbot-hive/state.json 的 workbenchDir
  *   4. 输出一行「如需彻底删除，请你自己执行：…」命令（脚本与 Bot 绝不代执行）
- *
- * 用法：
- *   node scripts/uninstall-workbench.mjs --target <工作台目录> [--yes]
- *        [--service-name <id>] [--autostart-dir <目录>] [--state-file <路径>] [--json]
  */
 import fs from 'node:fs';
 import net from 'node:net';
@@ -74,26 +71,129 @@ async function waitPortFree(port, timeoutMs = 4000) {
   return isPortFree(port);
 }
 
-function findMatchingPortPids(port, targetDir) {
-  if (process.platform === 'win32' || !port) return [];
-  const res = runQuiet('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fp']);
-  if (!res.ok || !res.stdout) return [];
-  const pids = res.stdout
-    .split(/\r?\n/)
-    .filter((l) => l.startsWith('p'))
-    .map((l) => Number.parseInt(l.slice(1), 10))
-    .filter((n) => Number.isInteger(n) && n > 1 && n !== process.pid);
+/**
+ * P1-4：卸载安全校验——拒绝危险根/系统目录，且必须命中真实工作台标记
+ */
+export function assertSafeWorkbenchTarget(resolvedTarget, homeDir = getHomeDir()) {
+  if (!fs.existsSync(resolvedTarget) || !fs.statSync(resolvedTarget).isDirectory()) {
+    const err = new Error(`目标工作台目录不存在或不是目录：${resolvedTarget}`);
+    err.code = 'E-UNINSTALL-NOT-FOUND';
+    throw err;
+  }
 
-  const realTarget = fs.existsSync(targetDir) ? fs.realpathSync(targetDir) : targetDir;
-  const matched = [];
-  for (const pid of pids) {
-    const ps = runQuiet('ps', ['-p', String(pid), '-o', 'command=']);
-    const cmdLine = ps.stdout || '';
-    if (cmdLine.includes(targetDir) || cmdLine.includes(realTarget)) {
-      matched.push(pid);
+  const realTarget = fs.realpathSync(resolvedTarget);
+  const realHome = fs.existsSync(homeDir) ? fs.realpathSync(homeDir) : path.resolve(homeDir);
+  const realOsHome = fs.existsSync(os.homedir()) ? fs.realpathSync(os.homedir()) : path.resolve(os.homedir());
+
+  const forbiddenExact = new Set([
+    '/',
+    '/Users',
+    path.posix.join('/', 'Users', 'Shared'),
+    '/home',
+    '/tmp',
+    '/private/tmp',
+    '/Applications',
+    '/System',
+    '/Library',
+    '/usr',
+    '/var',
+    '/opt',
+    '/etc',
+    '/bin',
+    '/sbin',
+    realHome,
+    realOsHome,
+  ]);
+
+  if (
+    forbiddenExact.has(resolvedTarget) ||
+    forbiddenExact.has(realTarget) ||
+    /^[A-Za-z]:\\?$/.test(resolvedTarget) ||
+    /^[A-Za-z]:\\(?:Users|Windows|Program Files(?: \(x86\))?)$/i.test(resolvedTarget)
+  ) {
+    const err = new Error(`拒绝卸载系统根目录或用户主目录（安全红线）：${resolvedTarget}`);
+    err.code = 'E-UNINSTALL-UNSAFE-TARGET';
+    throw err;
+  }
+
+  const hasInstalledJson = (() => {
+    const p = path.join(realTarget, '.workbench', 'installed.json');
+    const obj = readJsonSafe(p);
+    return Boolean(obj && typeof obj === 'object' && !Array.isArray(obj));
+  })();
+  const hasServer = fs.existsSync(path.join(realTarget, 'src', 'server.mjs'));
+  const hasUserConfig = Boolean(readJsonSafe(path.join(realTarget, 'user', 'workbench.json')));
+  const hasCoreManifest = Boolean(readJsonSafe(path.join(realTarget, 'core-manifest.json')));
+
+  if (!hasInstalledJson && !(hasUserConfig && hasServer) && !(hasCoreManifest && hasServer)) {
+    const err = new Error(
+      `目标目录不是已识别的工作台目录（缺少 .workbench/installed.json 或 user/workbench.json + src/server.mjs），拒绝卸载：${resolvedTarget}`
+    );
+    err.code = 'E-UNINSTALL-NOT-WORKBENCH';
+    throw err;
+  }
+  return realTarget;
+}
+
+function cmdMatchesWorkbench(cmdLine, targetDir, realTarget, pid) {
+  const exact1 = path.join(path.resolve(targetDir), 'src', 'server.mjs');
+  const exact2 = path.join(realTarget, 'src', 'server.mjs');
+  const tokens = String(cmdLine || '').split(/\s+/).filter(Boolean);
+  if (tokens.some((tok) => tok === exact1 || tok === exact2 || tok === `"${exact1}"` || tok === `"${exact2}"`)) {
+    return true;
+  }
+  // 若以相对路径 src/server.mjs 启动，精确比对进程 cwd === realTarget（杜绝 /workbench 命中 /workbench2）
+  if (tokens.some((tok) => tok === 'src/server.mjs' || tok === './src/server.mjs')) {
+    const cwdOut = runQuiet('lsof', ['-a', '-p', String(pid), '-d', 'cwd', '-Fn']);
+    const cwdLine = cwdOut.stdout.split(/\r?\n/).find((l) => l.startsWith('n'));
+    if (cwdLine && cwdLine.slice(1) === realTarget) {
+      return true;
     }
   }
-  return matched;
+  return false;
+}
+
+function findMatchingPortPids(port, targetDir, realTarget) {
+  const matched = new Set();
+
+  // 1) 优先核对 .workbench/server.pid（若存活且确属当前工作台）
+  const pidMeta = readJsonSafe(path.join(realTarget, '.workbench', 'server.pid'));
+  const recordedPid = Number(pidMeta?.pid || 0);
+  if (Number.isInteger(recordedPid) && recordedPid > 1 && recordedPid !== process.pid) {
+    try {
+      process.kill(recordedPid, 0);
+      if (process.platform === 'win32') {
+        matched.add(recordedPid);
+      } else {
+        const ps = runQuiet('ps', ['-p', String(recordedPid), '-o', 'command=']);
+        if (cmdMatchesWorkbench(ps.stdout || '', targetDir, realTarget, recordedPid)) {
+          matched.add(recordedPid);
+        }
+      }
+    } catch {
+      // already exited
+    }
+  }
+
+  // 2) 扫描监听该端口的进程并精确校验路径/cwd
+  if (process.platform !== 'win32' && port) {
+    const res = runQuiet('lsof', ['-nP', `-iTCP:${port}`, '-sTCP:LISTEN', '-Fp']);
+    if (res.ok && res.stdout) {
+      const pids = res.stdout
+        .split(/\r?\n/)
+        .filter((l) => l.startsWith('p'))
+        .map((l) => Number.parseInt(l.slice(1), 10))
+        .filter((n) => Number.isInteger(n) && n > 1 && n !== process.pid);
+      for (const pid of pids) {
+        const ps = runQuiet('ps', ['-p', String(pid), '-o', 'command=']);
+        if (cmdMatchesWorkbench(ps.stdout || '', targetDir, realTarget, pid)) {
+          matched.add(pid);
+        }
+      }
+    }
+  }
+
+  return [...matched];
 }
 
 export async function uninstallWorkbench({
@@ -109,23 +209,22 @@ export async function uninstallWorkbench({
     throw new Error('缺少必需参数 --target <工作台目录>');
   }
   const resolvedTarget = path.resolve(target);
-  if (!fs.existsSync(resolvedTarget)) {
-    throw new Error(`目标工作台目录不存在：${resolvedTarget}`);
-  }
+  const realTarget = assertSafeWorkbenchTarget(resolvedTarget, homeDir);
 
-  const autoMeta = readJsonSafe(path.join(resolvedTarget, '.workbench', 'autostart.json'));
-  const userCfg = readJsonSafe(path.join(resolvedTarget, 'user', 'workbench.json'));
-  const cfg = readJsonSafe(path.join(resolvedTarget, 'config.json'));
+  const autoMeta = readJsonSafe(path.join(realTarget, '.workbench', 'autostart.json'));
+  const pidMeta = readJsonSafe(path.join(realTarget, '.workbench', 'server.pid'));
+  const userCfg = readJsonSafe(path.join(realTarget, 'user', 'workbench.json'));
+  const cfg = readJsonSafe(path.join(realTarget, 'config.json'));
 
   const appId =
     serviceName ||
     autoMeta?.appId ||
     userCfg?.adapters?.supervisor?.serviceName ||
     defaultServiceName(platform);
-  const port = Number(autoMeta?.port || userCfg?.listen?.port || cfg?.listen?.port || cfg?.port || 0) || null;
+  const port = Number(autoMeta?.port || pidMeta?.port || userCfg?.listen?.port || cfg?.listen?.port || cfg?.port || 0) || null;
   const autostartFile =
     (autoMeta?.filePath && !autostartDir ? autoMeta.filePath : '') ||
-    resolveAutostartPath({ platform, appId, homeDir, autostartDir, dest: resolvedTarget });
+    resolveAutostartPath({ platform, appId, homeDir, autostartDir, dest: realTarget });
 
   const ts = formatTs();
   let renamedPath = `${resolvedTarget}-removed-${ts}`;
@@ -182,11 +281,11 @@ export async function uninstallWorkbench({
     autostartNote = del.ok ? `已注销计划任务 ${appId}` : `未发现计划任务 ${appId}（已跳过）`;
   }
 
-  // 2. 停止仍在运行的工作台进程并确认端口释放
-  let portReleased = await waitPortFree(port, 3000);
+  // 2. 停止仍在运行的该工作台进程（精确匹配 PID/cwd）并确认端口释放
+  let portReleased = await waitPortFree(port, autostartRemoved ? 2500 : 400);
   const stoppedPids = [];
-  if (!portReleased && port) {
-    const pids = findMatchingPortPids(port, resolvedTarget);
+  if (!portReleased || pidMeta?.pid) {
+    const pids = findMatchingPortPids(port, resolvedTarget, realTarget);
     for (const pid of pids) {
       try {
         process.kill(pid, 'SIGTERM');
@@ -206,6 +305,10 @@ export async function uninstallWorkbench({
       }
       portReleased = await waitPortFree(port, 1500);
     }
+  }
+  const pidFile = path.join(realTarget, '.workbench', 'server.pid');
+  if (fs.existsSync(pidFile)) {
+    try { fs.unlinkSync(pidFile); } catch { /* ignore */ }
   }
 
   // 3. 将工作台目录改名保留数据（绝不删除）+ 清空 state.json.workbenchDir
