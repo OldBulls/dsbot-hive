@@ -2,9 +2,9 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "2.0.0",
-  "generatedAt": "2026-12-15T06:31:00.610Z",
-  "fileCount": 242,
-  "totalBytes": 2958317,
+  "generatedAt": "2026-12-15T07:36:29.572Z",
+  "fileCount": 243,
+  "totalBytes": 2959145,
   "files": [
     {
       "path": "bin/wb.mjs",
@@ -203,8 +203,8 @@
     },
     {
       "path": "public/views/inspirations.js",
-      "sha256": "2226cc96a8cc900641017c6ef51a87545239d82d7b00b8ce4c5b5292b643442d",
-      "bytes": 45526
+      "sha256": "da91acfc7d9e5ea0b8b0a58d24bba4727472c5d5212aa5bf7c42b2b8d027929b",
+      "bytes": 45545
     },
     {
       "path": "public/views/login.js",
@@ -790,6 +790,11 @@
       "path": "test/m116-w256-compliance-fix.test.mjs",
       "sha256": "fbf50696f351396a64a5348da0e7cb6aa8b4c85beea68e9843b1b16bd331ae6c",
       "bytes": 6559
+    },
+    {
+      "path": "test/m117-w259-insp-copy.test.mjs",
+      "sha256": "ccf7b282008f3e87effa13efd5f98652bc2db12cc0741575aba05791037e539f",
+      "bytes": 809
     },
     {
       "path": "test/m22-video.test.mjs",

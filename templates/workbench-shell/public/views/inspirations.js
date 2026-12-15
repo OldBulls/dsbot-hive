@@ -644,10 +644,10 @@ function buildInspWikiCardsSection(wikiDocs, bodyElRef) {
     const wTitle = cleanTitle(w.title || `整理笔记 ${idx + 1}`);
     const wSummary = String(w.summary || '').trim();
     const wBody = stripInspDuplicateHeading(w.body || '', w.title || '');
-    const badgeText = idx === 0 ? '深度看片整理' : `关联整理 ${idx + 1}/${wikiDocs.length}`;
+    const badgeText = `整理图文 ${idx + 1}/${wikiDocs.length}`;
     const cardKids = [
       el('div', { class: 'insp-wiki-head' }, [
-        el('span', { class: idx === 0 ? 'chip chip-ok' : 'chip chip-info', text: badgeText }),
+        el('span', { class: 'chip chip-info', text: badgeText }),
         el('h3', { class: 'insp-wiki-title', text: wTitle }),
       ]),
     ];
@@ -1130,7 +1130,8 @@ export async function renderInspirations(root) {
                 el('button', {
                   class: 'btn btn-sm btn-sky-outline',
                   type: 'button',
-                  text: '深度看片',
+                  text: '发起深度看片',
+                  title: '提交后由知识库队列做深度看片拆解',
                   onClick: (ev) =>
                     withBusyButton(ev.currentTarget, '提交中…', async () => {
                       try {
