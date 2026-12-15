@@ -172,15 +172,17 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
    - **`status: "active_ready"`**（`needsRestart: false, needsRelogin: false`）→ すでに有効で再ログイン不要。**トレイ終了や再起動は不要で、そのままステップ 4 へ進めます**；
    - **`status: "restart_required"`**（`needsRestart: true`）→ **DeepSeek Harness を完全に終了して開き直し**（Windows はウィンドウ右上の `×` ではなく、タスクバー右下の**システムトレイアイコンを右クリックして終了**）、再起動後に再実行して `active_ready` を確認します。
 
-#### ケース B：入っている → バージョン確認（≥ `0.4.12`）
+#### ケース B：入っている → バージョン確認とアップグレード順序の鉄則（≥ `0.4.12`）
 
-1. DS Bot の **設定 → `About DS Bot`** でバージョンを確認；
-2. **`0.4.12` 以上** → ステップ 4 へ；
-3. **`0.4.12` 未満** → Bot リスト左上の小さな雲をクリック（または `⚙ → クラシック Agent モード → プラグイン` から更新；CLI 版のみ `dsh plugin --profile <your-profile> add ds-bot@0.4.12`）：
+> ⚠️ **アップグレード順序の鉄則（旧プラグイン混在によるクラッシュ防止）**：**まず DeepSeek Harness を最新版へ更新して再起動 → すぐ続けて `ds-bot` プラグインを互換最新版（現行 `0.4.13`、最低 `>= 0.4.12`）へ更新 → その他のサードパーティプラグイン（`dshmarket`、`dsh-growth-workbench` 等）も互換版へ更新またはアンインストール → ホスト／プラグインのバージョンと稼働状態を確認**。旧 DSH 上に新版プラグインを先に入れたり、新 DSH と旧プラグイン（特に `ds-bot 0.3.x` のような `*` peer 旧版）を混在させ続けないでください（スキップまたは起動時クラッシュの原因になります）。DSH 更新直後に旧プラグインでクラッシュした場合は、公式のリカバリ手順で旧プラグインを整理／無効化してからプラグイン画面で順に最新版を入れ直してください。
+
+1. DS Bot の **設定 → `About DS Bot`** と `node <スキルディレクトリ>/scripts/preflight.mjs --check-plugin-compat --json` でバージョンと互換性を確認；
+2. **`0.4.12` 以上かつ互換チェック通過** → ステップ 4 へ；
+3. **`0.4.12` 未満または非互換プラグイン検出** → 上の順序どおり DSH を先に更新したあと、Bot リスト左上の小さな雲または `⚙ → クラシック Agent モード → プラグイン` から更新／削除（CLI 版のみ `dsh plugin --profile <your-profile> add ds-bot@0.4.13`）：
 
 <img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
 
-4. **更新後も上の動的チェック（`preflight.mjs --check-dsbot-runtime --json`）を実行**：`active_ready` かつ再ログイン不要ならそのまま続行、`restart_required` のときのみ **DeepSeek Harness を完全に終了（Windows はシステムトレイ右クリック終了、`×` のみ不可）して開き直し**、再チェックしてください。
+4. **更新後も動的チェック（`preflight.mjs --check-dsbot-runtime --json` と `--check-plugin-compat --json`）を実行**：`active_ready` かつ再ログイン不要・互換通過ならそのまま続行、`restart_required` のときのみ **DeepSeek Harness を完全に終了（Windows はシステムトレイ右クリック終了、`×` のみ不可）して開き直し**、再チェックしてください。
 
 ### ステップ 4 · メインボットで 2.0・7 段階セットアップを開始
 

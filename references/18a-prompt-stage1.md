@@ -37,7 +37,8 @@
      `node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s0-probe`
      `node <技能目录>/scripts/preflight.mjs --stage 1 --json`
      记下输出里的 `skill.dir`（`<技能目录>`）与 `paths.recommendedWorkDir`（`<总工作目录>`，原样使用勿乱改），并先用一句话报结果。
-3. 安装或升级 `ds-bot` 插件（版本要求 **`>= 0.4.12`**）：
+3. 安装或升级 `ds-bot` 插件（版本要求 **`>= 0.4.12`**，当前最新 `0.4.13`）：
+   - **升级顺序铁律（若本机已有旧 DSH 或旧插件，先过兼容闸门）**：`preflight --stage 0/1 --json` 已内置 `pluginCompatibility` 检测（亦可单跑 `preflight.mjs --check-plugin-compat --json`）。一旦检出 `ds-bot < 0.4.12`（尤其 `0.3.x` 无 `engines.dsh`、peer 全 `*`）或不兼容第三方插件（`dshmarket`、`dsh-growth-workbench` 等），**必须按序升级并先阻断继续**：① 先把 DeepSeek Harness 升到最新并重启 → ② 紧接着把 `ds-bot` 升到兼容最新版（`>= 0.4.12`，当前 `0.4.13`）→ ③ 把其他第三方插件一并升到兼容版本或卸载 → ④ 核对版本与运行态。禁止在旧 DSH 上先装新版插件，也不要把新 DSH 与旧插件长期混搭；若升级 DSH 后首次启动被旧插件卡到闪退，先从官方恢复路径清理/停用旧插件，再进插件页逐个升回最新版。
    - 若你在 DSH 原生会话且当前为默认权限（非完全权限），**可直接调用 `plugin_manager` 一键安装 `ds-bot`**（弹出审批卡请我点同意）；若因完全权限被拒或不在 DSH 内，则给界面步骤与截图（都在 `<技能目录>/docs/images/`）：
      ① 若已在 DS Bot 界面，先点左下角齿轮 `⚙ → 经典 Agent 模式` 切回 DSH 原生主界面；
      ② 点左侧「插件」（`dsh-plugin-menu.png`）→ 点右上角「+ 添加插件」（`dsh-plugin-page.png`）→ 包名填 `ds-bot`，安装源选「中国大陆镜像源」→ 点「安装」（`dsh-plugin-add-dialog.png`）。

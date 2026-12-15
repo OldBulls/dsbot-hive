@@ -170,15 +170,17 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
    - **`status: "active_ready"`**(`needsRestart: false, needsRelogin: false`) → 현재 호스트에서 이미 활성화되어 있고 재로그인도 불필요하므로 **트레이 종료나 재시작 없이 바로 4단계로 진행**;
    - **`status: "restart_required"`**(`needsRestart: true`) → **DeepSeek Harness를 완전히 종료했다가 다시 실행**(Windows는 창 오른쪽 위 `×`가 아니라 작업 표시줄 오른쪽 아래 **시스템 트레이 아이콘을 우클릭해 종료**), 재실행 후 다시 점검해 `active_ready` 확인.
 
-#### 경우 B: 이미 있음 → 버전 확인 (≥ `0.4.12`)
+#### 경우 B: 이미 있음 → 버전 확인 및 업그레이드 순서 철칙 (≥ `0.4.12`)
 
-1. DS Bot의 **설정 → `About DS Bot`**에서 버전 확인;
-2. **`0.4.12` 이상** → 4단계로;
-3. **`0.4.12` 미만** → Bot 목록 왼쪽 위 작은 구름 클릭(또는 `⚙ → 클래식 Agent 모드 → 플러그인`에서 업데이트; CLI 전용: `dsh plugin --profile <your-profile> add ds-bot@0.4.12`):
+> ⚠️ **업그레이드 순서 철칙(구 플러그인 혼용 충돌 방지)**: **먼저 DeepSeek Harness를 최신 버전으로 올리고 재시작 → 바로 이어서 `ds-bot` 플러그인을 호환 최신 버전(현재 `0.4.13`, 최소 `>= 0.4.12`)으로 업그레이드 → 다른 서드파티 플러그인(`dshmarket`, `dsh-growth-workbench` 등)도 호환 버전으로 올리거나 제거 → 호스트/플러그인 버전과 실행 상태 점검**. 구 DSH에 신버전 플러그인을 먼저 설치하거나, 신 DSH와 구 플러그인(특히 `ds-bot 0.3.x` 같은 `*` peer 구버전)을 섞어 두지 마세요(건너뛰기 또는 실행 충돌 유발). DSH 업그레이드 직후 구 플러그인 때문에 충돌하면 공식 복구 경로로 구 플러그인을 정리/비활성화한 뒤 플러그인 화면에서 하나씩 최신 버전으로 올리세요.
+
+1. DS Bot의 **설정 → `About DS Bot`** 및 `node <스킬 디렉터리>/scripts/preflight.mjs --check-plugin-compat --json` 으로 버전과 호환성 확인;
+2. **`0.4.12` 이상 및 호환성 통과** → 4단계로;
+3. **`0.4.12` 미만 또는 비호환 플러그인 감지** → 위 순서대로 DSH를 먼저 올린 뒤 Bot 목록 왼쪽 위 작은 구름 또는 `⚙ → 클래식 Agent 모드 → 플러그인` 에서 업데이트/제거(CLI 전용: `dsh plugin --profile <your-profile> add ds-bot@0.4.13`):
 
 <img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
 
-4. **업데이트 후에도 위의 동적 점검(`preflight.mjs --check-dsbot-runtime --json`)을 실행**: `active_ready`이고 재로그인이 필요 없으면 바로 진행하고, `restart_required`일 때만 **DeepSeek Harness를 완전히 종료(Windows는 시스템 트레이 우클릭 종료, `×`만 클릭 금지)했다가 다시 열어** 재점검하세요.
+4. **업데이트 후에도 동적 점검(`preflight.mjs --check-dsbot-runtime --json` 및 `--check-plugin-compat --json`)을 실행**: `active_ready`이고 재로그인이 필요 없으며 호환성을 통과하면 바로 진행하고, `restart_required`일 때만 **DeepSeek Harness를 완전히 종료(Windows는 시스템 트레이 우클릭 종료, `×`만 클릭 금지)했다가 다시 열어** 재점검하세요.
 
 ### 4단계 · 메인 봇에서 2.0 7단계 온보딩 시작
 

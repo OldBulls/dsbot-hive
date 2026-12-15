@@ -800,3 +800,353 @@ export function detectDsBotRuntimeStatus({
     nextAction: restartHint,
   };
 }
+
+function parseSemverFull(str) {
+  const m = /^\s*v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?\s*$/.exec(String(str || ''));
+  if (!m) return null;
+  const pre = m[4]
+    ? m[4].split('.').map((id) => (/^\d+$/.test(id) ? Number(id) : id))
+    : [];
+  return {
+    major: Number(m[1]),
+    minor: Number(m[2]),
+    patch: Number(m[3]),
+    pre,
+    raw: `${m[1]}.${m[2]}.${m[3]}${m[4] ? `-${m[4]}` : ''}`,
+  };
+}
+
+export function compareSemverFull(a, b) {
+  const pa = typeof a === 'object' && a !== null ? a : parseSemverFull(a);
+  const pb = typeof b === 'object' && b !== null ? b : parseSemverFull(b);
+  if (!pa || !pb) return null;
+  if (pa.major !== pb.major) return pa.major - pb.major;
+  if (pa.minor !== pb.minor) return pa.minor - pb.minor;
+  if (pa.patch !== pb.patch) return pa.patch - pb.patch;
+  const aHas = pa.pre.length > 0;
+  const bHas = pb.pre.length > 0;
+  if (!aHas && !bHas) return 0;
+  if (!aHas && bHas) return 1; // formal release > prerelease
+  if (aHas && !bHas) return -1;
+  const len = Math.max(pa.pre.length, pb.pre.length);
+  for (let i = 0; i < len; i += 1) {
+    if (i >= pa.pre.length) return -1;
+    if (i >= pb.pre.length) return 1;
+    const x = pa.pre[i];
+    const y = pb.pre[i];
+    if (x === y) continue;
+    const xNum = typeof x === 'number';
+    const yNum = typeof y === 'number';
+    if (xNum && yNum) return x - y;
+    if (xNum && !yNum) return -1;
+    if (!xNum && yNum) return 1;
+    return String(x) < String(y) ? -1 : 1;
+  }
+  return 0;
+}
+
+function parsePartialVersion(raw) {
+  const s = String(raw || '').trim().replace(/^v/i, '');
+  const m = /^(\d+|x|X|\*)(?:\.(\d+|x|X|\*))?(?:\.(\d+|x|X|\*))?(?:-([0-9A-Za-z.-]+))?/.exec(s);
+  if (!m) return null;
+  const norm = (v) => (v === undefined || v === '*' || v === 'x' || v === 'X' ? null : Number(v));
+  return { major: norm(m[1]), minor: norm(m[2]), patch: norm(m[3]), pre: m[4] || '' };
+}
+
+function makeSemverObj(major, minor, patch, preStr = '') {
+  return parseSemverFull(`${major}.${minor}.${patch}${preStr ? `-${preStr}` : ''}`);
+}
+
+function testSingleComparator(ver, token) {
+  const t = token.trim();
+  if (!t || t === '*' || t === 'x' || t === 'X' || t.toLowerCase() === 'latest') return true;
+  if (/^(workspace|file|link|git|http|https|npm):/i.test(t)) return true;
+
+  // Caret range: ^major.minor.patch[-pre]
+  if (t.startsWith('^')) {
+    const p = parsePartialVersion(t.slice(1));
+    if (!p || p.major === null) return true;
+    const minV = makeSemverObj(p.major, p.minor ?? 0, p.patch ?? 0, p.pre);
+    let maxV;
+    if (p.major > 0) {
+      maxV = makeSemverObj(p.major + 1, 0, 0, '0');
+    } else if ((p.minor ?? 0) > 0) {
+      maxV = makeSemverObj(0, p.minor + 1, 0, '0');
+    } else if (p.minor === null) {
+      maxV = makeSemverObj(1, 0, 0, '0');
+    } else if (p.patch === null) {
+      maxV = makeSemverObj(0, 1, 0, '0');
+    } else {
+      maxV = makeSemverObj(0, 0, p.patch + 1, '0');
+    }
+    return compareSemverFull(ver, minV) >= 0 && compareSemverFull(ver, maxV) < 0;
+  }
+
+  // Tilde range: ~major.minor.patch[-pre]
+  if (t.startsWith('~')) {
+    const p = parsePartialVersion(t.slice(1));
+    if (!p || p.major === null) return true;
+    const minV = makeSemverObj(p.major, p.minor ?? 0, p.patch ?? 0, p.pre);
+    const maxV =
+      p.minor === null
+        ? makeSemverObj(p.major + 1, 0, 0, '0')
+        : makeSemverObj(p.major, p.minor + 1, 0, '0');
+    return compareSemverFull(ver, minV) >= 0 && compareSemverFull(ver, maxV) < 0;
+  }
+
+  const opMatch = /^(>=|<=|>|<|=)?\s*(.+)$/.exec(t);
+  if (!opMatch) return true;
+  const op = opMatch[1] || '=';
+  const p = parsePartialVersion(opMatch[2]);
+  if (!p) return true;
+  if (p.major === null) return true;
+
+  // Wildcard equality like 0.3.x or 0.3
+  if (op === '=' && (p.minor === null || p.patch === null)) {
+    const minV = makeSemverObj(p.major, p.minor ?? 0, 0, '0');
+    const maxV =
+      p.minor === null
+        ? makeSemverObj(p.major + 1, 0, 0, '0')
+        : makeSemverObj(p.major, p.minor + 1, 0, '0');
+    return compareSemverFull(ver, minV) >= 0 && compareSemverFull(ver, maxV) < 0;
+  }
+
+  const target = makeSemverObj(p.major, p.minor ?? 0, p.patch ?? 0, p.pre);
+  const cmp = compareSemverFull(ver, target);
+  if (cmp === null) return true;
+  if (op === '>=') return cmp >= 0;
+  if (op === '<=') return cmp <= 0;
+  if (op === '>') return cmp > 0;
+  if (op === '<') return cmp < 0;
+  return cmp === 0;
+}
+
+/**
+ * 轻量跨平台 SemVer 范围校验（支持 prerelease 如 0.3.0-rc.2 / <0.3.0-0，覆盖 >=、<=、>、<、=、^、~、x/*、|| 与空格 AND）。
+ * 若 version 无法解析或 range 为空，保守返回 null（无法判定，不误报）。
+ */
+export function satisfiesSemverRange(version, range) {
+  const ver = parseSemverFull(version);
+  if (!ver) return null;
+  const rawRange = String(range || '').trim();
+  if (!rawRange || rawRange === '*') return true;
+
+  const orBranches = rawRange.split('||');
+  for (const branch of orBranches) {
+    const clean = branch.trim();
+    if (!clean) continue;
+    // 支持连字符范围 "a - b"
+    const hyphen = /^(\S+)\s+-\s+(\S+)$/.exec(clean);
+    if (hyphen) {
+      if (testSingleComparator(ver, `>=${hyphen[1]}`) && testSingleComparator(ver, `<=${hyphen[2]}`)) {
+        return true;
+      }
+      continue;
+    }
+    // 合并操作符与版本号间的空格（如 ">= 0.3.0" -> ">=0.3.0"）
+    const normalized = clean.replace(/(>=|<=|>|<|=|\^|~)\s+/g, '$1');
+    const tokens = normalized.split(/\s+/).filter(Boolean);
+    if (tokens.length > 0 && tokens.every((tok) => testSingleComparator(ver, tok))) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function detectDshHostVersion({
+  platform = process.platform,
+  homeDir = os.homedir(),
+  env = process.env,
+  fsMod = fs,
+  fallbackVersion = '',
+} = {}) {
+  const dshRoots = getDshCandidateRoots({ platform, homeDir, env });
+  for (const root of dshRoots) {
+    const rtPath = joinPlatformPath(platform, root, 'dsh-runtimes', 'dsh-primary-runtime', 'runtime.json');
+    const rt = readJsonQuiet(rtPath, fsMod);
+    if (rt?.desktopVersion && parseSemverFull(rt.desktopVersion)) {
+      return String(rt.desktopVersion).trim();
+    }
+    if (rt?.version && parseSemverFull(rt.version)) {
+      return String(rt.version).trim();
+    }
+  }
+  const fb = String(fallbackVersion || '').trim();
+  const m = /(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/.exec(fb);
+  return m ? m[1] : '';
+}
+
+/**
+ * 升级顺序铁律与旧插件混搭检测（preflight.mjs 与 update.mjs 共用）：
+ * 1) 读取当前 DSH host 版本与各 profile 下已安装的第三方插件（ds-bot 及其他非 @deepseek-ai/* 插件）
+ * 2) 拦截旧版 ds-bot（< 0.4.12，尤其 0.3.x 这类无 engines.dsh、peer 全 * 不会触发跳过而可能引发新 host 崩溃的旧版）
+ * 3) 拦截 engines.dsh 或 @deepseek-ai/dsh-* peerDependencies 声明范围与当前 DSH 版本不兼容的旧插件
+ */
+export function detectPluginCompatibility({
+  platform = process.platform,
+  homeDir = os.homedir(),
+  env = process.env,
+  fsMod = fs,
+  dshVersion = '',
+  minDsBotVersion = '0.4.12',
+} = {}) {
+  const resolvedDshVersion =
+    (dshVersion && parseSemverFull(dshVersion) ? parseSemverFull(dshVersion).raw : '') ||
+    detectDshHostVersion({ platform, homeDir, env, fsMod, fallbackVersion: dshVersion });
+
+  const upgradeOrderHint =
+    '严格按顺序升级：① 先把 DeepSeek Harness 升到最新并重启 → ② 紧接着把 ds-bot 插件升到兼容的最新版（>= 0.4.12，当前 0.4.13）→ ③ 把其他第三方插件一并升到与当前 DSH 兼容的版本或卸载 → ④ 核对版本与运行态。禁止在旧 DSH 上先装新版插件，也不要把新 DSH 与旧插件长期混搭。' +
+    (platform === 'win32'
+      ? '（Windows 重启注意：点窗口右上角 × 只会缩进托盘，必须右键右下角托盘小鲸鱼图标点「退出 DeepSeek Harness」再重开。）'
+      : '（Windows 用户重启请右键右下角系统托盘图标点「退出 DeepSeek Harness」，勿只点右上角 ×。）');
+
+  const dshRoots = getDshCandidateRoots({ platform, homeDir, env });
+  const checkedPlugins = [];
+  const legacyDsBot = [];
+  const incompatible = [];
+  const blocking = [];
+  const seenKey = new Set();
+
+  for (const root of dshRoots) {
+    const profilesDir = joinPlatformPath(platform, root, 'profiles');
+    const profileNames = ['desktop', 'web'];
+    try {
+      if (fsMod.existsSync(profilesDir)) {
+        for (const ent of fsMod.readdirSync(profilesDir, { withFileTypes: true })) {
+          if (ent.isDirectory() && !profileNames.includes(ent.name)) {
+            profileNames.push(ent.name);
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+
+    for (const prof of profileNames) {
+      const profileDir = joinPlatformPath(platform, profilesDir, prof);
+      const profPkg = readJsonQuiet(joinPlatformPath(platform, profileDir, 'package.json'), fsMod);
+      if (!profPkg) continue;
+      const deps = Object.keys(profPkg.dependencies || {});
+      const bundles = Array.isArray(profPkg?.dsh?.profile?.bundles) ? profPkg.dsh.profile.bundles : [];
+      const pluginNames = [...new Set([...deps, ...bundles])].filter(
+        (n) => typeof n === 'string' && n.trim() && !n.startsWith('@deepseek-ai/')
+      );
+
+      for (const name of pluginNames) {
+        const key = `${prof}:${name}`;
+        if (seenKey.has(key)) continue;
+        seenKey.add(key);
+
+        const pkgPath = joinPlatformPath(platform, profileDir, 'node_modules', name, 'package.json');
+        const pkg = readJsonQuiet(pkgPath, fsMod);
+        const version = String(pkg?.version || profPkg.dependencies?.[name] || '').replace(/^[^0-9]*/, '');
+        const enginesDsh = typeof pkg?.engines?.dsh === 'string' ? pkg.engines.dsh.trim() : '';
+        const dshPeers = {};
+        if (pkg?.peerDependencies && typeof pkg.peerDependencies === 'object') {
+          for (const [k, v] of Object.entries(pkg.peerDependencies)) {
+            if (k.startsWith('@deepseek-ai/dsh-') && typeof v === 'string') {
+              dshPeers[k] = v.trim();
+            }
+          }
+        }
+        const entry = {
+          plugin: name,
+          version: version || 'unknown',
+          profile: prof,
+          enginesDsh: enginesDsh || null,
+          dshPeers,
+          compatible: true,
+        };
+
+        // 1. 强拦截旧版 ds-bot（< 0.4.12，尤其 0.3.x 无 engines.dsh、peer 全 * 不会触发跳过而可能引发新 host 崩溃）
+        if (name === 'ds-bot' && version) {
+          const cmp = compareSemverFull(version, minDsBotVersion);
+          if (cmp !== null && cmp < 0) {
+            entry.compatible = false;
+            const allWildcardPeers =
+              Object.keys(dshPeers).length === 0 || Object.values(dshPeers).every((v) => v === '*');
+            const detail =
+              `检测到旧版 ds-bot@${version}（低于基线 ${minDsBotVersion}` +
+              `${!enginesDsh && allWildcardPeers ? '，且无 engines.dsh 声明、peerDependencies 全为 *，不会被新 DSH 自动跳过，加载后可能引发原生模块初始化崩溃/闪退' : ''}）`;
+            const item = {
+              code: 'E-DSBOT-LEGACY-MIX',
+              plugin: name,
+              version,
+              profile: prof,
+              hostVersion: resolvedDshVersion || 'unknown',
+              reason: detail,
+            };
+            legacyDsBot.push(item);
+            blocking.push({
+              code: 'E-DSBOT-LEGACY-MIX',
+              msg: `${detail}。${upgradeOrderHint}`,
+            });
+          }
+        }
+
+        // 2. 检查 engines.dsh 与当前 DSH host 版本兼容性
+        if (resolvedDshVersion && enginesDsh) {
+          const ok = satisfiesSemverRange(resolvedDshVersion, enginesDsh);
+          if (ok === false) {
+            entry.compatible = false;
+            const detail = `插件 ${name}@${entry.version} 声明 engines.dsh="${enginesDsh}"，与当前 DeepSeek Harness ${resolvedDshVersion} 不兼容（混搭可能被跳过或导致闪退）`;
+            incompatible.push({
+              code: 'E-PLUGIN-INCOMPATIBLE',
+              plugin: name,
+              version: entry.version,
+              profile: prof,
+              field: 'engines.dsh',
+              declaredRange: enginesDsh,
+              hostVersion: resolvedDshVersion,
+              reason: detail,
+            });
+            blocking.push({
+              code: 'E-PLUGIN-INCOMPATIBLE',
+              msg: `${detail}。${upgradeOrderHint}`,
+            });
+          }
+        }
+
+        // 3. 检查 @deepseek-ai/dsh-* peerDependencies 兼容范围
+        if (resolvedDshVersion) {
+          for (const [peerName, peerRange] of Object.entries(dshPeers)) {
+            if (!peerRange || peerRange === '*') continue;
+            const ok = satisfiesSemverRange(resolvedDshVersion, peerRange);
+            if (ok === false) {
+              entry.compatible = false;
+              const detail = `插件 ${name}@${entry.version} 声明 ${peerName}="${peerRange}"，与当前 DeepSeek Harness ${resolvedDshVersion} 不兼容（混搭可能被跳过或导致闪退）`;
+              incompatible.push({
+                code: 'E-PLUGIN-INCOMPATIBLE',
+                plugin: name,
+                version: entry.version,
+                profile: prof,
+                field: `peerDependencies.${peerName}`,
+                declaredRange: peerRange,
+                hostVersion: resolvedDshVersion,
+                reason: detail,
+              });
+              blocking.push({
+                code: 'E-PLUGIN-INCOMPATIBLE',
+                msg: `${detail}。${upgradeOrderHint}`,
+              });
+              break;
+            }
+          }
+        }
+
+        checkedPlugins.push(entry);
+      }
+    }
+  }
+
+  return {
+    ok: blocking.length === 0,
+    dshVersion: resolvedDshVersion,
+    minDsBotVersion,
+    checkedPlugins,
+    legacyDsBot,
+    incompatible,
+    blocking,
+    upgradeOrderHint,
+  };
+}

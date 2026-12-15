@@ -21,14 +21,16 @@ import { fileURLToPath } from 'node:url';
 import {
   detectDsBotRuntimeStatus,
   detectDualSkillCopies,
+  detectPluginCompatibility,
   findDshProfilePackageDirs,
   getDsBotLegacyRoots,
   getDshCandidateRoots,
   recommendWorkDir,
+  satisfiesSemverRange,
   validateInstallDest,
 } from './lib/paths.mjs';
 
-export { detectDsBotRuntimeStatus };
+export { detectDsBotRuntimeStatus, detectPluginCompatibility, satisfiesSemverRange };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -495,6 +497,16 @@ export async function runPreflight({
     }
     const { dsh, dsBot } = detectDshAndDsBot({ platform, homeDir, env, runCmd, fsMod });
     const dsBotRuntime = detectDsBotRuntimeStatus({ platform, homeDir, env, fsMod });
+    const pluginCompatibility = detectPluginCompatibility({
+      platform,
+      homeDir,
+      env,
+      fsMod,
+      dshVersion: dsh?.version || '',
+    });
+    if (!pluginCompatibility.ok) {
+      blocking.push(...pluginCompatibility.blocking);
+    }
     const skillCopies = detectDualSkillCopies({ platform, homeDir, env, fsMod });
     if (skillCopies.hasDualCopy) {
       warnings.push({ code: 'W-SKILL-DUAL', msg: skillCopies.cleanupHint });
@@ -528,6 +540,7 @@ export async function runPreflight({
       dsh,
       dsBot,
       dsBotRuntime,
+      pluginCompatibility,
       skillCopies,
       paths: { homeHasNonAscii, homeHasSpace },
       modelSources: { envSet, clis, none },
@@ -575,6 +588,10 @@ export async function runPreflight({
         msg: `${dsBotRuntime.reasons.join('；')}。${dsBotRuntime.nextAction}`,
       });
     }
+    const pluginCompatibility = detectPluginCompatibility({ platform, homeDir, env, fsMod });
+    if (!pluginCompatibility.ok) {
+      blocking.push(...pluginCompatibility.blocking);
+    }
 
     return {
       stage: 1,
@@ -588,6 +605,7 @@ export async function runPreflight({
         activeDir: skillCopies.activeDir,
       },
       dsBotRuntime,
+      pluginCompatibility,
       paths: { recommendedWorkDir: rec.recommendedWorkDir, reason: rec.reason },
       blocking,
       warnings,
@@ -704,6 +722,7 @@ function parseCliArgs(argv) {
     stateFile: '',
     json: false,
     checkDsBotRuntime: false,
+    checkPluginCompat: false,
     dsBotToolsReady: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
@@ -713,6 +732,7 @@ function parseCliArgs(argv) {
     else if (a === '--accept-system-drive') opts.acceptSystemDrive = true;
     else if (a === '--state-file') opts.stateFile = argv[++i] || '';
     else if (a === '--check-dsbot-runtime') opts.checkDsBotRuntime = true;
+    else if (a === '--check-plugin-compat') opts.checkPluginCompat = true;
     else if (a === '--dsbot-tools-ready') opts.dsBotToolsReady = true;
     else if (a === '--json') opts.json = true;
     else if (a === '--help' || a === '-h') opts.help = true;
@@ -736,9 +756,24 @@ if (isMain) {
       console.log(
         '用法：\n' +
           '  node scripts/preflight.mjs --stage <0..7> [--dest <目录>] [--state-file <路径>] [--json]\n' +
-          '  node scripts/preflight.mjs --check-dsbot-runtime [--dsbot-tools-ready] [--json]'
+          '  node scripts/preflight.mjs --check-dsbot-runtime [--dsbot-tools-ready] [--json]\n' +
+          '  node scripts/preflight.mjs --check-plugin-compat [--json]'
       );
       process.exit(0);
+    }
+    if (opts.checkPluginCompat) {
+      const compat = detectPluginCompatibility({
+        homeDir: process.env.HOME || process.env.USERPROFILE || os.homedir(),
+        platform: process.platform,
+        env: process.env,
+      });
+      if (opts.json) {
+        console.log(JSON.stringify(compat, null, 2));
+      } else {
+        console.log(`插件兼容性检测（DSH ${compat.dshVersion || 'unknown'}）：${compat.ok ? '通过' : '阻断'}`);
+        for (const b of compat.blocking) console.log(`  [阻断 ${b.code}] ${b.msg}`);
+      }
+      process.exit(compat.ok ? 0 : 1);
     }
     if (opts.checkDsBotRuntime) {
       const rt = detectDsBotRuntimeStatus({

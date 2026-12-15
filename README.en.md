@@ -174,15 +174,17 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
    - **`status: "active_ready"`** (`needsRestart: false, needsRelogin: false`) → `ds-bot` is already active in the running host and no re-login is needed; **skip quitting the tray / restarting DeepSeek Harness and go straight to Step 4**;
    - **`status: "restart_required"`** (`needsRestart: true`) → **fully quit and reopen DeepSeek Harness** (on Windows, right-click the whale icon in the bottom-right **system tray** and click "Quit DeepSeek Harness" — clicking `×` only minimizes to tray), then re-run the check until `active_ready`.
 
-#### Case B: already installed → verify version (≥ `0.4.12`)
+#### Case B: already installed → verify version & strict upgrade order (≥ `0.4.12`)
 
-1. Open DS Bot → **Settings → About DS Bot** and read the version;
-2. **Version ≥ `0.4.12`** → go straight to Step 4;
-3. **Below `0.4.12`** → click the small cloud at the top-left of the Bot list (or update `ds-bot` from `⚙ → Classic Agent Mode → Plugins`; CLI build only: `dsh plugin --profile <your-profile> add ds-bot@0.4.12`):
+> ⚠️ **Strict upgrade order (prevents host/plugin mismatch crashes)**: **Upgrade DeepSeek Harness to the latest version and restart first → immediately upgrade the `ds-bot` plugin to a compatible latest build (currently `0.4.13`, at least `>= 0.4.12`) → upgrade all other third-party plugins (`dshmarket`, `dsh-growth-workbench`, etc.) to versions compatible with the current DSH or uninstall them → verify host/plugin versions and runtime status.** Never install a new plugin on an old DSH, and never keep running a new DSH mixed with old plugins (legacy `ds-bot 0.3.x` with wildcard `*` peers and no `engines.dsh` is not skipped by compatibility checks and can crash during startup). If DSH crashes on first launch after an upgrade due to old plugins, clear/disable the old plugins via the official recovery flow first, then reinstall/upgrade them one by one from the Plugins page.
+
+1. Open DS Bot → **Settings → About DS Bot**, and run `node <skill-dir>/scripts/preflight.mjs --check-plugin-compat --json` to confirm no incompatible/legacy plugins remain;
+2. **Version ≥ `0.4.12` and compatibility check passes** → go straight to Step 4;
+3. **Below `0.4.12` or incompatible plugins detected** → follow the strict order above (upgrade DSH first, then click the small cloud at the top-left of the Bot list or update/uninstall plugins from `⚙ → Classic Agent Mode → Plugins`; CLI build only: `dsh plugin --profile <your-profile> add ds-bot@0.4.13`):
 
 <img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
 
-4. **After updating, run the same dynamic check (`preflight.mjs --check-dsbot-runtime --json`)**: if `active_ready` with no re-login required, continue directly; if `restart_required`, **fully quit (on Windows, right-click the system tray icon to quit — clicking `×` only minimizes to tray) and reopen DeepSeek Harness**, then re-check.
+4. **After updating, run the dynamic checks (`preflight.mjs --check-dsbot-runtime --json` and `--check-plugin-compat --json`)**: if `active_ready` with no re-login required and compatibility passes, continue directly; if `restart_required`, **fully quit (on Windows, right-click the system tray icon and click "Quit DeepSeek Harness" — clicking `×` only minimizes to tray) and reopen DeepSeek Harness**, then re-check.
 
 ### Step 4 · Open the Main Bot and run the 2.0 7-stage onboarding
 

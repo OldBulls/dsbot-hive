@@ -177,15 +177,17 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
    - 输出 **`status: "active_ready"`**（`needsRestart: false, needsRelogin: false`）→ `ds-bot` 已在当前宿主激活且无需重新登录，**无需退出托盘、无需重启 DeepSeek Harness，直接进入第 4 步**；
    - 输出 **`status: "restart_required"`**（`needsRestart: true`，未热加载激活或存在待重载更新/版本滞后）→ **完全退出并重开 DeepSeek Harness**（Windows 必须右键任务栏右下角**系统托盘小鲸鱼图标点「退出 DeepSeek Harness」**，只点窗口右上角 `×` 只会最小化到后台），重开后再跑一次上面命令确认变为 `active_ready`。
 
-#### 情况 B：已经装了 `ds-bot` → 核对版本（低于 `0.4.12` 先升级）
+#### 情况 B：已经装了 `ds-bot` → 核对版本与升级顺序铁律（低于 `0.4.12` 或混搭旧插件必先处理）
 
-1. 打开 DS Bot 的 **设置 → `About DS Bot（关于 DS Bot）`**，查看版本号；
-2. **版本 ≥ `0.4.12`** → 不用动，直接进第 4 步；
-3. **版本低于 `0.4.12`** → 点 Bot 列表顶部最左边的小云朵一键升级（或切回 `⚙ → 经典 Agent 模式 → 插件` 更新 `ds-bot`；仅 CLI 版可用 `dsh plugin --profile <你的 profile> add ds-bot@0.4.12`）：
+> ⚠️ **升级顺序铁律（真实闪退教训，严禁颠倒）**：**先把 DeepSeek Harness 升到最新并重启 → 紧接着把 `ds-bot` 插件升到兼容的最新版（当前 `0.4.13`，至少 `>= 0.4.12`）→ 把其他第三方插件（`dshmarket`、`dsh-growth-workbench` 等）一并升到与当前 DSH 兼容的版本或卸载 → 核对 host / 插件版本与运行态**。不要在旧 DSH 上先装新版插件，也不要把新 DSH 配旧插件长期混搭（尤其 `ds-bot 0.3.x` 这类无 `engines.dsh`、peer 全 `*` 的旧版不会被自动跳过，加载进新 DSH 可能在原生模块初始化时闪退）。升级 DSH 后如果首次启动因旧插件闪退，先从官方恢复路径清理/停用旧插件，再进插件页逐个升回最新版。
+
+1. 打开 DS Bot 的 **设置 → `About DS Bot（关于 DS Bot）`**，并运行 `node <技能目录>/scripts/preflight.mjs --check-plugin-compat --json` 核对无旧插件混搭；
+2. **版本 ≥ `0.4.12` 且无不兼容插件** → 不用动，直接进第 4 步；
+3. **版本低于 `0.4.12` 或检出不兼容旧插件** → 严格按上方顺序先升 DSH，再点 Bot 列表顶部最左边的小云朵一键升级 `ds-bot`（或切回 `⚙ → 经典 Agent 模式 → 插件` 同步更新/卸载其他旧插件；仅 CLI 版可用 `dsh plugin --profile <你的 profile> add ds-bot@0.4.13`）：
 
 <img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
 
-4. **升级完成后同样运行上面的动态检测**（`preflight.mjs --check-dsbot-runtime --json`）：若返回 `active_ready` 且无需重新登录则直接继续；若返回 `restart_required`（如存在待重载升级标记或运行态版本滞后），再**完全退出并重新打开 DeepSeek Harness**（Windows 右键右下角系统托盘图标点「退出 DeepSeek Harness」，勿只点 `×`）后复测确认生效。
+4. **升级完成后同样运行上面的动态检测**（`preflight.mjs --check-dsbot-runtime --json` 与 `--check-plugin-compat --json`）：若返回 `active_ready` 且无需重新登录、兼容检查通过则直接继续；若返回 `restart_required`（如存在待重载升级标记或运行态版本滞后），再**完全退出并重新打开 DeepSeek Harness**（Windows 右键右下角系统托盘图标点「退出 DeepSeek Harness」，勿只点 `×`）后复测确认生效。
 
 ### 第 4 步 · 进入主 Bot 并启动 2.0 七阶段安装引导
 

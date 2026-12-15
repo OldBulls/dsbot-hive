@@ -35,12 +35,14 @@ import { initKbVault } from '../init-kb-vault.mjs';
 import { runPreflight } from '../preflight.mjs';
 import {
   detectDsBotRuntimeStatus,
+  detectPluginCompatibility,
   findDshProfilePackageDirs,
   detectDualSkillCopies,
+  satisfiesSemverRange,
 } from '../lib/paths.mjs';
 import { verifyStep } from '../lib/heal.mjs';
 import { verifyStepObjective } from '../state-ctl.mjs';
-import { runSelfUpdate } from '../update.mjs';
+import { checkUpdates, runSelfUpdate } from '../update.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -758,5 +760,170 @@ test('W316-11: 动态重启检测口径在四语 README 与 18a/18b/18/02/20/plu
       /首次热装免重启|当场热加载生效|首次热装通常直接可用|first-time hot-install usually/,
       `${rel} 不得再预设「首次热装免重启」固定结论`
     );
+  }
+});
+
+test('W316-12: 升级顺序与旧插件混搭检测（ds-bot 0.3.10 + engines.dsh + peerDependencies 真实崩溃复现 + 正常不误报）', () => {
+  // 1. SemVer 范围判定（含 prerelease）
+  assert.equal(satisfiesSemverRange('0.3.0-rc.2', '<0.3.0-0'), false);
+  assert.equal(satisfiesSemverRange('0.3.0-rc.2', '>=0.2.2-rc.5'), true);
+  assert.equal(satisfiesSemverRange('0.3.0-rc.2', '>=0.3.0-rc.2'), true);
+  assert.equal(satisfiesSemverRange('0.3.0-rc.2', '^0.2.0'), false);
+  assert.equal(satisfiesSemverRange('0.3.0-rc.2', '^0.3.0-rc.1'), true);
+  assert.equal(satisfiesSemverRange('0.3.0-rc.2', '>=0.2.0 <0.3.0-0 || >=0.4.0'), false);
+  assert.equal(satisfiesSemverRange('0.3.0-rc.2', '>=0.2.0 <0.3.0-0 || >=0.3.0-rc.2'), true);
+  assert.equal(satisfiesSemverRange('0.3.0-rc.2', '*'), true);
+
+  const tmp = makeTemp('w316-plugin-compat-');
+  try {
+    const fakeHome = path.join(tmp, 'home');
+    const fakeDsh = path.join(tmp, 'dsh');
+    const rtDir = path.join(fakeDsh, 'dsh-runtimes', 'dsh-primary-runtime');
+    const profDir = path.join(fakeDsh, 'profiles', 'desktop');
+    fs.mkdirSync(fakeHome, { recursive: true });
+    fs.mkdirSync(rtDir, { recursive: true });
+    fs.mkdirSync(path.join(profDir, 'node_modules', 'ds-bot'), { recursive: true });
+    fs.mkdirSync(path.join(profDir, 'node_modules', 'dsh-growth-workbench'), { recursive: true });
+    fs.mkdirSync(path.join(profDir, 'node_modules', 'dshmarket'), { recursive: true });
+
+    // 2. 复现 Windows 崩溃日志场景：DSH 0.3.0-rc.2 + 旧 ds-bot@0.3.10(无 engines、peer 全 *) + dsh-growth-workbench(<0.3.0-0) + dshmarket(^0.2.0)
+    fs.writeFileSync(path.join(rtDir, 'runtime.json'), JSON.stringify({ desktopVersion: '0.3.0-rc.2' }), 'utf8');
+    fs.writeFileSync(
+      path.join(profDir, 'package.json'),
+      JSON.stringify({
+        dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', 'ds-bot', 'dsh-growth-workbench', 'dshmarket'] } },
+        dependencies: { 'ds-bot': '0.3.10', 'dsh-growth-workbench': '0.2.4', dshmarket: '1.78.0' },
+      }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(profDir, 'node_modules', 'ds-bot', 'package.json'),
+      JSON.stringify({ name: 'ds-bot', version: '0.3.10', peerDependencies: { '@deepseek-ai/dsh-web': '*', '@deepseek-ai/dsh-llm': '*' } }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(profDir, 'node_modules', 'dsh-growth-workbench', 'package.json'),
+      JSON.stringify({ name: 'dsh-growth-workbench', version: '0.2.4', engines: { dsh: '>=0.2.0 <0.3.0-0' } }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(profDir, 'node_modules', 'dshmarket', 'package.json'),
+      JSON.stringify({ name: 'dshmarket', version: '1.78.0', peerDependencies: { '@deepseek-ai/dsh-settings': '^0.2.0' } }),
+      'utf8'
+    );
+
+    const badCompat = detectPluginCompatibility({ platform: 'win32', homeDir: fakeHome, env: { DSH_HOME: fakeDsh } });
+    assert.equal(badCompat.ok, false);
+    assert.equal(badCompat.dshVersion, '0.3.0-rc.2');
+    assert.equal(badCompat.legacyDsBot.length, 1);
+    assert.equal(badCompat.legacyDsBot[0].code, 'E-DSBOT-LEGACY-MIX');
+    assert.equal(badCompat.legacyDsBot[0].version, '0.3.10');
+    assert.equal(badCompat.incompatible.length, 2);
+    assert.ok(badCompat.incompatible.some((x) => x.plugin === 'dsh-growth-workbench' && x.field === 'engines.dsh'));
+    assert.ok(badCompat.incompatible.some((x) => x.plugin === 'dshmarket' && x.field === 'peerDependencies.@deepseek-ai/dsh-settings'));
+    assert.match(badCompat.upgradeOrderHint, /先把 DeepSeek Harness 升到最新/);
+    assert.match(badCompat.upgradeOrderHint, /托盘/);
+
+    // update.mjs check 同样拦截并透出 pluginCompatibility
+    const updBad = checkUpdates({
+      homeDir: fakeHome,
+      env: { DSH_HOME: fakeDsh },
+      platform: 'win32',
+      stateFile: path.join(fakeHome, '.dsbot-hive', 'state.json'),
+    });
+    assert.equal(updBad.ok, false);
+    assert.equal(updBad.blocked, true);
+    assert.ok(updBad.blocking.some((b) => b.code === 'E-DSBOT-LEGACY-MIX'));
+    assert.ok(updBad.blocking.some((b) => b.code === 'E-PLUGIN-INCOMPATIBLE'));
+
+    // preflight CLI --check-plugin-compat 退出非 0
+    const cliEnv = { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, DSH_HOME: fakeDsh };
+    const preflightScript = path.join(REPO_ROOT, 'scripts', 'preflight.mjs');
+    let cliErr = null;
+    try {
+      execFileSync(process.execPath, [preflightScript, '--check-plugin-compat', '--json'], {
+        env: cliEnv,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (e) {
+      cliErr = e;
+    }
+    assert.ok(cliErr, '存在不兼容旧插件时 --check-plugin-compat 必须退出非 0');
+    assert.equal(JSON.parse(String(cliErr.stdout || '{}')).ok, false);
+
+    // 3. 正常兼容环境（DSH 0.3.0-rc.2 + ds-bot@0.4.13 + dsh-help-me-to-ask@1.0.5 + dsbot-hive@2.0.0）绝不误报
+    fs.rmSync(path.join(profDir, 'node_modules', 'dsh-growth-workbench'), { recursive: true, force: true });
+    fs.rmSync(path.join(profDir, 'node_modules', 'dshmarket'), { recursive: true, force: true });
+    fs.mkdirSync(path.join(profDir, 'node_modules', 'dsh-help-me-to-ask'), { recursive: true });
+    fs.mkdirSync(path.join(profDir, 'node_modules', 'dsbot-hive'), { recursive: true });
+    fs.writeFileSync(
+      path.join(profDir, 'package.json'),
+      JSON.stringify({
+        dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', 'ds-bot', 'dsh-help-me-to-ask', 'dsbot-hive'] } },
+        dependencies: { 'ds-bot': '0.4.13', 'dsh-help-me-to-ask': '1.0.5', 'dsbot-hive': '2.0.0' },
+      }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(profDir, 'node_modules', 'ds-bot', 'package.json'),
+      JSON.stringify({ name: 'ds-bot', version: '0.4.13', peerDependencies: { '@deepseek-ai/dsh-llm': '>=0.2.2-rc.5', '@deepseek-ai/dsh-web': '*' } }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(profDir, 'node_modules', 'dsh-help-me-to-ask', 'package.json'),
+      JSON.stringify({ name: 'dsh-help-me-to-ask', version: '1.0.5' }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(profDir, 'node_modules', 'dsbot-hive', 'package.json'),
+      JSON.stringify({ name: 'dsbot-hive', version: '2.0.0', engines: { dsh: '>=0.3.0-rc.2' } }),
+      'utf8'
+    );
+
+    const goodCompat = detectPluginCompatibility({ platform: process.platform, homeDir: fakeHome, env: { DSH_HOME: fakeDsh } });
+    assert.equal(goodCompat.ok, true);
+    assert.equal(goodCompat.blocking.length, 0);
+    assert.equal(goodCompat.checkedPlugins.length, 3);
+
+    const cliGood = JSON.parse(
+      execFileSync(process.execPath, [preflightScript, '--check-plugin-compat', '--json'], {
+        env: cliEnv,
+        encoding: 'utf8',
+      })
+    );
+    assert.equal(cliGood.ok, true);
+    assert.equal(cliGood.blocking.length, 0);
+
+    const updGood = checkUpdates({
+      homeDir: fakeHome,
+      env: { DSH_HOME: fakeDsh },
+      stateFile: path.join(fakeHome, '.dsbot-hive', 'state.json'),
+    });
+    assert.equal(updGood.ok, true);
+    assert.equal(updGood.blocked, false);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('W316-13: 升级顺序铁律与闪退官方恢复指引在 README 四语与 02/08/20/18a/18b 全部一致落地', () => {
+  for (const rel of [
+    'README.md',
+    'references/02-dsbot-setup-and-upgrade.md',
+    'references/08-incremental-upgrade.md',
+    'references/20-update-prompt.md',
+    'references/18a-prompt-stage1.md',
+  ]) {
+    const text = readRepo(rel);
+    assert.match(text, /先把 DeepSeek Harness 升到最新/, `${rel} 必须写明先升 DeepSeek Harness 到最新`);
+    assert.match(text, /0\.4\.13/, `${rel} 应写明当前兼容新版 ds-bot（0.4.13 / >= 0.4.12）`);
+    assert.match(text, /其他第三方插件/, `${rel} 必须包含其他第三方插件同步升级或卸载`);
+    assert.match(text, /官方恢复路径/, `${rel} 必须包含启动闪退时的官方恢复路径指引`);
+    assert.match(text, /--check-plugin-compat/, `${rel} 应接入 --check-plugin-compat 检测`);
+  }
+  for (const rel of ['README.md', 'README.en.md', 'README.ja.md', 'README.ko.md']) {
+    const text = readRepo(rel);
+    assert.match(text, /--check-plugin-compat/, `${rel} 应同步接入 --check-plugin-compat 检测`);
   }
 });

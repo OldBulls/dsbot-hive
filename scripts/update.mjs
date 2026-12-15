@@ -24,6 +24,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { installWorkbench, SKILL_ROOT } from './install-workbench.mjs';
 import { upgrade as upgradeIncremental, timestamp as upgradeTimestamp } from './upgrade-workbench.mjs';
 import { migrateV1AutomationToWorks } from './migrations/v1-automation-to-works.mjs';
+import { detectPluginCompatibility } from './lib/paths.mjs';
 
 const DEFAULT_BACKUP_ROOT = path.join(os.homedir(), '.dsbot-hive', 'backups');
 const DEFAULT_HIVE_STATE_FILE = path.join(os.homedir(), '.dsbot-hive', 'state.json');
@@ -866,8 +867,18 @@ export function checkUpdates({
   targets = [],
   stateFile = DEFAULT_HIVE_STATE_FILE,
   templateDir = null,
+  homeDir = process.env.HOME || process.env.USERPROFILE || os.homedir(),
+  platform = process.platform,
+  env = process.env,
+  dshVersion = '',
 } = {}) {
   const meta = readSkillManifest(skillDir);
+  const pluginCompatibility = detectPluginCompatibility({
+    platform,
+    homeDir,
+    env,
+    dshVersion,
+  });
   const dirSet = new Set();
   for (const t of targets) {
     if (t) dirSet.add(path.resolve(t));
@@ -900,6 +911,10 @@ export function checkUpdates({
   }
 
   return {
+    ok: pluginCompatibility.ok,
+    blocked: !pluginCompatibility.ok,
+    blocking: pluginCompatibility.blocking,
+    pluginCompatibility,
     skill: {
       local: meta.skillVersion,
       schema: meta.skillSchema,
@@ -1025,6 +1040,7 @@ if (isDirectCli) {
         templateDir: opts.templateDir,
       });
       console.log(JSON.stringify(res, null, 2));
+      if (!res.ok) process.exit(1);
       return;
     }
     if (opts.cmd === 'self') {

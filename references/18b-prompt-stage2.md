@@ -20,7 +20,7 @@
 3. 密钥红线：手动录入新密钥走 `request_secret` 安全卡片，跨 CLI / 独立工作台共用时用 `node <技能目录>/scripts/secret.mjs set <NAME> --from-env` 安全落入 `0600` 文件 `~/.dsbot-hive/secrets/<NAME>`，绝不让我贴明文进聊天，也绝不打印。
 4. 报错按 `references/19-self-heal.md` 分类自修，同一错误最多自动修 2 次；修不好用三句话说清（哪步错、试过什么、现在要我做什么）+ 最多 5 行关键报错原文。
 5. 阶段开头跑 `node <技能目录>/scripts/preflight.mjs --stage <N> --json`；阶段末尾必跑带完整参数的 `state-ctl.mjs verify-and-advance --step <id>`（`s1-install` 外部调用可附 `--skill-dir <技能目录>`；`s2/s3` 带 `--target`；`s4` 带 `--folders-count`/`--evidence` 或 `skip`；`s5` 带 `--evidence` 与 `--roster-tier`；`s6` 带 `--evidence`；`s7` 带 `--group-name`/`--evidence`）。
-6. 权限与菜单用真实路径：改 Bot 权限走左侧点具体 Bot → 右侧「详情」抽屉（或 `设置 → Team（团队） → Bots → 点具体 Bot`），**不要提不存在的 `设置 → Bots` / `设置 → 权限` / `设置 → Secrets`**；若要装/更新 DSH 插件，点左下角 `⚙ → 经典 Agent 模式` 切回 DSH 左侧「插件」，**装完/更新后先跑 `preflight.mjs --check-dsbot-runtime --json` 动态检测**：输出 `active_ready`（`needsRestart: false`）且无需重新登录就直接继续、不强退托盘；仅当输出 `restart_required` 时才提示完全退出重开（Windows 右键右下角系统托盘图标点「退出 DeepSeek Harness」，勿只点 `×`）并复测。全程单机目录闭环，不追问 NAS/外置盘。
+6. 权限与菜单用真实路径：改 Bot 权限走左侧点具体 Bot → 右侧「详情」抽屉（或 `设置 → Team（团队） → Bots → 点具体 Bot`），**不要提不存在的 `设置 → Bots` / `设置 → 权限` / `设置 → Secrets`**；若要升级宿主或插件，严守**「先升 DSH 到最新并重启 → 紧接着升 `ds-bot`（≥0.4.12）→ 其他第三方插件同步升兼容版或卸载 → 核对运行态」**（禁旧新混搭，如因旧插件闪退先从官方恢复路径清理/停用再逐个升回），装/更新后先跑 `preflight.mjs --check-dsbot-runtime --json` 动态检测：输出 `active_ready`（`needsRestart: false`）且无需重新登录就直接继续、不强退托盘；仅当输出 `restart_required` 时才提示完全退出重开（Windows 右键右下角系统托盘图标点「退出 DeepSeek Harness」，勿只点 `×`）并复测。全程单机目录闭环，不追问 NAS/外置盘。
 
 【进度 2/7 · 装工作台与自启】（`s2-workbench`，本阶段不问发布检测、不问手机远程、不问平台 ID）
 用**一张卡片**一次问清三件事：① 工作台名称（默认「我的工作台」）；② 启用平台（抖音、B站、小红书、视频号、知乎、公众号，可多选）；③ 是否开启开机自启（默认推荐开，Windows 为无黑框后台启动）。

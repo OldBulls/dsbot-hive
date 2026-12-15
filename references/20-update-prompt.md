@@ -12,6 +12,7 @@
    - 如果提示文件系统技能目录有本地改动，不要卡死：把三条出口（① backup-reset 备份到 ~/.dsbot-hive/backups/skill-<时间>/ 后重置［推荐］；② stash 暂存后拉取；③ 仅改动 .md 时的 merge-md 三方合并）用选择卡发给我，等我选完再继续。
    - 更新完后重新起子进程跑下一步，确保用新版脚本判定。
 2. 跑只读检查：node <技能目录>/scripts/update.mjs check --json。
+   - **先看 `pluginCompatibility` 字段**：若 `ok: false`（检测到旧版 `ds-bot < 0.4.12` 或不兼容的第三方插件与新 DSH 混搭），**立刻停下并按升级顺序铁律处理**：先把 DeepSeek Harness 升到最新并重启 → 紧接着把 `ds-bot` 升到兼容最新版（当前 `0.4.13`，至少 `>= 0.4.12`）→ 其他第三方插件（`dshmarket`、`dsh-growth-workbench` 等）升到兼容版本或卸载 → 核对版本与运行态后再继续。
    - 把检查结果翻译成一张中文清单发给我：当前技能与工作台版本、走哪条路径（1.x→2.0 架构迁移 / 2.0.x 增量更新 / 已是最新）、有没有残留的 -v2 目录或未完成切换标记、预计动哪些文件或表。
    - 等我回复确认后，再执行 apply。
 3. 执行升级：node <技能目录>/scripts/update.mjs apply --target <工作台目录> --yes。
@@ -44,4 +45,5 @@ node <技能目录>/scripts/update.mjs apply --target <工作台目录> [--yes] 
 
 - **版本基准单轨化**：2.0 工作台版本只认 `<工作台目录>/.workbench/installed.json`，且强制校对整数 `schema`（绝不降级；若工作台代数高于当前技能，先跑 `update.mjs self`）。
 - **个人经验别写进技能目录**：自己的踩坑记录请写在 `~/.dsbot-hive/playbook-local/` 或个人知识库里，保持技能目录干净，日后升级一路绿灯。
+- **升级顺序铁律与闪退恢复**：如涉及宿主或插件升级，必须严格按顺序——**先把 DeepSeek Harness 升到最新并重启 → 紧接着把 `ds-bot` 升到兼容的最新版（当前 `0.4.13`，至少 `>= 0.4.12`）→ 其他第三方插件（`dshmarket`、`dsh-growth-workbench` 等）一并升到兼容版本或卸载 → 运行 `preflight.mjs --check-plugin-compat --json` 与 `--check-dsbot-runtime --json` 核对版本与运行态**。禁止在旧 DSH 上先装新版插件，也不要把新 DSH 与旧插件长期混搭（可能被跳过或闪退）；升级 DSH 后若首次启动因旧插件闪退，先从官方恢复路径清理/停用旧插件，再进插件页逐个升回最新版。
 - **插件更新后动态检测**：如同时更新了 `ds-bot` 或 `dsbot-hive` 插件，先运行 `node <技能目录>/scripts/preflight.mjs --check-dsbot-runtime --json` 核对当前运行态：输出 `active_ready` 且无需重新登录则可直接继续；输出 `restart_required`（存在待重载标记或版本滞后）时再**完全退出（Windows 必须右键右下角系统托盘图标点「退出 DeepSeek Harness」，勿只点窗口右上角 ×）并重新打开 DeepSeek Harness** 后复测；切勿手工解压 ZIP 覆盖 `node_modules/dsbot-hive`。
