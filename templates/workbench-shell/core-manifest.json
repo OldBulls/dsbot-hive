@@ -2,9 +2,9 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "2.0.0",
-  "generatedAt": "2026-12-15T06:09:43.453Z",
+  "generatedAt": "2026-12-15T06:31:00.610Z",
   "fileCount": 242,
-  "totalBytes": 2958728,
+  "totalBytes": 2958317,
   "files": [
     {
       "path": "bin/wb.mjs",
@@ -13,8 +13,8 @@
     },
     {
       "path": "public/app.css",
-      "sha256": "60b751779193b8edb747bb5048cd51fcdd4343db9f6552d34d9317b00ffe8b50",
-      "bytes": 84755
+      "sha256": "887973194762091e080411c99516011160a4064e5f00e5f7e08396a69e3a4f38",
+      "bytes": 84806
     },
     {
       "path": "public/components/api.js",
@@ -233,8 +233,8 @@
     },
     {
       "path": "public/views/overview.js",
-      "sha256": "c86824923f046744b34ef3d9995dfc56bf599b0b46cdfe031cc41ef3c5063c7a",
-      "bytes": 75213
+      "sha256": "33809cdd8508266dcc51c46b0ff91ccc0f7404c398ef4895578b88bb2c064c4b",
+      "bytes": 74711
     },
     {
       "path": "public/views/qa.js",
@@ -773,8 +773,8 @@
     },
     {
       "path": "test/m113-w253-hero-cover-settle.test.mjs",
-      "sha256": "bf66f995b30b334890ca75e1f215af972cd528112366ab0f85d64c3cb93ac0a2",
-      "bytes": 1899
+      "sha256": "08b3534a60ddbfc8f5529ef4ab50099eedffc458592ee807bd9c3e587f98b572",
+      "bytes": 1939
     },
     {
       "path": "test/m114-w254-insp-shallow-detail.test.mjs",

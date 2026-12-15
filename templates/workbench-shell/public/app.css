@@ -2237,24 +2237,27 @@ select.sel-compact[data-status="skip"] {
   animation-timing-function: cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
-/* 切重点作品（hero-cover-swap）：停掉浏览器默认的「旧框 → 新框」整框变形。
-   横版→竖版时旧框 360 宽，默认变形会把 246 宽的竖版封面从 360 宽开始缩，
-   看起来像「一大块残影往里收」。改为新封面只从 0.94 轻微回弹到 1，旧封面快速淡出。 */
+::view-transition-old(hero-cover),
+::view-transition-new(hero-cover) {
+  object-fit: contain;
+}
+
+/* 切重点作品（hero-cover-swap）：两个方向都停掉浏览器默认的「旧框 → 新框」整框变形
+   （默认变形会把快照拉扁，竖版旧封面会在横版框里拖一大块残影）；旧封面瞬隐，
+   新封面只从 0.94 轻微回弹到 1（W253 / W258）。 */
 :active-view-transition-type(hero-cover-swap)::view-transition-group(hero-cover) {
   animation: none;
 }
 
 :active-view-transition-type(hero-cover-swap)::view-transition-old(hero-cover) {
-  animation: hero-cover-fade-out 160ms ease-out both;
+  /* 旧封面瞬隐：不留大残影，也不被新框拉扁 */
+  animation: none;
+  opacity: 0;
 }
 
 :active-view-transition-type(hero-cover-swap)::view-transition-new(hero-cover) {
+  object-fit: contain;
   animation: hero-cover-settle 260ms cubic-bezier(0.22, 0.61, 0.36, 1) both;
-}
-
-@keyframes hero-cover-fade-out {
-  from { opacity: 1; }
-  to { opacity: 0; }
 }
 
 @keyframes hero-cover-settle {
