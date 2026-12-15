@@ -51,7 +51,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 | 知乎防折 | `references/04k-zhihu-anti-ai-rules.md` | 写稿与预填知乎草稿前必读（交给 `🎯知乎增长` 写稿、`📡社媒运营` 预填，两边共用）：5 类 11 条防 AI 折叠规则、粘贴去符号与内链卡片 SOP |
 | 9 | `references/04c-kb-tiers-and-cold-backup.md` | 选档位、要不要外接盘 |
 | 10 / 装技能 | `references/05-skills-and-plugins-catalog.md`；`references/16-skill-attachment-matrix.md` | 装第三方 Skill / 插件（锁表 + 隔离扫描），或查「能力→Skill→Bot」挂载矩阵与自装引导 |
-| 11a/11b | `references/04d-mobile-remote-access.md`；`references/04e-dsh-web-autostart.md` | 可选：手机远程（首选官方 DS Bot 手机 App 扫码，无需 `dsh web`）/ 仅走 `dsh web` 宿主的开机自启 |
+| 11 | `references/04d-mobile-remote-access.md` | 可选：手机远程（官方 DS Bot 手机 App 扫码，Phone link） |
 | 12 | `references/06-workbench-extension-slot.md`；`references/10-frontend-html-mobile-rules.md`；`references/11-mobile-foldable-and-pwa-guide.md` | 接通用工作台 / 做网页与 H5 / 折叠屏与 PWA 前（布局动效、移动端防放大、五档设备与 manifest） |
 | 开箱 | `references/12-quickstart-playbook-and-prompts.md` | 学员装完要立刻开跑时（五步编排 + 五套开场提示词 + 日周月定时） |
 | 建队 | `references/14-team-bootstrap-execution.md` | 学员说「帮我搭多 Bot 团队」时（有工具自动建 / 无工具出手工清单，含槽位、权限、群公告、验收） |

@@ -57,7 +57,7 @@
 1. **探环境**：确认用户在哪个 Agent 里（DSH / Claude Code / Codex / agy / OpenCode）、技能目录在哪、有没有 DS Bot。
 2. **先问模型来源（别跳过）**：本 Skill 不含任何模型额度，每个 Bot 都得绑一个能用的模型。先确认用户手上有没有 **API Key**（DeepSeek / OpenAI / Claude / Gemini 等）或 **已订阅的 AI 会员 CLI**（Claude Code / Codex / Gemini CLI 这类）。两样都没有，就把「要去买或订阅」讲清楚，**别继续装**——装完 Bot 也回不了话。
 3. **装本 Skill**：`git clone` 到技能目录，或把 ZIP 解压进去；路径见下方「在 DeepSeek Harness 里使用」。
-4. **查 DS Bot 版本**：低于 `0.4.12` 先带用户升级（本 Skill 不兼容更早版本）。**桌面版装完重启应用即可，不用重启 `dsh web`**；手机远程首选官方 DS Bot 手机 App（直接扫码配对，也不用切 `dsh web`，见 [`references/04d`](references/04d-mobile-remote-access.md)），仅在用命令行 `dsh web` 当宿主（如 Linux 无桌面）时才需重启 `dsh web`。
+4. **查 DS Bot 版本**：低于 `0.4.12` 先带用户升级（本 Skill 不兼容更早版本）。**更新完 ds-bot 插件后，要完全退出并重新打开 DeepSeek Harness，新插件才生效**（不是刷新页面）。手机远程首选官方 DS Bot 手机 App 扫码，见 [`references/04d`](references/04d-mobile-remote-access.md)。
 5. **问用户要不要可选能力**：把下面「装了它就多什么能力」的表摘要给用户，**只装他点头的**，别一股脑全装。
 6. **装完验证**：让用户新开对话说「帮我搭一套 AI 团队底座」，能正常开始就是通了。
 7. **最后告诉用户**：他现在有几个 Bot、各自能干什么、下一步该说什么。
@@ -143,7 +143,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
    升完仍不放心、或者你是插件版，再走命令（本 Skill 基线就是 0.4.12，**不兼容更早版本**）：
    - **桌面版**：设置里检查更新，或去 [Releases](https://github.com/Fei-Craft/DS-Bot/releases) 下新包覆盖安装；
    - **插件版**：`dsh plugin --profile <你的 profile> add ds-bot@0.4.12`；
-4. **只有以命令行 `dsh web` 当宿主时才需要重启 `dsh web`**（例如 Linux 无桌面版）。**桌面版装完插件重启应用即可，不用管这一步**；需要手机远程时直接用官方 DS Bot 手机 App 扫码即可（见下面「手机端远程（可选）」），不用切 `dsh web`。
+4. **更新完 ds-bot 插件后，必须完全退出并重新打开 DeepSeek Harness，新插件才生效**（不是刷新页面）。需要手机远程时直接用官方 DS Bot 手机 App 扫码即可（见下面「手机端远程（可选）」）。
 
 #### 情况 B：还没装 → 先装 DeepSeek Harness，再加 DS Bot 插件
 
@@ -178,10 +178,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
    **要卸载插件**：插件页 → 已安装插件 → 点对应插件进去 → 卸载按钮。
 
-3. **起服务**：
-   ```bash
-   dsh web                        # 打开 http://127.0.0.1:3100
-   ```
+3. **重启 DeepSeek Harness**：装完/更新完 ds-bot 插件后，**完全退出并重新打开 DeepSeek Harness**，新插件才生效。
 
 > **别用 ds-bot 自带的那个桌面客户端**——它是老入口，底座和插件绑在一起，版本容易和官方错配。统一装官方 DeepSeek Harness，桌面版或命令行版都行，二者择一不要混装：
 > - **桌面版**：图形界面，装插件、配模型都在界面里点，适合大多数人；
@@ -191,7 +188,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
 ### 第 3 步 · 启动并验证接通
 
-打开 `http://127.0.0.1:3100`，能看到 DS Bot 界面就是接通了。桌面版改完插件重启应用就行；如果你走的是 `dsh web` 网页模式，重启一下服务，否则跑的还是旧进程。
+打开 DeepSeek Harness，能看到 DS Bot 界面就是接通了。**更新完插件要完全退出并重新打开 DeepSeek Harness 才生效**（不是刷新页面）。
 
 **如果你看到的是 DeepSeek Harness 主界面**，点左下角的「返回 DS Bot」就能进到 Bot 列表：
 
@@ -211,13 +208,13 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
 ### 手机端远程（可选）
 
-想随时随地用手机打开你的 AI 团队？**首选 DS Bot 官方手机 App（Phone link）**：走官方加密中继（`wss://relay.dsbot.app/v1/link`），电脑只出网、不开端口、**不用切 `dsh web`、不用配开机自启、也不用 SSH 隧道**。
+想随时随地用手机打开你的 AI 团队？**用 DS Bot 官方手机 App（Phone link）**：走官方加密中继（`wss://relay.dsbot.app/v1/link`），电脑只出网、不开端口、也不用 SSH 隧道。
 
 1. **下载官方 App（Android beta，约 59 MB，暂未提供 iOS 版）**：[DS-Bot-0.4.12-alpha.1-android.apk](https://github.com/Fei-Craft/DS-Bot/releases/download/v0.4.12-alpha.1/DS-Bot-0.4.12-alpha.1-android.apk)
 2. **电脑端生成配对码**：打开 DS Bot 的「**设置 → 连接 → 手机**」，打开「**手机访问**」→ 点「**配对手机**」→ 点「**显示二维码**」（一次性码，几分钟失效，请勿发到公开聊天）。
 3. **扫码即用**：用手机上的 DS Bot App 扫一次这个码，以后就会自动连接；前提只需电脑上的 DS Bot 桌面版开着且能连外网。
 
-> 完整操作、安全提醒，以及官方 App 不适用时（如 iOS / Linux 无桌面）的备选方案（`dsh-Go` + `dsh web` + SSH/Tailscale，非必须），见 [`references/04d-mobile-remote-access.md`](references/04d-mobile-remote-access.md)。
+> 完整操作与安全提醒见 [`references/04d-mobile-remote-access.md`](references/04d-mobile-remote-access.md)。
 
 ### 用其他 Agent 怎么办（Claude Code / Codex / agy / OpenCode）
 

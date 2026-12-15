@@ -56,7 +56,7 @@
 
 1. **환경 확인**: 사용자가 어느 에이전트인지(DSH / Claude Code / Codex / agy / OpenCode), 스킬 디렉터리 위치, DS Bot 설치 여부.
 2. **이 스킬 설치**: 스킬 디렉터리에 `git clone` 또는 ZIP 압축 해제. 경로는 아래 "DeepSeek Harness에서 사용하기" 참고.
-3. **DS Bot 버전 확인**: `0.4.12` 미만이면 먼저 업그레이드(이 스킬은 그 이전 버전 미지원). 데스크톱 버전은 앱만 재시작하면 되며, `dsh web` 재시작은 `dsh web` 호스트를 직접 쓰는 경우에만 필요합니다(공식 모바일 앱 원격 접속에도 `dsh web` 불필요).
+3. **DS Bot 버전 확인**: `0.4.12` 미만이면 먼저 업그레이드(이 스킬은 그 이전 버전 미지원). **ds-bot 플러그인을 업데이트한 뒤에는 DeepSeek Harness를 완전히 종료했다가 다시 열어야 새 플러그인이 적용됩니다**(페이지 새로고침으로는 안 됨). 모바일 원격은 공식 DS Bot 모바일 앱으로 QR만 찍으면 됩니다([`references/04d`](references/04d-mobile-remote-access.md)).
 4. **선택 기능 문의**: 아래 표를 요약해 사용자에게 보여주고, **동의한 것만** 설치하세요. 한꺼번에 다 설치하지 마세요.
 5. **검증**: 새 대화에서 "AI 팀 기반을 만들어 줘"라고 하게 하고, 환경 점검이 시작되면 연결된 것입니다.
 6. **마지막에 알려주기**: 지금 몇 개의 Bot이 있고 각각 무엇을 하며, 다음에 무엇이라고 말하면 되는지.
@@ -129,44 +129,71 @@ ZIP을 내려받아 압축을 풀고 `dsbot-hive` 폴더를 통째로 `~/.agents
 
 두 가지 경우가 있습니다.
 
-#### 경우 A: 이미 있음 → 버전을 확인하고 0.4.12 미만이면 반드시 업그레이드
+#### 경우 A: 이미 있음 → 버전을 확인
 
 1. DS Bot의 **설정 → 정보**에서 버전 확인;
-2. **`0.4.12` 미만이면 먼저 업그레이드** — 이 스킬의 기준은 0.4.12이며 **이전 버전은 지원하지 않습니다**:
+2. **이 스킬의 기준(`0.4.12`)과 같으면** → 그대로 두고 3단계로;
+3. **버전이 다르면** → Bot 목록 왼쪽 위의 작은 구름을 눌러 한 번에 업그레이드:
+
+<img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
+
+   그래도 확실치 않거나 플러그인 버전이면 명령으로(이 스킬의 기준은 0.4.12, **이전 버전 미지원**):
    - **데스크톱 버전**: 설정에서 업데이트를 확인하거나 [Releases](https://github.com/Fei-Craft/DS-Bot/releases)에서 새 패키지를 받아 덮어 설치;
    - **플러그인 버전**: `dsh plugin --profile <your-profile> add ds-bot@0.4.12`;
-3. **플러그인 버전은 업그레이드 후 `dsh web` 재시작이 필수**입니다. 재시작하지 않으면 구 프로세스가 계속 돕니다:
+4. **ds-bot 플러그인을 업데이트한 뒤에는 DeepSeek Harness를 완전히 종료했다가 다시 열어야 새 플러그인이 적용됩니다**(페이지 새로고침으로는 안 됨). 모바일 원격은 공식 DS Bot 모바일 앱으로 QR만 찍으면 됩니다(아래 "모바일 원격 접속" 참고).
+
+#### 경우 B: 아직 없음 → 먼저 DeepSeek Harness, 그다음 DS Bot 플러그인
+
+**길은 하나뿐: DeepSeek Harness가 공식 기반이고, DS Bot은 그 플러그인입니다.** 먼저 기반을 설치하고 그다음 플러그인을. 다른 클라이언트는 받지 마세요.
+
+1. **DeepSeek Harness 설치**(공식 기반, `dsh` 명령과 Web UI 제공):
    ```bash
-   launchctl kickstart -k gui/$(id -u)/com.local.dsh-web   # macOS
+   npm i -g @deepseek-ai/dsh      # Node ≥ 22.19 필요
+   dsh --version                  # 버전 번호가 나오면 설치됨
    ```
-   다른 OS는 해당 서비스 관리 방식으로 재시작하세요.
+2. **DS Bot 플러그인 설치** — 방법 두 가지, **먼저 UI로**:
 
-#### 경우 B: 아직 없음 → DS Bot을 먼저 설치하고 돌아오기
+   **방법 1: UI(권장, 명령줄 불필요)**
 
-명령줄을 쓸지에 따라 두 경로:
+   a. DeepSeek Harness를 열고 왼쪽의 "플러그인"을 클릭:
 
-| 경로 | 대상 | 방법 |
-|---|---|---|
-| **A · 데스크톱 설치본(권장, 약 90%)** | 명령줄을 쓰고 싶지 않음 | [Releases](https://github.com/Fei-Craft/DS-Bot/releases)에서 내 OS용 패키지 받기. **런타임 내장, Node 불필요** |
-| **B · CLI + 플러그인** | 이미 DSH로 개발 중 | Node ≥ 22.19 + pnpm, 이후 `dsh plugin --profile <your-profile> add ds-bot` |
+   <img src="docs/images/dsh-plugin-menu.png" width="300" alt="DSH 左侧的插件入口（红框处）">
 
-**경로 A에서 무엇을 받나** (DS Bot 공식 데스크톱 빌드. Electron, 런타임 내장. 이 프로젝트는 안내만 제공):
+   b. 오른쪽 위의 "+ 플러그인 추가"를 클릭:
 
-| 내 컴퓨터 | 받을 파일 |
-|---|---|
-| Windows 10/11(64비트) | `DS-Bot-x.y.z-win-x64.exe`, 더블클릭 설치 |
-| macOS · Apple 실리콘(M 시리즈) | `DS-Bot-x.y.z-mac-arm64.zip` |
-| macOS · Intel | `DS-Bot-x.y.z-mac-x64.zip` |
-| Linux(범용) | `DS-Bot-x.y.z-linux-x86_64.AppImage` |
-| Linux(Debian / Ubuntu) | `DS-Bot-x.y.z-linux-amd64.deb` |
-| Android(선택, 공식 모바일 원격 beta) | [DS-Bot-0.4.12-alpha.1-android.apk](https://github.com/Fei-Craft/DS-Bot/releases/download/v0.4.12-alpha.1/DS-Bot-0.4.12-alpha.1-android.apk) |
+   <img src="docs/images/dsh-plugin-page.png" width="760" alt="插件页右上角的添加插件按钮（红框处）">
+
+   c. 입력창에 `ds-bot`을 넣고 설치 소스는 "중국 대륙 미러"를 선택한 뒤 "설치" 클릭:
+
+   <img src="docs/images/dsh-plugin-add-dialog.png" width="620" alt="添加插件弹窗，输入 ds-bot 后点安装">
+
+   **방법 2: 터미널**
+
+   ```bash
+   dsh plugin --profile web add ds-bot@0.4.12
+   ```
+
+   **제거**: 플러그인 페이지 → 설치된 플러그인 → 해당 플러그인 클릭 → 제거.
+
+3. **DeepSeek Harness 재시작**: ds-bot 플러그인 설치/업데이트 후에는 **DeepSeek Harness를 완전히 종료했다가 다시 열어야** 새 플러그인이 적용됩니다.
+
+> **ds-bot에 딸린 데스크톱 클라이언트는 쓰지 마세요** — 옛 입구라 기반과 플러그인이 한 덩어리이고 버전도 어긋나기 쉽습니다. 공식 DeepSeek Harness를 설치하세요. 데스크톱 버전과 명령줄 버전 중 하나만 고르고 섞지 마세요:
+> - **데스크톱 버전**: GUI. 플러그인 설치·모델 설정도 화면에서 클릭. 대부분의 사람에게.
+> - **명령줄 버전**: `dsh` 명령. 터미널을 좋아하거나 데스크톱이 없는 Linux 환경용(모바일 원격에 명령줄 버전은 더 이상 불필요).
 
 **최소 사양**(미달이면 OS를 먼저 업그레이드): Windows 10 **64비트 Build ≥ 19041** 또는 Win11, macOS **≥ 13.5 Ventura**, Linux 64비트. Win7/8과 32비트는 지원하지 않습니다.
 
 ### 3단계 · 실행하고 연결 확인
 
-- **데스크톱 버전**: 앱을 더블클릭하고 메인 화면이 뜰 때까지 대기;
-- **플러그인 버전**: 재시작 후 `http://127.0.0.1:3100` 열기.
+DeepSeek Harness를 열었을 때 DS Bot 화면이 보이면 연결된 것입니다. **플러그인 업데이트 후에는 DeepSeek Harness를 완전히 종료했다가 다시 열어야 적용됩니다**(페이지 새로고침으로는 안 됨).
+
+**DeepSeek Harness 메인 화면이 보이면** 왼쪽 아래 "DS Bot으로 돌아가기"를 눌러 Bot 목록으로 갑니다:
+
+<img src="docs/images/dsbot-return-button.png" width="760" alt="DeepSeek Harness 左下角的「返回 DS Bot」按钮（红框处）">
+
+Bot 목록 맨 위의 별표가 있는 고래가 메인 빛입니다. 기본 이름이 있으니 원하는 이름(예: "十一")으로 바꿔도 됩니다. 이후 안내는 이 Bot이 이끕니다:
+
+<img src="docs/images/dsbot-main-bot.png" width="330" alt="DS Bot 列表里最上面的主 Bot 十一（小鲸鱼头像）">
 
 그다음 새 대화에서 이렇게 말합니다.
 
@@ -174,15 +201,17 @@ ZIP을 내려받아 압축을 풀고 `dsbot-hive` 폴더를 통째로 `~/.agents
 AI 팀 기반을 만들어 줘
 ```
 
-환경 점검을 시작하고 경로 A인지 B인지 물어보면 연결된 것입니다. 이후 [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md)에 따라 Bot·그룹·디렉터리·그룹 공지까지 설정합니다.
+환경 점검을 시작하고 어떤 선택 기능을 넣을지 물어보면 연결된 것입니다. 이후 [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md)에 따라 Bot·그룹·디렉터리·그룹 공지까지 설정합니다.
 
 ### 모바일 원격 접속(선택)
 
-밖에서 휴대폰으로 팀에 접속하려면 **DS Bot 공식 모바일 앱**(Android beta, iOS 버전은 미제공)을 권장합니다. 공식 Relay(`wss://relay.dsbot.app/v1/link`)를 통한 종단간 암호화 연결로 PC는 아웃바운드만 사용하므로 **`dsh web` 전환, 포트 개방, SSH 터널, 부팅 자동 시작이 필요 없습니다**.
+밖에서 휴대폰으로 AI 팀을 쓰고 싶다면 **DS Bot 공식 모바일 앱(Phone link)**을 사용하세요. 공식 Relay(`wss://relay.dsbot.app/v1/link`)를 통한 종단간 암호화 연결로 PC는 아웃바운드만 사용하므로 포트 개방도 SSH 터널도 필요 없습니다.
 
-1. **다운로드(Android beta, 약 59 MB)**: [DS-Bot-0.4.12-alpha.1-android.apk](https://github.com/Fei-Craft/DS-Bot/releases/download/v0.4.12-alpha.1/DS-Bot-0.4.12-alpha.1-android.apk)
-2. **QR 한 번 스캔**: PC용 DS Bot에서 **Settings → Connections → Mobile**로 들어가 모바일 액세스를 켜고 페어링 QR 코드를 띄운 뒤 공식 앱으로 한 번 스캔하면 이후 자동 연결됩니다(PC용 DS Bot이 켜져 있고 인터넷에 연결되어 있어야 함).
-3. 공식 앱을 쓸 수 없는 경우만의 대안(`dsh-Go` + `dsh web` + Tailscale/SSH)은 [`references/04d-mobile-remote-access.md`](references/04d-mobile-remote-access.md)를 참고하세요.
+1. **공식 앱 다운로드(Android beta, 약 59 MB, iOS 버전 미제공)**: [DS-Bot-0.4.12-alpha.1-android.apk](https://github.com/Fei-Craft/DS-Bot/releases/download/v0.4.12-alpha.1/DS-Bot-0.4.12-alpha.1-android.apk)
+2. **PC에서 페어링 코드 생성**: DS Bot의 **설정 → 연결 → 모바일**에서 **모바일 액세스**를 켜고 **휴대폰 페어링** → **QR 코드 표시**(일회용 코드, 몇 분 후 만료 — 공개 대화에 올리지 마세요).
+3. **QR만 찍으면 사용**: 휴대폰의 DS Bot 앱으로 한 번 찍으면 이후 자동 연결됩니다. 전제는 PC의 DS Bot 데스크톱 버전이 켜져 있고 인터넷에 연결되어 있는 것뿐입니다.
+
+> 자세한 절차와 안전 주의: [`references/04d-mobile-remote-access.md`](references/04d-mobile-remote-access.md).
 
 ### 다른 Agent에서 사용하기 (Claude Code / Codex / agy / OpenCode)
 

@@ -18,7 +18,7 @@
 | 怎么启动 | 双击应用图标，打开即主界面 | 终端里起服务，再开网页或手机端 |
 | 数据目录 | `~/.ds-bot`（Windows：`%USERPROFILE%\.ds-bot`） | `~/.dsh`（Windows：`%USERPROFILE%\.dsh`） |
 | 会话衔接 | 装完直接跟默认主 Bot 说话，全程一个会话 | 装完给一句「唤醒口令」，在会话里读进度续跑 |
-| 手机远程 | **首选官方 DS Bot 手机 App（Phone link 扫码即用，无需 `dsh web` 与隧道）** | 同左；另支持 `dsh web` + SSH / Tailscale 备选方案 |
+| 手机远程 | **官方 DS Bot 手机 App（Phone link 扫码即用）** | 同左（官方 DS Bot 手机 App 扫码） |
 
 ### 三大系统的版本门槛与芯片兼容矩阵（先过这道闸）
 
@@ -37,8 +37,8 @@
 | Windows 10 22H2 64 位 | 绿灯完整支持 | 路线 A / B 均可；**温和提醒**：Win10 已结束常规支持，硬件达标建议抽空升 Win11 |
 | Windows 11 64 位 | 绿灯完整支持 | 路线 A（推荐）/ B |
 | macOS **Apple Silicon（M1–M6，`arm64`）** | 满血 | 路线 A / B 都可，本地 MLX 类模型工具可用 |
-| macOS **Intel（`x86_64`）** | 部分支持 | **自动引导走路线 B（`dsh web`）**；**跳过 MLX 本地模型工具**（仅 Apple Silicon 可用）；硬件封顶的老机器降级为**纯 Obsidian Tier 0** |
-| Linux `x86_64` / `arm64` 且达门槛 | 支持 | **无原生桌面安装包 → 自动走路线 B**（`dsh web` + `systemd --user`）；`ego-lite` 暂无 Linux 版 → 降级 **Chrome / Edge / Chromium + Obsidian Web Clipper**；桌面自动化**优先 X11**（Wayland 下部分自动化不可靠） |
+| macOS **Intel（`x86_64`）** | 部分支持 | **自动引导走路线 B（命令行 + 插件）**；**跳过 MLX 本地模型工具**（仅 Apple Silicon 可用）；硬件封顶的老机器降级为**纯 Obsidian Tier 0** |
+| Linux `x86_64` / `arm64` 且达门槛 | 支持 | **无原生桌面安装包 → 自动走路线 B（命令行 + 插件）**；`ego-lite` 暂无 Linux 版 → 降级 **Chrome / Edge / Chromium + Obsidian Web Clipper**；桌面自动化**优先 X11**（Wayland 下部分自动化不可靠） |
 
 - 分流结论要**当场告诉用户**，并说清「为什么这样分」（例：Intel Mac 拿不到 Apple Silicon 专有的本地模型能力）。
 - 用户拒绝升级系统时：不强行安装，改为**纯 Obsidian Tier 0 降级方案**（只做知识库，不装运行时），并明确告知能力受限。

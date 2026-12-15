@@ -21,11 +21,12 @@
 
 ## [Unreleased] - 2026-12-15
 
-### 变更（手机端远程首选改用官方 DS Bot 手机 App / Phone link）
+### 变更（删除已退役的网页版宿主说明 + 插件更新需重启 + 重录工作台 GIF）
 
-- `references/04d-mobile-remote-access.md` 重写首选路径：改用 **DS Bot 官方手机 App（Android beta）+ Phone link**（电脑端「设置 → 连接 → 手机 → 手机访问 → 配对手机 → 显示二维码」扫码一次、以后自动连），经官方 Relay（`wss://relay.dsbot.app/v1/link`）端到端加密，电脑只出网，无需开端口、无需 SSH 隧道、**无需切 `dsh web`**、无需第三方 `dsh-Go`；原 `dsh-Go + dsh web + SSH/Tailscale` 方案降级为备选/老办法。
-- `references/04e-dsh-web-autostart.md` 顶部补充说明：仅在以 `dsh web` 当宿主（如 Linux 无桌面）时才需配开机自启，使用官方手机 App 远程无需配 `dsh web` 自启。
-- `README.md` 及英 / 日 / 韩三语 README、`references/00-deployment-fork.md`、`references/02-dsbot-setup-and-upgrade.md`、`SKILL.md` 第 54 行路由表同步对齐新口径，附官方 Android APK 下载链接。
+- 全局删除已退役的网页版宿主相关描述：删除 `references/04e` 分册；`references/04d-mobile-remote-access.md` 只保留官方 DS Bot 手机 App（Phone link 扫码）一条路径；`references/00-deployment-fork.md`、`references/09-windows-linux-ops-guide.md`、`SKILL.md` 路由表同步移除。
+- 纠正插件更新说明：**在 DeepSeek Harness 里更新 ds-bot 插件后，必须完全退出并重新打开 DeepSeek Harness 才生效**（不是刷新页面）。
+- 手机端远程统一为官方 DS Bot 手机 App（Android beta，Phone link），走官方 Relay（`wss://relay.dsbot.app/v1/link`），无需开端口、无需 SSH 隧道、无需第三方 `dsh-Go`；附官方 Android APK 下载链接。四语 README 同步。
+- 按最新 UI 重录 `docs/images/workbench-desktop.gif`、`docs/images/workbench-tour.gif`。
 
 ### 兼容
 
@@ -379,9 +380,8 @@
 - `references/04a-obsidian-install-and-cli.md`：Obsidian 与 `ego-lite` 安装（避 C 盘）；英文 Vault 命名与禁中文/空格原因；禁同步盘红线；三端命令行实测差异（`Obsidian.com`、`version` 子命令、失败仍 `exit 0` 须解析输出、`>4 KB` 直写文件、Linux 降级为纯文件读写）。
 - `references/04b-obsidian-dirs-and-clipper.md`：7+1 目录验收清单；多余 `Clippings/` 清理防呆；客户端中文设置路径（`00_Inbox` + `assets`）；Web Clipper 一键导入与离线包校验；**七大目录讲解口径 + 私密库 `<VaultName>_Private` 位置/打开方式/内部目录/三条安全铁律**。
 - `references/04c-kb-tiers-and-cold-backup.md`：Tier 0（零 Node）→ Tier 1（Node ≥ 20 + 国内源）→ Tier 2（本地引擎预留）→ Tier 3（外接盘/NAS 加密备份）；不绑定任何 NAS 品牌；三平台 `--password-command` 凭据包装；最小恢复演练。
-- `references/04d-mobile-remote-access.md`：路径 1（内置手机访问 / Tailscale）与路径 2（安卓 `dsh-Go` + `dsh web --port 3100` 只连接模式）；防抢锁铁律；三端 SSH 开启；最小权限反向隧道（`nologin` + `permitlisten` + 双 Ed25519 + macOS `ControlMaster=no`）；禁 `0.0.0.0` 裸露；验通后删临时私钥。
+- `references/04d-mobile-remote-access.md`：手机端远程（官方 DS Bot 手机 App，Phone link 扫码，走官方 Relay）。
 - `references/05-skills-and-plugins-catalog.md`：锁表铁律；隔离区静态扫描四步与拦截模式；必装（Obsidian 官方 7 套，MIT）；选装（Apache-2.0 条目）；**`RESTRICTED-NO-BUNDLE` 条目只给链接、禁止打包**；国内镜像与离线包 sha256 校验。
-- `references/04e-dsh-web-autostart.md`：`dsh web` 开机自启三端方案（macOS `LaunchAgent` + `Aqua`、Windows 任务计划程序（当前用户 Interactive）、Linux `systemd --user` + `enable-linger`），含查状态/查日志/卸载与防坑。
 - `references/04f-github-and-workspace-permissions.md`：动手开发前的 Git / `gh` / 登录态前置检查与自动补齐；GitHub 英文官网零基础引导（翻译 + `Private` + `.gitignore`）；**平台连接器不等于本地 Agent** 的接入红线；工作目录选型与「只读 / 工作区写入 / 完全权限」三档由用户自设。
 - `references/08-incremental-upgrade.md`：1.0→2.0 增量升级协议（触发条件、差异清单、P0 备份 → P5 新模块），只增不删。
 - `references/09-windows-linux-ops-guide.md`：Windows（中文用户名与避 C 盘、`pwsh` 与乱码、Obsidian CLI 注册、自启保活、OpenSSH 与私钥权限）与 Linux（包管理器、包型选型避 Flatpak、`systemd --user` 保活、凭据库降级）专项。

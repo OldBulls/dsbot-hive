@@ -61,7 +61,7 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 
 1. **Probe**: which agent is the user in (DSH / Claude Code / Codex / agy / OpenCode), where its skills directory is, and whether DS Bot is installed.
 2. **Install this skill**: `git clone` into the skills directory, or extract the ZIP there — paths in "Using it inside DeepSeek Harness" below.
-3. **Check the DS Bot version**: below `0.4.12`? upgrade first (this skill does not support older builds). On the desktop app simply restart the app; only plugin/`dsh web` hosts need restarting `dsh web` (mobile remote via the official DS Bot mobile app does **not** require `dsh web`).
+3. **Check the DS Bot version**: below `0.4.12`? upgrade first (this skill does not support older builds). **After updating the ds-bot plugin, fully quit and reopen DeepSeek Harness for it to take effect** (not a page refresh). For phone remote use the official DS Bot mobile app (see `references/04d`).
 4. **Ask about optional capabilities**: summarize the table below to the user and **install only what they approve** — never install everything at once.
 5. **Verify**: have the user open a new chat and say "Set up my AI team base" — if it starts checking the environment, you're connected.
 6. **Tell the user at the end**: how many bots they now have, what each one does, and what to say next.
@@ -132,46 +132,73 @@ Open a new chat and ask "list the skills you have installed" — seeing `dsbot-h
 
 ### Step 2 · Do you already have the DS Bot plugin?
 
-Two cases, pick yours:
+Two cases — pick yours:
 
-#### Case A: already installed → check the version, upgrade if below 0.4.12
+#### Case A: already installed → check the version
 
 1. Open DS Bot → **Settings → About** and read the version;
-2. **Below `0.4.12`? upgrade first** — this skill targets 0.4.12 and **does not support older versions**:
+2. **Same as this skill's baseline (`0.4.12`)** → nothing to do, go to Step 3;
+3. **Different version** → click the small cloud at the top-left of the Bot list to upgrade in one click:
+
+<img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
+
+   Still unsure, or on the plugin build? Use the command (this skill's baseline is 0.4.12 and **does not support older versions**):
    - **Desktop build**: check for updates in Settings, or download the new package from [Releases](https://github.com/Fei-Craft/DS-Bot/releases) and install over it;
    - **Plugin build**: `dsh plugin --profile <your-profile> add ds-bot@0.4.12`;
-3. **After upgrading the plugin build you must restart `dsh web`**, otherwise the old process keeps running:
+4. **After updating the ds-bot plugin, fully quit and reopen DeepSeek Harness — the new plugin only takes effect then** (not a page refresh). For phone access just scan with the official DS Bot mobile app (see "Mobile remote access" below).
+
+#### Case B: not installed yet → install DeepSeek Harness first, then the DS Bot plugin
+
+**There is only one path: DeepSeek Harness is the official base; DS Bot is its plugin.** Install the base first, then the plugin — do not download any other client.
+
+1. **Install DeepSeek Harness** (the official base, provides the `dsh` command and the web UI):
    ```bash
-   launchctl kickstart -k gui/$(id -u)/com.local.dsh-web   # macOS
+   npm i -g @deepseek-ai/dsh      # needs Node ≥ 22.19
+   dsh --version                  # prints a version number once installed
    ```
-   On other systems, restart it the way your service manager does.
+2. **Install the DS Bot plugin** — two ways; **prefer the UI**:
 
-#### Case B: not installed yet → install DS Bot first, then come back
+   **Way 1: the UI (recommended, no terminal)**
 
-Two routes — pick by whether you want a terminal:
+   a. Open DeepSeek Harness and click «Plugins» on the left:
 
-| Route | For whom | How |
-|---|---|---|
-| **A · Desktop installer (recommended, ~90%)** | Don't want a terminal | Download your platform's package from [Releases](https://github.com/Fei-Craft/DS-Bot/releases) — **runtime included, no Node needed** |
-| **B · CLI + plugin** | Already develop with DSH | Node ≥ 22.19 + pnpm, then `dsh plugin --profile <your-profile> add ds-bot` |
+   <img src="docs/images/dsh-plugin-menu.png" width="300" alt="DSH 左侧的插件入口（红框处）">
 
-**Which route A package to download** (the official DS Bot desktop build — Electron, bundled runtime; we only adapt and guide):
+   b. Click «+ Add plugin» at the top right:
 
-| Your machine | Download |
-|---|---|
-| Windows 10/11 (64-bit) | `DS-Bot-x.y.z-win-x64.exe`, double-click to install |
-| macOS · Apple silicon (M series) | `DS-Bot-x.y.z-mac-arm64.zip` |
-| macOS · Intel | `DS-Bot-x.y.z-mac-x64.zip` |
-| Linux (generic) | `DS-Bot-x.y.z-linux-x86_64.AppImage` |
-| Linux (Debian / Ubuntu) | `DS-Bot-x.y.z-linux-amd64.deb` |
-| Android (optional, official mobile remote, beta) | [DS-Bot-0.4.12-alpha.1-android.apk](https://github.com/Fei-Craft/DS-Bot/releases/download/v0.4.12-alpha.1/DS-Bot-0.4.12-alpha.1-android.apk) |
+   <img src="docs/images/dsh-plugin-page.png" width="760" alt="插件页右上角的添加插件按钮（红框处）">
+
+   c. Type `ds-bot`, choose the "China mainland mirror" source, click «Install»:
+
+   <img src="docs/images/dsh-plugin-add-dialog.png" width="620" alt="添加插件弹窗，输入 ds-bot 后点安装">
+
+   **Way 2: terminal**
+
+   ```bash
+   dsh plugin --profile web add ds-bot@0.4.12
+   ```
+
+   **To uninstall**: Plugins → Installed plugins → click the plugin → Uninstall.
+
+3. **Restart DeepSeek Harness**: after installing/updating the ds-bot plugin, **fully quit and reopen DeepSeek Harness** for the new plugin to take effect.
+
+> **Don't use the desktop client bundled with ds-bot** — that is the old entry point, with the base and plugin coupled together and versions easily mismatched. Install the official DeepSeek Harness instead — desktop or CLI build, pick one and don't mix:
+> - **Desktop build**: a GUI; installing plugins and configuring models all happen in the UI — best for most people;
+> - **CLI build**: use the `dsh` command; suited to terminal lovers and headless Linux environments (phone remote no longer needs the CLI build).
 
 **System floor** (upgrade the OS first if below): Windows 10 **64-bit Build ≥ 19041** or Win11; macOS **≥ 13.5 Ventura**; Linux 64-bit. Win7/8 and 32-bit systems are not supported.
 
 ### Step 3 · Start it and verify
 
-- **Desktop build**: double-click the app and wait for the main window;
-- **Plugin build**: after restart, open `http://127.0.0.1:3100`.
+Open DeepSeek Harness — if you can see the DS Bot UI, you're connected. **After updating the plugin you must fully quit and reopen DeepSeek Harness for it to take effect** (not a page refresh).
+
+**If what you see is the DeepSeek Harness main screen**, click «Back to DS Bot» at the lower left to reach the Bot list:
+
+<img src="docs/images/dsbot-return-button.png" width="760" alt="DeepSeek Harness 左下角的「返回 DS Bot」按钮（红框处）">
+
+In the Bot list, the whale with a star at the top is the Main Bot. It comes with a default name you can change (e.g. "Shiyi"). All the onboarding is led by it:
+
+<img src="docs/images/dsbot-main-bot.png" width="330" alt="DS Bot 列表里最上面的主 Bot 十一（小鲸鱼头像）">
 
 Then open a new chat and say:
 
@@ -179,15 +206,17 @@ Then open a new chat and say:
 Set up my AI team base
 ```
 
-If it starts checking the environment and asks whether you're on route A or B, you're connected. It then follows [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) to set up bots, groups, directories and the group notice.
+If it starts checking the environment and asking which capabilities you want, you're connected. It then follows [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) to set up bots, groups, directories and the group notice.
 
 ### Mobile remote access (optional)
 
-Use the **official DS Bot mobile app** (Android beta; no iOS build yet) via Phone link — end-to-end encrypted over the official relay (`wss://relay.dsbot.app/v1/link`). Your computer only makes outbound connections, so **no `dsh web`, no port forwarding, no SSH tunnel, and no boot autostart** are required:
+Want to reach your AI team from your phone anywhere? Use the **official DS Bot mobile app (Phone link)**: end-to-end encrypted over the official relay (`wss://relay.dsbot.app/v1/link`); your computer only makes outbound connections — no port forwarding, no SSH tunnel.
 
-1. **Download (Android beta, ~59 MB)**: [DS-Bot-0.4.12-alpha.1-android.apk](https://github.com/Fei-Craft/DS-Bot/releases/download/v0.4.12-alpha.1/DS-Bot-0.4.12-alpha.1-android.apk).
-2. **Pair once**: on desktop DS Bot open **Settings → Connections → Mobile**, enable **Mobile Access**, then click **Pair Phone → Show QR Code** and scan it with the DS Bot app (auto-reconnects thereafter while desktop DS Bot is running online).
-3. Legacy third-party fallbacks (`dsh-Go` + `dsh web` + Tailscale/SSH, optional and only if the official app does not apply) live in [`references/04d-mobile-remote-access.md`](references/04d-mobile-remote-access.md).
+1. **Download the official app (Android beta, ~59 MB, no iOS build yet)**: [DS-Bot-0.4.12-alpha.1-android.apk](https://github.com/Fei-Craft/DS-Bot/releases/download/v0.4.12-alpha.1/DS-Bot-0.4.12-alpha.1-android.apk)
+2. **Generate a pairing code on the computer**: in DS Bot open **Settings → Connections → Mobile**, turn on **Mobile Access** → click **Pair Phone** → **Show QR Code** (one-time code, expires in minutes — don't post it in public chats).
+3. **Scan and go**: scan the code once with the DS Bot app on your phone; it auto-reconnects afterwards. All it needs is the DS Bot desktop app running on the computer with internet access.
+
+> Full steps and safety notes: [`references/04d-mobile-remote-access.md`](references/04d-mobile-remote-access.md).
 
 ### Using another agent (Claude Code / Codex / agy / OpenCode)
 
