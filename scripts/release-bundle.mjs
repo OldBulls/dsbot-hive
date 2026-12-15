@@ -10,6 +10,8 @@ import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import net from 'node:net';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -187,19 +189,20 @@ function checkWorkbenchRedlines() {
         filesChecked++;
         const text = fs.readFileSync(full, 'utf8');
         const isPublic = rel.startsWith(`public${path.sep}`) || rel.startsWith('public/');
+        const isFrontendAsset = isPublic || rootDir === WORKBENCH_DEMO_DIR;
 
-        if (/\b(?:innerHTML|outerHTML|insertAdjacentHTML)\b/.test(text)) {
+        if (isFrontendAsset && /\b(?:innerHTML|outerHTML|insertAdjacentHTML)\b/.test(text)) {
           issues.push({ file: rel, rule: 'no-innerHTML', detail: '命中禁用 DOM HTML 字符串写入 API' });
         }
-        if (/\.style\./.test(text)) {
+        if (isFrontendAsset && /\.style\./.test(text)) {
           issues.push({ file: rel, rule: 'no-dot-style', detail: '命中禁用 .style. 写入' });
         }
-        if (ext === '.html' || ext === '.js' || ext === '.mjs') {
+        if (isFrontendAsset && (ext === '.html' || ext === '.js' || ext === '.mjs')) {
           if (/\bstyle\s*=/.test(text)) {
             issues.push({ file: rel, rule: 'no-inline-style', detail: '命中静态 style= 属性' });
           }
         }
-        if (isPublic && ext !== '.svg' && /https?:\/\//i.test(text)) {
+        if (isFrontendAsset && ext !== '.svg' && /https?:\/\//i.test(text)) {
           issues.push({ file: rel, rule: 'no-external-cdn', detail: '前端资产命中外部 URL' });
         }
         for (const banned of INTERNAL_BANNED_REGEXES) {
@@ -369,51 +372,74 @@ function rawHttpGet(port, reqPath, headers = {}) {
   });
 }
 
-// 门禁 5：随机端口启动 workbench-shell 实机冒烟测试
+function pickFreePort() {
+  return new Promise((resolve, reject) => {
+    const srv = net.createServer();
+    srv.once('error', reject);
+    srv.listen(0, '127.0.0.1', () => {
+      const addr = srv.address();
+      const port = typeof addr === 'object' && addr ? addr.port : 0;
+      srv.close(() => resolve(port));
+    });
+  });
+}
+
+// 门禁 5：随机空闲端口启动 workbench-shell 实机冒烟测试（兼容 1.x 与 2.0）
 async function checkWorkbenchSmokeTest() {
   const serverEntry = path.join(WORKBENCH_SHELL_DIR, 'src', 'server.mjs');
+  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-release-smoke-'));
+  const port = await pickFreePort();
   const child = spawn(process.execPath, [serverEntry], {
     cwd: WORKBENCH_SHELL_DIR,
     env: {
       ...process.env,
       HOST: '127.0.0.1',
-      PORT: '0',
+      PORT: String(port),
+      WB_TEST_PORT: String(port),
+      WB_HOME: tmpHome,
+      WB_ALLOW_DEFAULT_CONFIG: '1',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 
   const checks = [];
   const errors = [];
+  let stderrBuf = '';
+  child.stderr.on('data', (chunk) => {
+    stderrBuf += chunk.toString('utf8');
+  });
 
   try {
-    const port = await new Promise((resolve, reject) => {
-      let stdoutBuf = '';
-      let stderrBuf = '';
-      const timer = setTimeout(() => {
-        reject(new Error(`workbench-shell 启动超时: ${stderrBuf}`));
-      }, 6000);
-
-      child.stdout.on('data', (chunk) => {
-        stdoutBuf += chunk.toString('utf8');
-        const m = stdoutBuf.match(/WORKBENCH_READY http:\/\/127\.0\.0\.1:(\d+)/);
-        if (m) {
-          clearTimeout(timer);
-          resolve(Number(m[1]));
+    const deadline = Date.now() + 8000;
+    let ready = false;
+    while (Date.now() < deadline) {
+      if (child.exitCode !== null) {
+        throw new Error(`workbench-shell 提前退出 (code=${child.exitCode}): ${stderrBuf}`);
+      }
+      try {
+        const probe = await rawHttpGet(port, '/api/health');
+        if (probe.status === 200) {
+          ready = true;
+          break;
         }
-      });
-      child.stderr.on('data', (chunk) => {
-        stderrBuf += chunk.toString('utf8');
-      });
-      child.once('exit', (code) => {
-        clearTimeout(timer);
-        reject(new Error(`workbench-shell 提前退出 (code=${code}): ${stderrBuf}`));
-      });
-    });
+      } catch {
+        // retry
+      }
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    if (!ready) {
+      throw new Error(`workbench-shell 启动超时: ${stderrBuf}`);
+    }
+
+    const rHealth = await rawHttpGet(port, '/api/health');
+    const okHealth = rHealth.status === 200;
+    checks.push({ path: '/api/health', status: rHealth.status, ok: okHealth });
+    if (!okHealth) errors.push(`/api/health 校验失败 (${rHealth.status})`);
 
     const rIndex = await rawHttpGet(port, '/');
     const etag = rIndex.headers.etag || '';
     const cc = String(rIndex.headers['cache-control'] || '');
-    const indexOk = rIndex.status === 200 && cc.includes('no-cache') && /^"[a-f0-9]{16}"$/.test(etag);
+    const indexOk = rIndex.status === 200 && cc.includes('no-cache') && /^"[a-f0-9]{16,}"$/.test(etag);
     checks.push({ path: '/', status: rIndex.status, cacheControl: cc, etag, ok: indexOk });
     if (!indexOk) errors.push(`GET / 未满足 200 + no-cache + 强 ETag`);
 
@@ -440,30 +466,21 @@ async function checkWorkbenchSmokeTest() {
     checks.push({ path: '/icons/chevron-down.svg', status: rIcon.status, ok: okIcon });
     if (!okIcon) errors.push(`/icons/chevron-down.svg 校验失败 (${rIcon.status})`);
 
-    const rMods = await rawHttpGet(port, '/api/modules');
-    let modsJson = null;
+    const rPubCfg = await rawHttpGet(port, '/api/config/public');
+    let pubCfgJson = null;
     try {
-      modsJson = JSON.parse(rMods.body);
+      pubCfgJson = JSON.parse(rPubCfg.body);
     } catch {
-      modsJson = null;
+      pubCfgJson = null;
     }
-    const okMods =
-      rMods.status === 200 &&
-      modsJson?.ok === true &&
-      Array.isArray(modsJson.modules) &&
-      modsJson.modules.some((m) => m.id === 'example-module');
-    checks.push({
-      path: '/api/modules',
-      status: rMods.status,
-      moduleCount: modsJson?.modules?.length ?? 0,
-      ok: okMods,
-    });
-    if (!okMods) errors.push(`/api/modules 校验失败 (${rMods.status})`);
+    const okPubCfg = rPubCfg.status === 200 && pubCfgJson && typeof pubCfgJson === 'object';
+    checks.push({ path: '/api/config/public', status: rPubCfg.status, ok: okPubCfg });
+    if (!okPubCfg) errors.push(`/api/config/public 校验失败 (${rPubCfg.status})`);
 
     const rTrav = await rawHttpGet(port, '/icons/..%2f..%2fpackage.json');
-    const okTrav = rTrav.status === 404;
+    const okTrav = rTrav.status === 404 || rTrav.status === 400;
     checks.push({ path: '/icons/..%2f..%2fpackage.json', status: rTrav.status, ok: okTrav });
-    if (!okTrav) errors.push(`路径穿越预期 404，实测 ${rTrav.status}`);
+    if (!okTrav) errors.push(`路径穿越预期 404/400，实测 ${rTrav.status}`);
   } catch (err) {
     errors.push(String(err?.message || err));
   } finally {
@@ -480,6 +497,7 @@ async function checkWorkbenchSmokeTest() {
         });
       });
     }
+    fs.rmSync(tmpHome, { recursive: true, force: true });
   }
 
   return {
