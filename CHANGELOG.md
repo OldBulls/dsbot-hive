@@ -48,6 +48,16 @@
 
 - 兼容 1.3.x 已有 `state.json` 与 1.x 工作台进度：老学员按 `references/20-update-prompt.md` 运行 `node scripts/update.mjs check --json` 走增量升级与幂等迁移，绝不删除或覆盖已有 Bot、笔记与密钥。
 
+### 验证范围（如实声明）
+
+- **已在本机实测通过（macOS Apple Silicon + 隔离 `HOME` 自动化环境）**：
+  - 公开仓库全套 `scripts/test/*.test.mjs`（Node 22 / 24 / 26 三版本矩阵全绿，含 1.3.7→2.0 迁移、自愈、无外置存储本机备份还原、全 CLI 通用密钥文件、2.0 真安装与 Bot API/CLI/卸载 E2E、`workbench-demo` 2.0 契约）；
+  - 2.0 公开母版 `templates/workbench-shell` 全量单测、`sanitize-scan.mjs` 脱敏 0 命中、`release-bundle.mjs --check` 5/5 门禁、`build-public.mjs --dry-run` 0 差异，以及 Chrome Headless 直接以 `file://` 打开 `templates/workbench-demo/index.html`（桌面 1440 / 1200 与手机 390，0 JS 异常、0 控制台错误）。
+- **尚未覆盖、待后续实机补验（不在本机宣称通过）**：
+  - **四台全新空白环境完整走一遍**：Windows 11、macOS Intel、Ubuntu 22.04，以及零安装状态的全新空白 macOS Apple Silicon 实机尚未逐台从头完整跑通阶段 0–7（本机为已配置好的 macOS Apple Silicon，仅做了隔离 `HOME` 自动化验证）；
+  - **真实账号与人工界面项**：DS Bot 界面内 10 个 Bot 手工勾选「完全权限」、真人首次建群协作、同 Wi-Fi 真手机访问局域网工作台、真实平台账号登录态与「今天发完了，去确认」自动上线检测、真实 `schedule_create` 回调及真实 `launchd`/`systemd`/`schtasks` 开机重启自启态验真，均待实机补测。
+- **媒体文件例外说明**：`docs/images/workbench-desktop.gif`（1200×750）与 `docs/images/workbench-tour.gif`（390×844）录自作者私有实例，画面含作者署名「程臻」与真实运营数据，已由作者本人授权公开（四语 README 均已声明），不代表公开模板默认数据；其余 10 份 PNG 均为纯图标或设置页指引截图，文本脱敏扫描均列为 `mediaNeedsHumanReview` 跳过项并已明确备案。
+
 ## [1.3.8] - 2026-12-13
 
 ### 新增（知乎去 AI 化与防折叠规范）

@@ -339,6 +339,20 @@ dialog.sheet {
   justify-content: flex-end;
   gap: var(--sp-2);
 }
+@media (max-width: 1280px) {
+  .topbar {
+    gap: var(--sp-3);
+    padding: var(--sp-3) var(--sp-4);
+  }
+  .topbar .tabbar-tab:not(.has-badge) {
+    padding-left: 11px;
+    padding-right: 11px;
+  }
+  .topbar .tabbar-tab.has-badge {
+    padding-left: 11px;
+    padding-right: 28px;
+  }
+}
 @media (max-width: 900px) {
   .topbar {
     flex-wrap: wrap;
@@ -371,7 +385,7 @@ const INDEX_HTML = `<!doctype html>
           <span class="brand-icon as-text" aria-hidden="true">演</span>
           <div class="brand-text">
             <strong class="brand-title">协作工作台 2.0 · 演示</strong>
-            <span class="brand-sub">静态示例数据，可直接双击打开，不连任何真实接口</span>
+            <span class="brand-sub">静态示例数据 · 双击即看</span>
           </div>
         </div>
         <div class="nav-wrap" id="nav-host"></div>

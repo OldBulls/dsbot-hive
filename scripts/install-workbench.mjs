@@ -251,9 +251,10 @@ export function renderAutostartFiles({
   const serviceId = appId || defaultServiceName(platform);
   const effectiveDepPath = depPath || buildDepPath({ nodeBin, platform, homeDir });
   const allowedHosts = `127.0.0.1,localhost,127.0.0.1:${port},localhost:${port}`;
+  const isWinHomeDir = /^[A-Za-z]:[\\/]/.test(String(homeDir || '')) || String(homeDir || '').includes('\\');
   const effectiveLogDir =
     logDir ||
-    (platform === 'win32'
+    (platform === 'win32' && isWinHomeDir
       ? path.win32.join(homeDir, '.dsbot-hive', 'logs', serviceId)
       : path.join(homeDir, '.dsbot-hive', 'logs', serviceId));
 

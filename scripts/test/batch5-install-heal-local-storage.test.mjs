@@ -572,6 +572,14 @@ test('批 5 验收 ③ & ④ + P1-2/3/4/5/6：自启转义、真实 s3-deps 闸�
     const xmlBuf = fs.readFileSync(winAutoRes.filePath);
     assert.equal(xmlBuf[0], 0xff, 'Windows 任务计划 XML 须带 UTF-16LE BOM');
     assert.equal(xmlBuf[1], 0xfe, 'Windows 任务计划 XML 须带 UTF-16LE BOM');
+    if (process.platform !== 'win32') {
+      assert.equal(
+        winAutoRes.logDir.includes('\\'),
+        false,
+        `POSIX 宿主传 POSIX homeDir 模拟 win32 时 logDir 不应含反斜杠以免污染 cwd：${winAutoRes.logDir}`
+      );
+      assert.ok(winAutoRes.logDir.startsWith(tmp), `logDir 应落在临时目录内：${winAutoRes.logDir}`);
+    }
     fs.unlinkSync(path.join(wbRunningDir, '.workbench', 'autostart.json'));
 
     // 5. 卸载常驻工作台：停掉 detached 进程、释放 8798、改名保留数据、清空 state.json.workbenchDir
