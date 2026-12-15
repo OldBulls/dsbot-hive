@@ -19,6 +19,7 @@
 | 高质感界面 / 工作台 / H5 | `finesse-brief` + `finesse-ui` | **A + A** | 🎨视觉设计、💻全栈研发 |
 | 产品宣传片、镜头卡与音效对齐 | `video-shotcraft` | **A** | 🎨视觉设计 |
 | 口播剪辑决策（切点、画面提前量、plan.json） | `kelip-edit`（第三方 MIT，须署名） | **A** | 🎬视频剪辑 |
+| 视频导演编排与质量门禁（参考片拆解、导演板、组件许可选型与真实关键帧验真） | `director-cut-studio`（独立公开仓 MIT，见 `references/25`） | **A** | 🎬视频剪辑（协同 🎨视觉设计、📝爆款文案、💡增长策划、📚知识管家） |
 | 网页剪藏进知识库 | `obsidian-clipper`（浏览器扩展） | **B** | 📚知识管家（浏览器侧） |
 | 操控浏览器、复用登录态做扫码取 ID / 采集 / 预填 | `ego-browser`（ego-lite） | **B** | 📡社媒运营、🎯知乎增长 |
 | SEO / 营销心理学结构 | `marketing-copy-psychology`（合集仓，`SKILL.lock` 标 `autoInstall: false`） | **B** | 📝爆款文案、💡增长策划 |

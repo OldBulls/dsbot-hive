@@ -1,7 +1,7 @@
 {
   "$schema": "https://dsbot-hive.local/schema/skill-lock.v1.json",
   "lockVersion": "1.0.0",
-  "generatedAt": "2026-12-10",
+  "generatedAt": "2026-12-16",
   "purpose": "第三方 Skill 供应链锁表：任何外部 Skill 未经本表登记并锁定精确 commit，禁止自动安装（P0-4）。",
   "policy": {
     "pinRule": "只认 pinnedCommitSha，禁止跟 main / latest / 分支名；SHAS 全部由 `git ls-remote <repo> HEAD` 实查得出，未查到的写入 UNKNOWN-HOLD 且不得安装。",
@@ -401,6 +401,37 @@
           "group": "optional-growth"
         }
       ]
+    },
+    {
+      "id": "director-cut-studio",
+      "displayName": "director-cut-studio 导演级视频工坊（视频导演编排与质量门禁）",
+      "upstream": "https://github.com/OldBulls/director-cut-studio",
+      "pinnedCommitSha": "08e11d2cf3beafa4752b189a27df40a35f7f0f0c",
+      "tarballSha256": "91c18806b277f81b39e06137e7324f7d80e11a848aba1285c30a6f3f4fb6ea60",
+      "verifiedBy": "git ls-remote HEAD + codeload tarball sha256",
+      "license": {
+        "spdx": "MIT",
+        "verifiedFrom": "独立公开仓 MIT LICENSE（Copyright (c) 2026 OldBulls）",
+        "commercialUse": true,
+        "redistribution": true,
+        "note": "MIT 允许再分发与商用；包内为纯文本技能，无第三方代码、媒体、字体或运行时依赖"
+      },
+      "groups": ["optional-growth"],
+      "tier": "按需选装（视频导演编排与质量门禁，非底座）",
+      "install": {
+        "method": "tarball 解包整目录复制",
+        "targetPathUnix": "~/.agents/skills/director-cut-studio/",
+        "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\director-cut-studio\\",
+        "autoInstall": true,
+        "distributionAllowed": true
+      },
+      "skills": [
+        {
+          "name": "director-cut-studio",
+          "purpose": "视频导演编排与质量门禁：参考片拆解、导演板、组件许可选型与真实关键帧验真（衔接 kelip-edit / hyperframes / remotion）",
+          "group": "optional-growth"
+        }
+      ]
     }
   ],
   "bundledNoLockNeeded": [
@@ -423,12 +454,12 @@
     }
   ],
   "summary": {
-    "sourcesTotal": 8,
-    "autoInstallable": 6,
+    "sourcesTotal": 10,
+    "autoInstallable": 7,
     "restrictedNoBundle": 2,
     "paidExcluded": 1,
     "unknownHold": 0,
     "coreRequiredSources": 2,
-    "optionalSources": 6
+    "optionalSources": 8
   }
 }

@@ -390,7 +390,8 @@ test('W322-4: 文档契约（20 / 08 接入 playbook-merge 与 upgrade-audit；1
   const s08 = readRepo('references/08-incremental-upgrade.md');
   assert.match(s08, /playbook-merge\.mjs/);
   assert.match(s08, /upgrade-audit\.mjs/);
-  assert.ok(s08.split(/\r?\n/).length <= 150, '08-incremental-upgrade.md 不得超过 150 行上限');
+  // 按实文本行计，末尾换行不计一行
+  assert.ok(s08.replace(/\r?\n$/, '').split(/\r?\n/).length <= 150, '08-incremental-upgrade.md 不得超过 150 行上限');
 
   for (const rel of [
     'references/17-playbook/README.md',

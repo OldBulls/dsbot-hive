@@ -122,7 +122,7 @@ test('W323-1: --list 清晰列出受限清单、许可与实查官方命令；--
   assert.ok(textList.includes(NOT_BUNDLED_NOTICE));
 
   const cliJson = JSON.parse(execFileSync(process.execPath, [INSTALL_SCRIPT, '--list', '--json'], { encoding: 'utf8' }));
-  assert.equal(cliJson.autoInstallable.length, 11);
+  assert.equal(cliJson.autoInstallable.length, 12);
   assert.equal(cliJson.restrictedAuthorizable.length, 2);
   assert.ok(cliJson.excludedManual.some((e) => e.skill === 'obsidian-headless'));
   assert.equal(cliJson.notBundledNotice, NOT_BUNDLED_NOTICE);
@@ -423,7 +423,7 @@ test('W323-5: 文档契约（18b/18/16/05/20/08/四语 README 含指定句与授
   assert.match(ko, /전체 기능/);
   assert.match(ko, /--install-restricted.*--user-authorized/);
 
-  // references 行数红线（≤150）
+  // references 行数红线（≤150；按实文本行计，末尾换行不计一行）
   for (const rel of [
     'references/18b-prompt-stage2.md',
     'references/18-install-v2-stages.md',
@@ -432,7 +432,7 @@ test('W323-5: 文档契约（18b/18/16/05/20/08/四语 README 含指定句与授
     'references/20-update-prompt.md',
     'references/08-incremental-upgrade.md',
   ]) {
-    const lineCount = readRepo(rel).split(/\r?\n/).length;
+    const lineCount = readRepo(rel).replace(/\r?\n$/, '').split(/\r?\n/).length;
     assert.ok(lineCount <= 150, `${rel} 超出 150 行红线（当前 ${lineCount} 行）`);
   }
 
@@ -557,18 +557,18 @@ test('W331-3 (P1-2 / P2-4 / P2-5 / P2-6): win32 官方 CLI 形态与注入白名
   const textList = formatList(buildCatalog(lock));
   assert.match(textList, /锁表列 16 项 \/ 上游 39 套/);
   assert.match(textList, /官方命令 -g --all 会全装/);
-  assert.match(textList, /可自动安装 A 类 11，受限可授权安装 17，付费排除\/仅自行安装 2/);
+  assert.match(textList, /可自动安装 A 类 12，受限可授权安装 17，付费排除\/仅自行安装 2/);
   assert.ok(textList.includes(NOT_BUNDLED_NOTICE));
   const summary = buildRestrictedSummary(lock);
   const dbs = summary.find((s) => s.sourceId === 'dbskill');
   assert.equal(dbs.listedSkillCount, 16);
   assert.equal(dbs.upstreamTotalSkills, 39);
 
-  // 4. P2-6：16-skill-attachment-matrix.md 明确区分 core5（5 位）与 full11（11 位）权限清单且 <= 150 行
+  // 4. P2-6：16-skill-attachment-matrix.md 明确区分 core5（5 位）与 full11（11 位）权限清单且 <= 150 行（按实文本行计，末尾换行不计一行）
   const s16 = readRepo('references/16-skill-attachment-matrix.md');
   assert.match(s16, /core5.*5 位/);
   assert.match(s16, /full11.*11 位/);
-  assert.ok(s16.split(/\r?\n/).length <= 150);
+  assert.ok(s16.replace(/\r?\n$/, '').split(/\r?\n/).length <= 150);
 });
 
 test('W340-2 (A3 / A4): validateRestrictedTargetDir 支持合法 symlink 技能根并拒恶意 symlink，ComSpec 严校验防任意二进制注入', () => {

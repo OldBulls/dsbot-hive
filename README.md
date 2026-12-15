@@ -79,6 +79,7 @@
 | `better-notes`（A 类 MIT） | **会整理长文档**：项目建目录、编号分册、防截断 | 📚知识管家 |
 | `finesse-brief` / `finesse-ui`（A 类 MIT） | **会做高质感界面**：工作台、后台、H5 的规格与视觉 | 🎨视觉设计 / 💻全栈研发 |
 | `video-shotcraft`（A 类 Apache-2.0） | **做产品宣传片**：真实页面录屏 + 镜头卡 + 音效对齐 | 🎨视觉设计 |
+| `director-cut-studio`（A 类 MIT） | **会做视频导演与质量门禁**：参考片拆解、导演板、关键帧验真与组件选型（见 `references/25`） | 🎬视频剪辑 |
 | `ego-browser` / `obsidian-clipper`（B 类自装） | **操控已登录浏览器（自动扫码取 ID / 预填）** + 浏览器一键剪藏 | 📡社媒运营 / 📚知识管家 |
 | `remotion`（B 类） / `hyperframes`（C 类自装） | **代码逐帧渲染成片**（React / HTML 路线，按原协议自装） | 🎬视频剪辑 |
 | `yt-dlp` + `ffmpeg`（阶段 3 装） / `watch` 系列（C 类可选） | **能抽字幕与拆竞品结构**（`watch` / `yt-dlp-watch` 无公开锁表上游，缺省不阻塞） | 📚知识管家 / 📝文案 |
@@ -318,7 +319,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：路由表，按场景加载对应分册
-├── references/               # 36 篇分册（每篇 ≤150 行，防长文截断）
+├── references/               # 37 篇分册（每篇 ≤150 行，防长文截断）
 ├── templates/                # 工作台母版、知识库骨架、Bot 花名册、定时任务配方
 ├── scripts/                  # 环境探测、备份、巡检、发版门禁、生图能力探测
 ├── docs/images/              # README 配图
@@ -354,6 +355,7 @@ dsbot-hive/
 | `finesse-brief` | 把一句话需求变成可施工的工作台规格 | **MIT** | `mouse-lin/finesse-brief` |
 | `finesse-ui` | 高完成度 Web / 移动端 / 后台界面 | **MIT** | `mouse-lin/finesse-skill` |
 | `video-shotcraft` | 产品宣传片与音效对齐 | **Apache-2.0** | 见上游仓库（须保留 LICENSE / NOTICE） |
+| `director-cut-studio` | 视频导演编排、参考片拆解与关键帧门禁 | **MIT** | `OldBulls/director-cut-studio` |
 | `marketing-copy-psychology` | 软文转化与营销心理学结构 | **MIT**（改编自上游） | `coreyhaines31/marketingskills` |
 | `yt-dlp` | 视频字幕、音频与元数据提取 | **Unlicense** | `yt-dlp/yt-dlp` |
 | `restic`（可选 CLI） | 本机自动备份（可选加密与异地副本） | **BSD-2-Clause** | `restic/restic` |

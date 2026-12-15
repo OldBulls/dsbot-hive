@@ -79,6 +79,7 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 | `remotion` | **The other render path**: React to mp4, smoothest motion (commercial scale needs a Remotion licence) | 🎬 Video |
 | `watch` + `yt-dlp-watch` | **Actually watch video**: frames, subtitles, competitor structure | 📚 Curator / 📝 Copy |
 | `video-shotcraft` | **Product promos**: real page capture + shot cards + sound sync | 🎨 Design |
+| `director-cut-studio` (Tier A · MIT) | **Video direction & quality gates**: reference breakdown, storyboard, keyframe verification & component selection (see `references/25`) | 🎬 Video |
 | `obsidian-markdown` / `obsidian-bases` / `obsidian-cli` | **Manage the knowledge base**: wikilinks, database views, CLI CRUD | 📚 Curator |
 | `better-notes` | **Groom long documents**: folders, numbered chapters, avoid truncation | 📚 Curator |
 | `defuddle` / `knap` | **Web text extraction + templated notes** | 📚 Curator |
@@ -304,7 +305,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 ```
 dsbot-hive/
 ├── SKILL.md                  # entry: routing table, loads references per scenario
-├── references/               # 36 chapters (each ≤150 lines, prevents truncation)
+├── references/               # 37 chapters (each ≤150 lines, prevents truncation)
 ├── templates/                # workbench templates, vault skeleton, bot roster, schedules
 ├── scripts/                  # env probe, backup, health check, release gate, image-gen probe
 ├── docs/images/              # README images
@@ -340,6 +341,7 @@ This repository **does not include** the code of the projects below. You install
 | `finesse-brief` | Turn one sentence into a build-ready spec | **MIT** | `mouse-lin/finesse-brief` |
 | `finesse-ui` | High-craft web / mobile / admin UI | **MIT** | `mouse-lin/finesse-skill` |
 | `video-shotcraft` | Product promos and sound alignment | **Apache-2.0** | See upstream (keep LICENSE / NOTICE) |
+| `director-cut-studio` | Video direction, reference breakdown & keyframe quality gates | **MIT** | `OldBulls/director-cut-studio` |
 | `marketing-copy-psychology` | Conversion and marketing psychology | **MIT** (adapted) | `coreyhaines31/marketingskills` |
 | `yt-dlp` | Video subtitles, audio, metadata | **Unlicense** | `yt-dlp/yt-dlp` |
 | `restic` (optional CLI) | Automatic local backup (optional encryption & off-site copy) | **BSD-2-Clause** | `restic/restic` |

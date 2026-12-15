@@ -119,7 +119,7 @@ test('plugin-index: docs/plugin-index/index.json 严格通过 format 1 校验且
   const checked = checkExistingIndex({ repoRoot: REPO_ROOT });
   assert.equal(checked.ok, true);
   assert.equal(checked.plugin, 'dsbot-hive');
-  assert.equal(checked.version, '2.0.0');
+  assert.equal(checked.version, '2.1.0');
   assert.match(checked.commit, /^[0-9a-f]{40}$/);
   assert.equal(checked.icon, 'icons/dsbot-hive.svg');
 

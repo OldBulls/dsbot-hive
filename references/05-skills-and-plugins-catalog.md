@@ -69,6 +69,7 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 | 技能 | 许可 | 用途 | 备注 |
 |---|---|---|---|
 | `video-shotcraft` | Apache-2.0 | 用真实页面与镜头卡做产品宣传片、音效对齐 | 商用可打包，**须保留 LICENSE / NOTICE 与版权声明** |
+| `director-cut-studio` | **MIT** | 视频导演编排、参考片拆解、组件许可选型与真实关键帧门禁（见 `references/25`） | MIT 纯文本可商用打包，保留 LICENSE |
 | `finesse-brief` | **MIT** | 把一句话需求变成可施工的工作台规格 | `optional-dev`，做网页/后台前用 |
 | `finesse-ui` | **MIT** | 高完成度 Web / 移动端 / 后台界面 | `optional-dev`，复制时保留 LICENSE |
 | `marketing-copy-psychology` | **MIT**（改编自上游） | 软文转化与营销心理学结构 | `optional-growth`，**须保留上游 MIT 声明与改编说明** |

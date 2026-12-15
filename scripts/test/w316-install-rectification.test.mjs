@@ -86,7 +86,7 @@ test('W316-1: 真实 SKILL.lock 白名单与 16 分册 A 类对齐 + 安全扫�
   assert.equal(kelip.installable, true, 'kelip-edit 必须可自动安装');
   assert.equal(kelip.license, 'MIT');
 
-  // 16 分册全部 A 类技能均在真实 SKILL.lock 中可装
+  // 16 分册全部 A 类技能均在真实 SKILL.lock 中可装（2.1.0 新增 director-cut-studio，共 12 项）
   const expectedTierA = [
     'obsidian-markdown',
     'obsidian-bases',
@@ -99,6 +99,7 @@ test('W316-1: 真实 SKILL.lock 白名单与 16 分册 A 类对齐 + 安全扫�
     'finesse-ui',
     'video-shotcraft',
     'kelip-edit',
+    'director-cut-studio',
   ];
   for (const name of expectedTierA) {
     const item = byName.get(name);

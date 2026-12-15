@@ -19,6 +19,19 @@
 | 1.3.7 | 第 1 期（同课次） | ✅ 兼容 1.3.x 进度 | 工作台演示 GIF 按新 UI 重录；英文版 README 修复整段重复 |
 | 1.3.8 | 第 1 期（同课次） | ✅ 兼容 1.3.x 进度 | 新增知乎去 AI 化与防折叠规范分册（`04k`，只加规则不改接口） |
 | 2.0.0 | 第 1 期（2.0 大版本） | ✅ 兼容 1.3.x 进度（自动迁移） | 2.0 七阶段引导 / 报错自愈 / 无外置存储单机闭环 / 通用密钥文件 / 灵感池门禁 / 建队与定时任务模板 / 2.0 工作台母版与离线静态演示 |
+| 2.1.0 | 第 1 期（2.1 小版本） | ✅ 兼容 2.0.x 进度 | 新增 A 类可选技能 `director-cut-studio`（独立 MIT 公开仓）与分册 25；锁表 A 类 11→12、总 30→31、分册 36→37 |
+
+## [2.1.0] - 2026-12-16
+
+### 新增（A 类可选技能 `director-cut-studio` 与分册 25）
+
+- **独立 MIT 公开技能仓接入 `SKILL.lock`**：接入独立公开仓 [`OldBulls/director-cut-studio`](https://github.com/OldBulls/director-cut-studio)（MIT，`Copyright (c) 2026 OldBulls`，锁定 commit `08e11d2cf3beafa4752b189a27df40a35f7f0f0c` 与 `tarballSha256`），包内为纯文本技能与零依赖 Node 门禁脚本，无第三方代码、媒体、字体或运行时依赖；锁表可自动安装 A 类技能 **11 → 12**、总登记条目 **30 → 31**（`sourcesTotal` 10 / `autoInstallable` 7 / `optionalSources` 8，`generatedAt` 刷至 `2026-12-16`）。
+- **新增分册 `references/25-director-cut-studio.md`（分册 36 → 37）**：面向学员介绍 `director-cut-studio` 的五大核心能力（只读环境探测、诚实状态机、参考片拆解合规校验、组件 Top-3 许可选型门禁、真实关键帧与接缝验真）、五大脚本与统一退出码、Express / Flagship 分档、与 `kelip-edit` / `video-shotcraft` / `hyperframes` / `remotion` / `earshot` / `watch` 的分工、A 类自动安装与角色协同（主用 `🎬视频剪辑`），以及最高 `draft_ready` 不自动发布、不内置渲染器的清晰边界。
+- **路由与文档全链路同步**：更新 `SKILL.md` 路由表、四语 `README*.md`（能力表、许可来源表与 37 篇分册计数）、`references/05-skills-and-plugins-catalog.md` 与 `references/16-skill-attachment-matrix.md`；`package.json` 升至 `2.1.0`，`versions.manifest.json` 的 `skillVersion` 升至 `2.1.0`、`updatedAt` / `skillLockRevision` 刷至 `2026-12-16`（工作台模板 `workbenchShell` / `workbenchDemo` 保持 `2.0.0` 不变）。
+
+### 兼容
+
+- 完全兼容 `2.0.x` 既有底座与工作台进度，不触碰历史 `v2.0.0` 标签；`2.0.x` 老用户执行增量升级（`update.mjs check --json` + `upgrade-audit.mjs`）时会自动检测并提示补装新增的 A 类技能 `director-cut-studio`。
 
 ## [2.0.0] - 2026-12-15
 

@@ -77,6 +77,7 @@
 | `remotion` | **또 하나의 렌더링 경로**: React에서 mp4, 모션이 가장 부드러움 (상업 규모는 Remotion 라이선스 필요) | 🎬 영상 |
 | `watch` + `yt-dlp-watch` | **영상을 "본다"**: 프레임 추출, 자막, 경쟁 콘텐츠 구조 분석 | 📚 지식 / 📝 카피 |
 | `video-shotcraft` | **제품 홍보 영상**: 실제 페이지 캡처 + 샷 카드 + 사운드 정렬 | 🎨 디자인 |
+| `director-cut-studio` (A류 MIT) | **영상 연출 및 품질 게이트**: 참고 영상 분해, 스토리보드, 키프레임 검증, 컴포넌트 선정 (`references/25` 참고) | 🎬 영상 |
 | `obsidian-markdown` / `obsidian-bases` / `obsidian-cli` | **지식 베이스 관리**: 위키링크, 데이터베이스 뷰, CLI 조작 | 📚 지식 |
 | `better-notes` | **긴 문서 정리**: 폴더, 번호 분책, 잘림 방지 | 📚 지식 |
 | `defuddle` / `knap` | **웹 본문 추출 + 템플릿 노트 생성** | 📚 지식 |
@@ -300,7 +301,7 @@ Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-p
 ```
 dsbot-hive/
 ├── SKILL.md                  # 진입점: 라우팅 표, 상황별 분책 로드
-├── references/               # 36개 분책(각 150줄 이하, 장문 절단 방지)
+├── references/               # 37개 분책(각 150줄 이하, 장문 절단 방지)
 ├── templates/                # 워크벤치 템플릿, Vault 골격, Bot 명부, 스케줄 레시피
 ├── scripts/                  # 환경 탐지, 백업, 상태 점검, 릴리스 게이트
 ├── docs/images/              # README 이미지
@@ -336,6 +337,7 @@ dsbot-hive/
 | `finesse-brief` | 한 문장을 시공 가능한 스펙으로 | **MIT** | `mouse-lin/finesse-brief` |
 | `finesse-ui` | 고품질 Web / 모바일 / 관리자 UI | **MIT** | `mouse-lin/finesse-skill` |
 | `video-shotcraft` | 제품 홍보 영상과 사운드 정렬 | **Apache-2.0** | 업스트림 참조(LICENSE / NOTICE 유지 필요) |
+| `director-cut-studio` | 영상 연출, 참고 영상 분해 및 키프레임 품질 게이트 | **MIT** | `OldBulls/director-cut-studio` |
 | `marketing-copy-psychology` | 전환과 마케팅 심리 구조 | **MIT**(업스트림 개작) | `coreyhaines31/marketingskills` |
 | `yt-dlp` | 영상 자막·오디오·메타데이터 | **Unlicense** | `yt-dlp/yt-dlp` |
 | `restic`(선택 CLI) | 로컬 자동 백업(암호화 및 오프사이트 사본은 선택) | **BSD-2-Clause** | `restic/restic` |

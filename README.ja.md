@@ -79,6 +79,7 @@
 | `remotion` | **もう一つのレンダリング経路**：React から mp4、モーションが最も滑らか（商用規模は Remotion ライセンスが必要） | 🎬 動画 |
 | `watch` + `yt-dlp-watch` | **動画を「見る」**：フレーム抽出、字幕、競合の構成分析 | 📚 ナレッジ / 📝 コピー |
 | `video-shotcraft` | **製品プロモ**：実ページ収録＋ショットカード＋音の同期 | 🎨 デザイン |
+| `director-cut-studio`（A 類 MIT） | **動画ディレクションと品質ゲート**：参考動画の分解、コンテ、キーフレーム検証、コンポーネント選定（`references/25` 参照） | 🎬 動画 |
 | `obsidian-markdown` / `obsidian-bases` / `obsidian-cli` | **ナレッジベース管理**：双方向リンク、データベースビュー、CLI 操作 | 📚 ナレッジ |
 | `better-notes` | **長文整理**：フォルダ、番号付き分冊、切れ防止 | 📚 ナレッジ |
 | `defuddle` / `knap` | **Web 本文抽出＋テンプレートでノート化** | 📚 ナレッジ |
@@ -302,7 +303,7 @@ Bot リスト一番上の星付きクジラが **Main Bot** です。[`reference
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：ルーティング表、状況別に分冊を読み込む
-├── references/               # 36 分冊（各 150 行以内、長文切れ防止）
+├── references/               # 37 分冊（各 150 行以内、長文切れ防止）
 ├── templates/                # ワークベンチ雛形、Vault 骨格、Bot 名簿、スケジュール配方
 ├── scripts/                  # 環境調査、バックアップ、ヘルスチェック、リリースゲート
 ├── docs/images/              # README 用画像
@@ -338,6 +339,7 @@ dsbot-hive/
 | `finesse-brief` | ひと言から施工可能な仕様へ | **MIT** | `mouse-lin/finesse-brief` |
 | `finesse-ui` | 高品質な Web / モバイル / 管理画面 | **MIT** | `mouse-lin/finesse-skill` |
 | `video-shotcraft` | 製品プロモと音の調整 | **Apache-2.0** | 上流参照（LICENSE / NOTICE の保持が必要） |
+| `director-cut-studio` | 動画ディレクション、参考動画分解とキーフレーム品質ゲート | **MIT** | `OldBulls/director-cut-studio` |
 | `marketing-copy-psychology` | コンバージョンと心理構造 | **MIT**（上流を改変） | `coreyhaines31/marketingskills` |
 | `yt-dlp` | 動画の字幕・音声・メタデータ | **Unlicense** | `yt-dlp/yt-dlp` |
 | `restic`（任意 CLI） | ローカル自動バックアップ（暗号化・オフサイトコピーは任意） | **BSD-2-Clause** | `restic/restic` |
