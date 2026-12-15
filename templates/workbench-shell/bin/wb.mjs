@@ -293,13 +293,17 @@ async function cmdInspiration(sub, flags) {
   }
 }
 
+const SKILL_DIR_HINT =
+  '（<技能目录> 为 ~/.agents/skills/dsbot-hive 或 DSH 插件的 profiles/<profile>/node_modules/dsbot-hive，以 preflight --stage 1 --json 的 skill.dir 为准）';
+
 function cmdInstallLaunchd() {
   const { src, dst } = resolveLaunchdPaths();
   if (!fs.existsSync(src)) {
     console.error(
       `当前工作台目录未内置 launchd 模板文件（${src}）。\n` +
       '2.0 工作台的跨平台开机自启统一由安装器管理，请执行：\n' +
-      '  node ~/.agents/skills/dsbot-hive/scripts/install-workbench.mjs --autostart --target <工作台目录>'
+      '  node <技能目录>/scripts/install-workbench.mjs --autostart --target <工作台目录>\n' +
+      SKILL_DIR_HINT
     );
     process.exit(1);
   }
@@ -320,7 +324,8 @@ function cmdUninstallLaunchd() {
   if (!fs.existsSync(dst)) {
     console.log(
       `未检测到对应的 LaunchAgent 文件（${dst}）。若通过 2.0 安装器配置自启，请执行：\n` +
-      '  node ~/.agents/skills/dsbot-hive/scripts/uninstall-workbench.mjs --target <工作台目录>'
+      '  node <技能目录>/scripts/uninstall-workbench.mjs --target <工作台目录>\n' +
+      SKILL_DIR_HINT
     );
     return;
   }

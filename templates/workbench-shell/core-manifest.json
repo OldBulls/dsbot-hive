@@ -2,14 +2,14 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "2.0.0",
-  "generatedAt": "2026-12-15T07:58:25.078Z",
+  "generatedAt": "2026-12-15T11:16:25.811Z",
   "fileCount": 244,
-  "totalBytes": 2964188,
+  "totalBytes": 2964409,
   "files": [
     {
       "path": "bin/wb.mjs",
-      "sha256": "7753bafb4b22b8500ae3b3e882d545d5a5c5938feda73ae648af138350755889",
-      "bytes": 12315
+      "sha256": "fcb4f30c41889557ef17efaa8e019b247e9efb21f31e43dbfe1a948a7f5607ae",
+      "bytes": 12536
     },
     {
       "path": "public/app.css",

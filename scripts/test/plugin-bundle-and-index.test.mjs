@@ -507,6 +507,14 @@ test('docs: 2.0 两段式引导、00/22/env-and-secrets、SKILL.md 与四语 REA
     ...walkMarkdownFiles(path.join(REPO_ROOT, 'templates')),
     ...walkMarkdownFiles(path.join(REPO_ROOT, 'docs')),
   ];
+  const wbBinPath = path.join(REPO_ROOT, 'templates', 'workbench-shell', 'bin', 'wb.mjs');
+  if (fs.existsSync(wbBinPath)) {
+    scanFiles.push(wbBinPath);
+    const wbBin = fs.readFileSync(wbBinPath, 'utf8');
+    assert.ok(wbBin.includes('<技能目录>/scripts/install-workbench.mjs'), 'bin/wb.mjs 应使用 <技能目录>/scripts/install-workbench.mjs');
+    assert.ok(wbBin.includes('<技能目录>/scripts/uninstall-workbench.mjs'), 'bin/wb.mjs 应使用 <技能目录>/scripts/uninstall-workbench.mjs');
+    assert.ok(wbBin.includes('node_modules/dsbot-hive') && wbBin.includes('skill.dir'), 'bin/wb.mjs 应说明 <技能目录> 含 DSH 插件路径与 skill.dir');
+  }
   const violations = [];
   for (const file of scanFiles) {
     const text = fs.readFileSync(file, 'utf8');
