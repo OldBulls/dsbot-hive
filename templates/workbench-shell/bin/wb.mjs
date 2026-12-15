@@ -9,7 +9,7 @@ import { openDb } from '../src/db.mjs';
 import { randomToken, sha256Hex } from '../src/lib/hash.mjs';
 import { AuditLogger } from '../src/lib/audit.mjs';
 import { AuthManager } from '../src/http/auth.mjs';
-import { KbClient } from '../src/lib/kb-client.mjs';
+import { createKbAdapter } from '../src/adapters/index.mjs';
 import { OutboxWorker } from '../src/lib/outbox.mjs';
 import { exportLedger, importLedger } from '../src/importers/ledger.mjs';
 import { importQuestionPool } from '../src/importers/question-pool.mjs';
@@ -227,7 +227,7 @@ async function cmdOutbox(sub, arg) {
     }
     if (sub === 'retry') {
       const audit = new AuditLogger(db);
-      const kb = new KbClient(cfg);
+      const kb = createKbAdapter(cfg);
       const outbox = new OutboxWorker(db, kb, audit);
       if (arg) {
         const row = db.prepare('SELECT * FROM kb_outbox WHERE id = ?').get(arg);
@@ -259,7 +259,7 @@ async function cmdInspiration(sub, flags) {
   const db = openDb(cfg.db_path);
   try {
     const audit = new AuditLogger(db);
-    const kb = new KbClient(cfg);
+    const kb = createKbAdapter(cfg);
     const outbox = new OutboxWorker(db, kb, audit);
     const ctx = { cfg, db, audit, kb, outbox };
     const limit = flags.limit !== undefined ? Number(flags.limit) : 2;
@@ -296,7 +296,12 @@ async function cmdInspiration(sub, flags) {
 function cmdInstallLaunchd() {
   const { src, dst } = resolveLaunchdPaths();
   if (!fs.existsSync(src)) {
-    throw new Error(`Launchd plist not found: ${src}`);
+    console.error(
+      `当前工作台目录未内置 launchd 模板文件（${src}）。\n` +
+      '2.0 工作台的跨平台开机自启统一由安装器管理，请执行：\n' +
+      '  node ~/.agents/skills/dsbot-hive/scripts/install-workbench.mjs --autostart --target <工作台目录>'
+    );
+    process.exit(1);
   }
   fs.mkdirSync(path.dirname(dst), { recursive: true });
   fs.copyFileSync(src, dst);
@@ -312,6 +317,13 @@ function cmdInstallLaunchd() {
 
 function cmdUninstallLaunchd() {
   const { dst } = resolveLaunchdPaths();
+  if (!fs.existsSync(dst)) {
+    console.log(
+      `未检测到对应的 LaunchAgent 文件（${dst}）。若通过 2.0 安装器配置自启，请执行：\n` +
+      '  node ~/.agents/skills/dsbot-hive/scripts/uninstall-workbench.mjs --target <工作台目录>'
+    );
+    return;
+  }
   const uid = process.getuid();
   try {
     execFileSync('launchctl', ['bootout', `gui/${uid}`, dst], { stdio: 'ignore' });

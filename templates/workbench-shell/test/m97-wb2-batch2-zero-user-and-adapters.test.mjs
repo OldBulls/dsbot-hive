@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { defaultConfig, loadConfig } from '../src/config.mjs';
+import { defaultConfig, loadConfig, resolveHomeDir, DEFAULT_BOT_NAMES } from '../src/config.mjs';
 import { createApp } from '../src/server.mjs';
 import { randomToken, sha256Hex } from '../src/lib/hash.mjs';
 import { resolveExecutable } from '../src/adapters/bin-resolver.mjs';
@@ -305,5 +305,90 @@ test('P2-2: platforms.overrides merges custom platforms, patches existing famili
     else process.env.WB_USER_DIR = prevUserDir;
     fs.rmSync(tmpUser, { recursive: true, force: true });
     fs.rmSync(tmpHome, { recursive: true, force: true });
+  }
+});
+
+test('loadConfig falls back to DEFAULT_BOT_NAMES when config.json omits bot_names and resolveHomeDir reads user homeDir', async () => {
+  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'wb2-botnames-home-'));
+  const tmpUser = fs.mkdtempSync(path.join(os.tmpdir(), 'wb2-botnames-user-'));
+  for (const sub of ['logs', 'exports', 'backups']) {
+    fs.mkdirSync(path.join(tmpHome, sub), { recursive: true, mode: 0o700 });
+  }
+  const prevPort = process.env.WB_TEST_PORT;
+  const prevWbHome = process.env.WB_HOME;
+  const prevWorkHome = process.env.WORKBENCH_HOME;
+  const prevUserDir = process.env.WB_USER_DIR;
+  let app = null;
+
+  try {
+    fs.writeFileSync(
+      path.join(tmpUser, 'workbench.json'),
+      JSON.stringify({ schema: 2, homeDir: tmpHome }, null, 2),
+      'utf8'
+    );
+    delete process.env.WB_HOME;
+    delete process.env.WORKBENCH_HOME;
+    assert.equal(resolveHomeDir({ userDir: tmpUser }), path.resolve(tmpHome));
+
+    const adminKey = `wba_min_${randomToken(24)}`;
+    const roKey = `wbr_min_${randomToken(24)}`;
+    const botKey = `wbb_min_${randomToken(24)}`;
+    // 模拟未写入 bot_names 的精简 config.json
+    const minimalCfg = {
+      version: 2,
+      schema: 2,
+      listen: { host: '127.0.0.1', port: 0 },
+      allowed_hosts: ['127.0.0.1', 'localhost'],
+      keys: {
+        admin_sha256: sha256Hex(adminKey),
+        readonly_sha256: sha256Hex(roKey),
+        bot_sha256: sha256Hex(botKey),
+      },
+      session_ttl_sec: 604800,
+    };
+    const cfgPath = path.join(tmpHome, 'config.json');
+    fs.writeFileSync(cfgPath, JSON.stringify(minimalCfg, null, 2), { mode: 0o600 });
+    fs.chmodSync(cfgPath, 0o600);
+
+    process.env.WB_TEST_PORT = '0';
+    process.env.WB_USER_DIR = tmpUser;
+    const loaded = loadConfig(tmpHome, { userDir: tmpUser });
+    assert.deepEqual(loaded.bot_names, [...DEFAULT_BOT_NAMES]);
+
+    app = createApp(loaded, { startTimers: false });
+    const { port } = await app.listen(0);
+
+    const okRes = await httpRequest({
+      port,
+      method: 'GET',
+      path: '/api/works/production-queue?undispatched=1',
+      headers: {
+        Authorization: `Bearer ${botKey}`,
+        'X-Bot-Name': 'growth',
+      },
+    });
+    assert.equal(okRes.status, 200);
+
+    const noNameRes = await httpRequest({
+      port,
+      method: 'GET',
+      path: '/api/works/production-queue?undispatched=1',
+      headers: {
+        Authorization: `Bearer ${botKey}`,
+      },
+    });
+    assert.equal(noNameRes.status, 403);
+  } finally {
+    if (app) await app.close();
+    if (prevPort === undefined) delete process.env.WB_TEST_PORT;
+    else process.env.WB_TEST_PORT = prevPort;
+    if (prevWbHome === undefined) delete process.env.WB_HOME;
+    else process.env.WB_HOME = prevWbHome;
+    if (prevWorkHome === undefined) delete process.env.WORKBENCH_HOME;
+    else process.env.WORKBENCH_HOME = prevWorkHome;
+    if (prevUserDir === undefined) delete process.env.WB_USER_DIR;
+    else process.env.WB_USER_DIR = prevUserDir;
+    fs.rmSync(tmpHome, { recursive: true, force: true });
+    fs.rmSync(tmpUser, { recursive: true, force: true });
   }
 });

@@ -2,10 +2,16 @@
  * 2.0 批 6「建队与首次实战」文档、定时任务模板（RFC 5545 两行 rrule）、2.0 工作台母版与版本收尾静态回归测试
  */
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { findFreePortInRange, installWorkbench } from '../install-workbench.mjs';
+import { uninstallWorkbench } from '../uninstall-workbench.mjs';
+import { getSecret, resolveSecretsDir } from '../secret.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -181,5 +187,142 @@ test('batch6: 公开母版 templates/workbench-shell 已切 2.0（含 bin/wb.mjs
       coreManifest.files.some((f) => f.path === 'bin/wb.mjs'),
       'core-manifest.json 应收录 bin/wb.mjs'
     );
+  }
+});
+
+function getJson(port, urlPath, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      {
+        host: '127.0.0.1',
+        port,
+        path: urlPath,
+        method: 'GET',
+        headers: { Host: `127.0.0.1:${port}`, ...headers },
+      },
+      (res) => {
+        const chunks = [];
+        res.on('data', (c) => chunks.push(c));
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          let json = null;
+          try {
+            json = JSON.parse(text);
+          } catch {
+            // ignore non-json
+          }
+          resolve({ status: res.statusCode || 0, text, json });
+        });
+      }
+    );
+    req.setTimeout(5000, () => req.destroy(new Error('HTTP timeout')));
+    req.on('error', reject);
+    req.end();
+  });
+}
+
+test('batch6 E2E: 真实安装 2.0 模板后 bin/wb.mjs 存在、Bot API 200 且无 WB_HOME 也能直接跑 CLI', async () => {
+  const wbShellDir = path.join(REPO_ROOT, 'templates', 'workbench-shell');
+  if (!fs.existsSync(path.join(wbShellDir, 'bin', 'wb.mjs'))) {
+    // 私有源仓中 templates/workbench-shell 为旧壳，2.0 模板由 build-public 从工作台源投影到公开仓后执行本 E2E
+    return;
+  }
+
+  const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'wb2-b6-e2e-'));
+  const fakeHome = path.join(tmpRoot, 'home');
+  const dest = path.join(tmpRoot, 'workbench');
+  fs.mkdirSync(fakeHome, { recursive: true });
+  const port = await findFreePortInRange(18720, 18799);
+
+  let installedOk = false;
+  try {
+    const res = await installWorkbench({
+      dest,
+      brand: '端到端验证工作台',
+      port,
+      homeDir: fakeHome,
+      acceptSystemDrive: true,
+    });
+    installedOk = true;
+
+    assert.equal(res.ok, true);
+    assert.equal(res.running, true);
+    assert.equal(res.smoke?.ok, true);
+    assert.equal(res.smoke?.botApiStatus, 200, '安装器启动冒烟应直接校验 Bot API 返回 200');
+
+    // P0-2：bin/wb.mjs 必须随安装复制到目标目录
+    const wbCli = path.join(dest, 'bin', 'wb.mjs');
+    assert.ok(fs.existsSync(wbCli), '安装目录必须包含 bin/wb.mjs');
+
+    // P1-1：user/workbench.json 必须写入 homeDir
+    const userCfg = JSON.parse(fs.readFileSync(path.join(dest, 'user', 'workbench.json'), 'utf8'));
+    assert.equal(userCfg.homeDir, path.resolve(dest), 'user/workbench.json 必须写入 homeDir 指向安装目录');
+
+    // P0-1：config.json 必须写入 bot_names
+    const cfg = JSON.parse(fs.readFileSync(path.join(dest, 'config.json'), 'utf8'));
+    assert.ok(Array.isArray(cfg.bot_names) && cfg.bot_names.includes('growth') && cfg.bot_names.includes('shiyi'));
+
+    // 读取通用密钥文件中的 WORKBENCH_BOT_TOKEN，真实请求 Bot 路由
+    const secretsDir = resolveSecretsDir({ homeDir: fakeHome });
+    const botToken = getSecret('WORKBENCH_BOT_TOKEN', { secretsDir, env: {} }).value;
+    assert.ok(botToken && botToken.startsWith('wbb_'), '通用密钥文件应写入 wbb_ Bot 令牌');
+
+    for (const botName of ['growth', 'shiyi', 'chief']) {
+      const okResp = await getJson(port, '/api/works/production-queue?undispatched=1', {
+        Authorization: `Bearer ${botToken}`,
+        'X-Bot-Name': botName,
+      });
+      assert.equal(okResp.status, 200, `X-Bot-Name=${botName} 请求 production-queue 应返回 200，实际 ${okResp.status}`);
+      assert.ok(okResp.json && Array.isArray(okResp.json.items), 'production-queue 应返回 items 数组');
+    }
+
+    const forbiddenResp = await getJson(port, '/api/works/production-queue?undispatched=1', {
+      Authorization: `Bearer ${botToken}`,
+    });
+    assert.equal(forbiddenResp.status, 403, '缺少 X-Bot-Name 应返回 403');
+
+    // P1-1 真 CLI 实跑：清除 WB_HOME / WORKBENCH_HOME / WB_USER_DIR 后，定时任务直接跑 bin/wb.mjs 不报 Config file not found
+    const cleanEnv = { ...process.env, HOME: fakeHome };
+    delete cleanEnv.WB_HOME;
+    delete cleanEnv.WORKBENCH_HOME;
+    delete cleanEnv.WB_USER_DIR;
+
+    const autoPick = spawnSync(process.execPath, [wbCli, 'inspiration', 'auto-pick', '--limit', '1', '--dry-run'], {
+      cwd: fakeHome,
+      env: cleanEnv,
+      encoding: 'utf8',
+    });
+    assert.equal(autoPick.status, 0, `无 WB_HOME 跑 inspiration auto-pick 失败：${autoPick.stderr}`);
+    const autoPickJson = JSON.parse(autoPick.stdout);
+    assert.equal(autoPickJson.ok, true);
+    assert.equal(autoPickJson.dry_run, true);
+    assert.equal(autoPickJson.picked_count, 0);
+    assert.ok(Array.isArray(autoPickJson.items));
+
+    const ticketRun = spawnSync(process.execPath, [wbCli, 'keys', 'login-ticket', '--role', 'admin'], {
+      cwd: fakeHome,
+      env: cleanEnv,
+      encoding: 'utf8',
+    });
+    assert.equal(ticketRun.status, 0, `无 WB_HOME 跑 keys login-ticket 失败：${ticketRun.stderr}`);
+    assert.ok(ticketRun.stdout.includes(`http://127.0.0.1:${port}/?key=lt_`));
+
+    // P2-1：无内置 launchd/ 时给出清晰 2.0 --autostart 中文引导
+    const launchdRun = spawnSync(process.execPath, [wbCli, 'install-launchd'], {
+      cwd: fakeHome,
+      env: cleanEnv,
+      encoding: 'utf8',
+    });
+    assert.notEqual(launchdRun.status, 0);
+    assert.ok(launchdRun.stderr.includes('--autostart'), `install-launchd 缺 plist 时应给出 --autostart 引导，实际：${launchdRun.stderr}`);
+  } finally {
+    if (installedOk) {
+      try {
+        await uninstallWorkbench({ target: dest, yes: true, homeDir: fakeHome });
+      } catch {
+        // ignore cleanup errors
+      }
+    }
+    fs.rmSync(tmpRoot, { recursive: true, force: true });
   }
 });

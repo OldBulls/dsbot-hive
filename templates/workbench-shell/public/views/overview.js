@@ -410,6 +410,13 @@ export async function renderOverview(root) {
     }
     if (typeof document.startViewTransition === 'function') {
       const vt = document.startViewTransition(apply);
+      // 只在「横版 → 竖版」时挂专用 type：停掉默认整框变形，新封面从 0.94 轻微回弹（W253）。
+      // 「竖版 → 横版」保留浏览器默认的平滑变形——否则旧竖版快照会被新横版框撑成一整块。
+      const fromPortrait = heroCoverTierClassOfWork(heroPool[state.heroIdx]) === 'is-portrait-cover';
+      const toPortrait = heroCoverTierClassOfWork(heroPool[idx]) === 'is-portrait-cover';
+      if (vt && vt.types && typeof vt.types.add === 'function' && !fromPortrait && toPortrait) {
+        vt.types.add('hero-cover-swap');
+      }
       if (vt && vt.finished && typeof vt.finished.then === 'function') {
         vt.finished.then(() => syncHeroTabTracks({ smooth: false })).catch(() => {});
       }

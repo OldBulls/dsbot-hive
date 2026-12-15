@@ -2,7 +2,19 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { WbError } from './http/errors.mjs';
-import { loadWorkbenchConfig } from './lib/rules-loader.mjs';
+import { loadWorkbenchConfig, REPO_ROOT } from './lib/rules-loader.mjs';
+
+export const DEFAULT_BOT_NAMES = Object.freeze([
+  'shiyi',
+  'chief',
+  'social_ops',
+  'qa_growth',
+  'copywriter',
+  'visual',
+  'video',
+  'growth',
+  'kb_steward',
+]);
 
 const TOP_KEYS = new Set([
   'version',
@@ -123,6 +135,7 @@ export function resolveHomeDir({ userDir = null } = {}) {
   if (process.env.WORKBENCH_HOME) return path.resolve(process.env.WORKBENCH_HOME);
   const wb = loadWorkbenchConfig({ userDir });
   if (wb.homeDir) return path.resolve(String(wb.homeDir));
+  if (fs.existsSync(path.join(REPO_ROOT, 'config.json'))) return REPO_ROOT;
   return path.resolve(path.join(os.homedir(), '.local', 'share', 'ai-workbench'));
 }
 
@@ -304,7 +317,10 @@ export function defaultConfig(keys = {}, { userDir = null } = {}) {
       chapters_glob_dir: String(imp.chaptersDir || ''),
     },
     ffprobe: String(mediaAdapter.ffprobe || ''),
-    bot_names: ['shiyi', 'chief', 'social_ops', 'qa_growth', 'copywriter', 'visual', 'video', 'growth', 'kb_steward'],
+    bot_names:
+      Array.isArray(wb.botNames) && wb.botNames.length > 0
+        ? wb.botNames.map((n) => String(n).trim()).filter(Boolean)
+        : [...DEFAULT_BOT_NAMES],
     edit_window_days: readEditWindowDays({ publishDetect: wb.publishDetect }),
     publish_detect: {
       enabled: wb.publishDetect?.enabled !== false,
@@ -449,6 +465,12 @@ export function loadConfig(homeDir = resolveHomeDir(), { allowMissingConfig = fa
           : ['default'];
 
   const retroFilePrefix = String(raw.retro_file_prefix || wb.retroFilePrefix || '复盘').trim();
+  const resolvedBotNames =
+    Array.isArray(raw.bot_names) && raw.bot_names.length > 0
+      ? raw.bot_names.map((n) => String(n).trim()).filter(Boolean)
+      : Array.isArray(wb.botNames) && wb.botNames.length > 0
+        ? wb.botNames.map((n) => String(n).trim()).filter(Boolean)
+        : [...DEFAULT_BOT_NAMES];
   const dispatchCfg = {
     ...(wb.dispatch || {}),
     ...(raw.dispatch || {}),
@@ -456,6 +478,7 @@ export function loadConfig(homeDir = resolveHomeDir(), { allowMissingConfig = fa
 
   return {
     ...raw,
+    bot_names: resolvedBotNames,
     home_dir: homeDir,
     user_dir: userDir !== null ? userDir : wb._userDir,
     has_user_config: Boolean(wb._hasUserConfig),

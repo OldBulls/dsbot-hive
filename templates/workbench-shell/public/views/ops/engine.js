@@ -1033,7 +1033,7 @@ export function buildVideoModeCard(vm, isAdmin, { vmFetchedAt = 0 } = {}) {
             class: 'vm-spot-link',
             type: 'button',
             text: '复制 AI 点名口令',
-            onClick: () => copyText(aiPromptText, '已复制点名口令，发给主助理（十一）私聊或发到本群均可'),
+            onClick: () => copyText(aiPromptText, '已复制点名口令，发给主助理私聊或发到本群均可'),
           }),
         ]),
       ]),

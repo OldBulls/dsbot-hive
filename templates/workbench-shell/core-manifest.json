@@ -2,19 +2,19 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "2.0.0",
-  "generatedAt": "2026-12-15T04:11:54.932Z",
-  "fileCount": 238,
-  "totalBytes": 2920164,
+  "generatedAt": "2026-12-15T04:39:17.648Z",
+  "fileCount": 239,
+  "totalBytes": 2927988,
   "files": [
     {
       "path": "bin/wb.mjs",
-      "sha256": "19f35775afb427b282f082d52648c9f862cc8952320c06f32086e20acfa8b914",
-      "bytes": 11741
+      "sha256": "7753bafb4b22b8500ae3b3e882d545d5a5c5938feda73ae648af138350755889",
+      "bytes": 12315
     },
     {
       "path": "public/app.css",
-      "sha256": "a6c14bb729ef65ba178f1119a3992b55626f1db8bc0ed8760d17ffdaa4e09ca4",
-      "bytes": 83768
+      "sha256": "a9e06ea347d052cf8469544fa3311c3efdf3d62b1301c18898c7267b3f86512d",
+      "bytes": 84708
     },
     {
       "path": "public/components/api.js",
@@ -213,8 +213,8 @@
     },
     {
       "path": "public/views/ops/engine.js",
-      "sha256": "4efe113922c57524f1cfb0e3508371dec853c169c8d6a86d03c2d6499da9e94b",
-      "bytes": 59330
+      "sha256": "40ddce81e3f1441b0ecd54cb0ca940b3d3efe3ccedd6a1713c979f75bd5549f5",
+      "bytes": 59318
     },
     {
       "path": "public/views/ops/gather.js",
@@ -223,8 +223,8 @@
     },
     {
       "path": "public/views/ops/index.js",
-      "sha256": "a1db551c1bbbaf55eeb42d9ee5b7ecbac1cd02df242ab528579d1f31d1c6a228",
-      "bytes": 52035
+      "sha256": "8929d0efce8ce1f8253e6b1a5cdff1092e3d8cadd907dc170437558b4089b284",
+      "bytes": 52044
     },
     {
       "path": "public/views/ops/todo.js",
@@ -233,8 +233,8 @@
     },
     {
       "path": "public/views/overview.js",
-      "sha256": "6069bf100062dca372c4ef782e84012f6d671c9ec08dad064bef1dfb4731a287",
-      "bytes": 74614
+      "sha256": "c86824923f046744b34ef3d9995dfc56bf599b0b46cdfe031cc41ef3c5063c7a",
+      "bytes": 75213
     },
     {
       "path": "public/views/qa.js",
@@ -453,8 +453,8 @@
     },
     {
       "path": "src/config.mjs",
-      "sha256": "57dd65e2b1cb63bd211e994ed6743f67d16da3d71e4a2813356f45ae80789358",
-      "bytes": 20710
+      "sha256": "ae58fb16efd3a0e38f6873095727654b3eeae9bfe93d1f7b0e3407e1f91537f9",
+      "bytes": 21377
     },
     {
       "path": "src/db.mjs",
@@ -770,6 +770,11 @@
       "path": "test/m112-w252-hero-logo-align.test.mjs",
       "sha256": "375ebc645ce3faf4827a2228be9f2c164d02e9b411f4b4369a52cbf522404f0c",
       "bytes": 909
+    },
+    {
+      "path": "test/m113-w253-hero-cover-settle.test.mjs",
+      "sha256": "bf66f995b30b334890ca75e1f215af972cd528112366ab0f85d64c3cb93ac0a2",
+      "bytes": 1899
     },
     {
       "path": "test/m22-video.test.mjs",
@@ -1128,8 +1133,8 @@
     },
     {
       "path": "test/m97-wb2-batch2-zero-user-and-adapters.test.mjs",
-      "sha256": "230d26ec37b461ff954577f1ea50709e3f2ee59fcf0f7e0552da0a1985379478",
-      "bytes": 13113
+      "sha256": "67b410ca659d0db982f44c7c356b3e147afa45131a55250b11af6e1adedf51de",
+      "bytes": 16261
     },
     {
       "path": "test/m98-w225-mobile-deeplink.test.mjs",

@@ -48,13 +48,24 @@ const SKIP_COPY_NAMES = new Set([
   '.upgrade',
   'node_modules',
   'user',
-  'bin',
   'launchd',
   'state.json',
   'config.json',
   'workbench.sqlite',
   'workbench.sqlite-wal',
   'workbench.sqlite-shm',
+]);
+
+export const DEFAULT_BOT_NAMES = Object.freeze([
+  'shiyi',
+  'chief',
+  'social_ops',
+  'qa_growth',
+  'copywriter',
+  'visual',
+  'video',
+  'growth',
+  'kb_steward',
 ]);
 
 const PLATFORM_LABELS_ZH = Object.freeze({
@@ -488,10 +499,16 @@ export async function findFreePortInRange(start = 8788, end = 8799) {
   throw err;
 }
 
-function httpStatus(port, urlPath, timeoutMs = 1500) {
+function httpStatus(port, urlPath, timeoutMs = 1500, extraHeaders = {}) {
   return new Promise((resolve) => {
     const req = http.request(
-      { host: '127.0.0.1', port, path: urlPath, method: 'GET', headers: { Host: `127.0.0.1:${port}` } },
+      {
+        host: '127.0.0.1',
+        port,
+        path: urlPath,
+        method: 'GET',
+        headers: { Host: `127.0.0.1:${port}`, ...extraHeaders },
+      },
       (res) => {
         res.resume();
         resolve(res.statusCode || 0);
@@ -808,6 +825,7 @@ export async function installWorkbench({
 
     const userConfig = {
       schema: 2,
+      homeDir: destDir,
       brand: { name: String(brand || '我的工作台'), subtitle: '个人与团队协作工作台' },
       listen: { host: '127.0.0.1', port: chosenPort },
       platforms: { use: platList, overrides: {} },
@@ -850,6 +868,7 @@ export async function installWorkbench({
           readonly_sha256: sha256Hex(readonlyKey),
           bot_sha256: sha256Hex(botKey),
         },
+        bot_names: [...DEFAULT_BOT_NAMES],
         session_ttl_sec: 604800,
       };
       const cfgPath = path.join(destDir, 'config.json');
@@ -943,6 +962,18 @@ export async function installWorkbench({
       smoke = await startDetachedWorkbench(destDir, chosenPort, { depPath, homeDir });
       if (!smoke.ok) {
         throw new Error(`工作台启动验真失败（首页 ${smoke.homeStatus} / 健康检查 ${smoke.healthStatus}，日志：${smoke.logFile || '无'}）`);
+      }
+    }
+
+    // 2.0 真实工作台额外验真 Bot 鉴权路由（防 config.json 缺 bot_names 导致 Bot API 全 403）
+    if (!migrateFrom && smoke?.ok && credentials?.botKey && fs.existsSync(path.join(destDir, 'src', 'api', 'works.mjs'))) {
+      const botApiStatus = await httpStatus(chosenPort, '/api/works/production-queue?undispatched=1', 2500, {
+        Authorization: `Bearer ${credentials.botKey}`,
+        'X-Bot-Name': 'growth',
+      });
+      smoke = { ...smoke, botApiStatus };
+      if (botApiStatus !== 200) {
+        throw new Error(`工作台 Bot 接口冒烟失败（GET /api/works/production-queue 返回 ${botApiStatus}，预期 200）`);
       }
     }
 

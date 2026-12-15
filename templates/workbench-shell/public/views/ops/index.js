@@ -980,13 +980,13 @@ export async function renderOps(root, anchor, { isStale = () => false } = {}) {
           : el('div', { class: 'rcs-sync-bar is-custom' }, [
               el('span', {
                 text: savedSched.enabled
-                  ? `工作台本地复检已按每日 ${(savedSched.times || []).join(' / ')} 生效；群内 AI 自动改稿定时需发给十一同步。`
-                  : '工作台本地复检已暂停；如需同步暂停群内 AI 自动改稿定时，请发给十一确认。',
+                  ? `工作台本地复检已按每日 ${(savedSched.times || []).join(' / ')} 生效；群内 AI 自动改稿定时需发给主助理同步。`
+                  : '工作台本地复检已暂停；如需同步暂停群内 AI 自动改稿定时，请发给主助理确认。',
               }),
               el('button', {
                 class: 'btn btn-sm btn-soft',
                 type: 'button',
-                text: '复制同步指令给十一',
+                text: '复制同步指令给主助理',
                 onClick: () => {
                   const cmd = savedSched.enabled
                     ? `帮我把群里的红灯自动改稿定时同步改为 ${(savedSched.times || []).join(' / ')}`
