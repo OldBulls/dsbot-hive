@@ -1249,3 +1249,97 @@ test('W316-14: P1-3 CLI-only/RC 预发布版本全入口一致 + P2-4 profile �
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('W316-15: W321 横幅 SVG 胶囊居中对齐 + bot-roster 分组布局（1→2→3 / core5 vs full11）与新装/升级文档契约', () => {
+  // 1. 中英横幅 SVG 胶囊文字居中断言：text-anchor="middle"、四颗文字 x === rect.x + rect.width / 2、y === 226
+  for (const svgRel of ['docs/images/banner.svg', 'docs/images/banner-intl.svg']) {
+    const svg = readRepo(svgRel);
+    const groupMatch = /<g\b[^>]*text-anchor="middle"[^>]*>([\s\S]*?)<\/g>/.exec(svg);
+    assert.ok(groupMatch, `${svgRel} 胶囊组必须声明 text-anchor="middle"`);
+    const groupBody = groupMatch[1];
+    const rects = [...groupBody.matchAll(/<rect\s+x="(\d+)"\s+y="208"\s+width="(\d+)"\s+height="26"/g)].map((m) => ({
+      x: Number(m[1]),
+      w: Number(m[2]),
+    }));
+    const texts = [...groupBody.matchAll(/<text\s+x="(\d+)"\s+y="(\d+)"[^>]*>([^<]+)<\/text>/g)].map((m) => ({
+      x: Number(m[1]),
+      y: Number(m[2]),
+      label: m[3],
+    }));
+    assert.equal(rects.length, 4, `${svgRel} 应有 4 颗胶囊 rect`);
+    assert.equal(texts.length, 4, `${svgRel} 应有 4 颗胶囊 text`);
+    for (let i = 0; i < 4; i += 1) {
+      const expectedCenter = rects[i].x + rects[i].w / 2;
+      assert.equal(texts[i].x, expectedCenter, `${svgRel} 第 ${i + 1} 颗胶囊「${texts[i].label}」x 应居中为 ${expectedCenter}`);
+      assert.equal(texts[i].y, 226, `${svgRel} 第 ${i + 1} 颗胶囊「${texts[i].label}」y 应为 226`);
+    }
+  }
+
+  // 2. templates/bot-roster.json 有序分组 sections 与每角色 section 字段契约
+  const roster = JSON.parse(readRepo('templates/bot-roster.json'));
+  assert.ok(Array.isArray(roster.sections), 'bot-roster.json 必须包含顶层 sections 数组');
+  assert.deepEqual(
+    roster.sections.map((s) => s.name),
+    ['1️⃣人知识库', '2️⃣内容小组', '3️⃣研发小组'],
+    'sections 分组名与自上而下顺序必须逐字一致（含 keycap 数字 emoji 且无空格）'
+  );
+  assert.deepEqual(roster.sections[0].botIds, ['curator']);
+  assert.deepEqual(roster.sections[1].botIds, ['growth-strategy', 'copywriter', 'visual', 'video', 'social-ops', 'zhihu']);
+  assert.deepEqual(roster.sections[2].botIds, ['architect', 'developer', 'auditor']);
+
+  // core5 与 full11 档位分组差异：core5 仅 1️⃣人知识库（1）与 3️⃣研发小组（3），不建空 2️⃣内容小组
+  const core5Sections = roster.sections.filter((s) => Array.isArray(s.tiers) && s.tiers.includes('core5'));
+  const full11Sections = roster.sections.filter((s) => Array.isArray(s.tiers) && s.tiers.includes('full11'));
+  assert.deepEqual(
+    core5Sections.map((s) => s.name),
+    ['1️⃣人知识库', '3️⃣研发小组'],
+    'core5 档不得包含空的 2️⃣内容小组'
+  );
+  assert.deepEqual(
+    full11Sections.map((s) => s.name),
+    ['1️⃣人知识库', '2️⃣内容小组', '3️⃣研发小组']
+  );
+
+  // chief 不在任何分组且无 section 字段；其余 10 位角色 Bot 的 section 字段与所属分组完全一致
+  const allBots = (roster.tiers || []).flatMap((t) => t.bots || []);
+  const botById = new Map(allBots.map((b) => [b.id, b]));
+  const allSectionBotIds = roster.sections.flatMap((s) => s.botIds);
+  assert.equal(allSectionBotIds.length, 10, '三组合计必须覆盖全部 10 位非主助理角色 Bot');
+  assert.equal(allSectionBotIds.includes('chief'), false, '主助理 chief 不得放入任何分组');
+  assert.equal(botById.get('chief')?.section, undefined, '主助理 chief 不得设置 section 字段');
+  for (const sec of roster.sections) {
+    for (const id of sec.botIds) {
+      assert.equal(botById.get(id)?.section, sec.name, `Bot ${id} 的 section 字段应为 ${sec.name}`);
+    }
+  }
+  assert.deepEqual(roster.sectionPolicy?.unsectionedBotIds, ['chief']);
+
+  // 3. 新装（14 / 18 / 18b）与老用户升级（20 / 08）文档契约防回归
+  const mustHaveExactSections = [
+    'references/14-team-bootstrap-execution.md',
+    'references/18-install-v2-stages.md',
+    'references/18b-prompt-stage2.md',
+    'references/20-update-prompt.md',
+    'references/08-incremental-upgrade.md',
+  ];
+  for (const rel of mustHaveExactSections) {
+    const doc = readRepo(rel);
+    assert.match(doc, /1️⃣人知识库/, `${rel} 必须包含原文分组名 1️⃣人知识库`);
+    assert.match(doc, /2️⃣内容小组/, `${rel} 必须包含原文分组名 2️⃣内容小组`);
+    assert.match(doc, /3️⃣研发小组/, `${rel} 必须包含原文分组名 3️⃣研发小组`);
+  }
+
+  for (const rel of ['references/14-team-bootstrap-execution.md', 'references/18b-prompt-stage2.md']) {
+    const doc = readRepo(rel);
+    assert.match(doc, /create_bot/, `${rel} 应含 create_bot 说明`);
+    assert.match(doc, /section/, `${rel} 应含传 section 要求`);
+    assert.match(doc, /1→2→3/, `${rel} 应写明 1→2→3 分组创建顺序`);
+    assert.match(doc, /core5/, `${rel} 应写明 core5 不建空分组`);
+  }
+
+  const s20 = readRepo('references/20-update-prompt.md');
+  assert.match(s20, /update_bot\(/, '20 必须包含老用户升级同步分组的 update_bot 调用指引');
+  assert.match(s20, /1→2→3/, '20 必须写明按 1→2→3 顺序同步分组');
+  assert.match(s20, /严禁改名.*严禁新建.*严禁删除.*严禁改指令/, '20 必须写明不改名/不新建/不删除/不改指令安全红线');
+  assert.match(s20, /Move section up\/down|上移分组/, '20 应包含 DS Bot 侧栏调整分组顺序 UI 指引');
+});

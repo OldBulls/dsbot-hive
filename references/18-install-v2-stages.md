@@ -71,7 +71,7 @@
 | 4 | 工作台 `GET /api/health` 200，`installed.json.schema === 2` | 接口输出与文件 |
 | 5 | 浏览器打开工作台，导航全中文无英文枚举 | 截图核验 |
 | 6 | **知识库骨架完整且工作台已绑定（`kb.mode !== 'none'`）** | `install-workbench.mjs --status --target <工作台目录>` 与 `<总工作目录>/kb/00. 顶层：索引与导航.md` |
-| 7 | 全部 Bot 在列（`core5` ≥5 / `full11` ≥11）、工作区均为 `<总工作目录>`、已设「完全权限」 | `list_bots` + 用户确认 |
+| 7 | 全部 Bot 在列（`core5` ≥5 / `full11` ≥11）、工作区均为 `<总工作目录>`、已设「完全权限」，且角色 Bot 分组与自上而下顺序符合 `bot-roster.json`（`1️⃣人知识库` → `2️⃣内容小组` → `3️⃣研发小组`，主助理不分组，`core5` 无空组） | `list_bots` + 用户确认 |
 | 8 | 选装依赖（Git/Obsidian/ego-lite/FFmpeg/yt-dlp）版本已验，跳过项已登记 | 命令输出 |
 | 9 | XPAN 会员列出授权目录，或非会员已登记跳过 | 工具返回 / `state.json` |
 | 10 | 工作台目录运行跨平台单测 `npm test` 全绿（**勿用单引号通配**） | 命令输出 |

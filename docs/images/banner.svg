@@ -22,8 +22,15 @@
   <text x="132" y="142" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="20" font-weight="600" fill="#5663DC">DS Bot 蜂群</text>
   <text x="132" y="184" font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="17" fill="#4B5563">给 DeepSeek Harness 装一支有分工、有纪律的 AI 团队</text>
 
-  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="13" fill="#6E7681">
-    <rect x="132" y="208" width="86" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/><text x="150" y="225">多 Bot 分工</text><rect x="230" y="208" width="72" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/><text x="248" y="225">知识库</text><rect x="314" y="208" width="72" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/><text x="332" y="225">工作台</text><rect x="398" y="208" width="96" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/><text x="416" y="225">自动备份巡检</text>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif" font-size="13" fill="#6E7681" text-anchor="middle">
+    <rect x="132" y="208" width="100" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/>
+    <text x="182" y="226">多 Bot 分工</text>
+    <rect x="244" y="208" width="72" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/>
+    <text x="280" y="226">知识库</text>
+    <rect x="328" y="208" width="72" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/>
+    <text x="364" y="226">工作台</text>
+    <rect x="412" y="208" width="112" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/>
+    <text x="468" y="226">自动备份巡检</text>
   </g>
 
   <text x="132" y="270" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" fill="#9AA1AB">MIT License · 适配 Windows / macOS / Linux</text>

@@ -22,8 +22,15 @@
   <text x="132" y="142" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="20" font-weight="600" fill="#5663DC">DS Bot Hive</text>
   <text x="132" y="184" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="17" fill="#4B5563">An AI team with real roles, discipline and peer review</text>
 
-  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" fill="#6E7681">
-    <rect x="132" y="208" width="92" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/><text x="150" y="225">multi-bot</text><rect x="236" y="208" width="124" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/><text x="254" y="225">knowledge base</text><rect x="372" y="208" width="96" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/><text x="390" y="225">workbench</text><rect x="480" y="208" width="98" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/><text x="498" y="225">automation</text>
+  <g font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="13" fill="#6E7681" text-anchor="middle">
+    <rect x="132" y="208" width="88" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/>
+    <text x="176" y="226">multi-bot</text>
+    <rect x="232" y="208" width="130" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/>
+    <text x="297" y="226">knowledge base</text>
+    <rect x="374" y="208" width="100" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/>
+    <text x="424" y="226">workbench</text>
+    <rect x="486" y="208" width="100" height="26" rx="13" fill="#FFFFFF" stroke="#E5E3DE"/>
+    <text x="536" y="226">automation</text>
   </g>
 
   <text x="132" y="270" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="13" fill="#9AA1AB">MIT License · Windows / macOS / Linux</text>
