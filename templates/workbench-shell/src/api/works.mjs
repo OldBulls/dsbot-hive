@@ -374,8 +374,14 @@ export async function handlePatchWork(ctx, req, res, params, url, traceId) {
   }
 
   const updated = ctx.db.prepare('SELECT * FROM works WHERE id = ?').get(row.id);
-  if (updated && updated.status === 'published' && updated.compliance_level === 'red') {
-    autoArchivePublishedRedWork(ctx.db, updated.id, {
+  // 改完标题/状态/封面等字段后自动重跑合规，避免合规结果停留在旧快照（W256）
+  const patchReport = await runComplianceCheck(updated, ctx.cfg);
+  ctx.db
+    .prepare('UPDATE works SET compliance_level = ?, compliance_checked_at = ?, compliance_json = ? WHERE id = ?')
+    .run(patchReport.level, now, JSON.stringify(patchReport.result), row.id);
+  const rechecked = ctx.db.prepare('SELECT * FROM works WHERE id = ?').get(row.id);
+  if (rechecked && rechecked.status === 'published' && rechecked.compliance_level === 'red') {
+    autoArchivePublishedRedWork(ctx.db, rechecked.id, {
       audit: ctx.audit,
       traceId,
       actorRole: session.role,
@@ -1208,4 +1214,45 @@ export async function handleCancelIdeaWork(ctx, req, res, params, url, traceId) 
   });
 
   sendJson(res, 200, { ok: true, cancelled: true, work_id: row.id, kb_restored: kbRestored });
+}
+
+/**
+ * 「修复红黄灯」：现在能自动修的（如公众号草稿已推送、占位图已随草稿上传）直接转绿；
+ * 其余红黄灯原样返回给界面，由运营继续处理。绝不代点发布。
+ */
+export async function handleFixCompliance(ctx, req, res, params, url, traceId) {
+  const session = ctx.auth.requireBrowserAuth(req, { requireAdmin: true });
+  const row = ctx.db.prepare('SELECT * FROM works WHERE id = ?').get(params.id);
+  if (!row) throw new WbError('NOT_FOUND', 404, 'Work not found');
+  await readJsonBody(req);
+
+  const report = await runComplianceCheck(row, ctx.cfg);
+  const now = nowMs();
+  ctx.db
+    .prepare('UPDATE works SET compliance_level = ?, compliance_checked_at = ?, compliance_json = ?, updated_at = ? WHERE id = ?')
+    .run(report.level, now, JSON.stringify(report.result), now, row.id);
+
+  const remaining = (report.result?.checklist || [])
+    .filter((c) => c.status === 'fail' || c.status === 'warn')
+    .map((c) => ({ item: c.item, status: c.status, detail: c.detail }));
+
+  ctx.audit.record({
+    traceId,
+    actorRole: session.role,
+    actorLabel: session.actorLabel,
+    action: 'work_compliance_fix',
+    targetType: 'work',
+    targetId: row.id,
+    result: 'ok',
+    detail: { level: report.level, remaining: remaining.length },
+  });
+
+  invalidateFaultsCache(ctx);
+  const updated = ctx.db.prepare('SELECT * FROM works WHERE id = ?').get(row.id);
+  sendJson(res, 200, {
+    work: serializeWork(updated),
+    compliance: report.result,
+    fixed: report.level === 'green',
+    remaining,
+  });
 }

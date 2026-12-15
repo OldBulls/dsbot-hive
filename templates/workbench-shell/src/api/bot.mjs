@@ -259,6 +259,12 @@ export async function handleBotPatchWork(ctx, req, res, params, url, traceId) {
     if (resUpd.changes === 0) throw new WbError('CONFLICT', 409, 'Concurrent modification');
 
     const updated = ctx.db.prepare('SELECT * FROM works WHERE id = ?').get(row.id);
+    // 状态 / platform_ref / 路径变了就自动重跑合规，别让合规结果停在旧快照（W256）
+    const report = await runComplianceCheck(updated, ctx.cfg);
+    ctx.db
+      .prepare('UPDATE works SET compliance_level = ?, compliance_checked_at = ?, compliance_json = ? WHERE id = ?')
+      .run(report.level, now, JSON.stringify(report.result), row.id);
+    const finalRow = ctx.db.prepare('SELECT * FROM works WHERE id = ?').get(row.id);
     ctx.audit.record({
       traceId,
       actorRole: 'bot',
@@ -267,9 +273,9 @@ export async function handleBotPatchWork(ctx, req, res, params, url, traceId) {
       targetType: 'work',
       targetId: row.id,
       result: 'ok',
-      detail: { status: nextStatus },
+      detail: { status: nextStatus, compliance_level: report.level },
     });
-    return { status: 200, data: { work: serializeWork(updated) } };
+    return { status: 200, data: { work: serializeWork(finalRow) } };
   });
 }
 

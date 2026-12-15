@@ -2,9 +2,9 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "2.0.0",
-  "generatedAt": "2026-12-15T05:24:02.912Z",
-  "fileCount": 241,
-  "totalBytes": 2947701,
+  "generatedAt": "2026-12-15T06:01:56.128Z",
+  "fileCount": 242,
+  "totalBytes": 2958502,
   "files": [
     {
       "path": "bin/wb.mjs",
@@ -243,8 +243,8 @@
     },
     {
       "path": "public/views/work-sheet.js",
-      "sha256": "e137461ddd0b4b766796b30806118f8913af2334c92ed2548844363acb754a9f",
-      "bytes": 19410
+      "sha256": "f99772621e4d10fc5032930c5583383f2edeff5fc51b693c312f9b6af1f73359",
+      "bytes": 20429
     },
     {
       "path": "public/views/works.js",
@@ -398,8 +398,8 @@
     },
     {
       "path": "src/api/bot.mjs",
-      "sha256": "75dc847e720cee43cda0c75f3a3b91730e6324396f54e847bbb546c64524e200",
-      "bytes": 21731
+      "sha256": "99f35c0a7364409f4ada5a8056ba2623aa4ce53f113ec9cc56f0c628c2be9ca0",
+      "bytes": 22221
     },
     {
       "path": "src/api/calendar.mjs",
@@ -443,8 +443,8 @@
     },
     {
       "path": "src/api/works.mjs",
-      "sha256": "776b5096c104181e036a2346aabd2b45463126b82b57aa770294c98024609d4a",
-      "bytes": 42203
+      "sha256": "a13e1a54237fc53f7df2a23f8aa711aa5d6f122eaa6394f12c512883e02f1f10",
+      "bytes": 44246
     },
     {
       "path": "src/api/zhihu.mjs",
@@ -478,8 +478,8 @@
     },
     {
       "path": "src/http/router.mjs",
-      "sha256": "5cbb7e524c67659abd16a7c83239d718d4cbe705bffaef5ee3a5d8c02b44eec2",
-      "bytes": 21606
+      "sha256": "da4b0fc00e222caf28633a56112f59741bd9356655884700ab0af5c5128af5de",
+      "bytes": 21778
     },
     {
       "path": "src/http/static.mjs",
@@ -648,8 +648,8 @@
     },
     {
       "path": "src/rules/engine.mjs",
-      "sha256": "e69963e18f704d1a0584d8a3f4d95e09ea57ccf19e0d5d976eaefd1cb551b7a8",
-      "bytes": 22150
+      "sha256": "dd1426759df6708496c8507bf845b1f8c6c699380066012c901cec8ec119c1e1",
+      "bytes": 22668
     },
     {
       "path": "src/server.mjs",
@@ -785,6 +785,11 @@
       "path": "test/m115-w255-cancel-idea.test.mjs",
       "sha256": "1d40baa1ebd7aa84de2eeca525dc5809ad9849b799de543ec3eaa7611dc6b7c6",
       "bytes": 6874
+    },
+    {
+      "path": "test/m116-w256-compliance-fix.test.mjs",
+      "sha256": "fbf50696f351396a64a5348da0e7cb6aa8b4c85beea68e9843b1b16bd331ae6c",
+      "bytes": 6559
     },
     {
       "path": "test/m22-video.test.mjs",

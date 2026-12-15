@@ -12,6 +12,7 @@ import {
   handleCancelIdeaWork,
   handleCheckAllWorks,
   handleCheckWork,
+  handleFixCompliance,
   handleConfirmLiveWorks,
   handleDispatchWork,
   handleGetWork,
@@ -196,6 +197,7 @@ export const ROUTES = [
   { method: 'POST', pattern: '/api/works/:id/review-archive', regex: /^\/api\/works\/(?<id>[^/]+)\/review-archive$/, handler: handleReviewArchiveWork },
   { method: 'POST', pattern: '/api/works/:id/retro', regex: /^\/api\/works\/(?<id>[^/]+)\/retro$/, handler: handleWorkRetro },
   { method: 'POST', pattern: '/api/works/:id/cancel-idea', regex: /^\/api\/works\/(?<id>[^/]+)\/cancel-idea$/, handler: handleCancelIdeaWork },
+  { method: 'POST', pattern: '/api/works/:id/fix-compliance', regex: /^\/api\/works\/(?<id>[^/]+)\/fix-compliance$/, handler: handleFixCompliance },
 
   { method: 'GET', pattern: '/api/leads', regex: /^\/api\/leads$/, handler: handleListLeads },
   { method: 'POST', pattern: '/api/leads', regex: /^\/api\/leads$/, handler: handleCreateLead },

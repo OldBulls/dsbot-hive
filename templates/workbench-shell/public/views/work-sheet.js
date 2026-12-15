@@ -445,7 +445,33 @@ export async function renderWorkDetailIntoSheet(dlg, workId) {
 
   const checklist = w.compliance && Array.isArray(w.compliance.checklist) ? w.compliance.checklist : [];
   const right = el('div', null, [
-    el('div', { class: 'ph' }, [el('h3', { text: '合规预检清单' }), levelChip(w)]),
+    el('div', { class: 'ph' }, [
+      el('h3', { text: '合规预检清单' }),
+      el('div', { class: 'flex-row' }, [
+        levelChip(w),
+        isAdmin
+          ? el('button', {
+              class: 'btn btn-sm btn-soft',
+              type: 'button',
+              text: '修复红黄灯',
+              onClick: (ev) =>
+                withBusyButton(ev.currentTarget, '修复中…', async () => {
+                  try {
+                    const { data } = await apiFetch(`/api/works/${encodeURIComponent(w.id)}/fix-compliance`, {
+                      method: 'POST',
+                      body: {},
+                    });
+                    if (data.fixed) showToast('红黄灯已修复，可以发布了');
+                    else showToast(`还有 ${Array.isArray(data.remaining) ? data.remaining.length : 0} 项待处理，见合规预检清单`);
+                    await refreshSheetAndBg();
+                  } catch (err) {
+                    showToast(formatActionErrorZh('修复', err));
+                  }
+                }),
+            })
+          : null,
+      ]),
+    ]),
     el('details', { class: 'rule-legend-fold mb-12' }, [
       el('summary', { class: 'rule-legend-sum' }, [
         el('span', { class: 'rule-legend-brief', text: '绿灯自动入草稿 · 黄灯不阻断 · 红灯待发拦截' }),

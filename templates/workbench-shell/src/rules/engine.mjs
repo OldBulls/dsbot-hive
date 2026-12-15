@@ -331,11 +331,22 @@ export async function runComplianceCheck(work, cfg, { probeVideoFn = probeVideoS
           detail: `图文 HTML 含 ${ph.unmatched.length} 处未匹配配图的图片占位（图 ${ph.unmatched.join('、')}）`,
         });
       } else if (ph.total > 0) {
-        checklist.push({
-          item: ruleCode,
-          status: 'warn',
-          detail: `HTML 含 ${ph.total} 处 [图片] 占位，已匹配本地配图并内联预览（进后台发稿前需替换上传正图）`,
-        });
+        // 已推送到平台草稿（platform_ref 有值，如 appmsgid:…）时，配图已随草稿上传，
+        // 本地 HTML 的占位文本只是改稿前留档，不应再报黄灯。
+        const draftRef = String(work.platform_ref || '').trim();
+        if (draftRef) {
+          checklist.push({
+            item: ruleCode,
+            status: 'pass',
+            detail: `草稿已推送（${draftRef}），${ph.total} 张配图已随草稿上传`,
+          });
+        } else {
+          checklist.push({
+            item: ruleCode,
+            status: 'warn',
+            detail: `HTML 含 ${ph.total} 处 [图片] 占位，已匹配本地配图并内联预览（进后台发稿前需替换上传正图）`,
+          });
+        }
       } else {
         const imgTagRe = /<img\b([^>]*)>/gi;
         let im;
