@@ -270,7 +270,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
   <img src="docs/images/workbench-tour.gif" alt="移动端工作台滚动演示" width="320">
 </div>
 
-<p align="center"><sub>上面两段录屏演示：顶部入口切换 → 页内上下滑动看数据与待推进事项 → 总览 / 内容与把关 / 发稿排期 / 选题弹药库 / 通道与运维</sub></p>
+<p align="center"><sub>上面两段录屏演示：顶部入口切换 → 页内上下滑动看数据与待推进事项 → 今日作战台 / 内容与把关 / 发稿排期 / 选题弹药库 / 知乎与线索 / 通道与运维</sub></p>
 <p align="center"><sub>手机端：同一份文件，五档设备自适应，可加桌面图标</sub></p>
 
 <p align="center"><sub>注：以上截图与录屏取自作者的私有工作台实例，含真实运营数据与作者署名，已由本人授权公开；它是基于 <code>templates/workbench-shell/</code> 定制的一例，不代表模板的默认外观。</sub></p>

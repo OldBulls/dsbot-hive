@@ -267,7 +267,7 @@ AI チームの基盤を作って
   <img src="docs/images/workbench-tour.gif" alt="モバイル版ワークベンチ" width="320">
 </div>
 
-<p align="center"><sub>上の 2 つの録画：上部タブの切り替え &rarr; 各画面をスクロールして数値と進行中項目を確認 &rarr; 概要 / コンテンツ管理 / 投稿スケジュール / ネタ帳 / 運用</sub></p>
+<p align="center"><sub>上の 2 つの録画：上部タブの切り替え &rarr; 各画面をスクロールして数値と進行中項目を確認 &rarr; 今日の作戦台 / コンテンツ管理 / 投稿スケジュール / ネタ帳 / Q&amp;A・リード / 運用</sub></p>
 
 <p align="center"><sub>モバイル：同一ファイルが 5 つのデバイス区分に自動対応、ホーム画面に追加可能</sub></p>
 

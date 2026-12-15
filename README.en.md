@@ -272,7 +272,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
   <img src="docs/images/workbench-tour.gif" alt="Mobile workbench scroll demo" width="320">
 </div>
 
-<p align="center"><sub>The two recordings above show: switching top-level tabs &rarr; scrolling each page for data and pending items &rarr; Overview / Works / Calendar / Inspiration pool / Ops</sub></p>
+<p align="center"><sub>The two recordings above show: switching top-level tabs &rarr; scrolling each page for data and pending items &rarr; Today / Works / Calendar / Inspiration pool / Q&amp;A &amp; leads / Ops</sub></p>
 
 <p align="center"><sub>Mobile: same file, adapts across five device classes, installable to home screen</sub></p>
 

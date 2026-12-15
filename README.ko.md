@@ -267,7 +267,7 @@ AI 팀 기반을 만들어 줘
   <img src="docs/images/workbench-tour.gif" alt="모바일 워크벤치 스크롤 시연" width="320">
 </div>
 
-<p align="center"><sub>위 두 녹화: 상단 탭 전환 &rarr; 각 화면을 스크롤해 지표와 진행 항목 확인 &rarr; 개요 / 콘텐츠 관리 / 발행 일정 / 소재 보관함 / 운영</sub></p>
+<p align="center"><sub>위 두 녹화: 상단 탭 전환 &rarr; 각 화면을 스크롤해 지표와 진행 항목 확인 &rarr; 오늘의 작전대 / 콘텐츠 관리 / 발행 일정 / 소재 보관함 / Q&amp;A·리드 / 운영</sub></p>
 
 <p align="center"><sub>모바일: 같은 파일이 5개 기기 구간에 자동 대응, 홈 화면에 추가 가능</sub></p>
 
