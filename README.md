@@ -299,6 +299,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 | **增量升级** | 版本落后时按文件指纹只更新通用层，学员改过的文件与业务代码不动，失败自动回滚 |
 | **质量门禁** | 独立审计流程、发版前自检清单、UI 视觉验收规范 |
 | **自录克隆音色（可选）** | 自己录 10–15 秒参考音并在本机配置克隆音色用于口播配音，详见 [`references/23-voice-cloning-optional-guide.md`](references/23-voice-cloning-optional-guide.md)（可选进阶；不装不影响底座与日常使用） |
+| **封面模板库（可选）** | 围绕自己的产品与品牌建 3–5 套封面母版、按平台/标签/轮换动态选型并将高表现重点稿沉淀为模板，详见 [`references/24-cover-template-library-guide.md`](references/24-cover-template-library-guide.md)（可选进阶；不随包提供任何作者模板或示例图） |
 
 <details>
 <summary><b>展开：几条踩坑换来的规矩</b></summary>
@@ -317,7 +318,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：路由表，按场景加载对应分册
-├── references/               # 35 篇分册（每篇 ≤150 行，防长文截断）
+├── references/               # 36 篇分册（每篇 ≤150 行，防长文截断）
 ├── templates/                # 工作台母版、知识库骨架、Bot 花名册、定时任务配方
 ├── scripts/                  # 环境探测、备份、巡检、发版门禁、生图能力探测
 ├── docs/images/              # README 配图
