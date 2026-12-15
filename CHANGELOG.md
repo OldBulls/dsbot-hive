@@ -18,8 +18,18 @@
 | 1.3.6 | 第 1 期（同课次） | ✅ 兼容 1.3.x 进度 | koubo-lab 全面停用，出片链路统一 kelip-edit + hyperframes/remotion |
 | 1.3.7 | 第 1 期（同课次） | ✅ 兼容 1.3.x 进度 | 工作台演示 GIF 按新 UI 重录；英文版 README 修复整段重复 |
 | 1.3.8 | 第 1 期（同课次） | ✅ 兼容 1.3.x 进度 | 新增知乎去 AI 化与防折叠规范分册（`04k`，只加规则不改接口） |
+| 2.0.0 | 第 1 期（2.0 大版本） | ✅ 兼容 1.3.x 进度（自动迁移） | 2.0 七阶段引导 / 报错自愈 / 无外置存储单机闭环 / 通用密钥文件 / 灵感池门禁 / 批 6 建队与定时任务模板 |
 
-## [Unreleased] - 2026-12-15
+## [2.0.0] - 2026-12-15
+
+> **2.0.0 总述**：完成学员 Skill 2.0 全链路升级——涵盖七阶段安装引导与两段式提示词、报错自愈与安全卸载、无外置存储单机闭环、全 CLI 通用密钥文件、灵感池防污染与选题准入门禁，以及批 6 建队口径与 4 套可复制定时任务模板。
+
+### 新增与升级（2.0 全链路）
+
+- **2.0 安装引导、自愈与无外置存储单机闭环**：新增 `references/18-install-v2-stages.md`、`18a-prompt-stage1.md`、`18b-prompt-stage2.md`、`19-self-heal.md`、`20-update-prompt.md` 与 `scripts/preflight.mjs`、`scripts/install-workbench.mjs`、`scripts/uninstall-workbench.mjs`、`scripts/update.mjs`、`scripts/lib/heal.mjs`、`scripts/lib/paths.mjs`；全流程默认单机落盘与本机自动备份，绝不把 NAS/外置盘作为前提。
+- **全 CLI 通用密钥文件**：新增 `scripts/secret.mjs` 与 `references/17-playbook/dsbot/env-and-secrets.md`，统一以 `~/.dsbot-hive/secrets/<NAME>`（POSIX `0700/0600` + `O_NOFOLLOW`、Windows `icacls` 收紧）消除不同 Bot/CLI 间 `$DSH_SECRET_*` 注入差异；工作台安装器自动落盘 `WORKBENCH_BOT_TOKEN` 且默认 `--json`/文本零明文输出。
+- **灵感池防污染与选题准入门禁**：新增 `references/21-inspiration-pool-gates.md` 与 `templates/inspiration-gates.example.json`，固化源头 SQL + 消费端统一函数双层过滤、变现锚点词表、周排期优先与平台冻结窗规范。
+- **批 6 建队口径与定时任务模板**：新增 `references/22-scheduled-task-templates.md`（含 `target=this_session` 与 `schedule_list` 验真铁律及 09:30 转选题 / 09:45 自动派单 / 周日 20:00 经验扫描 / 周日 20:30 同步周检 4 套可复制模板）；`18` 第 7 节、`18b`、`SKILL.md` 路由表同步接入；`14` 与 `16` 统一区分「本机技能（`~/.agents/skills/` 全局自动发现）」与「DS Bot 共享能力（`attach_capability`）」并对齐 10 个新 Bot「完全权限」人工点选清单。
 
 ### 变更（删除已退役的网页版宿主说明 + 插件更新需重启 + 重录工作台 GIF）
 
@@ -30,7 +40,7 @@
 
 ### 兼容
 
-- 纯文档更新，不改动任何脚本、模板源码与状态字段；与 1.3.x 进度完全兼容。
+- 兼容 1.3.x 已有 `state.json` 与 1.x 工作台进度：老学员按 `references/20-update-prompt.md` 运行 `node scripts/update.mjs check --json` 走增量升级与幂等迁移，绝不删除或覆盖已有 Bot、笔记与密钥。
 
 ## [1.3.8] - 2026-12-13
 
