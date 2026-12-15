@@ -32,7 +32,7 @@
    - 汇报：「官方新增 X 条 / 更新 Y 条已安全并入，你原有的 Z 篇个人经验完整保留」。
 6. 老版本升级后「补装 + 补引导」体检（1.x→2.0 与 2.0.x 增量两条路径都必须执行）：
    - 运行只读体检 `node <技能目录>/scripts/upgrade-audit.mjs --json`（如工作台在自定义路径附 `--target <工作台目录>`），逐项核对真实落盘（技能完整性、A 类依赖技能与历史误装排除项、工作台代数与健康、知识库 7+1 骨架/私密库/模板与工作台绑定、经验整合、s0–s7 真实产物一致性、运行态与插件兼容）。
-   - **不得只贴报告不处理**：① 能自动补的立刻补齐（缺 A 类技能跑 `install-skills.mjs --only ...`；缺知识库骨架/模板跑 `init-kb-vault.mjs --vault ... --bind-workbench ...` 非破坏性补齐；工作台未绑定跑 `install-workbench.mjs --bind-kb-vault`；经验未整合跑 `playbook-merge.mjs`；Bot 缺失或分组未对齐按第 4 步 `update_bot` 补齐）；② 需我配合/确认的项（Bot 权限、模型、扫码登录、手机远程、平台检测、定时任务、历史误装排除技能移除、旧版引导缺陷等）逐项分步引导补齐，只补缺的、绝不重做已正确的部分。
+   - **不得只贴报告不处理**：① 能自动补的立刻补齐（缺 A 类技能跑 `install-skills.mjs --only ...`；缺知识库骨架/模板跑 `init-kb-vault.mjs --vault ... --bind-workbench ...` 非破坏性补齐；工作台未绑定跑 `install-workbench.mjs --bind-kb-vault`；经验未整合跑 `playbook-merge.mjs`；Bot 缺失或分组未对齐按第 4 步 `update_bot` 补齐）；② 需我配合/确认的项（Bot 权限、模型、扫码登录、手机远程、平台检测、定时任务、历史误装排除技能移除、旧版引导缺陷等）逐项分步引导补齐，只补缺的、绝不重做已正确的部分；③ 体检报告中的**受限可选 Skill**（`dbskill`、`lieflat-less-ai-tone`）列为可选项、**未装不算缺失**——向我简要提示「**不打包 ≠ 不推荐：这些可选 Skill 需经你明确授权并安装后，才能体验完整功能（与作者本机一致）；不装不影响底座搭建与日常使用。**」，只有在我明确说要装并确认许可摘要后，才运行 `node <技能目录>/scripts/install-skills.mjs --install-restricted <名或来源> --user-authorized` 从官方上游装到我本机（装完提示「已授权安装后可体验完整功能」与仅限本机使用）。
    - 结束后确认工作台首页与 `/api/health` 返回 200、旧账号仍可登录、单测全绿，汇报补装项数、补引导项数、报告路径与回滚命令，最后一行明确写：**`升级体检完成`**。
 ```
 
@@ -53,6 +53,9 @@ node <技能目录>/scripts/playbook-merge.mjs [--dry-run] [--json]
 
 # 5. 老版本升级后「补装 + 补引导」只读体检
 node <技能目录>/scripts/upgrade-audit.mjs [--target <工作台目录>] [--json]
+
+# 6. 可选：用户阅读许可并明确授权后，从官方上游安装受限 Skill 到本机（绝不随包分发）
+node <技能目录>/scripts/install-skills.mjs --install-restricted <名或来源> --user-authorized [--dry-run]
 ```
 
 ## 三、两条升级路径一览

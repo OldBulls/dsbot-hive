@@ -8,13 +8,15 @@
  * 3) 装前不落盘（--dry-run）、装后校验 SKILL.md。
  *
  * 用法：
- *   node scripts/install-skills.mjs --list
+ *   node scripts/install-skills.mjs --list [--json]
  *   node scripts/install-skills.mjs --all [--dry-run]
  *   node scripts/install-skills.mjs --only better-notes,knap,defuddle [--dry-run]
+ *   node scripts/install-skills.mjs --install-restricted <名称或来源id> --user-authorized [--dry-run] [--json]
  *   node scripts/install-skills.mjs ... [--dir <技能目录>] [--force]
  *
  * 许可白名单：MIT / Apache-2.0 / BSD-2-Clause / BSD-3-Clause / ISC / Unlicense / CC0-1.0。
- * NOASSERTION、CC BY-NC、自定义条款一律排除，并逐条打印原因——不静默跳过。
+ * NOASSERTION、CC BY-NC、自定义条款一律排除出 --all / --only，并逐条打印原因——不静默跳过；
+ * 其中锁表显式登记了 userAuthorized 的受限项，仅在用户明确授权（--user-authorized）后从官方源装到用户本机，绝不随包分发。
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -35,6 +37,10 @@ export const LICENSE_WHITELIST = new Set([
   'Unlicense',
   'CC0-1.0',
 ]);
+
+export const NOT_BUNDLED_NOTICE =
+  '不打包 ≠ 不推荐：这些可选 Skill 需经你明确授权并安装后，才能体验完整功能（与作者本机一致）；不装不影响底座搭建与日常使用。';
+export const AUTHORIZED_SUCCESS_NOTICE = '已授权安装后可体验完整功能（与作者本机一致）。';
 
 const MAX_ATTEMPTS = 3; // 首次 + 最多重试 2 次
 const KNOWN_PIN = /^[a-f0-9]{40}$/;
@@ -188,7 +194,32 @@ export function buildCatalog(lock) {
     const pinOk = KNOWN_PIN.test(sha);
     const redistribution = source?.license?.redistribution !== false;
     const commercial = source?.license?.commercialUse !== false;
-    const subOk = source?.install?.sourceSubPath === undefined || source?.install?.sourceSubPath === null || true;
+    const verdict = String(source?.license?.verdict || '');
+    const uaRaw = source?.install?.userAuthorized;
+    const subPath = source?.install?.sourceSubPath ?? null;
+    const subPathValid = subPath === null || isPathLike(subPath);
+    const sourceUserAuthorized =
+      verdict === 'RESTRICTED-NO-BUNDLE' &&
+      uaRaw?.enabled === true &&
+      pinOk &&
+      subPathValid;
+
+    const uaMeta = sourceUserAuthorized
+      ? {
+          officialInstallMethod: String(uaRaw.officialInstallMethod || 'npx-skills-cli'),
+          officialCommand: String(uaRaw.officialCommand || ''),
+          officialCommandArgs: Array.isArray(uaRaw.officialCommandArgs) ? uaRaw.officialCommandArgs.map(String) : [],
+          officialCommandNonInteractive: uaRaw.officialCommandNonInteractive === true,
+          officialInstallUrl: String(uaRaw.officialInstallUrl || source.upstream || ''),
+          verifiedFrom: String(uaRaw.verifiedFrom || ''),
+          directPinnedFetchAllowed: uaRaw.directPinnedFetchAllowed !== false,
+          recommendedBots: Array.isArray(uaRaw.recommendedBots) ? uaRaw.recommendedBots.map(String) : [],
+          licenseSummary: String(uaRaw.licenseSummary || source?.license?.note || ''),
+          personalUseReminder: String(
+            uaRaw.personalUseReminder || '仅限本机个人使用（遵循原协议），切勿再分发、打包进合集或教学包。'
+          ),
+        }
+      : null;
 
     const skills = Array.isArray(source?.skills) && source.skills.length > 0 ? source.skills : [{ name: source.id }];
 
@@ -209,20 +240,65 @@ export function buildCatalog(lock) {
         reasons.push(`sourceSubPath 不是有效路径（${String(source.install.sourceSubPath).slice(0, 24)}…），该条需人工处理`);
       }
 
+      const installable = reasons.length === 0;
+      const userAuthorized = !installable && skill.excluded !== true && sourceUserAuthorized;
+      const category = installable
+        ? 'auto'
+        : userAuthorized
+          ? 'restricted-authorizable'
+          : 'excluded-manual';
+
       entries.push({
         skill: String(skill.name || source.id),
         purpose: String(skill.purpose || ''),
         sourceId: String(source.id),
+        sourceDisplayName: String(source.displayName || source.id),
         repo: String(source.upstream || ''),
         commit: sha,
         license: spdx,
-        subPath: source?.install?.sourceSubPath ?? null,
-        installable: reasons.length === 0,
+        verdict,
+        subPath,
+        excluded: skill.excluded === true,
+        exclusionReason: String(skill.exclusionReason || ''),
+        installable,
+        userAuthorized,
+        userAuthorizedMeta: userAuthorized ? uaMeta : null,
+        category,
         reasons,
       });
     }
   }
   return entries;
+}
+
+/**
+ * 汇总锁表中「用户明确授权后可从官方源协助安装到本机」的受限来源。
+ */
+export function buildRestrictedSummary(lock) {
+  const catalog = buildCatalog(lock);
+  const bySource = new Map();
+  const sourceMap = new Map((lock.sources || []).map((s) => [String(s.id), s]));
+  for (const e of catalog) {
+    if (!e.userAuthorized || !e.userAuthorizedMeta) continue;
+    if (!bySource.has(e.sourceId)) {
+      const rawSource = sourceMap.get(e.sourceId);
+      bySource.set(e.sourceId, {
+        sourceId: e.sourceId,
+        displayName: e.sourceDisplayName,
+        repo: e.repo,
+        commit: e.commit,
+        license: e.license,
+        verdict: e.verdict,
+        ...e.userAuthorizedMeta,
+        recommendedCoreSkills: Array.isArray(rawSource?.recommendedCoreSkills)
+          ? rawSource.recommendedCoreSkills.map(String)
+          : [],
+        skills: [],
+      });
+    }
+    bySource.get(e.sourceId).skills.push(e.skill);
+  }
+  return [...bySource.values()];
 }
 
 function pad(text, width) {
@@ -233,25 +309,149 @@ function pad(text, width) {
 
 export function formatList(entries) {
   const ok = entries.filter((e) => e.installable);
-  const blocked = entries.filter((e) => !e.installable);
+  const restricted = entries.filter((e) => e.userAuthorized);
+  const excluded = entries.filter((e) => !e.installable && !e.userAuthorized);
   const lines = [];
-  lines.push(`可安装（${ok.length}）：`);
+  lines.push(`可安装 A 类（${ok.length}，--all 自动拉取并过隔离区安全扫描）：`);
   lines.push(`  ${pad('Skill', 26)}${pad('许可', 14)}${pad('commit', 10)}来源`);
   for (const e of ok) {
     lines.push(`  ${pad(e.skill, 26)}${pad(e.license, 14)}${pad(e.commit.slice(0, 7), 10)}${e.repo}`);
   }
-  if (blocked.length > 0) {
+
+  if (restricted.length > 0) {
+    const grouped = new Map();
+    for (const e of restricted) {
+      if (!grouped.has(e.sourceId)) {
+        grouped.set(e.sourceId, { meta: e.userAuthorizedMeta, entry: e, skills: [] });
+      }
+      grouped.get(e.sourceId).skills.push(e.skill);
+    }
     lines.push('');
-    lines.push(`已排除（${blocked.length}，逐条给原因）：`);
-    for (const e of blocked) {
-      lines.push(`  - ${e.skill}（${e.sourceId}，${e.license}）：${e.reasons.join('；')}`);
+    lines.push(
+      `受限 / 不随包分发（${restricted.length} 条，共 ${grouped.size} 个来源；默认不自动安装，用户明确授权后可协助从官方源装到本机）：`
+    );
+    for (const [sourceId, info] of grouped.entries()) {
+      const m = info.meta;
+      lines.push(`  - ${sourceId}（${info.entry.sourceDisplayName} · 许可：${info.entry.license} · ${info.skills.length} 项）`);
+      lines.push(`    · 许可摘要：${m.licenseSummary}`);
+      lines.push(`    · 官方来源：${info.entry.repo}（锁定 ${info.entry.commit.slice(0, 7)}）`);
+      if (m.officialCommand) lines.push(`    · 官方命令：${m.officialCommand}`);
+      if (m.recommendedBots.length > 0) lines.push(`    · 主用 Bot：${m.recommendedBots.join('、')}`);
+      lines.push(`    · 包含条目：${info.skills.join('、')}`);
+      lines.push(
+        `    · 明确授权后安装：node scripts/install-skills.mjs --install-restricted ${sourceId} --user-authorized`
+      );
+    }
+    lines.push(`  注：${NOT_BUNDLED_NOTICE}`);
+  }
+
+  if (excluded.length > 0) {
+    lines.push('');
+    lines.push(`付费排除 / 仅自行安装（${excluded.length}，禁止自动安装且不可授权代装，逐条给原因）：`);
+    for (const e of excluded) {
+      lines.push(`  - ${e.skill}（${e.sourceId}，${e.license}）：${e.reasons.join('；')}（来源：${e.repo}）`);
     }
   }
-  const bundled = entries.length - ok.length - blocked.length;
   lines.push('');
-  lines.push(`合计 ${entries.length} 条：可安装 ${ok.length}，排除 ${blocked.length}。`);
-  if (bundled !== 0) lines.push('');
+  lines.push(
+    `合计 ${entries.length} 条：可自动安装 A 类 ${ok.length}，受限可授权安装 ${restricted.length}，付费排除/仅自行安装 ${excluded.length}。`
+  );
   return lines.join('\n');
+}
+
+/**
+ * 解析 --install-restricted 目标（支持传来源 id 如 dbskill 或具体技能名如 dbs-content / lieflat-less-ai-tone）。
+ * 绝不放行付费排除项、非白名单未登记 userAuthorized 项或 A 类项。
+ */
+export function planRestrictedInstall(entries, targets = []) {
+  const bySkill = new Map(entries.map((e) => [e.skill, e]));
+  const bySource = new Map();
+  for (const e of entries) {
+    if (!bySource.has(e.sourceId)) bySource.set(e.sourceId, []);
+    bySource.get(e.sourceId).push(e);
+  }
+
+  const picked = [];
+  const seenSkills = new Set();
+  const alreadyAuto = [];
+  const forbidden = [];
+  const missing = [];
+
+  for (const raw of targets) {
+    const token = String(raw || '').trim();
+    if (!token) continue;
+    const directSkill = bySkill.get(token);
+    const sourceItems = bySource.get(token);
+
+    if (sourceItems && sourceItems.length > 0) {
+      // 优先检查作为来源 id（若与同名技能重合，例如 lieflat-less-ai-tone，两条路径结果一致）
+      const authItems = sourceItems.filter((e) => e.userAuthorized);
+      const autoItems = sourceItems.filter((e) => e.installable);
+      const blockedItems = sourceItems.filter((e) => !e.installable && !e.userAuthorized);
+      if (authItems.length > 0) {
+        for (const item of authItems) {
+          if (!seenSkills.has(item.skill)) {
+            seenSkills.add(item.skill);
+            picked.push(item);
+          }
+        }
+      } else if (blockedItems.length > 0) {
+        forbidden.push({
+          requested: token,
+          sourceId: token,
+          license: blockedItems[0].license,
+          repo: blockedItems[0].repo,
+          reasons: blockedItems[0].reasons,
+          detail: `${token} 不支持授权代装，请按官方渠道自行处理。`,
+        });
+      } else if (autoItems.length > 0) {
+        alreadyAuto.push(...autoItems);
+      }
+      continue;
+    }
+
+    if (!directSkill) {
+      missing.push(token);
+      continue;
+    }
+    if (directSkill.installable) {
+      alreadyAuto.push(directSkill);
+      continue;
+    }
+    if (!directSkill.userAuthorized) {
+      forbidden.push({
+        requested: token,
+        sourceId: directSkill.sourceId,
+        license: directSkill.license,
+        repo: directSkill.repo,
+        reasons: directSkill.reasons,
+        detail: `${token} 属于付费排除或不可授权代装条目，严禁通过 --install-restricted 安装。`,
+      });
+      continue;
+    }
+    if (!seenSkills.has(directSkill.skill)) {
+      seenSkills.add(directSkill.skill);
+      picked.push(directSkill);
+    }
+  }
+
+  const sourceSummaries = [];
+  const seenSources = new Set();
+  for (const e of picked) {
+    if (seenSources.has(e.sourceId)) continue;
+    seenSources.add(e.sourceId);
+    sourceSummaries.push({
+      sourceId: e.sourceId,
+      displayName: e.sourceDisplayName,
+      repo: e.repo,
+      commit: e.commit,
+      license: e.license,
+      ...e.userAuthorizedMeta,
+      skills: picked.filter((x) => x.sourceId === e.sourceId).map((x) => x.skill),
+    });
+  }
+
+  return { picked, sources: sourceSummaries, alreadyAuto, forbidden, missing };
 }
 
 export function planInstall(entries, { only = null, all = false } = {}) {
@@ -478,13 +678,306 @@ export async function installGroup(
   return results;
 }
 
+/**
+ * 执行锁表白名单登记的官方非交互安装器命令（不使用 shell，只认 officialCommandArgs）。
+ */
+export function runOfficialCli(sourceMeta, { runner = null, cwd = null, timeoutMs = 180000 } = {}) {
+  const args = Array.isArray(sourceMeta?.officialCommandArgs) ? sourceMeta.officialCommandArgs.map(String) : [];
+  if (sourceMeta?.officialCommandNonInteractive !== true || args.length === 0) {
+    return Promise.resolve({
+      code: 2,
+      out: '',
+      err: `该来源未提供可安全非交互执行的官方命令，请手动运行：${sourceMeta?.officialCommand || sourceMeta?.officialInstallUrl || ''}`,
+    });
+  }
+  const bin = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+  if (runner) return Promise.resolve(runner(bin, args, { cwd, sourceMeta }));
+  return new Promise((resolve) => {
+    const child = spawn(bin, args, { cwd: cwd || undefined, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let out = '';
+    let err = '';
+    const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
+    child.stdout.on('data', (c) => (out += c.toString('utf8')));
+    child.stderr.on('data', (c) => (err += c.toString('utf8')));
+    child.once('error', (e) => {
+      clearTimeout(timer);
+      resolve({ code: -1, out, err: String(e?.message || e) });
+    });
+    child.once('exit', (code) => {
+      clearTimeout(timer);
+      resolve({ code: code === null ? -1 : code, out, err });
+    });
+  });
+}
+
+/**
+ * 用户明确授权后的受限 Skill 安装通道：
+ * - 未传 userAuthorized=true 一律拒绝并退出非 0，绝不联网也不写盘；
+ * - 仅放行 SKILL.lock 中显式开启 install.userAuthorized.enabled 的受限来源；
+ * - 付费排除项（如 obsidian-headless）与未知项一律拒绝；
+ * - 默认按锁定 commit 从官方上游拉取至隔离临时目录 + 静态安全扫描 + 落盘用户本机；可选 --use-official-cli 跑官方非交互命令。
+ */
+export async function executeRestrictedInstall({
+  lock,
+  targets = [],
+  userAuthorized = false,
+  dir = path.join(os.homedir(), '.agents', 'skills'),
+  dryRun = false,
+  force = false,
+  useOfficialCli = false,
+  gitRunner = null,
+  officialRunner = null,
+  blockedPatterns = null,
+  linkClis = false,
+  homeDir = os.homedir(),
+} = {}) {
+  const catalog = buildCatalog(lock);
+  const plan = planRestrictedInstall(catalog, targets);
+  const absDir = path.resolve(dir);
+
+  if (plan.forbidden.length > 0) {
+    const msg = plan.forbidden
+      .map((f) => `${f.requested}（${f.license}）：${f.detail} 原因：${f.reasons.join('；')}（官方参考：${f.repo}）`)
+      .join('\n');
+    return {
+      ok: false,
+      exitCode: 2,
+      code: 'EXCLUDED_NOT_AUTHORIZABLE',
+      dir: absDir,
+      plan,
+      message: `以下条目不可走授权代装，已拒绝（未写入任何文件）：\n${msg}`,
+    };
+  }
+  if (plan.missing.length > 0) {
+    return {
+      ok: false,
+      exitCode: 2,
+      code: 'UNKNOWN_RESTRICTED_TARGET',
+      dir: absDir,
+      plan,
+      message: `SKILL.lock 中未找到这些条目，已拒绝（UNKNOWN-HOLD，未写入任何文件）：${plan.missing.join('、')}`,
+    };
+  }
+  if (plan.alreadyAuto.length > 0 && plan.picked.length === 0) {
+    const names = plan.alreadyAuto.map((e) => e.skill).join(',');
+    return {
+      ok: false,
+      exitCode: 2,
+      code: 'ALREADY_AUTO_INSTALLABLE',
+      dir: absDir,
+      plan,
+      message: `这些属于 A 类白名单技能，无需走受限通道，请直接运行：node scripts/install-skills.mjs --only ${names}`,
+    };
+  }
+  if (plan.picked.length === 0) {
+    return {
+      ok: false,
+      exitCode: 2,
+      code: 'NO_TARGET',
+      dir: absDir,
+      plan,
+      message: '未指定有效的受限技能或来源 id（请先运行 --list 查看可授权列表）。',
+    };
+  }
+
+  const licenseNotices = plan.sources.map((s) => ({
+    sourceId: s.sourceId,
+    displayName: s.displayName,
+    license: s.license,
+    repo: s.repo,
+    commit: s.commit,
+    licenseSummary: s.licenseSummary,
+    officialCommand: s.officialCommand,
+    officialInstallUrl: s.officialInstallUrl,
+    recommendedBots: s.recommendedBots,
+    personalUseReminder: s.personalUseReminder,
+    skills: s.skills,
+  }));
+
+  if (!userAuthorized) {
+    const targetSpec = targets.join(',');
+    const noticeLines = licenseNotices.map(
+      (n) =>
+        `- ${n.sourceId}（${n.license}，${n.skills.length} 项：${n.skills.join('、')}）\n` +
+        `  许可摘要：${n.licenseSummary}\n` +
+        `  官方安装方式：${n.officialCommand || n.officialInstallUrl}`
+    );
+    return {
+      ok: false,
+      exitCode: 2,
+      code: 'USER_AUTHORIZATION_REQUIRED',
+      dir: absDir,
+      plan,
+      licenseNotices,
+      requiredFlag: '--user-authorized',
+      message:
+        `已拒绝：安装受限/不随包分发 Skill 前必须获得用户明确授权（缺少 --user-authorized），本次未联网也未写入任何文件。\n` +
+        `请先向用户完整展示以下许可摘要并征得明确同意：\n${noticeLines.join('\n')}\n` +
+        `确认同意后再运行：node scripts/install-skills.mjs --install-restricted ${targetSpec} --user-authorized`,
+    };
+  }
+
+  if (dryRun) {
+    return {
+      ok: true,
+      exitCode: 0,
+      dryRun: true,
+      code: 'DRY_RUN_READY',
+      method: useOfficialCli ? 'official-cli' : 'pinned-quarantine',
+      dir: absDir,
+      plan,
+      licenseNotices,
+      notBundledNotice: NOT_BUNDLED_NOTICE,
+      message: `dry-run：已验证用户授权标记与锁表元数据，计划从官方上游安装 ${plan.picked.length} 项到 ${absDir}（未联网、未写入任何文件）。`,
+    };
+  }
+
+  if (useOfficialCli) {
+    const interactiveOnly = plan.sources.filter((s) => !s.officialCommandNonInteractive);
+    if (interactiveOnly.length > 0) {
+      const hint = interactiveOnly
+        .map((s) => `${s.sourceId}：${s.officialCommand || s.officialInstallUrl}`)
+        .join('；');
+      return {
+        ok: false,
+        exitCode: 2,
+        code: 'OFFICIAL_CLI_INTERACTIVE',
+        dir: absDir,
+        plan,
+        licenseNotices,
+        message:
+          `以下来源的官方安装命令需要交互确认，脚本不会挂起等待输入：${hint}。` +
+          `请让用户在终端手动执行官方命令，或去掉 --use-official-cli 改由脚本按锁定 commit + 隔离扫描安装到本机目录。`,
+      };
+    }
+    const cliResults = [];
+    let failed = 0;
+    for (const s of plan.sources) {
+      const res = await runOfficialCli(s, { runner: officialRunner });
+      const ok = res.code === 0;
+      if (!ok) failed += 1;
+      cliResults.push({
+        sourceId: s.sourceId,
+        officialCommand: s.officialCommand,
+        ok,
+        code: res.code,
+        stdout: res.out,
+        stderr: res.err,
+      });
+    }
+    return {
+      ok: failed === 0,
+      exitCode: failed === 0 ? 0 : 1,
+      code: failed === 0 ? 'INSTALLED_OFFICIAL_CLI' : 'OFFICIAL_CLI_FAILED',
+      method: 'official-cli',
+      dir: absDir,
+      licenseNotices,
+      cliResults,
+      recommendedBots: [...new Set(plan.sources.flatMap((s) => s.recommendedBots))],
+      personalUseReminders: plan.sources.map((s) => `${s.sourceId}：${s.personalUseReminder}`),
+      fullFeatureNotice: AUTHORIZED_SUCCESS_NOTICE,
+      message:
+        failed === 0
+          ? `已按官方安装器完成授权安装。${AUTHORIZED_SUCCESS_NOTICE}`
+          : `官方安装器执行存在失败（${failed}/${plan.sources.length}），请核对报错或改用锁定 commit 安装模式。`,
+    };
+  }
+
+  // 默认路径：按锁定 commit 从官方上游拉取至隔离临时目录 + 静态安全扫描 + 复制到用户本机
+  const patterns =
+    Array.isArray(blockedPatterns) && blockedPatterns.length > 0
+      ? blockedPatterns
+      : Array.isArray(lock?.policy?.blockedPatterns)
+        ? lock.policy.blockedPatterns
+        : DEFAULT_BLOCKED_PATTERNS;
+
+  const groups = new Map();
+  for (const entry of plan.picked) {
+    const key = `${entry.repo}@${entry.commit}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(entry);
+  }
+
+  const installed = [];
+  const skipped = [];
+  const failedItems = [];
+
+  for (const group of groups.values()) {
+    let results;
+    if (group.length === 1) {
+      const res = await installOne(group[0], {
+        dir: absDir,
+        force,
+        gitRunner,
+        blockedPatterns: patterns,
+        linkClis,
+        homeDir,
+      });
+      results = new Map([[group[0].skill, res]]);
+    } else {
+      results = await installGroup(group, {
+        dir: absDir,
+        force,
+        gitRunner,
+        blockedPatterns: patterns,
+        linkClis,
+        homeDir,
+      });
+    }
+    for (const entry of group) {
+      const res = results.get(entry.skill);
+      if (res.ok && res.skipped) skipped.push({ skill: entry.skill, sourceId: entry.sourceId, reason: res.reason });
+      else if (res.ok) installed.push({ skill: entry.skill, sourceId: entry.sourceId, path: res.installed, linked: res.linked || [] });
+      else failedItems.push({ skill: entry.skill, sourceId: entry.sourceId, kind: res.kind, error: res.error });
+    }
+  }
+
+  const ok = failedItems.length === 0;
+  return {
+    ok,
+    exitCode: ok ? 0 : 1,
+    code: ok ? 'INSTALLED' : 'INSTALL_PARTIAL_FAILURE',
+    method: 'pinned-quarantine',
+    dir: absDir,
+    licenseNotices,
+    installed,
+    skipped,
+    failedItems,
+    recommendedBots: [...new Set(plan.sources.flatMap((s) => s.recommendedBots))],
+    personalUseReminders: plan.sources.map((s) => `${s.sourceId}：${s.personalUseReminder}`),
+    fullFeatureNotice: AUTHORIZED_SUCCESS_NOTICE,
+    message: ok
+      ? `授权安装完成：新装 ${installed.length} 项、跳过已存在 ${skipped.length} 项（落盘目录：${absDir}）。${AUTHORIZED_SUCCESS_NOTICE}`
+      : `授权安装部分失败：成功 ${installed.length + skipped.length} 项、失败 ${failedItems.length} 项。`,
+  };
+}
+
 function parseArgs(argv) {
-  const opts = { list: false, all: false, only: [], dir: '', dryRun: false, force: false, help: false };
+  const opts = {
+    list: false,
+    all: false,
+    only: [],
+    installRestricted: [],
+    userAuthorized: false,
+    useOfficialCli: false,
+    json: false,
+    dir: '',
+    dryRun: false,
+    force: false,
+    help: false,
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--list') opts.list = true;
     else if (a === '--all') opts.all = true;
     else if (a === '--only') opts.only = String(argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
+    else if (a === '--install-restricted') {
+      const next = argv[++i];
+      if (!next || next.startsWith('--')) throw new Error('--install-restricted 需要指定来源 id 或技能名（逗号分隔）');
+      opts.installRestricted = String(next).split(',').map((s) => s.trim()).filter(Boolean);
+    } else if (a === '--user-authorized') opts.userAuthorized = true;
+    else if (a === '--use-official-cli') opts.useOfficialCli = true;
+    else if (a === '--json') opts.json = true;
     else if (a === '--dir') opts.dir = argv[++i] || '';
     else if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--force') opts.force = true;
@@ -499,15 +992,54 @@ function usage() {
     '学员第三方 Skill 批量安装（清单来自 SKILL.lock）',
     '',
     '用法：',
-    '  node scripts/install-skills.mjs --list            看能装什么、各自许可',
-    '  node scripts/install-skills.mjs --all             装全部白名单项',
-    '  node scripts/install-skills.mjs --only a,b,c      只装指定项',
-    '  node scripts/install-skills.mjs --all --dry-run   只看计划，不落盘',
+    '  node scripts/install-skills.mjs --list [--json]                                       看 A 类 / 受限可授权 / 排除清单',
+    '  node scripts/install-skills.mjs --all [--dry-run]                                     装全部 A 类白名单项（绝不装受限项）',
+    '  node scripts/install-skills.mjs --only a,b,c [--dry-run]                              只装指定 A 类白名单项（拒绝受限项）',
+    '  node scripts/install-skills.mjs --install-restricted <名或来源> --user-authorized     用户明确授权后从官方源装受限项到本机',
     '',
     '选项：',
-    '  --dir <目录>   技能安装目录（默认 ~/.agents/skills）',
-    '  --force        目标已存在时覆盖',
+    '  --user-authorized  显式声明用户已阅读许可并明确授权从官方源安装到本机（受限通道必填）',
+    '  --use-official-cli 改由锁表登记的官方非交互安装器执行（仅支持非交互命令的来源）',
+    '  --dir <目录>       技能安装目录（默认 ~/.agents/skills）',
+    '  --dry-run          只看计划与许可摘要，不联网不落盘',
+    '  --json             输出结构化 JSON（适用于 --list / --install-restricted）',
+    '  --force            目标已存在时覆盖',
   ].join('\n');
+}
+
+function printRestrictedResult(result) {
+  if (!result.ok) {
+    console.error(result.message);
+    return;
+  }
+  console.log('=== 受限 Skill 显式授权安装（仅安装到用户本机，不随包分发）===');
+  for (const n of result.licenseNotices || []) {
+    console.log(`- 来源：${n.sourceId}（${n.displayName}，许可 ${n.license}，锁定 ${n.commit.slice(0, 7)}）`);
+    console.log(`  许可摘要：${n.licenseSummary}`);
+    if (n.officialCommand) console.log(`  官方命令参考：${n.officialCommand}`);
+    if (n.recommendedBots.length > 0) console.log(`  主用 Bot：${n.recommendedBots.join('、')}`);
+  }
+  if (result.dryRun) {
+    console.log(`计划安装 ${result.plan.picked.length} 项到：${result.dir}`);
+    for (const e of result.plan.picked) console.log(`  · ${e.skill} ← ${e.repo}@${e.commit.slice(0, 7)}（${e.license}）`);
+    console.log(result.message);
+    return;
+  }
+  if (result.method === 'official-cli') {
+    for (const c of result.cliResults || []) {
+      console.log(`${c.ok ? '已执行' : '失败'} [${c.sourceId}]：${c.officialCommand}`);
+    }
+  } else {
+    for (const item of result.installed || []) console.log(`已安装 ${item.skill} → ${item.path}`);
+    for (const item of result.skipped || []) console.log(`跳过 ${item.skill}：${item.reason}`);
+    for (const item of result.failedItems || []) console.log(`安装失败 ${item.skill}：${item.error}`);
+  }
+  if (Array.isArray(result.recommendedBots) && result.recommendedBots.length > 0) {
+    console.log(`对应主用 Bot：${result.recommendedBots.join('、')}（~/.agents/skills 下的本机技能已全局自动发现）`);
+  }
+  console.log(result.fullFeatureNotice || AUTHORIZED_SUCCESS_NOTICE);
+  console.log('合规提醒（仅限本机个人使用，切勿再分发/打包）：');
+  for (const r of result.personalUseReminders || []) console.log(`  - ${r}`);
 }
 
 async function main() {
@@ -520,8 +1052,46 @@ async function main() {
   const catalog = buildCatalog(lock);
 
   if (opts.list) {
-    console.log(formatList(catalog));
+    if (opts.json) {
+      console.log(
+        JSON.stringify(
+          {
+            autoInstallable: catalog.filter((e) => e.installable),
+            restrictedAuthorizable: buildRestrictedSummary(lock),
+            excludedManual: catalog.filter((e) => !e.installable && !e.userAuthorized),
+            notBundledNotice: NOT_BUNDLED_NOTICE,
+          },
+          null,
+          2
+        )
+      );
+    } else {
+      console.log(formatList(catalog));
+    }
     return 0;
+  }
+
+  if (opts.installRestricted.length > 0) {
+    if (opts.all || opts.only.length > 0) {
+      throw new Error('--install-restricted 不能与 --all 或 --only 同时使用');
+    }
+    const dir = path.resolve(opts.dir || path.join(os.homedir(), '.agents', 'skills'));
+    const result = await executeRestrictedInstall({
+      lock,
+      targets: opts.installRestricted,
+      userAuthorized: opts.userAuthorized,
+      dir,
+      dryRun: opts.dryRun,
+      force: opts.force,
+      useOfficialCli: opts.useOfficialCli,
+      linkClis: !opts.dir,
+    });
+    if (opts.json) {
+      console.log(JSON.stringify(result, null, 2));
+    } else {
+      printRestrictedResult(result);
+    }
+    return result.exitCode;
   }
 
   const plan = planInstall(catalog, { only: opts.only, all: opts.all });
@@ -531,6 +1101,12 @@ async function main() {
   if (plan.rejected.length > 0) {
     console.log('以下条目被排除（不可自动安装）：');
     for (const e of plan.rejected) console.log(`  - ${e.skill}（${e.license}）：${e.reasons.join('；')}`);
+    const authHints = plan.rejected.filter((e) => e.userAuthorized);
+    if (authHints.length > 0 && opts.only.length > 0) {
+      console.log(
+        `提示：其中受限可选 Skill 如经用户阅读许可并明确授权从官方源安装到本机，请改用：node scripts/install-skills.mjs --install-restricted ${authHints.map((e) => e.skill).join(',')} --user-authorized`
+      );
+    }
   }
   console.log(`计划安装 ${plan.picked.length} 个到：${dir}`);
   for (const e of plan.picked) console.log(`  · ${e.skill} ← ${e.repo}@${e.commit.slice(0, 7)}（${e.license}）`);

@@ -119,12 +119,25 @@
       "groups": ["optional-growth"],
       "tier": "按需选装",
       "install": {
-        "method": "禁止自动安装、禁止随包分发；仅向学员提供上游仓库链接，由学员自行 `npx skills add` 到自己设备",
-        "targetPathUnix": "（由学员自行安装，本 Skill 不托管）",
-        "targetPathWindows": "（同上）",
+        "method": "禁止自动安装、禁止随包分发；仅在用户明确授权后由本机从官方上游安装（优先官方 `npx -y skills add dontbesilent2025/dbskill -g --all` 或按锁定 commit 隔离扫描装到用户本机）",
+        "targetPathUnix": "~/.agents/skills/<dbs-skill>/（用户明确授权后仅装在本机，本 Skill 不打包）",
+        "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\<dbs-skill>\\（同上）",
         "sourceSubPath": "skills/",
         "autoInstall": false,
-        "distributionAllowed": false
+        "distributionAllowed": false,
+        "userAuthorized": {
+          "enabled": true,
+          "officialInstallMethod": "npx-skills-cli",
+          "officialCommand": "npx -y skills add dontbesilent2025/dbskill -g --all",
+          "officialCommandArgs": ["-y", "skills", "add", "dontbesilent2025/dbskill", "-g", "--all"],
+          "officialCommandNonInteractive": true,
+          "officialInstallUrl": "https://github.com/dontbesilent2025/dbskill#安装详情",
+          "verifiedFrom": "pinned commit 92c6ca84647c452a72e74c77e160448befda6869 README.md §快速开始 / §安装详情 + LICENSE（2026-11-02）",
+          "directPinnedFetchAllowed": true,
+          "recommendedBots": ["💡增长策划", "📝爆款文案", "📚知识管家"],
+          "licenseSummary": "自定义版权与使用条款（Copyright © 2026 dontbesilent，NOASSERTION）：允许免费安装并在个人/自有业务及客户服务中使用（可交付产出、不得交付 Skill 文件本身）、本机修改自用；严禁再分发、打包进合集/产品/课程、收费提供或用于训练 AI 模型。",
+          "personalUseReminder": "仅限你本机个人或自有业务使用（遵循 dontbesilent 自定义条款），切勿再分发、打包进合集/课程或把 Skill 文件本身交付他人。"
+        }
       },
       "recommendedCoreSkills": [
         "dbs-content",
@@ -172,11 +185,25 @@
       "groups": ["optional-growth"],
       "tier": "按需选装",
       "install": {
-        "method": "禁止随包分发；仅提供上游链接，学员自行安装",
-        "targetPathUnix": "（由学员自行安装）",
-        "targetPathWindows": "（同上）",
+        "method": "禁止自动安装、禁止随包分发；仅在用户明确授权后由本机从官方上游安装（官方 `npx skills add larashero3-dotcom/lieflat-less-ai-tone` 或按锁定 commit 隔离扫描装到用户本机）",
+        "targetPathUnix": "~/.agents/skills/lieflat-less-ai-tone/（用户明确授权后仅装在本机，本 Skill 不打包）",
+        "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\lieflat-less-ai-tone\\（同上）",
+        "sourceSubPath": "/",
         "autoInstall": false,
-        "distributionAllowed": false
+        "distributionAllowed": false,
+        "userAuthorized": {
+          "enabled": true,
+          "officialInstallMethod": "npx-skills-cli",
+          "officialCommand": "npx skills add larashero3-dotcom/lieflat-less-ai-tone",
+          "officialCommandArgs": ["skills", "add", "larashero3-dotcom/lieflat-less-ai-tone"],
+          "officialCommandNonInteractive": false,
+          "officialInstallUrl": "https://github.com/larashero3-dotcom/lieflat-less-ai-tone#8-安装与使用",
+          "verifiedFrom": "pinned commit fe77df00a27cf94428632ad449a4aecdcb83db41 README.md §8 安装与使用 + LICENSE（CC BY-NC 4.0）",
+          "directPinnedFetchAllowed": true,
+          "recommendedBots": ["📝爆款文案"],
+          "licenseSummary": "CC BY-NC 4.0（署名-非商业性使用，Copyright (c) 2026 shiujan）：仅限非商业性使用且须保留 shiujan 署名与许可链接；商业使用须到 https://lieflat.work/skills/less-ai-tone/#pricing 购买授权；严禁打包进付费课程/教学包。",
+          "personalUseReminder": "仅限你本机非商业使用并保留 shiujan 署名；如需商用请向作者另购授权，切勿再分发或打包。"
+        }
       },
       "skills": [
         { "name": "lieflat-less-ai-tone", "purpose": "按白名单规则清理写作中的 AI 痕迹", "group": "optional-growth" }

@@ -5,8 +5,10 @@
 学员常问两件事：**「这个能力我该装什么」**和**「装完给哪个 Bot 主用」**。先分清三类（与 `SKILL.lock` 严格一致）：
 
 - **A 类（真自动安装）**：`SKILL.lock` 已锁定公开 MIT / Apache-2.0 仓库与 commit，`node <技能目录>/scripts/install-skills.mjs --all` 一条命令自动拉取并过隔离区静态安全扫描；
-- **B 类（不打包、按需自装）**：许可禁止再分发、上游为合集仓或需自有账号/桌面安装，**你自己去官方渠道获取**；
+- **B 类（不打包、按需授权/官方自装）**：许可禁止再分发、上游为合集仓或需自有账号/桌面安装。其中 `dbskill` 与 `lieflat-less-ai-tone` 在你阅读许可并明确授权后，可由主 Bot 经 `node <技能目录>/scripts/install-skills.mjs --install-restricted <名或来源> --user-authorized` 从官方上游协助装到你本机（绝不随包分发）；其余付费排除/桌面产品按官方指引自装；
 - **C 类（按需 / 无公开上游）**：作者自研或特定场景工具，**不装完全不影响底座与建队**。
+
+> **不打包 ≠ 不推荐：这些可选 Skill 需经你明确授权并安装后，才能体验完整功能（与作者本机一致）；不装不影响底座搭建与日常使用。**
 
 ## 二、按能力找 Skill（A 类全部在 `SKILL.lock` 可一键安装）
 
@@ -20,7 +22,8 @@
 | 网页剪藏进知识库 | `obsidian-clipper`（浏览器扩展） | **B** | 📚知识管家（浏览器侧） |
 | 操控浏览器、复用登录态做扫码取 ID / 采集 / 预填 | `ego-browser`（ego-lite） | **B** | 📡社媒运营、🎯知乎增长 |
 | SEO / 营销心理学结构 | `marketing-copy-psychology`（合集仓，`SKILL.lock` 标 `autoInstall: false`） | **B** | 📝爆款文案、💡增长策划 |
-| 去 AI 味、人味改写 | `lieflat-less-ai-tone`（CC BY-NC，禁商用分发） | **B** | 📝爆款文案 |
+| 去 AI 味、人味改写 | `lieflat-less-ai-tone`（CC BY-NC 4.0，禁商用分发；**可明确授权后由主 Bot 从官方源协助安装**） | **B** | 📝爆款文案 |
+| 商业诊断、内容方法论与选题/合规工具箱 | `dbskill`（自定义条款 NOASSERTION，禁再分发；**可明确授权后由主 Bot 从官方源协助安装**） | **B** | 💡增长策划、📝爆款文案、📚知识管家 |
 | 代码逐帧渲染视频（React / HTML） | `remotion`（B，商用按原协议）/ `hyperframes`（C，自装） | **B / C** | 🎬视频剪辑 |
 | 视频抽帧与字幕拆解 | 直接用本机 `yt-dlp` + `ffmpeg`（已随阶段 3 装好）；`watch` / `yt-dlp-watch` 无公开上游，列为 **C 类可选** | **C** | 📚知识管家、📝爆款文案 |
 | 音效素材 / 音频听审 / 音效设计 | `sfxmint`（免费 CC0 API）/ `earshot` / `sound-effects` | **B** | 🎬视频剪辑 |
@@ -28,15 +31,16 @@
 
 ## 三、B / C 类怎么装（全部不阻塞底座搭建）
 
-| Skill / 工具 | 从哪拿 | 注意 |
+| Skill / 工具 | 从哪拿 / 官方命令 | 主用 Bot 与授权说明 |
 |---|---|---|
-| `ego-browser`（ego-lite） | https://lite.ego.app/ 或 `winget install -e --id CitroLabs.EgoLite` | 首次运行完成引导后 `ego-browser --version` 有输出即通；阶段 7 自动扫码取 ID 依赖它 |
+| `dbskill`（38 套方法论技能） | https://github.com/dontbesilent2025/dbskill ｜官方命令：`npx -y skills add dontbesilent2025/dbskill -g --all` | **主用**：💡增长策划、📝爆款文案、📚知识管家。**自定义条款（禁再分发/打包）**：**可明确授权后由主 Bot 协助从官方源安装**（`node <技能目录>/scripts/install-skills.mjs --install-restricted dbskill --user-authorized` 或指定 `dbs-content` 等单项；支持 `--use-official-cli`），仅限本机个人/自有业务使用 |
+| `lieflat-less-ai-tone` | https://github.com/larashero3-dotcom/lieflat-less-ai-tone ｜官方命令：`npx skills add larashero3-dotcom/lieflat-less-ai-tone` | **主用**：📝爆款文案。**CC BY-NC 4.0（非商用、须署名 `shiujan`）**：**可明确授权后由主 Bot 协助从官方源安装**（`node <技能目录>/scripts/install-skills.mjs --install-restricted lieflat-less-ai-tone --user-authorized`）；商用须向作者另购授权，禁打包进付费课程 |
+| `ego-browser`（ego-lite） | https://lite.ego.app/ 或 `winget install -e --id CitroLabs.EgoLite` | 首次运行完成引导后 `ego-browser --version` 有输出即通；阶段 7 自动扫码取 ID 依赖它（不走授权代装） |
 | `obsidian-clipper` | 浏览器扩展商店搜 Obsidian Web Clipper | 阶段 3 导入 `90_System/Templates/web-clipper-default.json` 即可用 |
-| `marketing-copy-psychology` | 上游 `coreyhaines31/marketingskills`（MIT 合集仓） | `SKILL.lock` 已标 `autoInstall: false`，按需单选所需子目录 |
-| `lieflat-less-ai-tone` | 作者发布页自行获取 | **CC BY-NC 4.0**：非商用、要署名，禁止打包进付费课程 |
-| `remotion` | `remotion-dev/remotion` | 个人免费，商业规模按原协议购买授权 |
+| `marketing-copy-psychology` | 上游 `coreyhaines31/marketingskills`（MIT 合集仓） | `SKILL.lock` 已标 `autoInstall: false`，按需单选所需子目录自行参考 |
+| `remotion` | `remotion-dev/remotion` | 个人免费，商业规模按原协议购买授权（仅官方渠道自装） |
 | `watch` / `yt-dlp-watch` / `hyperframes` | 无公开锁表上游，不随 `--all` 自动拉取 | 缺省不影响建队；日常看片/抽字幕直接用阶段 3 装好的 `yt-dlp` + `ffmpeg` |
-| `sfxmint` / `earshot` / `sound-effects` / `dbskill` | 各自官方渠道 | 遵守各自原许可（`dbskill` 明确禁再分发） |
+| `sfxmint` / `earshot` / `sound-effects` | 各自官方渠道 | 遵守各自原许可（无公开锁表或仅 API 接入，不走授权代装） |
 
 ## 四、2.0 分清两件事：本机技能 vs DS Bot 共享能力（别混）
 

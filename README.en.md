@@ -342,12 +342,14 @@ This repository **does not include** the code of the projects below. You install
 | `yt-dlp` | Video subtitles, audio, metadata | **Unlicense** | `yt-dlp/yt-dlp` |
 | `restic` (optional CLI) | Automatic local backup (optional encryption & off-site copy) | **BSD-2-Clause** | `restic/restic` |
 
-### Explicitly not bundled
+### Explicitly not bundled (optional restricted skills via explicit user authorization)
 
-This repository includes **none** of the following code and will not auto-install them:
+This repository includes **none** of the following code, and `--all` / `--only` will never auto-install them:
 
-- **Paid / subscription tools**: paid cloud sync or publishing services, paid CLIs, metered APIs — activate them yourself under their terms;
-- **Skills whose license forbids redistribution**: `lieflat-less-ai-tone` (**CC BY-NC 4.0**) and `dbskill` (custom terms) — study them under their own licenses; this project neither bundles nor resells them.
+- **Paid / subscription tools**: paid cloud sync or publishing services (such as `obsidian-headless`), paid CLIs, metered APIs — activate them yourself under their own terms (never installed via the restricted helper);
+- **Skills whose license forbids redistribution**: `lieflat-less-ai-tone` (**CC BY-NC 4.0**, non-commercial, attribute `shiujan`; official: `npx skills add larashero3-dotcom/lieflat-less-ai-tone`) and `dbskill` (custom terms, no redistribution/bundling; official: `npx -y skills add dontbesilent2025/dbskill -g --all`) — this project neither bundles nor resells them. After reviewing their licenses and giving explicit consent, your Main Bot can install them directly from their official upstreams to your local machine via `node <skill-dir>/scripts/install-skills.mjs --install-restricted <name-or-source> --user-authorized` (see `references/16-skill-attachment-matrix.md`).
+
+> **Not bundled ≠ not recommended**: these optional skills require your explicit authorization and installation from their official upstreams to experience the full feature set (matching the author's setup); skipping them does not affect base setup or daily use.
 
 ---
 
@@ -408,9 +410,9 @@ Yes. Scripts ship with `.ps1` variants and the workbench / knowledge base are cr
 <details>
 <summary><b>Why do I have fewer features than the author's machine?</b></summary>
 
-The author's machine also has skills that **cannot be redistributed with this package** (their licenses forbid it, or they depend on the author's private tooling). Most are scenario-specific extras — sound-effect search, desktop browser automation, multi-session build governance. **They do not affect setup or day-to-day use.**
+The author's machine also has skills that **cannot be redistributed with this package** (their licenses forbid redistribution, or they depend on private tooling). **Not bundled ≠ not recommended: these optional skills require your explicit authorization and installation from their official upstreams to experience the full feature set (matching the author's setup); skipping them does not affect base setup or daily use.**
 
-This skill provides the same features to everyone; there is **no paid tier**. Install whatever you need from each project's official channel. Only `ffmpeg`, `yt-dlp` and the renderer you choose (`hyperframes` / `remotion`) actually affect video output, and all three are in the installable list.
+This skill provides the same features to everyone; there is **no paid tier**. For `dbskill` and `lieflat-less-ai-tone`, after reviewing their licenses and explicitly authorizing, your Main Bot can install them locally from official upstreams via `install-skills.mjs --install-restricted <name-or-source> --user-authorized`; install other items from each project's official channel. Only `ffmpeg`, `yt-dlp` and the renderer you choose (`hyperframes` / `remotion`) actually affect video output.
 </details>
 
 <details>

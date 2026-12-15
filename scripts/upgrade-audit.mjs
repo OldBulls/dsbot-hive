@@ -17,7 +17,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildCatalog, loadLock } from './install-skills.mjs';
+import { NOT_BUNDLED_NOTICE, buildCatalog, buildRestrictedSummary, loadLock } from './install-skills.mjs';
 import {
   compareSemverFull,
   detectDsBotRuntimeStatus,
@@ -224,10 +224,11 @@ export async function runUpgradeAudit({
     },
   });
 
-  // 2. A 类依赖技能实盘核对 + 历史上误装的排除项核对
+  // 2. A 类依赖技能实盘核对 + 历史上误装的排除项核对 + 受限可选 Skill（未装不算缺失）
   let missingClassA = [];
   let installedClassA = [];
   let misinstalledExcluded = [];
+  let optionalRestrictedSkills = [];
   let lockError = '';
   try {
     const lock = loadLock(path.join(absSkill, 'SKILL.lock'));
@@ -252,6 +253,27 @@ export async function runUpgradeAudit({
           }
         }
       }
+    }
+    for (const src of buildRestrictedSummary(lock)) {
+      const installed = [];
+      const notInstalled = [];
+      for (const name of src.skills) {
+        if (fsMod.existsSync(path.join(skillsInstallRoot, name, 'SKILL.md'))) installed.push(name);
+        else notInstalled.push(name);
+      }
+      optionalRestrictedSkills.push({
+        sourceId: src.sourceId,
+        displayName: src.displayName,
+        license: src.license,
+        optional: true,
+        countsAsMissing: false,
+        status: installed.length > 0 ? 'installed' : 'optional-available',
+        installedSkills: installed,
+        totalListedSkills: src.skills.length,
+        recommendedBots: src.recommendedBots,
+        officialCommand: src.officialCommand,
+        authorizedCommand: `node ${quoteArg(path.join(absSkill, 'scripts', 'install-skills.mjs'))} --install-restricted ${src.sourceId} --user-authorized`,
+      });
     }
   } catch (err) {
     lockError = String(err?.message || err);
@@ -293,6 +315,7 @@ export async function runUpgradeAudit({
       installedCount: installedClassA.length,
       missingClassA,
       misinstalledExcluded,
+      optionalRestrictedSkills,
     },
   });
 
@@ -703,6 +726,19 @@ export async function runUpgradeAudit({
     lines.push(`- [${LABEL[c.status] || c.status}] ${c.title}：${c.detail}`);
     if (c.fix && c.status !== 'ok') lines.push(`  → 修复/引导：${c.fix}`);
   }
+  if (optionalRestrictedSkills.length > 0) {
+    lines.push('');
+    lines.push(`可选受限 Skill（未装不算缺失；${NOT_BUNDLED_NOTICE}）：`);
+    for (const opt of optionalRestrictedSkills) {
+      const tag = opt.status === 'installed'
+        ? `受限已装（${opt.installedSkills.length}/${opt.totalListedSkills}）`
+        : '可授权安装（未装，可选）';
+      lines.push(`- [可选] ${opt.sourceId}（${opt.license}）：${tag}｜主用 Bot：${opt.recommendedBots.join('、') || '按需'}`);
+      if (opt.status !== 'installed') {
+        lines.push(`  → 用户明确同意许可后可运行：${opt.authorizedCommand}`);
+      }
+    }
+  }
 
   return {
     ok: summary.missing === 0 && summary.misconfigured === 0,
@@ -714,6 +750,7 @@ export async function runUpgradeAudit({
     currentSkillVersion,
     summary,
     checks,
+    optionalRestrictedSkills,
     lines,
   };
 }

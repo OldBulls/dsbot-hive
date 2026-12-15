@@ -97,9 +97,9 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 | `sfxmint` | 第三方**免费 CC0 音效素材库**（https://sfxmint.com，非音乐生成、不做人声） | 按描述检索音效并返回可热链的 MP3/WAV；无密钥每日 20 查 5 下，注册后 100 查 20 下；走 API 不适合打包，需时自行接入 |
 | `session-resource-governor` | 作者自研（改编自智码） | 面向多会话并发构建治理，学员单项目场景用不到 |
 
-> **不打包 ≠ 不推荐**：这些是「许可禁止再分发」或「需要你自己的密钥」，不是付费解锁。装齐之后你的能力与作者本机一致。**每个技能从哪拿、装完挂给哪个 Bot，见 `references/16-skill-attachment-matrix.md`。**
+> **不打包 ≠ 不推荐：这些可选 Skill 需经你明确授权并安装后，才能体验完整功能（与作者本机一致）；不装不影响底座搭建与日常使用。**
 >
-> 学员包里只放「链接 + 说明」，不放这些项目的任何文件。**和你本地环境的差异**：上表这些是作者本机装了但**不能随包分发**的（许可或私有依赖所致），多为特定场景增强，**不影响底座搭建与日常使用**；不存在付费解锁。真正影响成片的只有 `ffmpeg`、`yt-dlp` 与渲染器（`hyperframes` / `remotion`）。
+> 学员包里只放「链接 + 说明」，绝不夹带这些项目的任何文件；其中 `dbskill` 与 `lieflat-less-ai-tone` 可在用户阅读许可并明确同意后，由主 Bot 运行 `node <技能目录>/scripts/install-skills.mjs --install-restricted <名或来源> --user-authorized` 直接从官方上游装到用户本机（`--all`/`--only` 仍拒绝；付费排除与无公开上游项仅给官方指引）。来源与主用 Bot 见 `references/16-skill-attachment-matrix.md`。
 
 ## 六、国内网络兜底
 

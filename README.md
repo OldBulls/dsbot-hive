@@ -356,12 +356,14 @@ dsbot-hive/
 | `yt-dlp` | 视频字幕、音频与元数据提取 | **Unlicense** | `yt-dlp/yt-dlp` |
 | `restic`（可选 CLI） | 本机自动备份（可选加密与异地副本） | **BSD-2-Clause** | `restic/restic` |
 
-### 明确不打包
+### 明确不打包（受限可选 Skill 经明确授权可从官方源协助装到本机）
 
-本仓库**不包含**下列任何代码，安装清单里也不会自动装：
+本仓库**不包含**下列任何代码，`--all` / `--only` 也不会自动装：
 
-- **付费 / 订阅类工具**：付费云同步与发布服务、付费 CLI、按量计费 API 等——需要时请自行按官方方式开通并遵守其条款；
-- **许可不允许再分发的技能**：`lieflat-less-ai-tone`（**CC BY-NC 4.0**，禁止商用再分发）与 `dbskill`（自定义条款，禁止打包）——只能由你自己按其原协议了解与使用，本项目不打包、不转售。
+- **付费 / 订阅类工具**：付费云同步与发布服务（如 `obsidian-headless`）、付费 CLI、按量计费 API 等——需要时请自行按官方方式开通并遵守其条款（不可授权代装）；
+- **许可不允许再分发的技能**：`lieflat-less-ai-tone`（**CC BY-NC 4.0**，非商用须署名 `shiujan`；官方：`npx skills add larashero3-dotcom/lieflat-less-ai-tone`）与 `dbskill`（自定义条款，禁止再分发/打包；官方：`npx -y skills add dontbesilent2025/dbskill -g --all`）——本项目绝不打包、不转售；你在阅读许可并明确授权后，可由主 Bot 运行 `node <技能目录>/scripts/install-skills.mjs --install-restricted <名称或来源id> --user-authorized` 直接从官方上游装到你本机（详见 `references/16-skill-attachment-matrix.md`）。
+
+> **不打包 ≠ 不推荐：这些可选 Skill 需经你明确授权并安装后，才能体验完整功能（与作者本机一致）；不装不影响底座搭建与日常使用。**
 
 ---
 
@@ -422,9 +424,9 @@ dsbot-hive/
 <details>
 <summary><b>为什么我装完和作者的机器功能不一样？</b></summary>
 
-作者机器上还装了一些**不能随包分发**的技能（许可禁止再分发，或依赖他的私有工具）。它们多是特定场景增强——音效检索、桌面浏览器自动化、多会话并发治理等，**不影响底座搭建与日常使用**。
+作者机器上还装了一些**不能随包分发**的技能（许可禁止再分发，或依赖私有工具）。**不打包 ≠ 不推荐：这些可选 Skill 需经你明确授权并安装后，才能体验完整功能（与作者本机一致）；不装不影响底座搭建与日常使用。**
 
-本 Skill 对所有使用者功能一致，**不存在「付费版解锁」**。缺什么按对应技能的官方渠道自行安装即可；真正影响成片输出的只有 `ffmpeg`、`yt-dlp`，以及你选的渲染路线（`hyperframes` 或 `remotion`）。
+本 Skill 对所有使用者功能一致，**不存在「付费版解锁」**。其中 `dbskill`、`lieflat-less-ai-tone` 可在阶段 3 或随时让主 Bot 说明许可并经你明确授权后，通过 `install-skills.mjs --install-restricted <名或来源> --user-authorized` 直接从官方上游装到你本机；其余按对应技能的官方渠道自行安装即可；真正影响成片输出的只有 `ffmpeg`、`yt-dlp`，以及你选的渲染路线（`hyperframes` 或 `remotion`）。
 </details>
 
 <details>

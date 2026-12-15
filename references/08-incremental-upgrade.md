@@ -66,7 +66,7 @@ bot-roster.json(version)  vs  list_bots 实际在用的 Bot 阵型
    - 本机没装 + 在锁表内 + 许可允许 → 可装。
    - 已装但 commit 不同 → 升级（重新走隔离扫描，不直接覆盖）。
    - 不在锁表内 → **不装**，先进锁表并过审查。
-   - 标记 `RESTRICTED-NO-BUNDLE` → **永不安装、永不打包**，只给链接。
+   - 标记 `RESTRICTED-NO-BUNDLE` → **永不随包分发、`--all` / `--only` 拒绝**；仅在用户阅读许可并明确授权后，可运行 `node <技能目录>/scripts/install-skills.mjs --install-restricted <名或来源> --user-authorized` 从官方上游装到用户本机（体检中视为可选项，未装不算缺失）。
 2. 每条安装前过 `skill-guard` 隔离扫描（`05` 第二节），命中即停。
 3. CLI 按清单升级（如网页抽取、模板渲染、备份工具），`optional: true` 的装不上就跳过并记录。
 4. 升级完各跑一次 `--version` 验证，把真实输出记进报告。
@@ -128,7 +128,7 @@ node scripts/upgrade-workbench.mjs --target <工作台> --package <新版>      
 ## 九、收尾：经验整合与老版本升级体检（必须做）
 
 1. **官方与个人经验整合**：运行 `node <技能目录>/scripts/playbook-merge.mjs --json`（先备份，官方写受管 `_official/` 与整合索引，绝不覆盖 `~/.dsbot-hive/playbook-local/` 个人经验；详见 `references/20-update-prompt.md` 第 5 步）。
-2. **老版本升级体检（补装 + 补引导）**：每次升级后必跑 `node <技能目录>/scripts/upgrade-audit.mjs --json`（详见 `20-update-prompt.md` 第 6 步），自动补齐缺装 A 类技能/KB 骨架/绑定并分步补引导缺失项，收尾写明「升级体检完成」并留回滚命令；`CHANGELOG.md` 由发版方维护，学员不写。
+2. **老版本升级体检（补装 + 补引导）**：每次升级后必跑 `node <技能目录>/scripts/upgrade-audit.mjs --json`（详见 `20-update-prompt.md` 第 6 步），自动补齐缺装 A 类技能/KB 骨架/绑定并分步补引导缺失项（受限可选 Skill 未装不算缺失，仅经明确授权才从官方源代装），收尾写明「升级体检完成」并留回滚命令；`CHANGELOG.md` 由发版方维护，学员不写。
 
 ## 十、验收清单
 

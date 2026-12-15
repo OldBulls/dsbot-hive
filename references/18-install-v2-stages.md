@@ -51,6 +51,7 @@
 | FFmpeg | `ffprobe -version` | `brew install ffmpeg` | `winget install -e --id Gyan.FFmpeg --location D:\tools\FFmpeg` | `apt/dnf install ffmpeg` | 视频规格检查黄灯 |
 | yt-dlp | `yt-dlp --version` | `brew install yt-dlp` | `winget install -e --id yt-dlp.yt-dlp --location D:\tools\yt-dlp` | `pipx install yt-dlp` | 无字幕/竞品抽取 |
 | 本机技能 | `install-skills.mjs --list` | `node <技能目录>/scripts/install-skills.mjs --all` | 同左（先确保 Git 可用） | 同左 | 对应 Bot 能力降级 |
+| 受限可选 Skill（按需授权） | `install-skills.mjs --list` | 装完 A 类后主动告知 `dbskill` / `lieflat-less-ai-tone` 许可与主用 Bot；用户明确同意后运行 `node <技能目录>/scripts/install-skills.mjs --install-restricted <名或来源> --user-authorized` | 同左（仅装本机，绝不随包分发） | 同左 | **不打包 ≠ 不推荐：这些可选 Skill 需经你明确授权并安装后，才能体验完整功能（与作者本机一致）；不装不影响底座搭建与日常使用。** |
 | `restic`（可选） | `restic version` | `brew install restic` | `winget install -e --id restic.restic --location D:\tools\restic` | `apt/dnf install restic` | 自动走本机 tar/zip 兜底 |
 
 **必做收尾三连（缺一不可）**：
