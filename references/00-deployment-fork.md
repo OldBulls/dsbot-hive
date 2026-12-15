@@ -8,7 +8,7 @@
 
 | 项 | 桌面版（推荐，90%+ 学员） | CLI 命令行版（Linux 无桌面 / 纯终端） |
 |---|---|---|
-| 安装方式 | 下载官方 **DeepSeek Harness 桌面版**安装包（Windows 建议装非 C 盘） | `npm i -g @deepseek-ai/dsh`（需 Node ≥ 22.19） |
+| 安装方式 | 官方下载页 `https://www.deepseek.com/harness/`（直链：macOS Apple 芯片 `https://download.deepseek.com/desktop/dsh-latest-macos-arm64.dmg`、macOS Intel `https://download.deepseek.com/desktop/dsh-latest-macos-x64.dmg`、Windows 64 位 `https://download.deepseek.com/desktop/dsh-latest-windows-x64.exe`；Windows 建议装非 C 盘） | `npm i -g @deepseek-ai/dsh`（需 Node ≥ 22.19） |
 | Node / Git 要求 | **仍需本机 Node ≥ 22.19 + 可用 Git**（工作台、技能安装与自检脚本必需） | **必需**：Node ≥ 22.19 + pnpm + 可用 Git |
 | 数据目录 | `~/.dsh/profiles/desktop`（Windows 亦受 `DSH_HOME` / `%APPDATA%` 影响） | `~/.dsh/profiles/web`（或指定 `--profile`） |
 | 装 `ds-bot` 插件 | **只在图形界面插件页点击安装**（桌面版通常不向 PATH 注册 `dsh` 命令） | `dsh plugin --profile <name> add ds-bot@0.4.12` 或界面 |
@@ -60,12 +60,12 @@
 |---|---|---|
 | `read` | 读当前状态（日常只读） | `[--state-file <路径>]` |
 | `init` | 建 `state.json`（已存在保留旧值） | `--deployment-mode desktop\|plugin` `--os darwin\|win32\|linux` `--tier tier0..3` `[--work-dir <路径>] [--assistant-name <名>]` |
-| `verify-and-advance` | 客观验真并推进阶段 | `--step <阶段id>` + 条件参数（`--skill-dir`、`--target`、`--bots-json`、`--roster-tier core5\|full11`、`--group-name`） |
+| `verify-and-advance` | 客观验真并推进阶段 | `--step <阶段id>` + 条件参数（`--skill-dir`、`--target`、`--evidence`、`--roster-tier core5\|full11`、`--group-name`） |
 | `skip` | 跳过允许跳过的阶段（2.0 仅 `s4-xpan`） | `--step s4-xpan [--reason <说明>]` |
 | `record-env-change` | 登记 npm prefix/cache 等环境变更 | `--key <项> --before <旧> --after <新> --undo <撤销命令>` |
 | `migrate` | 版本迁移 | `--target-version 2.0.0` |
 
 **2.0 七阶段前置链（跳步将被 `E-STAGE-ORDER` 拦下）**：
-`s0-probe` → `s1-install`（`--skill-dir` 可选，`--work-dir` 自动预建）→ `s2-workbench`（`--target`）→ `s3-deps`（`--target`，须先 `--refresh-deps`）→ `s4-xpan`（可 `skip`）→ `s5-team`（`--bots-json` + `--roster-tier core5\|full11`）→ `s6-verify`（`--target`）→ `s7-first-run`（`--group-name`）。
+`s0-probe` → `s1-install`（`--skill-dir` 可选，`--work-dir` 自动预建）→ `s2-workbench`（`--target`）→ `s3-deps`（`--target`，须先 `--refresh-deps`）→ `s4-xpan`（可 `skip`）→ `s5-team`（`--evidence <list_bots 回执文件>` + `--roster-tier core5\|full11`）→ `s6-verify`（`--target` + `--evidence`）→ `s7-first-run`（`--group-name`）。
 
 > 兼容 1.x 旧步名：`probe`、`host-ready`、`vault-init`、`obsidian-cli`、`skills-installed`、`bot-roster`、`cold-backup`（仍可由 `state-ctl` 识别与迁移）。返回 `verified: false` 时严禁宣称完成，按 `detail` 修完重跑。

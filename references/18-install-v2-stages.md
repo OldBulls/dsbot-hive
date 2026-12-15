@@ -11,7 +11,7 @@
 | 1 装宿主与交接 | `s1-install` | 裸 Agent（或主 Bot 原地补跑） | `s0-probe` | `02`、本篇 1a 节 |
 | 2 装工作台与自启 | `s2-workbench` | DS Bot 主 Bot | `s1-install` | 本篇第 2 节 |
 | 3 装依赖 + 技能 + Obsidian 建库回绑 | `s3-deps` | DS Bot 主 Bot | `s2-workbench` | 本篇第 3 节、`04b`、`05`、`16` |
-| 4 XPAN MCP（可选） | `s4-xpan` | DS Bot 主 Bot | `s3-deps` | `04g`、`04h` |
+| 4 XPAN MCP（可选） | `s4-xpan` | DS Bot 主 Bot | `s3-deps` | `04g`、`04l` |
 | 5 建 Bot 团队（5 核心 / 11 完整） | `s5-team` | DS Bot 主 Bot | `s2`、`s3`、`s4`（完成或跳过） | `14`、`16` |
 | 6 验收（14 项） | `s6-verify` | DS Bot 主 Bot | `s5`、`s4`（完成或跳过） | 本篇第 6 节 |
 | 7 收尾：手机远程 / 扫码登录取 ID / 检测 / 首群 / 定时任务 | `s7-first-run` | DS Bot 主 Bot | `s6`、`s4`（完成或跳过） | 本篇第 7 节、`04d`、`12`、`22` |
@@ -23,7 +23,7 @@
 ## 第 1a 节 · 阶段 0/1 环境闸门（Git 实测 + npm 全局目录 + 双副本检查）
 
 - `preflight --stage 0 --json` 实测 `git --version`（拦截 Windows 僵尸注册表 `E-GIT-MISSING`）、探测 `DSH_HOME`/`DS_BOT_HOME`/`%APPDATA%`/`profiles/desktop`，并检测双副本并存（`W-SKILL-DUAL`：文件系统 `rank=500` 会覆盖插件 `rank=600`，按提示清理其一）。`<技能目录>` 为 `~/.agents/skills/dsbot-hive` 或 DSH 插件目录 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`（以 `preflight --stage 1 --json` 的 `skill.dir` 为准，`state-ctl.mjs` 也支持 `--skill-dir <路径>` 显式指定）。
-- **`ds-bot` 安装/更新后动态生效检测（不预设免重启，也不一刀切强退）**：运行 `node <技能目录>/scripts/preflight.mjs --check-dsbot-runtime --json`（同时内嵌于 `state-ctl.mjs verify-and-advance --step s1-install`），依据 `dsh.profile.bundles` 启用态、`bot/state.lock` 存活 PID、`bot/update.json` 待重载标记与 `bot/state.json.lastSeenVersion` 版本比对（以及可选 `--dsbot-tools-ready`）输出两分支：① `active_ready`（`needsRestart: false, needsRelogin: false`）→ 直接继续下一阶段，**无需退出托盘、无需重启**；② `restart_required` → 提示完全退出（Windows 必须右键右下角系统托盘图标点「退出 DeepSeek Harness」，勿只点 `×`）并重开 DSH 后复测至 `active_ready`。
+- **`ds-bot` 安装/更新后动态生效检测（不预设免重启，也不一刀切强退）**：运行 `node <技能目录>/scripts/preflight.mjs --check-dsbot-runtime --json` 与 `--check-plugin-compat --json`（均内嵌于 `state-ctl.mjs verify-and-advance --step s1-install`），依据 `dsh.profile.bundles` 启用态、`bot/state.lock` 存活 PID + `pidStart` 内核身份、`bot/update.json` 待重载标记与 `bot/state.json.lastSeenVersion` 版本比对（以及可选 `--dsbot-tools-ready`）输出两分支：① `active_ready`（`needsRestart: false`）→ 直接继续下一阶段，**无需退出托盘、无需重启**（若 `authStatus=unverified` 且界面提示登录再按提示操作，API Key / 会员 CLI 可忽略）；② `restart_required` / `not_installed` → 阻断推进并提示安装或完全退出（Windows 必须右键右下角系统托盘图标点「退出 DeepSeek Harness」，勿只点 `×`）重开 DSH 后复测至 `active_ready`。
 - Windows `prefixOnSystemDrive` / `prefixHasNonAscii` 或 macOS/Linux `EACCES` 时，先说明改什么/为什么/怎么撤销并获同意再改（`state-ctl.mjs record-env-change`）：Windows `npm config set prefix "D:\dev\npm-global"` + `cache "D:\dev\cache\npm"` 并加用户 `Path`；macOS/Linux 设 `~/.npm-global`。
 
 ## 第 2 节 · 装工作台与无黑框开机自启（本阶段不问发布检测、不问手机远程）
@@ -83,7 +83,9 @@
 ## 第 7 节 · 最后阶段（严格按序：手机远程 → 扫码登录取 ID → 可选检测 → 首群 → 定时任务）
 
 1. **手机远程（现问现配）**：问要不要在手机上随时连 AI 团队；要就按 `references/04d-mobile-remote-access.md` 走官方 DS Bot 手机 App（Phone link 扫码配对）。
-2. **各平台账号扫码登录与自动获取 ID**：由主 Bot 用 `ego-lite` 逐个打开用户已启用平台（B站/知乎/小红书/抖音/视频号/公众号）的创作者/个人主页，让用户扫码登录；登录成功后**由 Bot 自动读取主页 UID / 账号 ID 写入配置与状态，严禁让用户自己去翻找 ID**。
-3. **发布自动检测与监控（默认跳过，用户说要开才开）**：依赖与账号都已就绪后，按用户意愿逐平台用 `install-workbench.mjs --configure-detect --target <工作台目录> ...` 开启；公众号 AppID/AppSecret 用 `request_secret` 录入后通过 `node <技能目录>/scripts/secret.mjs set WECHAT_MP_APPID --from-env`（与 `WECHAT_MP_APPSECRET`）落入 `0600` 通用密钥文件供独立工作台进程读取。
+2. **各平台账号扫码登录与自动写入配置**：由主 Bot 用 `ego-lite` 逐个打开用户已启用平台（B站/知乎/小红书/抖音/视频号/公众号）的创作者/个人主页让用户扫码登录；登录成功后**由 Bot 自动读取主页 UID / 账号 URL 并写入配置，严禁让用户自己去翻找 ID**：
+   - **B 站**：读到空间 UID 后写入 `publishDetect.connectors.bilibili`：`node <技能目录>/scripts/install-workbench.mjs --configure-detect --target "<总工作目录>/workbench" --bilibili-mid <UID>`；
+   - **知乎 / 抖音 / 小红书 / 视频号**：`ego-lite` 登录后直接复用浏览器登录态（开启深查时用 `--enable-deep zhihu,douyin,xiaohongshu,channels` 写入 `publishDetect.connectors.<平台>`），同时将读到的账号昵称与主页 URL 记入 `<总工作目录>/workbench/user/workbench.json` 的 `platforms.overrides.<平台>`（如 `{ accountName, homeUrl, accountId }`）。
+3. **发布自动检测与监控（默认跳过，用户说要开才开）**：依赖与账号都已就绪后，按用户意愿逐平台用 `install-workbench.mjs --configure-detect --target "<总工作目录>/workbench"`（支持 `--bilibili-mid <UID>`、`--enable-deep <逗号平台>`、`--enable-wechat-mp`）开启；公众号 AppID/AppSecret 用 `request_secret` 录入后通过 `node <技能目录>/scripts/secret.mjs set WECHAT_MP_APPID --from-env`（与 `WECHAT_MP_APPSECRET`）落入 `0600` 通用密钥文件供独立工作台进程读取。
 4. **建首个项目群**：按目标拉对应 Bot（自媒体：增长/文案/视觉/剪辑/社媒；知乎：知乎/文案/视觉/增长；公众号：文案/视觉/增长/社媒；知识库：知识管家；写代码：架构/研发/审计；设计：视觉/研发/文案），设 ASCII 项目工作区 `<总工作目录>/projects/<项目名>`，群公告套 `templates/group-charter-template.md`。
 5. **最后创建日常定时任务（`references/22-scheduled-task-templates.md`）**：前面全部就绪后再按 `22` 建任务（统一 `schedule_create` + `target="this_session"` + `schedule_list` 验真；先问模板 C 周日 20:00 经验扫描，再按是否启用内容平台建模板 A/B，**未启用内容平台时不建内容定时任务**；模板 D 仅作者侧跳过）。最后跑 `state-ctl.mjs verify-and-advance --step s7-first-run --group-name "<项目群名>"`。

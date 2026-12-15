@@ -2,12 +2,12 @@
 
 ## 一、安装与生效口径（桌面版优先）
 
-- **DeepSeek Harness 桌面版（推荐）**：下载官方桌面安装包（Windows 装到**非 C 盘**，同时备齐本机 Node ≥ 22.19 与可用 Git）→ 打开后在左侧「插件」页点「+ 添加插件」搜 `ds-bot` 安装（**无需敲 `dsh plugin` 命令**，桌面版不向 PATH 注册 `dsh`）。
+- **DeepSeek Harness 桌面版（推荐）**：前往官方下载页 `https://www.deepseek.com/harness/` 下载桌面安装包（直链：macOS Apple 芯片 `https://download.deepseek.com/desktop/dsh-latest-macos-arm64.dmg`、macOS Intel `https://download.deepseek.com/desktop/dsh-latest-macos-x64.dmg`、Windows 64 位 `https://download.deepseek.com/desktop/dsh-latest-windows-x64.exe`；Windows 装到**非 C 盘**，同时备齐本机 Node ≥ 22.19 与可用 Git）→ 打开后在左侧「插件」页点「+ 添加插件」搜 `ds-bot` 安装（**无需敲 `dsh plugin` 命令**，桌面版不向 PATH 注册 `dsh`）。
 - **DeepSeek Harness CLI 版（Linux 无桌面 / 纯终端）**：`npm i -g @deepseek-ai/dsh` → `dsh plugin --profile <name> add ds-bot@0.4.12`。
 - **升级顺序铁律（防旧插件混搭闪退）**：**先把 DeepSeek Harness 升到最新并重启 → 紧接着把 `ds-bot` 插件升到兼容的最新版（当前 `0.4.13`，至少 `>= 0.4.12`）→ 把其他第三方插件（`dshmarket`、`dsh-growth-workbench` 等）一并升到与当前 DSH 兼容的版本或卸载 → 核对 host/插件版本与运行态**。禁止在旧 DSH 上先装新版插件，也不要把新 DSH 与旧插件（尤其 `ds-bot 0.3.x` 这类无 `engines.dsh`、peer 全 `*` 不会被自动跳过的旧版）长期混搭，两者都可能被跳过或在原生模块初始化阶段闪退。升级 DSH 后如果首次启动因旧插件闪退，先从官方恢复路径清理/停用旧插件，再进插件页逐个升回最新版。
 - **生效动态检测（不预设免重启，也不一刀切强退）**：安装或更新 `ds-bot` 插件后，运行 `node <技能目录>/scripts/preflight.mjs --check-dsbot-runtime --json` 与 `preflight.mjs --check-plugin-compat --json`（均内嵌于阶段 1 预检与 `state-ctl.mjs verify-and-advance --step s1-install`）：
-  - 若 `pluginCompatibility` 报旧插件不兼容或旧 `ds-bot < 0.4.12`（`E-DSBOT-LEGACY-MIX` / `E-PLUGIN-INCOMPATIBLE`）→ 按上面升级顺序先处理，禁止带病继续；
-  - 若 `dsBotRuntime` 返回 `active_ready`（`needsRestart: false, needsRelogin: false`）→ 已在当前宿主激活且无需重新登录，**直接继续下一步，不要退出托盘、不要重启 DeepSeek Harness**；
+  - 若 `pluginCompatibility` 报当前激活 profile 旧插件不兼容或旧 `ds-bot < 0.4.12`（`E-DSBOT-LEGACY-MIX` / `E-PLUGIN-INCOMPATIBLE`，消息均标明 `profile=<名>`；其他未激活 profile 仅作 `W-*` 提示不误阻断）→ 按上面升级顺序先处理，禁止带病继续；
+  - 若 `dsBotRuntime` 返回 `active_ready`（`needsRestart: false`）→ 已在当前宿主激活（已核验存活锁与 `pidStart`），**直接继续下一步，不要退出托盘、不要重启 DeepSeek Harness**（`authStatus=detected` 时无需重新登录；若 `authStatus=unverified` 且界面提示登录再按提示完成，使用 API Key / 本地会员 CLI 可忽略）；
   - 若返回 `restart_required`（未热加载激活或存在待重载升级/版本滞后）→ **完全退出并重开 DeepSeek Harness**（Windows 必须右键任务栏右下角**系统托盘小鲸鱼图标点「退出 DeepSeek Harness」**，只点窗口右上角 `×` 会最小化到托盘），重开后再测一次确认变为 `active_ready`。
 
 ## 二、切入 DS Bot、主 Bot 4 项首配与续跑接力

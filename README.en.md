@@ -114,7 +114,7 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 
 **There is only one path: DeepSeek Harness is the official base; DS Bot is its plugin.** Do not download legacy standalone DS-Bot desktop packages.
 
-1. **Install official DeepSeek Harness Desktop (recommended for 90%+ users)** (on Windows, install to a non-C drive such as `D:\tools\`);
+1. **Install official DeepSeek Harness Desktop (recommended for 90%+ users)** from [https://www.deepseek.com/harness/](https://www.deepseek.com/harness/) (direct downloads: [macOS Apple Silicon `.dmg`](https://download.deepseek.com/desktop/dsh-latest-macos-arm64.dmg) · [macOS Intel `.dmg`](https://download.deepseek.com/desktop/dsh-latest-macos-x64.dmg) · [Windows x64 `.exe`](https://download.deepseek.com/desktop/dsh-latest-windows-x64.exe); on Windows, install to a non-C drive such as `D:\tools\`);
    - *Headless Linux / terminal-only users* may use the CLI build (`npm i -g @deepseek-ai/dsh`). Pick one — do not mix desktop and CLI builds.
 2. **Ensure local Node ≥ 22.19 and a working Git** (required even with Desktop for the workbench, skill installer, and self-check scripts — verify `node -v` and `git --version`).
 
@@ -375,7 +375,7 @@ All four tools are **read-only** (no rename, no delete, no upload). Each documen
 
 </details>
 
-Setup details: [`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md); PC + mobile step-by-step annotated screenshots: [`references/04h-xpan-mcp-key-guide.md`](references/04h-xpan-mcp-key-guide.md).
+Setup details: [`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md); PC + mobile step-by-step annotated screenshots: [`references/04l-xpan-mcp-key-guide.md`](references/04l-xpan-mcp-key-guide.md).
 
 ---
 

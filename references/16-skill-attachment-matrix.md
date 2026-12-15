@@ -45,7 +45,7 @@
 | **本机技能（Skills）** | 装进全局目录 `~/.agents/skills/<名字>/`（Windows：`%USERPROFILE%\.agents\skills\<名字>\`），目录内须有 `SKILL.md`（其中 `dsbot-hive` 亦可通过 DSH 插件索引安装，二选一勿重复） | **不需要逐个挂**——所有 Bot 全局自动发现；上表「主用 Bot」指该技能由谁优先触发（单角色聚焦 3–6 个） | `dsbot-hive`、`kelip-edit`、`better-notes`、Obsidian 6 套 |
 | **DS Bot 共享能力（Capabilities）** | 在 DS Bot 里经 `save_capability` 注册远程 MCP | **需要按需 `attach_capability`** 挂给指定 Bot | 远程 MCP（如 `xpan-mcp`，挂主助理与 `📚知识管家`） |
 
-**装完验收两步**：① 核对 `~/.agents/skills/<名字>/SKILL.md` 存在；② 让主用 Bot 说一句会触发的话，能自动发现并调起即生效。
+**装完验收两步**：① 核对对应技能的 `SKILL.md` 存在（第三方本机技能位于 `~/.agents/skills/<名字>/SKILL.md`；`dsbot-hive` 走 DSH 插件时位于 `<技能目录>/SKILL.md`，以 `preflight --stage 1 --json` 的 `skill.dir` 为准）；② 让主用 Bot 说一句会触发的话，能自动发现并调起即生效。
 
 ### 权限人工点选清单（与阶段 5 / `14` / `18b` 口径一致）
 
@@ -54,7 +54,7 @@ DS Bot 不允许任何 Bot 修改权限，新建 Bot 也不会继承主 Bot 权�
 
 ## 五、验收
 
-- [ ] A 类：`node <技能目录>/scripts/install-skills.mjs --all` 跑完（通过隔离区静态安全扫描），`~/.agents/skills/` 下各技能均有 `SKILL.md`（且 `obsidian-headless` 未被误装）
+- [ ] A 类：`node <技能目录>/scripts/install-skills.mjs --all` 跑完（通过隔离区静态安全扫描），第三方技能在 `~/.agents/skills/<名字>/SKILL.md` 与底座在 `<技能目录>/SKILL.md` 均存在（且 `obsidian-headless` 未被误装）
 - [ ] B 类：阶段 3 已装好 `ego-browser`（ego-lite）与 `obsidian-clipper`（自媒体必备）
 - [ ] 共享能力（远程 MCP）仅按需 `attach_capability` 挂给对应 Bot，未与本机技能混淆
 - [ ] 新建 Bot 已由用户按真实路径全部手动设为「完全权限」

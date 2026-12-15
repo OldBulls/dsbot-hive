@@ -1585,6 +1585,7 @@ function parseArgs(argv) {
     disableAutostart: false,
     bindKbVault: '',
     stateFile: '',
+    help: false,
     templateDir: process.env.WB_TEMPLATE_DIR || DEFAULT_TEMPLATE_DIR,
     originalArgs: [...argv],
   };
@@ -1620,10 +1621,25 @@ function parseArgs(argv) {
     else if (a === '--disable-detect') opts.disableDetect = argv[++i] || '';
     else if (a === '--status') opts.status = true;
     else if (a === '--template-dir') opts.templateDir = argv[++i] || opts.templateDir;
+    else if (a === '--help' || a === '-h') opts.help = true;
     else throw new Error(`未知参数：${a}`);
   }
   return opts;
 }
+
+const INSTALL_WORKBENCH_HELP = [
+  '用法：',
+  '  node scripts/install-workbench.mjs --dest <目录> --brand "<名称>" [--platforms ...] [--port 8788]',
+  '       [--kb-vault <目录>] [--no-start] [--autostart] [--service-name <id>] [--bot-token-name WORKBENCH_BOT_TOKEN]',
+  '       [--show-credentials] [--accept-system-drive] [--json]',
+  '  node scripts/install-workbench.mjs --refresh-deps --target <工作台目录> [--no-restart] [--json]',
+  '  node scripts/install-workbench.mjs --configure-detect --target <工作台目录>',
+  '       [--bilibili-mid <UID>] [--enable-wechat-mp] [--wechat-mp-mode freepublish|masssend]',
+  '       [--enable-deep zhihu,douyin,...] [--disable-detect ...] [--json]',
+  '  node scripts/install-workbench.mjs --enable-autostart|--disable-autostart --target <工作台目录> [--json]',
+  '  node scripts/install-workbench.mjs --bind-kb-vault <知识库目录> --target <工作台目录> [--json]',
+  '  node scripts/install-workbench.mjs --status --target <工作台目录> [--json]',
+].join('\n');
 
 const isDirectCli = (() => {
   if (!process.argv[1]) return false;
@@ -1635,6 +1651,10 @@ const isDirectCli = (() => {
 })();
 if (isDirectCli) {
   const opts = parseArgs(process.argv.slice(2));
+  if (opts.help) {
+    console.log(INSTALL_WORKBENCH_HELP);
+    process.exit(0);
+  }
   (async () => {
     if (opts.enableAutostart) {
       const res = await enableWorkbenchAutostart(opts.target || opts.dest, {

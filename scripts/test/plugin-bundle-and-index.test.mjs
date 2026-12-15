@@ -226,6 +226,26 @@ test('state-ctl: 插件目录模式（无 ~/.agents/skills）与 --skill-dir 在
     assert.equal(noneRes.source, 'none');
 
     // 5. 真实 CLI 进程从插件目录（含 pnpm 风格 symlink 路径）运行 state-ctl：init → s0-probe → s1-install（不传 --skill-dir）
+    // 同时在 fakeDsh 中放好合规 ds-bot@0.4.13 与存活 state.lock（未装 ds-bot 时 s1-install 必须阻断，见 W316 专项回归）
+    const demoProfileDir = path.join(fakeDsh, 'profiles', 'demo');
+    const dsBotStubDir = path.join(demoProfileDir, 'node_modules', 'ds-bot');
+    const fakeBotHome = path.join(fakeDsh, 'bot');
+    fs.mkdirSync(dsBotStubDir, { recursive: true });
+    fs.mkdirSync(fakeBotHome, { recursive: true });
+    fs.writeFileSync(path.join(dsBotStubDir, 'package.json'), JSON.stringify({ name: 'ds-bot', version: '0.4.13' }), 'utf8');
+    fs.writeFileSync(
+      path.join(demoProfileDir, 'package.json'),
+      JSON.stringify({
+        dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', 'ds-bot', 'dsbot-hive'] } },
+        dependencies: { 'ds-bot': '0.4.13', 'dsbot-hive': '2.0.0' },
+      }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(fakeBotHome, 'state.lock'),
+      JSON.stringify({ pid: process.pid, host: 'test', token: 'test-tok', since: Date.now() }),
+      'utf8'
+    );
     const pnpmRealPluginDir = path.join(fakeDsh, 'profiles', 'demo', 'node_modules', '.pnpm', 'dsbot-hive@2.0.0', 'node_modules', 'dsbot-hive');
     const symlinkPluginDir = path.join(fakeDsh, 'profiles', 'demo', 'node_modules', 'dsbot-hive-link');
     makeStubSkillDir(pnpmRealPluginDir, { includeStateCtl: true });

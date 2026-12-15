@@ -67,7 +67,8 @@ export function buildBlockedMatchers(rawPatterns = DEFAULT_BLOCKED_PATTERNS) {
   matchers.push(
     { label: 'base64-decode-variants', regex: /\bbase64\b[^\n]*(?:--decode|\s-[dD]\b)/ },
     { label: 'curl-data-exfil', regex: /\bcurl\b[^\n]*(?:-d|--data|--upload-file|-F)\s+[^\n]*(?:@|\$)/i },
-    { label: 'net-tunnel-tool', regex: /\b(?:rclone|ncat|socat)\b|\bnc\s+/i }
+    { label: 'net-tunnel-tool', regex: /\b(?:rclone|ncat|socat)\b/i },
+    { label: 'net-tunnel-tool', regex: /(?:^|[;&|(`])\s*nc\s+(?:-[a-zA-Z0-9]+|\d{1,3}(?:\.\d{1,3}){3}\s+\d+)/m }
   );
   return matchers;
 }
@@ -96,8 +97,11 @@ export function scanSkillDirSecurity(skillDir, { blockedPatterns = DEFAULT_BLOCK
         continue;
       }
       const rel = path.relative(skillDir, full).split(path.sep).join('/');
+      const seenRules = new Set();
       for (const m of matchers) {
+        if (seenRules.has(m.label)) continue;
         if (m.regex.test(text)) {
+          seenRules.add(m.label);
           findings.push({ file: rel, rule: m.label });
         }
       }
@@ -109,13 +113,13 @@ export function scanSkillDirSecurity(skillDir, { blockedPatterns = DEFAULT_BLOCK
 
 /**
  * 为已安装的其他 CLI 补建软链（仅在对应 CLI 根目录存在且目标尚未存在时创建，不凭空污染未装工具目录）。
+ * 注意：DeepSeek Harness 原生扫描 ~/.agents/skills（rank 500），不再向 ~/.dsh/skills（rank 400）建链，避免重复注册并遮蔽规范目录。
  */
 export function linkSkillToOtherClis(skillName, canonicalDir, { homeDir = os.homedir(), platform = process.platform } = {}) {
   const linked = [];
   const targets = [
     { cli: 'claude', rootDir: path.join(homeDir, '.claude'), skillsDir: path.join(homeDir, '.claude', 'skills') },
     { cli: 'codex', rootDir: path.join(homeDir, '.codex'), skillsDir: path.join(homeDir, '.codex', 'skills') },
-    { cli: 'dsh', rootDir: path.join(homeDir, '.dsh'), skillsDir: path.join(homeDir, '.dsh', 'skills') },
     { cli: 'opencode', rootDir: path.join(homeDir, '.opencode'), skillsDir: path.join(homeDir, '.opencode', 'skills') },
   ];
   for (const t of targets) {

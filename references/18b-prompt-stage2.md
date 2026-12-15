@@ -20,7 +20,7 @@
 3. 密钥红线：手动录入新密钥走 `request_secret` 安全卡片，跨 CLI / 独立工作台共用时用 `node <技能目录>/scripts/secret.mjs set <NAME> --from-env` 安全落入 `0600` 文件 `~/.dsbot-hive/secrets/<NAME>`，绝不让我贴明文进聊天，也绝不打印。
 4. 报错按 `references/19-self-heal.md` 分类自修，同一错误最多自动修 2 次；修不好用三句话说清（哪步错、试过什么、现在要我做什么）+ 最多 5 行关键报错原文。
 5. 阶段开头跑 `node <技能目录>/scripts/preflight.mjs --stage <N> --json`；阶段末尾必跑带完整参数的 `state-ctl.mjs verify-and-advance --step <id>`（`s1-install` 外部调用可附 `--skill-dir <技能目录>`；`s2/s3` 带 `--target`；`s4` 带 `--folders-count`/`--evidence` 或 `skip`；`s5` 带 `--evidence` 与 `--roster-tier`；`s6` 带 `--evidence`；`s7` 带 `--group-name`/`--evidence`）。
-6. 权限与菜单用真实路径：改 Bot 权限走左侧点具体 Bot → 右侧「详情」抽屉（或 `设置 → Team（团队） → Bots → 点具体 Bot`），**不要提不存在的 `设置 → Bots` / `设置 → 权限` / `设置 → Secrets`**；若要升级宿主或插件，严守**「先升 DSH 到最新并重启 → 紧接着升 `ds-bot`（≥0.4.12）→ 其他第三方插件同步升兼容版或卸载 → 核对运行态」**（禁旧新混搭，如因旧插件闪退先从官方恢复路径清理/停用再逐个升回），装/更新后先跑 `preflight.mjs --check-dsbot-runtime --json` 动态检测：输出 `active_ready`（`needsRestart: false`）且无需重新登录就直接继续、不强退托盘；仅当输出 `restart_required` 时才提示完全退出重开（Windows 右键右下角系统托盘图标点「退出 DeepSeek Harness」，勿只点 `×`）并复测。全程单机目录闭环，不追问 NAS/外置盘。
+6. 权限与菜单用真实路径：改 Bot 权限走左侧点具体 Bot → 右侧「详情」抽屉（或 `设置 → Team（团队） → Bots → 点具体 Bot`），**不要提不存在的 `设置 → Bots` / `设置 → 权限` / `设置 → Secrets`**；若要升级宿主或插件，严守**「先升 DSH 到最新并重启 → 紧接着升 `ds-bot`（≥0.4.12）→ 其他第三方插件同步升兼容版或卸载 → 核对运行态」**（禁旧新混搭，如因旧插件闪退先从官方恢复路径清理/停用再逐个升回），装/更新后先跑 `preflight.mjs --check-dsbot-runtime --json` 动态检测：输出 `active_ready`（`needsRestart: false`）就直接继续、不强退托盘（若 `authStatus=unverified` 且界面提示登录再按提示操作，API Key / 会员 CLI 可忽略）；仅当输出 `restart_required` 时才提示完全退出重开（Windows 右键右下角系统托盘图标点「退出 DeepSeek Harness」，勿只点 `×`）并复测。全程单机目录闭环，不追问 NAS/外置盘。
 
 【进度 2/7 · 装工作台与自启】（`s2-workbench`，本阶段不问发布检测、不问手机远程、不问平台 ID）
 用**一张卡片**一次问清三件事：① 工作台名称（默认「我的工作台」）；② 启用平台（抖音、B站、小红书、视频号、知乎、公众号，可多选）；③ 是否开启开机自启（默认推荐开，Windows 为无黑框后台启动）。
@@ -42,9 +42,9 @@
 
 【进度 4/7 · XPAN MCP（可选）】（`s4-xpan`）
 先问我：「你是 XPAN 会员吗？」
-- **是会员**：按 `references/04g-xpan-mcp-setup.md` 与 `references/04h-xpan-mcp-key-guide.md`（附 `<技能目录>/docs/images/xpan-mcp/` PC+手机红框图）严格分两步收信息：
-  ① **先收接入地址 URL**：让我在飞书客户端打开会员群「网盘目录 → 我的 → 连接 AI」，点「接入地址」旁的「复制」，先把 `https://...` 发进聊天（**拿到 URL 前绝不弹安全卡片，防止误把 URL 存入密钥触发反脱敏死锁**）；
-  ② **再弹 `request_secret` 安全卡片（名称统一 `XPAN_MCP_TOKEN`）收纯密钥**：提示「未生成点生成密钥；已开启打码若忘了原 Key 点『重置密钥』→『确认重置密钥』；**只点『仅复制密钥』把 `xpan_mcp_` 开头那串填进安全卡片，严禁点『一键复制给 AI 自动配置』把整段贴进聊天**」。
+- **是会员**：按 `references/04g-xpan-mcp-setup.md` 与 `references/04l-xpan-mcp-key-guide.md`（附 `<技能目录>/docs/images/xpan-mcp/` PC 7 张 + 手机 6 张红框图）严格分两步收信息：
+  ① **明文页只点红框 ③「仅复制密钥」暂存，然后回管理页点红框 ④「复制」先发接入地址 URL**：首次生成时明文页没有地址行，先只点「仅复制密钥」把 `xpan_mcp_...` 暂存到本机剪贴板/便签（**严禁点上方紫色「一键复制给 AI 自动配置」把整段贴进聊天**）→ 点「我已复制保存，返回管理视图」→ 在管理页点「接入地址」右侧红框 ④「复制」把 `https://...` 先发进聊天（**拿到 URL 前绝不弹安全卡片，防止误把 URL 存入密钥触发反脱敏死锁**）；
+  ② **收到 URL 后再弹 `request_secret` 安全卡片（名称统一 `XPAN_MCP_TOKEN`）收纯密钥**：让我粘贴纯 `xpan_mcp_...` 密钥提交（已开启打码若忘了原 Key，按 `04l` 第 5–6 步点「重置密钥」→「确认重置密钥」后只点「仅复制密钥」填入）。
   配置优先用 `save_capability` + `attach_capability` 挂给你自己和 `📚知识管家`（若手工兜底，路径为 **`设置 → Tools（工具） → Capabilities（能力） → HTTP server`**，不是「连接 → 连接器」）；同步给本地 CLI 写配置。最后只调 `list_my_authorized_folders` 验通，报授权文件夹数 N，并推进：
   `node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s4-xpan --folders-count <N>`
 - **不是会员**：三五句介绍 4 个只读工具并原样念完 `04g` 第五节合规声明，我说不用即执行：
@@ -63,7 +63,7 @@
 
 【进度 7/7 · 最后收尾（严格按顺序，定时任务放到最后一步）】（`s7-first-run`）
 1. **手机远程**：现在问我要不要手机外网随时连 AI 团队；要就立刻按 `references/04d-mobile-remote-access.md` 走官方 DS Bot 手机 App（Phone link 扫码配对）。
-2. **各平台账号扫码登录并自动获取 ID**：若我启用了内容平台且已装好 `ego-lite`，由你用 `ego-lite` 依次打开已启用平台（B站/知乎/小红书/抖音/视频号/公众号）的创作者/个人主页让我扫码登录，**登录成功后由你自动读取我的主页 ID / UID 并写入工作台配置与状态，严禁让我自己去翻找 ID**。
+2. **各平台账号扫码登录并自动写入配置**：若我启用了内容平台且已装好 `ego-lite`，由你用 `ego-lite` 依次打开已启用平台（B站/知乎/小红书/抖音/视频号/公众号）的创作者/个人主页让我扫码登录，**登录成功后由你自动读取主页 UID / 账号 URL 并写入配置，严禁让我自己去翻找 ID**：B 站用 `node <技能目录>/scripts/install-workbench.mjs --configure-detect --target "<总工作目录>/workbench" --bilibili-mid <UID>` 写入 `publishDetect.connectors.bilibili`；知乎/抖音/小红书/视频号直接复用 `ego-lite` 登录态（需开启深查时用 `--enable-deep zhihu,douyin,xiaohongshu,channels`），并把读到的账号昵称与主页 URL 记入 `<总工作目录>/workbench/user/workbench.json` 的 `platforms.overrides.<平台>`。
 3. **发布自动检测与监控（默认跳过，我说要开才开）**：依赖与账号就绪后问我要不要按平台开启自动上线检测；要开再调 `install-workbench.mjs --configure-detect --target "<总工作目录>/workbench" ...`（公众号 AppID/AppSecret 用 `request_secret` 录入后，以 `node <技能目录>/scripts/secret.mjs set WECHAT_MP_APPID --from-env` 与 `WECHAT_MP_APPSECRET` 落入 `0600` 通用密钥文件供独立工作台进程读取）。
 4. **建首个项目群**：问我最想先自动化哪件事，按 `18` 第 7 节映射拉对应 Bot 建项目群，设 ASCII 项目工作区 `<总工作目录>/projects/<项目名>`，群公告套 `templates/group-charter-template.md`。
 5. **最后创建日常定时任务**：前面 1–4 步全部配好后，才按 `references/22-scheduled-task-templates.md` 逐项征得我同意创建日常定时任务（`target="this_session"` + `schedule_list` 验真；先问模板 C 周日 20:00 经验扫描，再按是否启用内容平台建模板 A/B；模板 D 跳过）。

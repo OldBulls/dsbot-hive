@@ -114,7 +114,7 @@
 
 **道は 1 本だけ：DeepSeek Harness が公式の土台で、DS Bot はそのプラグインです。** 旧 DS-Bot 単体デスクトップクライアントは入れないでください。
 
-1. **公式 DeepSeek Harness デスクトップ版を導入（推奨・90%+）**（Windows は `D:\tools\` など非 C ドライブへ）；
+1. **公式 DeepSeek Harness デスクトップ版を導入（推奨・90%+）**：公式ページ [https://www.deepseek.com/harness/](https://www.deepseek.com/harness/) より入手（直リンク：[macOS Apple Silicon `.dmg`](https://download.deepseek.com/desktop/dsh-latest-macos-arm64.dmg) · [macOS Intel `.dmg`](https://download.deepseek.com/desktop/dsh-latest-macos-x64.dmg) · [Windows 64bit `.exe`](https://download.deepseek.com/desktop/dsh-latest-windows-x64.exe)；Windows は `D:\tools\` など非 C ドライブへ）；
    - *デスクトップなしの Linux / CLI 専用環境*のみ `npm i -g @deepseek-ai/dsh`。デスクトップ版と CLI 版は混在させないこと。
 2. **ローカル前提ツール（デスクトップ版でもワークベンチ・スキル導入・自己診断に必須）**：**Node.js ≥ 22.19**（`node -v`）と実動作する **Git**（`git --version`）。
 
@@ -373,7 +373,7 @@ dsbot-hive/
 
 </details>
 
-導入手順の詳細：[`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md)、PC・スマホ画面付き申請／リセット手順：[`references/04h-xpan-mcp-key-guide.md`](references/04h-xpan-mcp-key-guide.md)。
+導入手順の詳細：[`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md)、PC・スマホ画面付き申請／リセット手順：[`references/04l-xpan-mcp-key-guide.md`](references/04l-xpan-mcp-key-guide.md)。
 
 ---
 

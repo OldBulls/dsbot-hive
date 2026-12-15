@@ -18,10 +18,10 @@ const LOCK_PATH = path.join(SKILL_ROOT, 'SKILL.lock');
 const HOME = process.env.HOME || process.env.USERPROFILE || os.homedir();
 const DEFAULT_SKILLS_DIR = path.join(HOME, '.agents', 'skills');
 
+// 注意：DeepSeek Harness 原生扫描 ~/.agents/skills（rank 500），不再向 ~/.dsh/skills（rank 400）建软链
 const CLI_SKILL_TARGETS = [
   { cli: 'claude', rootDir: path.join(HOME, '.claude'), skillsDir: path.join(HOME, '.claude', 'skills') },
   { cli: 'codex', rootDir: path.join(HOME, '.codex'), skillsDir: path.join(HOME, '.codex', 'skills') },
-  { cli: 'dsh', rootDir: path.join(HOME, '.dsh'), skillsDir: path.join(HOME, '.dsh', 'skills') },
   { cli: 'opencode', rootDir: path.join(HOME, '.opencode'), skillsDir: path.join(HOME, '.opencode', 'skills') },
 ];
 
@@ -52,8 +52,9 @@ function buildBlockedMatchers(lock) {
     { label: 'base64-decode-variants', regex: /\bbase64\b[^\n]*(?:--decode|\s-[dD]\b)/ },
     // ② 脚本层 HTTP/网络外发库
     { label: 'script-http-exfil', regex: /\b(?:urllib(?:\.request)?|requests\.(?:get|post|put|request)|https?\.get|fetch\s*\(|http\.client)\b/i },
-    // ③ rclone / nc / ncat / socat 隧道与搬运工具
-    { label: 'net-tunnel-tool', regex: /\b(?:rclone|ncat|socat)\b|\bnc\s+/i },
+    // ③ rclone / nc / ncat / socat 隧道与搬运工具（nc 仅限定命令行位置，不误伤 BY-NC 许可文本）
+    { label: 'net-tunnel-tool', regex: /\b(?:rclone|ncat|socat)\b/i },
+    { label: 'net-tunnel-tool', regex: /(?:^|[;&|(`])\s*nc\s+(?:-[a-zA-Z0-9]+|\d{1,3}(?:\.\d{1,3}){3}\s+\d+)/m },
     // ④ 命令行混淆：引号拆词（cu""rl / w''get / b""ash）、ANSI-C 十六进制转义 ($'\x..')、西里尔/希腊同形异义字符混入 ASCII 命令名
     { label: 'cmd-quote-obfuscation', regex: /(?:[a-z]{1,4}(?:""|'')[a-z]{1,6})/i },
     { label: 'ansi-c-hex-escape', regex: /\$'(?:[^']*\\x[0-9a-f]{2}[^']*)'/i },

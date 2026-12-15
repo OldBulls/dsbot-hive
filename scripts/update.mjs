@@ -871,6 +871,8 @@ export function checkUpdates({
   platform = process.platform,
   env = process.env,
   dshVersion = '',
+  activeProfile = '',
+  runCmd = undefined,
 } = {}) {
   const meta = readSkillManifest(skillDir);
   const pluginCompatibility = detectPluginCompatibility({
@@ -878,6 +880,8 @@ export function checkUpdates({
     homeDir,
     env,
     dshVersion,
+    activeProfile,
+    ...(typeof runCmd === 'function' ? { runCmd } : {}),
   });
   const dirSet = new Set();
   for (const t of targets) {
@@ -914,6 +918,7 @@ export function checkUpdates({
     ok: pluginCompatibility.ok,
     blocked: !pluginCompatibility.ok,
     blocking: pluginCompatibility.blocking,
+    warnings: pluginCompatibility.warnings || [],
     pluginCompatibility,
     skill: {
       local: meta.skillVersion,
@@ -937,11 +942,18 @@ export async function applyUpdate({
   skipStart = true,
   skipSelftest = false,
   injectA7FailAfterFirstRename = false,
+  homeDir = process.env.HOME || process.env.USERPROFILE || os.homedir(),
+  platform = process.platform,
+  env = process.env,
+  dshVersion = '',
+  activeProfile = '',
+  runCmd = undefined,
+  skipCompatCheck = false,
 } = {}) {
   if (!target) throw new Error('必须指定 --target <工作台目录>');
   const absTarget = path.resolve(target);
 
-  // 优先检查是否有上次 A7 中断遗留的事务标记
+  // 优先检查是否有上次 A7 中断遗留的事务标记（中断恢复不因插件兼容受阻）
   const pendingSwitches = findPendingSwitchFiles(absTarget);
   if (pendingSwitches.length > 0) {
     if (dryRun) {
@@ -949,6 +961,28 @@ export async function applyUpdate({
     }
     const recovered = recoverInterruptedSwitch(pendingSwitches[0].file);
     return { ok: true, path: 'recover-a7', recovered, target: absTarget };
+  }
+
+  // 与 update.mjs check 共用升级顺序与旧插件兼容闸门，防止绕过 check 直接 apply
+  if (!skipCompatCheck) {
+    const pluginCompatibility = detectPluginCompatibility({
+      platform,
+      homeDir,
+      env,
+      dshVersion,
+      activeProfile,
+      ...(typeof runCmd === 'function' ? { runCmd } : {}),
+    });
+    if (!pluginCompatibility.ok) {
+      return {
+        ok: false,
+        blocked: true,
+        code: 'E-PLUGIN-COMPAT-BLOCKED',
+        blocking: pluginCompatibility.blocking,
+        warnings: pluginCompatibility.warnings || [],
+        pluginCompatibility,
+      };
+    }
   }
 
   const decision = decide(absTarget, { skillDir, templateDir });
@@ -1015,6 +1049,7 @@ function parseCli(argv) {
     else if (a === '--json') opts.json = true;
     else if (a === '--skip-start') opts.skipStart = true;
     else if (a === '--skip-selftest') opts.skipSelftest = true;
+    else if (a === '--help' || a === '-h') opts.help = true;
     else throw new Error(`未知参数：${a}`);
   }
   if (!opts.templateDir) opts.templateDir = path.join(opts.skillDir, 'templates', 'workbench-shell');
@@ -1033,6 +1068,15 @@ const isDirectCli = (() => {
 if (isDirectCli) {
   const opts = parseCli(process.argv.slice(2));
   (async () => {
+    if (opts.help || opts.cmd === '--help' || opts.cmd === '-h') {
+      console.log(
+        '用法：\n' +
+          '  node scripts/update.mjs check [--target <目录>] [--json]\n' +
+          '  node scripts/update.mjs apply --target <目录> [--yes] [--dry-run] [--template-dir <目录>] [--backup-dir <目录>] [--skip-start]\n' +
+          '  node scripts/update.mjs self [--on-dirty backup-reset|stash|merge-md] [--skill-dir <目录>] [--backup-dir <目录>] [--json]'
+      );
+      process.exit(0);
+    }
     if (opts.cmd === 'check') {
       const res = checkUpdates({
         skillDir: opts.skillDir,

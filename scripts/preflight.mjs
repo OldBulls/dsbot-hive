@@ -19,7 +19,9 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
+  compareSemverFull,
   detectDsBotRuntimeStatus,
+  detectDshHostVersion,
   detectDualSkillCopies,
   detectPluginCompatibility,
   findDshProfilePackageDirs,
@@ -63,18 +65,13 @@ const LEGACY_STEP_MAP = Object.freeze({
 });
 
 function parseSemver(str) {
-  const m = String(str || '').match(/(\d+)\.(\d+)\.(\d+)/);
+  const m = String(str || '').match(/(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/);
   if (!m) return null;
-  return { raw: m[0], major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]) };
+  return { raw: m[0], major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]), prerelease: m[4] || '' };
 }
 
 function cmpSemver(a, b) {
-  const pa = parseSemver(a);
-  const pb = parseSemver(b);
-  if (!pa || !pb) return null;
-  if (pa.major !== pb.major) return pa.major - pb.major;
-  if (pa.minor !== pb.minor) return pa.minor - pb.minor;
-  return pa.patch - pb.patch;
+  return compareSemverFull(parseSemver(a)?.raw || a, parseSemver(b)?.raw || b);
 }
 
 function cmpMajorMinor(verA, verB) {
@@ -315,8 +312,7 @@ function detectOsInfo({ platform = process.platform, arch = process.arch, runCmd
 }
 
 function detectDshAndDsBot({ platform = process.platform, homeDir = os.homedir(), env = process.env, runCmd = defaultRunCmd, fsMod = fs } = {}) {
-  const dshRun = runCmd('dsh', ['--version'], 3000, env);
-  const dshVer = dshRun.ok ? parseSemver(dshRun.stdout)?.raw || dshRun.stdout.split(/\r?\n/)[0] : '';
+  const dshVer = detectDshHostVersion({ platform, homeDir, env, fsMod, runCmd });
   const dshRoots = getDshCandidateRoots({ platform, homeDir, env });
   const legacyRoots = getDsBotLegacyRoots({ platform, homeDir, env });
 
@@ -496,16 +492,20 @@ export async function runPreflight({
       });
     }
     const { dsh, dsBot } = detectDshAndDsBot({ platform, homeDir, env, runCmd, fsMod });
-    const dsBotRuntime = detectDsBotRuntimeStatus({ platform, homeDir, env, fsMod });
+    const dsBotRuntime = detectDsBotRuntimeStatus({ platform, homeDir, env, fsMod, runCmd });
     const pluginCompatibility = detectPluginCompatibility({
       platform,
       homeDir,
       env,
       fsMod,
+      runCmd,
       dshVersion: dsh?.version || '',
     });
     if (!pluginCompatibility.ok) {
       blocking.push(...pluginCompatibility.blocking);
+    }
+    if (Array.isArray(pluginCompatibility.warnings) && pluginCompatibility.warnings.length > 0) {
+      warnings.push(...pluginCompatibility.warnings);
     }
     const skillCopies = detectDualSkillCopies({ platform, homeDir, env, fsMod });
     if (skillCopies.hasDualCopy) {
@@ -581,16 +581,19 @@ export async function runPreflight({
     if (skillCopies.hasDualCopy) {
       warnings.push({ code: 'W-SKILL-DUAL', msg: skillCopies.cleanupHint });
     }
-    const dsBotRuntime = detectDsBotRuntimeStatus({ platform, homeDir, env, fsMod });
+    const dsBotRuntime = detectDsBotRuntimeStatus({ platform, homeDir, env, fsMod, runCmd });
     if (dsBotRuntime.status === 'restart_required') {
       warnings.push({
         code: 'W-DSBOT-RESTART-REQUIRED',
         msg: `${dsBotRuntime.reasons.join('；')}。${dsBotRuntime.nextAction}`,
       });
     }
-    const pluginCompatibility = detectPluginCompatibility({ platform, homeDir, env, fsMod });
+    const pluginCompatibility = detectPluginCompatibility({ platform, homeDir, env, fsMod, runCmd });
     if (!pluginCompatibility.ok) {
       blocking.push(...pluginCompatibility.blocking);
+    }
+    if (Array.isArray(pluginCompatibility.warnings) && pluginCompatibility.warnings.length > 0) {
+      warnings.push(...pluginCompatibility.warnings);
     }
 
     return {
@@ -770,8 +773,9 @@ if (isMain) {
       if (opts.json) {
         console.log(JSON.stringify(compat, null, 2));
       } else {
-        console.log(`插件兼容性检测（DSH ${compat.dshVersion || 'unknown'}）：${compat.ok ? '通过' : '阻断'}`);
+        console.log(`插件兼容性检测（DSH ${compat.dshVersion || 'unknown'}，激活 profile=${compat.activeProfile || 'default'}）：${compat.ok ? '通过' : '阻断'}`);
         for (const b of compat.blocking) console.log(`  [阻断 ${b.code}] ${b.msg}`);
+        for (const w of compat.warnings || []) console.log(`  [提示 ${w.code}] ${w.msg}`);
       }
       process.exit(compat.ok ? 0 : 1);
     }

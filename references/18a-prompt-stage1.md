@@ -25,7 +25,7 @@
 任何系统/Node/Git 门槛不满足，先解决再继续，绝不带病进入下一阶段。
 
 【进度 1/7 · 阶段 1 装宿主、底座 Skill 与 ds-bot 插件】
-1. 宿主先行：若未装 DeepSeek Harness 桌面版，先带我从 DeepSeek Harness 官方渠道下载安装桌面版（仅 Linux 无桌面或明确选命令行时才在 Node ≥ 22.19 后跑 npm i -g @deepseek-ai/dsh，两种只装一种）。若 Windows 需改 npm 全局目录，先征得同意再改到 D:\dev\npm-global（见 references/18-install-v2-stages.md 第 1a 节）。
+1. 宿主先行：若未装 DeepSeek Harness 桌面版，先带我从官方下载页 `https://www.deepseek.com/harness/` 下载安装桌面版（直链：macOS Apple 芯片 `https://download.deepseek.com/desktop/dsh-latest-macos-arm64.dmg`、macOS Intel `https://download.deepseek.com/desktop/dsh-latest-macos-x64.dmg`、Windows 64 位 `https://download.deepseek.com/desktop/dsh-latest-windows-x64.exe`；仅 Linux 无桌面或明确选命令行时才在 Node ≥ 22.19 后跑 npm i -g @deepseek-ai/dsh，两种只装一种）。若 Windows 需改 npm 全局目录，先征得同意再改到 D:\dev\npm-global（见 references/18-install-v2-stages.md 第 1a 节）。
 2. 确认或安装 dsbot-hive 技能（方式一文件系统与方式二 DSH 插件**二选一，严禁并存**）：
    - 先判是否已通过 DSH 插件安装（检查当前 Skill Base directory 或 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive/SKILL.md`）。若已存在，记为 `<技能目录>`，**不要再 `git clone` 到 `~/.agents/skills/dsbot-hive`**（文件系统 `rank=500` 会覆盖插件 `rank=600`）；若两份并存按 preflight 告警清理其一。
    - 未通过插件安装（走方式一）：
@@ -45,8 +45,8 @@
      ⚠️ **严禁对桌面版使用 `dsh plugin add` 命令行备选**（desktop profile 由 Electron 独占锁定，CLI 必报错）。
    - **装完/升级后动态检测是否需要重启（不预设「免重启」也不一刀切强退）**：立刻运行：
      `node <技能目录>/scripts/preflight.mjs --check-dsbot-runtime --json`（如当前会话已可直接调 `list_bots` 或经 `plugin_manager` 实证 `ds-bot` 已加载激活，可加 `--dsbot-tools-ready`；该检测同样内嵌于下方 `s1-install` 验真）：
-     · **`status === "active_ready"`（`needsRestart: false, needsRelogin: false`）**：`ds-bot` 已在当前宿主激活运行（`bot/state.lock` 持有存活进程或会话已具备 DS Bot 工具）、无待重载 `update.json` 且无版本滞后、无需重新登录 → **不要退出托盘、不要重启 DSH，直接进入下一步交接**；
-     · **`status === "restart_required"`（`needsRestart: true`）**（或进入 DS Bot 界面仍提示未加载/需重新登录）：提示我完全退出并重开 DSH——**Windows 注意点窗口右上角 `×` 只会缩进托盘，必须右键任务栏右下角托盘小鲸鱼图标点「退出 DeepSeek Harness」再重开**；重开后再运行一次 `--check-dsbot-runtime --json` 确认变为 `active_ready` 才继续。
+     · **`status === "active_ready"`（`needsRestart: false`）**：`ds-bot` 已在当前宿主激活运行（`bot/state.lock` 持有存活进程且核验 `pidStart`，或会话已具备 DS Bot 工具）、无待重载 `update.json` 且无版本滞后 → **不要退出托盘、不要重启 DSH，直接进入下一步交接**（若 `authStatus === "unverified"` 且进界面提示登录再按提示操作，使用 API Key / 会员 CLI 可忽略）；
+     · **`status === "restart_required"` 或 `"not_installed"`**（未安装、未热加载生效或需重新载入）：先装齐 `ds-bot >= 0.4.12` 或提示我完全退出并重开 DSH——**Windows 注意点窗口右上角 `×` 只会缩进托盘，必须右键任务栏右下角托盘小鲸鱼图标点「退出 DeepSeek Harness」再重开**；重开后再运行一次 `--check-dsbot-runtime --json` 确认变为 `active_ready` 才继续。
    - 提前提醒我：首次进入 DS Bot 若弹出「帮助改进 / 先选模型 / 想先处理哪件事」新手卡，选好模型即可，不用在那个对话里继续聊业务。
 4. 问我：「主 Bot 想叫什么名字？（默认保持 Chief，不改也行）」，然后预建总工作目录并记录进度：
    `node <技能目录>/scripts/state-ctl.mjs init --work-dir "<总工作目录>" --assistant-name "<主 Bot 名字，不改留空>"`

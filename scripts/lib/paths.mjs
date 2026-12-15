@@ -9,6 +9,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 
 export function escapeXml(str) {
   return String(str ?? '')
@@ -530,6 +531,68 @@ function defaultPidAlive(pid) {
   }
 }
 
+function defaultRunCmd(bin, args = [], timeoutMs = 3000, env = process.env) {
+  try {
+    const res = spawnSync(bin, args, {
+      encoding: 'utf8',
+      timeout: timeoutMs,
+      env,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    const stdout = String(res.stdout || '').trim();
+    const stderr = String(res.stderr || '').trim();
+    const ok = !res.error && res.status === 0;
+    return { ok, stdout, stderr };
+  } catch (err) {
+    return {
+      ok: false,
+      stdout: typeof err?.stdout === 'string' ? err.stdout.trim() : '',
+      stderr: typeof err?.stderr === 'string' ? err.stderr.trim() : '',
+    };
+  }
+}
+
+/**
+ * 读取进程内核启动标识（与 ds-bot home-lock.js 的 pidStart 口径对齐）：
+ * - 返回非空字符串：当前存活进程的启动时间标识
+ * - 返回 null：内核确认进程已退出/僵尸态
+ * - 返回 undefined：当前平台或探针无法判定（不强行误判）
+ */
+export function defaultGetPidStart(pid, { platform = process.platform, fsMod = fs, runCmd = defaultRunCmd, env = process.env } = {}) {
+  if (!Number.isSafeInteger(pid) || pid <= 0 || pid > 0x7fffffff) return undefined;
+  try {
+    if (platform === 'linux' || platform === 'android') {
+      const stat = fsMod.readFileSync(`/proc/${pid}/stat`, 'utf8');
+      if (typeof stat !== 'string' || !stat.startsWith(`${pid} (`)) return undefined;
+      const close = stat.lastIndexOf(')');
+      if (close === -1) return undefined;
+      const fields = stat.slice(close + 1).trim().split(/\s+/);
+      const state = fields[0];
+      const start = fields[19];
+      if (!start || !/^\d+$/.test(start)) return undefined;
+      if (state === 'Z' || state === 'X' || state === 'x') return null;
+      return start;
+    }
+    if (platform === 'darwin') {
+      const res = runCmd('ps', ['-o', 'state=,lstart=', '-p', String(pid)], 3000, {
+        ...env,
+        LC_ALL: 'C',
+        TZ: 'UTC0',
+      });
+      if (!res?.ok || !res.stdout) return undefined;
+      const trimmed = String(res.stdout).trim();
+      const match = /^(\S+)\s+(.+)$/.exec(trimmed);
+      if (!match) return undefined;
+      if (match[1][0] === 'Z') return null;
+      return match[2].trim();
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
 function readJsonQuiet(filePath, fsMod = fs) {
   try {
     if (!fsMod.existsSync(filePath)) return null;
@@ -559,6 +622,10 @@ export function detectDsBotRuntimeStatus({
   env = process.env,
   fsMod = fs,
   isPidAlive = defaultPidAlive,
+  getPidStart = defaultGetPidStart,
+  runCmd = defaultRunCmd,
+  nowMs = Date.now(),
+  lockStaleMs = 180_000,
   dsBotToolsReady = false,
   minVersion = '0.4.12',
 } = {}) {
@@ -633,6 +700,18 @@ export function detectDsBotRuntimeStatus({
   }
 
   if (!found) {
+    let probeHasDshCredentials = false;
+    let probeHasCloudAuth = false;
+    for (const root of dshRoots) {
+      try {
+        const cp = joinPlatformPath(platform, root, '.credentials.yaml');
+        if (fsMod.existsSync(cp) && Number(fsMod.statSync(cp)?.size || 0) > 0) probeHasDshCredentials = true;
+      } catch {
+        // ignore
+      }
+      if (fsMod.existsSync(joinPlatformPath(platform, root, 'bot', 'cloud-auth.json'))) probeHasCloudAuth = true;
+    }
+    const probeAuthDetected = probeHasDshCredentials || probeHasCloudAuth;
     if (dsBotToolsReady) {
       return {
         ok: true,
@@ -646,15 +725,23 @@ export function detectDsBotRuntimeStatus({
         runtimeActive: true,
         lockAlive: false,
         lockPid: null,
+        lockHasToken: false,
+        lockIdentityVerified: 'unprovided',
+        lockAgeMs: null,
+        lockHeartbeatStale: false,
         pendingUpdate: false,
         versionMismatch: false,
         needsRestart: false,
-        needsRelogin: false,
+        authStatus: probeAuthDetected ? 'detected' : 'unverified',
+        needsRelogin: probeAuthDetected ? false : null,
+        authPresence: { hasDshCredentials: probeHasDshCredentials, hasCloudAuth: probeHasCloudAuth },
         dsBotToolsReady: true,
         mode: 'session-observed',
         profile: '',
-        reasons: ['当前会话已直接验证具备 DS Bot 运行时工具能力，无需重启或重新登录'],
-        nextAction: 'DS Bot 已在当前客户端生效且无需重启或重新登录，直接继续下一阶段。',
+        reasons: ['当前会话已直接验证具备 DS Bot 运行时工具能力，无需重启'],
+        nextAction: probeAuthDetected
+          ? 'DS Bot 已在当前客户端生效且无需重启（已检测到本地登录状态），直接继续下一阶段。'
+          : 'DS Bot 已在当前客户端生效且无需重启，直接继续下一阶段；若界面提示登录或未配模型来源，按界面提示完成登录即可（使用 API Key / 本地会员 CLI 可忽略）。',
       };
     }
     return {
@@ -669,10 +756,16 @@ export function detectDsBotRuntimeStatus({
       runtimeActive: false,
       lockAlive: false,
       lockPid: null,
+      lockHasToken: false,
+      lockIdentityVerified: 'unprovided',
+      lockAgeMs: null,
+      lockHeartbeatStale: false,
       pendingUpdate: false,
       versionMismatch: false,
       needsRestart: false,
-      needsRelogin: false,
+      authStatus: probeAuthDetected ? 'detected' : 'unverified',
+      needsRelogin: probeAuthDetected ? false : null,
+      authPresence: { hasDshCredentials: probeHasDshCredentials, hasCloudAuth: probeHasCloudAuth },
       dsBotToolsReady: false,
       mode: 'none',
       profile: '',
@@ -684,12 +777,46 @@ export function detectDsBotRuntimeStatus({
   const cmpBase = cmpSemverSimple(found.installedVersion, minVersion);
   const baselineOk = cmpBase !== null && cmpBase >= 0;
 
-  // 绝不读取密钥内容，仅读非敏感运行态元数据
+  // 绝不读取密钥内容，仅读非敏感运行态元数据（校验 pid + pidStart 进程身份 + token 非空 + 心跳 mtime）
   const lockPath = joinPlatformPath(platform, found.botHome, 'state.lock');
   const lockData = readJsonQuiet(lockPath, fsMod);
+  let lockStat = null;
+  try {
+    if (fsMod.existsSync(lockPath)) lockStat = fsMod.statSync(lockPath);
+  } catch {
+    lockStat = null;
+  }
   const lockReleased = lockData?.released === true;
   const lockPid = lockData && Number.isSafeInteger(Number(lockData.pid)) ? Number(lockData.pid) : null;
-  const lockAlive = Boolean(lockData && !lockReleased && lockPid && isPidAlive(lockPid));
+  const lockTokenPresent = lockData !== null && Object.prototype.hasOwnProperty.call(lockData, 'token');
+  const lockHasToken = typeof lockData?.token === 'string' && lockData.token.trim().length > 0;
+  const lockTokenInvalid = lockTokenPresent && !lockHasToken;
+  const lockPidStart = typeof lockData?.pidStart === 'string' && lockData.pidStart.trim() ? lockData.pidStart.trim() : '';
+  const lockAgeMs = lockStat && Number.isFinite(lockStat.mtimeMs) ? Math.max(0, nowMs - Math.trunc(lockStat.mtimeMs)) : null;
+  const lockHeartbeatStale = Boolean(lockAgeMs !== null && lockAgeMs > lockStaleMs);
+
+  const pidAlive = Boolean(lockData && !lockReleased && !lockTokenInvalid && lockPid && isPidAlive(lockPid));
+  let lockIdentityVerified = lockPidStart ? 'unavailable' : 'unprovided';
+  let lockIdentityReason = '';
+  if (pidAlive && lockPidStart && typeof getPidStart === 'function') {
+    const actualPidStart = getPidStart(lockPid, { platform, fsMod, runCmd, env });
+    if (actualPidStart === null) {
+      lockIdentityVerified = false;
+      lockIdentityReason = `bot/state.lock 指向的进程 PID ${lockPid} 已处于退出/僵尸态`;
+    } else if (typeof actualPidStart === 'string' && actualPidStart.trim()) {
+      if (actualPidStart.trim() === lockPidStart) {
+        lockIdentityVerified = true;
+      } else {
+        lockIdentityVerified = false;
+        lockIdentityReason = `bot/state.lock 记录的进程启动身份（pidStart）与当前 PID ${lockPid} 不一致，判定为 PID 复用/过期锁`;
+      }
+    }
+  }
+  const lockAlive = Boolean(
+    pidAlive &&
+      lockIdentityVerified !== false &&
+      !(lockHeartbeatStale && lockIdentityVerified !== true)
+  );
 
   const updateMarkerPath = joinPlatformPath(platform, found.botHome, 'update.json');
   const updateMarker = readJsonQuiet(updateMarkerPath, fsMod);
@@ -714,6 +841,9 @@ export function detectDsBotRuntimeStatus({
     hasDshCredentials = false;
   }
   const hasCloudAuth = fsMod.existsSync(joinPlatformPath(platform, found.botHome, 'cloud-auth.json'));
+  const hasAuthEvidence = Boolean(hasDshCredentials || hasCloudAuth);
+  const authStatus = hasAuthEvidence ? 'detected' : 'unverified';
+  const needsRelogin = hasAuthEvidence ? false : null;
 
   const baseResult = {
     installed: true,
@@ -725,10 +855,16 @@ export function detectDsBotRuntimeStatus({
     runtimeActive: Boolean(lockAlive || dsBotToolsReady),
     lockAlive,
     lockPid,
+    lockHasToken,
+    lockIdentityVerified,
+    lockAgeMs,
+    lockHeartbeatStale,
     mainBotCount,
     pendingUpdate,
     versionMismatch,
     dsBotToolsReady: Boolean(dsBotToolsReady),
+    authStatus,
+    needsRelogin,
     authPresence: { hasDshCredentials, hasCloudAuth },
     mode: found.mode,
     profile: found.profile,
@@ -740,7 +876,6 @@ export function detectDsBotRuntimeStatus({
       ok: false,
       status: 'version_too_old',
       needsRestart: false,
-      needsRelogin: false,
       reasons: [`已安装 ds-bot 版本为 ${found.installedVersion}，低于最低基线 ${minVersion}`],
       nextAction: `请先将 ds-bot 插件升级到 >= ${minVersion}，升级后再运行动态检测确认是否需要重启。`,
     };
@@ -765,27 +900,46 @@ export function detectDsBotRuntimeStatus({
       ok: false,
       status: 'restart_required',
       needsRestart: true,
-      needsRelogin: false,
       reasons: restartReasons,
       nextAction: restartHint,
     };
   }
 
   if (lockAlive || dsBotToolsReady) {
-    const activeEvidence = lockAlive
-      ? `bot/state.lock 持有存活进程 PID ${lockPid}`
-      : '当前会话已实证具备 DS Bot 运行时工具';
+    const lockTag =
+      lockIdentityVerified === true
+        ? `bot/state.lock 持有存活进程 PID ${lockPid}（pidStart 内核身份已核验）`
+        : `bot/state.lock 持有存活进程 PID ${lockPid}`;
+    const activeEvidence = lockAlive ? lockTag : '当前会话已实证具备 DS Bot 运行时工具';
+    const authDetail = hasAuthEvidence
+      ? '检测到本地登录/凭据状态，无需重启'
+      : '未检测到本地云登录或凭据文件（authStatus=unverified，若用 API Key / 本地会员 CLI 可忽略）';
+    const nextAction = hasAuthEvidence
+      ? '已生效且无需重启、无需退出托盘（已检测到本地登录状态），直接继续下一阶段。'
+      : '已生效且无需重启、无需退出托盘，直接继续下一阶段；若界面提示登录再按提示完成登录（使用 API Key / 本地会员 CLI 可忽略）。';
     return {
       ...baseResult,
       ok: true,
       status: 'active_ready',
       needsRestart: false,
-      needsRelogin: false,
-      reasons: [
-        `ds-bot ${found.installedVersion} 已在当前宿主中生效运行（${activeEvidence}），无待重载升级标记且无需重新登录`,
-      ],
-      nextAction: '已生效且无需重启、无需退出托盘、无需重新登录，直接继续下一阶段。',
+      reasons: [`ds-bot ${found.installedVersion} 已在当前宿主中生效运行（${activeEvidence}），无待重载升级标记；${authDetail}`],
+      nextAction,
     };
+  }
+
+  const inactiveReasons = [];
+  if (lockIdentityReason) {
+    inactiveReasons.push(lockIdentityReason);
+  } else if (lockTokenInvalid) {
+    inactiveReasons.push('bot/state.lock 存在空 token 字段，运行态锁无效');
+  } else if (pidAlive && lockHeartbeatStale && lockIdentityVerified !== true) {
+    inactiveReasons.push(
+      `bot/state.lock 心跳时间已超过 ${Math.round(lockStaleMs / 1000)} 秒（${Math.round(lockAgeMs / 1000)}s）且未能核验进程启动身份，判定为陈旧锁`
+    );
+  } else {
+    inactiveReasons.push(
+      `ds-bot ${found.installedVersion} 已落盘并登记，但未检测到存活的运行态锁（bot/state.lock 缺失或持有进程未存活），说明尚未在当前宿主中热加载激活`
+    );
   }
 
   return {
@@ -793,10 +947,7 @@ export function detectDsBotRuntimeStatus({
     ok: false,
     status: 'restart_required',
     needsRestart: true,
-    needsRelogin: false,
-    reasons: [
-      `ds-bot ${found.installedVersion} 已落盘并登记，但未检测到存活的运行态锁（bot/state.lock 缺失或持有进程未存活），说明尚未在当前宿主中热加载激活`,
-    ],
+    reasons: inactiveReasons,
     nextAction: restartHint,
   };
 }
@@ -959,28 +1110,38 @@ export function detectDshHostVersion({
   env = process.env,
   fsMod = fs,
   fallbackVersion = '',
+  runCmd = defaultRunCmd,
 } = {}) {
   const dshRoots = getDshCandidateRoots({ platform, homeDir, env });
   for (const root of dshRoots) {
     const rtPath = joinPlatformPath(platform, root, 'dsh-runtimes', 'dsh-primary-runtime', 'runtime.json');
     const rt = readJsonQuiet(rtPath, fsMod);
     if (rt?.desktopVersion && parseSemverFull(rt.desktopVersion)) {
-      return String(rt.desktopVersion).trim();
+      return parseSemverFull(rt.desktopVersion).raw;
     }
     if (rt?.version && parseSemverFull(rt.version)) {
-      return String(rt.version).trim();
+      return parseSemverFull(rt.version).raw;
     }
   }
   const fb = String(fallbackVersion || '').trim();
   const m = /(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/.exec(fb);
-  return m ? m[1] : '';
+  if (m) return m[1];
+  if (typeof runCmd === 'function') {
+    const cliRes = runCmd('dsh', ['--version'], 3000, env);
+    if (cliRes?.ok && cliRes.stdout) {
+      const cm = /(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/.exec(cliRes.stdout);
+      if (cm) return cm[1];
+    }
+  }
+  return '';
 }
 
 /**
- * 升级顺序铁律与旧插件混搭检测（preflight.mjs 与 update.mjs 共用）：
- * 1) 读取当前 DSH host 版本与各 profile 下已安装的第三方插件（ds-bot 及其他非 @deepseek-ai/* 插件）
- * 2) 拦截旧版 ds-bot（< 0.4.12，尤其 0.3.x 这类无 engines.dsh、peer 全 * 不会触发跳过而可能引发新 host 崩溃的旧版）
- * 3) 拦截 engines.dsh 或 @deepseek-ai/dsh-* peerDependencies 声明范围与当前 DSH 版本不兼容的旧插件
+ * 升级顺序铁律与旧插件混搭检测（preflight.mjs、state-ctl.mjs 与 update.mjs 共用）：
+ * 1) 统一按 runtime.json → dsh --version（保留预发布号如 -rc.N）解析当前 DSH host 版本；
+ * 2) 区分当前激活 profile（优先 activeProfile / env.DSH_PROFILE / desktop / 首个存在 profile）与其他未激活 profile：
+ *    激活 profile 异常进 blocking 阻断，其他未激活 profile 降为 warnings 并均在消息中标明 profile=<名>；
+ * 3) 拦截旧版 ds-bot（< 0.4.12）与 engines.dsh / @deepseek-ai/dsh-* peerDependencies 不兼容插件。
  */
 export function detectPluginCompatibility({
   platform = process.platform,
@@ -988,11 +1149,13 @@ export function detectPluginCompatibility({
   env = process.env,
   fsMod = fs,
   dshVersion = '',
+  activeProfile = '',
+  runCmd = defaultRunCmd,
   minDsBotVersion = '0.4.12',
 } = {}) {
   const resolvedDshVersion =
     (dshVersion && parseSemverFull(dshVersion) ? parseSemverFull(dshVersion).raw : '') ||
-    detectDshHostVersion({ platform, homeDir, env, fsMod, fallbackVersion: dshVersion });
+    detectDshHostVersion({ platform, homeDir, env, fsMod, fallbackVersion: dshVersion, runCmd });
 
   const upgradeOrderHint =
     '严格按顺序升级：① 先把 DeepSeek Harness 升到最新并重启 → ② 紧接着把 ds-bot 插件升到兼容的最新版（>= 0.4.12，当前 0.4.13）→ ③ 把其他第三方插件一并升到与当前 DSH 兼容的版本或卸载 → ④ 核对版本与运行态。禁止在旧 DSH 上先装新版插件，也不要把新 DSH 与旧插件长期混搭。' +
@@ -1001,12 +1164,7 @@ export function detectPluginCompatibility({
       : '（Windows 用户重启请右键右下角系统托盘图标点「退出 DeepSeek Harness」，勿只点右上角 ×。）');
 
   const dshRoots = getDshCandidateRoots({ platform, homeDir, env });
-  const checkedPlugins = [];
-  const legacyDsBot = [];
-  const incompatible = [];
-  const blocking = [];
-  const seenKey = new Set();
-
+  const discoveredProfiles = [];
   for (const root of dshRoots) {
     const profilesDir = joinPlatformPath(platform, root, 'profiles');
     const profileNames = ['desktop', 'web'];
@@ -1021,77 +1179,121 @@ export function detectPluginCompatibility({
     } catch {
       // ignore
     }
-
     for (const prof of profileNames) {
       const profileDir = joinPlatformPath(platform, profilesDir, prof);
       const profPkg = readJsonQuiet(joinPlatformPath(platform, profileDir, 'package.json'), fsMod);
       if (!profPkg) continue;
-      const deps = Object.keys(profPkg.dependencies || {});
-      const bundles = Array.isArray(profPkg?.dsh?.profile?.bundles) ? profPkg.dsh.profile.bundles : [];
-      const pluginNames = [...new Set([...deps, ...bundles])].filter(
-        (n) => typeof n === 'string' && n.trim() && !n.startsWith('@deepseek-ai/')
-      );
+      discoveredProfiles.push({ root, prof, profileDir, profPkg });
+    }
+  }
 
-      for (const name of pluginNames) {
-        const key = `${prof}:${name}`;
-        if (seenKey.has(key)) continue;
-        seenKey.add(key);
+  const envProfile = String(activeProfile || env?.DSH_PROFILE || '').trim();
+  let resolvedActiveProfile = envProfile;
+  if (!resolvedActiveProfile) {
+    if (discoveredProfiles.some((p) => p.prof === 'desktop')) resolvedActiveProfile = 'desktop';
+    else if (discoveredProfiles.some((p) => p.prof === 'web')) resolvedActiveProfile = 'web';
+    else if (discoveredProfiles.length > 0) resolvedActiveProfile = discoveredProfiles[0].prof;
+  }
 
-        const pkgPath = joinPlatformPath(platform, profileDir, 'node_modules', name, 'package.json');
-        const pkg = readJsonQuiet(pkgPath, fsMod);
-        const version = String(pkg?.version || profPkg.dependencies?.[name] || '').replace(/^[^0-9]*/, '');
-        const enginesDsh = typeof pkg?.engines?.dsh === 'string' ? pkg.engines.dsh.trim() : '';
-        const dshPeers = {};
-        if (pkg?.peerDependencies && typeof pkg.peerDependencies === 'object') {
-          for (const [k, v] of Object.entries(pkg.peerDependencies)) {
-            if (k.startsWith('@deepseek-ai/dsh-') && typeof v === 'string') {
-              dshPeers[k] = v.trim();
-            }
+  const checkedPlugins = [];
+  const legacyDsBot = [];
+  const incompatible = [];
+  const blocking = [];
+  const warnings = [];
+  const seenKey = new Set();
+
+  for (const { prof, profileDir, profPkg } of discoveredProfiles) {
+    const isActiveProf = !resolvedActiveProfile || prof === resolvedActiveProfile;
+    const deps = Object.keys(profPkg.dependencies || {});
+    const bundles = Array.isArray(profPkg?.dsh?.profile?.bundles) ? profPkg.dsh.profile.bundles : [];
+    const pluginNames = [...new Set([...deps, ...bundles])].filter(
+      (n) => typeof n === 'string' && n.trim() && !n.startsWith('@deepseek-ai/')
+    );
+
+    for (const name of pluginNames) {
+      const key = `${prof}:${name}`;
+      if (seenKey.has(key)) continue;
+      seenKey.add(key);
+
+      const pkgPath = joinPlatformPath(platform, profileDir, 'node_modules', name, 'package.json');
+      const pkg = readJsonQuiet(pkgPath, fsMod);
+      const version = String(pkg?.version || profPkg.dependencies?.[name] || '').replace(/^[^0-9]*/, '');
+      const enginesDsh = typeof pkg?.engines?.dsh === 'string' ? pkg.engines.dsh.trim() : '';
+      const dshPeers = {};
+      if (pkg?.peerDependencies && typeof pkg.peerDependencies === 'object') {
+        for (const [k, v] of Object.entries(pkg.peerDependencies)) {
+          if (k.startsWith('@deepseek-ai/dsh-') && typeof v === 'string') {
+            dshPeers[k] = v.trim();
           }
         }
-        const entry = {
-          plugin: name,
-          version: version || 'unknown',
-          profile: prof,
-          enginesDsh: enginesDsh || null,
-          dshPeers,
-          compatible: true,
-        };
+      }
+      const entry = {
+        plugin: name,
+        version: version || 'unknown',
+        profile: prof,
+        activeProfile: isActiveProf,
+        enginesDsh: enginesDsh || null,
+        dshPeers,
+        compatible: true,
+      };
 
-        // 1. 强拦截旧版 ds-bot（< 0.4.12，尤其 0.3.x 无 engines.dsh、peer 全 * 不会触发跳过而可能引发新 host 崩溃）
-        if (name === 'ds-bot' && version) {
-          const cmp = compareSemverFull(version, minDsBotVersion);
-          if (cmp !== null && cmp < 0) {
-            entry.compatible = false;
-            const allWildcardPeers =
-              Object.keys(dshPeers).length === 0 || Object.values(dshPeers).every((v) => v === '*');
-            const detail =
-              `检测到旧版 ds-bot@${version}（低于基线 ${minDsBotVersion}` +
-              `${!enginesDsh && allWildcardPeers ? '，且无 engines.dsh 声明、peerDependencies 全为 *，不会被新 DSH 自动跳过，加载后可能引发原生模块初始化崩溃/闪退' : ''}）`;
-            const item = {
-              code: 'E-DSBOT-LEGACY-MIX',
+      const pushIssue = ({ blockingCode, warnCode, detail, item, bucket }) => {
+        bucket.push({ ...item, activeProfile: isActiveProf });
+        if (isActiveProf) {
+          blocking.push({
+            code: blockingCode,
+            profile: prof,
+            msg: `[profile=${prof}] ${detail}。${upgradeOrderHint}`,
+          });
+        } else {
+          warnings.push({
+            code: warnCode,
+            profile: prof,
+            msg: `[未激活 profile=${prof}] ${detail}（当前激活 profile=${resolvedActiveProfile}，不阻断主流程；建议择机升级或清理该 profile 中的旧插件）`,
+          });
+        }
+      };
+
+      // 1. 强拦截旧版 ds-bot（< 0.4.12，尤其 0.3.x 无 engines.dsh、peer 全 * 不会触发跳过而可能引发新 host 崩溃）
+      if (name === 'ds-bot' && version) {
+        const cmp = compareSemverFull(version, minDsBotVersion);
+        if (cmp !== null && cmp < 0) {
+          entry.compatible = false;
+          const allWildcardPeers =
+            Object.keys(dshPeers).length === 0 || Object.values(dshPeers).every((v) => v === '*');
+          const detail =
+            `检测到旧版 ds-bot@${version}（profile=${prof}，低于基线 ${minDsBotVersion}` +
+            `${!enginesDsh && allWildcardPeers ? '，且无 engines.dsh 声明、peerDependencies 全为 *，不会被新 DSH 自动跳过，加载后可能引发原生模块初始化崩溃/闪退' : ''}）`;
+          pushIssue({
+            blockingCode: 'E-DSBOT-LEGACY-MIX',
+            warnCode: 'W-DSBOT-LEGACY-OTHER-PROFILE',
+            detail,
+            bucket: legacyDsBot,
+            item: {
+              code: isActiveProf ? 'E-DSBOT-LEGACY-MIX' : 'W-DSBOT-LEGACY-OTHER-PROFILE',
               plugin: name,
               version,
               profile: prof,
               hostVersion: resolvedDshVersion || 'unknown',
               reason: detail,
-            };
-            legacyDsBot.push(item);
-            blocking.push({
-              code: 'E-DSBOT-LEGACY-MIX',
-              msg: `${detail}。${upgradeOrderHint}`,
-            });
-          }
+            },
+          });
         }
+      }
 
-        // 2. 检查 engines.dsh 与当前 DSH host 版本兼容性
-        if (resolvedDshVersion && enginesDsh) {
-          const ok = satisfiesSemverRange(resolvedDshVersion, enginesDsh);
-          if (ok === false) {
-            entry.compatible = false;
-            const detail = `插件 ${name}@${entry.version} 声明 engines.dsh="${enginesDsh}"，与当前 DeepSeek Harness ${resolvedDshVersion} 不兼容（混搭可能被跳过或导致闪退）`;
-            incompatible.push({
-              code: 'E-PLUGIN-INCOMPATIBLE',
+      // 2. 检查 engines.dsh 与当前 DSH host 版本兼容性
+      if (resolvedDshVersion && enginesDsh) {
+        const ok = satisfiesSemverRange(resolvedDshVersion, enginesDsh);
+        if (ok === false) {
+          entry.compatible = false;
+          const detail = `插件 ${name}@${entry.version}（profile=${prof}）声明 engines.dsh="${enginesDsh}"，与当前 DeepSeek Harness ${resolvedDshVersion} 不兼容（混搭可能被跳过或导致闪退）`;
+          pushIssue({
+            blockingCode: 'E-PLUGIN-INCOMPATIBLE',
+            warnCode: 'W-PLUGIN-INCOMPATIBLE-OTHER-PROFILE',
+            detail,
+            bucket: incompatible,
+            item: {
+              code: isActiveProf ? 'E-PLUGIN-INCOMPATIBLE' : 'W-PLUGIN-INCOMPATIBLE-OTHER-PROFILE',
               plugin: name,
               version: entry.version,
               profile: prof,
@@ -1099,24 +1301,26 @@ export function detectPluginCompatibility({
               declaredRange: enginesDsh,
               hostVersion: resolvedDshVersion,
               reason: detail,
-            });
-            blocking.push({
-              code: 'E-PLUGIN-INCOMPATIBLE',
-              msg: `${detail}。${upgradeOrderHint}`,
-            });
-          }
+            },
+          });
         }
+      }
 
-        // 3. 检查 @deepseek-ai/dsh-* peerDependencies 兼容范围
-        if (resolvedDshVersion) {
-          for (const [peerName, peerRange] of Object.entries(dshPeers)) {
-            if (!peerRange || peerRange === '*') continue;
-            const ok = satisfiesSemverRange(resolvedDshVersion, peerRange);
-            if (ok === false) {
-              entry.compatible = false;
-              const detail = `插件 ${name}@${entry.version} 声明 ${peerName}="${peerRange}"，与当前 DeepSeek Harness ${resolvedDshVersion} 不兼容（混搭可能被跳过或导致闪退）`;
-              incompatible.push({
-                code: 'E-PLUGIN-INCOMPATIBLE',
+      // 3. 检查 @deepseek-ai/dsh-* peerDependencies 兼容范围
+      if (resolvedDshVersion) {
+        for (const [peerName, peerRange] of Object.entries(dshPeers)) {
+          if (!peerRange || peerRange === '*') continue;
+          const ok = satisfiesSemverRange(resolvedDshVersion, peerRange);
+          if (ok === false) {
+            entry.compatible = false;
+            const detail = `插件 ${name}@${entry.version}（profile=${prof}）声明 ${peerName}="${peerRange}"，与当前 DeepSeek Harness ${resolvedDshVersion} 不兼容（混搭可能被跳过或导致闪退）`;
+            pushIssue({
+              blockingCode: 'E-PLUGIN-INCOMPATIBLE',
+              warnCode: 'W-PLUGIN-INCOMPATIBLE-OTHER-PROFILE',
+              detail,
+              bucket: incompatible,
+              item: {
+                code: isActiveProf ? 'E-PLUGIN-INCOMPATIBLE' : 'W-PLUGIN-INCOMPATIBLE-OTHER-PROFILE',
                 plugin: name,
                 version: entry.version,
                 profile: prof,
@@ -1124,29 +1328,27 @@ export function detectPluginCompatibility({
                 declaredRange: peerRange,
                 hostVersion: resolvedDshVersion,
                 reason: detail,
-              });
-              blocking.push({
-                code: 'E-PLUGIN-INCOMPATIBLE',
-                msg: `${detail}。${upgradeOrderHint}`,
-              });
-              break;
-            }
+              },
+            });
+            break;
           }
         }
-
-        checkedPlugins.push(entry);
       }
+
+      checkedPlugins.push(entry);
     }
   }
 
   return {
     ok: blocking.length === 0,
     dshVersion: resolvedDshVersion,
+    activeProfile: resolvedActiveProfile,
     minDsBotVersion,
     checkedPlugins,
     legacyDsBot,
     incompatible,
     blocking,
+    warnings,
     upgradeOrderHint,
   };
 }

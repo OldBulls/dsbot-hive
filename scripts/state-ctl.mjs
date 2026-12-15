@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import {
   detectDsBotRuntimeStatus,
   detectDualSkillCopies,
+  detectPluginCompatibility,
   findDshProfilePackageDirs,
   getDsBotLegacyRoots,
   getDshCandidateRoots,
@@ -575,24 +576,33 @@ export function verifyStepObjective(step, state, opts = {}) {
       if (!hasHost) {
         return { ok: false, detail: '未检测到 DeepSeek Harness 宿主目录或可执行文件' };
       }
-      // 动态检测 ds-bot 插件真实运行态：已生效则直接通过不强制重启；已装但未生效/待重载升级则明确拦下并给退出重开指引
+      // 先查升级顺序与插件兼容性闸门（与 02-dsbot-setup-and-upgrade.md 一致，防新 DSH 混搭旧插件闪退）
+      const pluginCompat = detectPluginCompatibility({
+        platform: process.platform,
+        homeDir: HOME,
+        env: process.env,
+        ...(opts.profile ? { activeProfile: opts.profile } : {}),
+      });
+      if (!pluginCompat.ok) {
+        const msgs = pluginCompat.blocking.map((b) => `[${b.code}] ${b.msg}`).join('；');
+        return {
+          ok: false,
+          detail: `插件兼容性校验未通过：${msgs}`,
+        };
+      }
+      // 动态检测 ds-bot 插件真实运行态：仅 active_ready 放行，not_installed / version_too_old / restart_required 一律阻断
       const dsBotRuntime = detectDsBotRuntimeStatus({
         platform: process.platform,
         homeDir: HOME,
         env: process.env,
         dsBotToolsReady: Boolean(opts['dsbot-tools-ready']),
         ...(typeof opts._isPidAlive === 'function' ? { isPidAlive: opts._isPidAlive } : {}),
+        ...(typeof opts._getPidStart === 'function' ? { getPidStart: opts._getPidStart } : {}),
       });
-      if (dsBotRuntime.status === 'version_too_old') {
+      if (dsBotRuntime.status !== 'active_ready') {
         return {
           ok: false,
-          detail: `${dsBotRuntime.reasons.join('；')}。${dsBotRuntime.nextAction}`,
-        };
-      }
-      if (dsBotRuntime.status === 'restart_required') {
-        return {
-          ok: false,
-          detail: `${dsBotRuntime.reasons.join('；')}。${dsBotRuntime.nextAction}`,
+          detail: `DS Bot 运行态校验未通过（status=${dsBotRuntime.status}）：${dsBotRuntime.reasons.join('；')}。${dsBotRuntime.nextAction}`,
         };
       }
       // 阶段 1 若传入 --work-dir 或 state.workDir，提前建好推荐总工作目录，交接后由主 Bot 自动切 work_dir
@@ -603,16 +613,19 @@ export function verifyStepObjective(step, state, opts = {}) {
         fs.mkdirSync(resolvedWorkDir, { recursive: true });
         patchState.workDir = resolvedWorkDir;
       }
-      const patchComponents = {};
-      let runtimeSummary = '';
-      if (dsBotRuntime.status === 'active_ready') {
-        patchComponents.dsBotRuntimeStatus = 'active_ready';
-        patchComponents.dsBotNeedsRestart = false;
-        if (dsBotRuntime.installedVersion) {
-          patchComponents.dsBotVersion = dsBotRuntime.installedVersion;
-        }
-        runtimeSummary = `；DS Bot 运行态=active_ready（版本=${dsBotRuntime.installedVersion || 'session-verified'}，无需重启或重新登录）`;
+      const patchComponents = {
+        dsBotRuntimeStatus: 'active_ready',
+        dsBotNeedsRestart: false,
+        dsBotAuthStatus: dsBotRuntime.authStatus || 'unverified',
+      };
+      if (dsBotRuntime.installedVersion) {
+        patchComponents.dsBotVersion = dsBotRuntime.installedVersion;
       }
+      const authSummary =
+        dsBotRuntime.authStatus === 'detected'
+          ? '无需重启，已检测到本地登录状态'
+          : '无需重启（未检测到本地凭据文件，如界面提示登录或用 API Key 可按提示处理）';
+      const runtimeSummary = `；DS Bot 运行态=active_ready（版本=${dsBotRuntime.installedVersion || 'session-verified'}，${authSummary}）`;
       const dual = detectDualSkillCopies({ platform: process.platform, homeDir: HOME, env: process.env });
       const warnMsg = skillRes.shadowWarning || (dual.hasDualCopy ? dual.cleanupHint : '');
       const note = warnMsg ? `（提示：${warnMsg}）` : '';
@@ -870,6 +883,21 @@ function runCli() {
     'group-name',
     'dir',
     'target-version',
+    'components-json',
+    'deployment-mode',
+    'mode',
+    'skill-version',
+    'os',
+    'tier',
+    'mobile-remote',
+    'kind',
+    'detail',
+    'undo',
+    'code',
+    'class',
+    'tried',
+    'snippet',
+    'profile',
   ]);
   for (let i = 1; i < args.length; i++) {
     if (args[i].startsWith('--')) {

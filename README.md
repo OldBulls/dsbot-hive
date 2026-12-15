@@ -58,8 +58,8 @@
 
 1. **先问模型来源（别跳过）**：本 Skill 不含任何模型额度，每个 Bot 都得绑一个能用的模型。先确认用户手上有没有 **API Key**（DeepSeek / OpenAI / Claude / Gemini 等）或 **已订阅的 AI 会员 CLI**（Claude Code / Codex / Gemini CLI 这类）。两样都没有，先把「要去买或订阅」讲清楚，**别继续装**——装完 Bot 也回不了话。
 2. **跑阶段 0 预检**：运行 `node <技能目录>/scripts/preflight.mjs --stage 0 --json`，核实 Node ≥ 22.19、**真实可用 Git（`git --version`）**、宿主与 `ds-bot`（≥ `0.4.12`）状态，并检查是否存在双副本冲突（`W-SKILL-DUAL`）。
-3. **按唯一顺序装底座**：① 装宿主（DeepSeek Harness 桌面版 + 本机 Node ≥ 22.19 + Git）→ ② 装 `dsbot-hive`（文件系统或 DSH 插件索引**二选一勿并存**）→ ③ 在 DSH 图形界面装 `ds-bot` 插件，装完/更新后先运行 `node <技能目录>/scripts/preflight.mjs --check-dsbot-runtime --json` **动态检测运行态**（返回 `active_ready` 且无需重新登录则直接继续、无需退出托盘或重启；仅返回 `restart_required` 时才提示完全退出——Windows 右键右下角托盘图标点「退出 DeepSeek Harness」，勿只点 `×`——再重开复测）→ ④ 进 DS Bot 主 Bot 走 `references/18-install-v2-stages.md` 阶段 2–7。
-4. **严格按序后置**：阶段 2 装工作台与无黑框自启 → 阶段 3 装齐软件/技能并用 `scripts/init-kb-vault.mjs --bind-workbench` **一键铺齐 Obsidian 7+1 骨架与私密库并回绑工作台** → 阶段 4 可选 XPAN MCP（按 `04g`+`04h` 先收 URL 再安全卡片收密钥）→ 阶段 5–6 建 Bot 团队（5 核心 / 11 完整）与 14 项验收 → **阶段 7 最后再配手机远程、由 Bot 用 ego-lite 扫码登录自动获取平台 ID、可选发布检测、建首个项目群与按 `22` 建日常定时任务**。
+3. **按唯一顺序装底座**：① 装宿主（DeepSeek Harness 桌面版 + 本机 Node ≥ 22.19 + Git）→ ② 装 `dsbot-hive`（文件系统或 DSH 插件索引**二选一勿并存**）→ ③ 在 DSH 图形界面装 `ds-bot` 插件，装完/更新后先运行 `node <技能目录>/scripts/preflight.mjs --check-dsbot-runtime --json` **动态检测运行态**（返回 `active_ready` 则直接继续、无需退出托盘或重启；仅返回 `restart_required` 时才提示完全退出——Windows 右键右下角托盘图标点「退出 DeepSeek Harness」，勿只点 `×`——再重开复测）→ ④ 进 DS Bot 主 Bot 走 `references/18-install-v2-stages.md` 阶段 2–7。
+4. **严格按序后置**：阶段 2 装工作台与无黑框自启 → 阶段 3 装齐软件/技能并用 `scripts/init-kb-vault.mjs --bind-workbench` **一键铺齐 Obsidian 7+1 骨架与私密库并回绑工作台** → 阶段 4 可选 XPAN MCP（按 `04g`+`04l` 明文页只点「仅复制密钥」、管理页先发 URL 再安全卡片收密钥）→ 阶段 5–6 建 Bot 团队（5 核心 / 11 完整）与 14 项验收 → **阶段 7 最后再配手机远程、由 Bot 用 ego-lite 扫码登录自动获取平台 ID、可选发布检测、建首个项目群与按 `22` 建日常定时任务**。
 5. **严禁中途建临时定时任务**：安装过程中只发简短进度消息，**严禁调用 `schedule_create` 建任何进度汇报定时任务**；严禁在 ego-lite 装好前向用户索要平台账号 ID。
 
 **禁止事项**
@@ -115,7 +115,7 @@
 
 **只有一条路：DeepSeek Harness 是官方底座，DS Bot 是它的插件。** 请按这个顺序准备宿主（别下载老旧的 DS Bot 独立客户端）：
 
-1. **安装官方 DeepSeek Harness 桌面版（推荐 90%+ 用户）**：前往 DeepSeek Harness 官方发布通道下载桌面安装包（Windows 建议装在**非 C 盘**，如 `D:\tools\`）；
+1. **安装官方 DeepSeek Harness 桌面版（推荐 90%+ 用户）**：前往官方下载页 [https://www.deepseek.com/harness/](https://www.deepseek.com/harness/) 获取桌面安装包（官方直链：[macOS Apple 芯片 `.dmg`](https://download.deepseek.com/desktop/dsh-latest-macos-arm64.dmg) · [macOS Intel `.dmg`](https://download.deepseek.com/desktop/dsh-latest-macos-x64.dmg) · [Windows 64 位 `.exe`](https://download.deepseek.com/desktop/dsh-latest-windows-x64.exe)；Windows 建议装在**非 C 盘**，如 `D:\tools\`）；
    - *仅 Linux 无桌面或纯终端用户*可选 CLI 版：`npm i -g @deepseek-ai/dsh`。桌面版与 CLI 版**二选一勿混装**。
 2. **备齐本机运行前提（桌面版同样必需，用于工作台、技能拉取与自检脚本）**：
    - **Node.js ≥ 22.19**（`node -v` 核实）；
@@ -389,7 +389,7 @@ dsbot-hive/
 
 </details>
 
-详细接入步骤见 [`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md)，PC + 手机红框图文申请与重置指引见 [`references/04h-xpan-mcp-key-guide.md`](references/04h-xpan-mcp-key-guide.md)。
+详细接入步骤见 [`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md)，PC + 手机红框图文申请与重置指引见 [`references/04l-xpan-mcp-key-guide.md`](references/04l-xpan-mcp-key-guide.md)。
 
 ---
 

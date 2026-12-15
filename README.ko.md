@@ -112,7 +112,7 @@
 
 **길은 하나뿐: DeepSeek Harness가 공식 기반이고, DS Bot은 그 플러그인입니다.** 옛 DS-Bot 단독 데스크톱 클라이언트는 받지 마세요.
 
-1. **공식 DeepSeek Harness 데스크톱 버전 설치(권장, 90%+)** (Windows는 `D:\tools\` 등 C 드라이브 외 위치에 설치);
+1. **공식 DeepSeek Harness 데스크톱 버전 설치(권장, 90%+)**: 공식 다운로드 페이지 [https://www.deepseek.com/harness/](https://www.deepseek.com/harness/) (직접 링크: [macOS Apple Silicon `.dmg`](https://download.deepseek.com/desktop/dsh-latest-macos-arm64.dmg) · [macOS Intel `.dmg`](https://download.deepseek.com/desktop/dsh-latest-macos-x64.dmg) · [Windows 64비트 `.exe`](https://download.deepseek.com/desktop/dsh-latest-windows-x64.exe); Windows는 `D:\tools\` 등 C 드라이브 외 위치에 설치);
    - *데스크톱 없는 Linux / CLI 전용 환경*만 `npm i -g @deepseek-ai/dsh`. 데스크톱과 CLI 버전은 섞지 마세요.
 2. **로컬 필수 도구(데스크톱에서도 워크벤치·스킬 설치·자가 점검에 필수)**: **Node.js ≥ 22.19**(`node -v`)와 실동작 **Git**(`git --version`).
 
@@ -371,7 +371,7 @@ dsbot-hive/
 
 </details>
 
-설치 방법: [`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md), PC + 모바일 화면 캡처 발급·재설정 가이드: [`references/04h-xpan-mcp-key-guide.md`](references/04h-xpan-mcp-key-guide.md).
+설치 방법: [`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md), PC + 모바일 화면 캡처 발급·재설정 가이드: [`references/04l-xpan-mcp-key-guide.md`](references/04l-xpan-mcp-key-guide.md).
 
 ---
 
