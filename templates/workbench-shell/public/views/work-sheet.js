@@ -133,9 +133,12 @@ export async function renderWorkDetailIntoSheet(dlg, workId) {
           type: 'button',
           text: '取消选题',
           onClick: async (ev) => {
+            const dispatchedNote = w.dispatched_to
+              ? `这条已派给 ${w.dispatched_to}，取消后对方会找不到它（再改状态会报错）。`
+              : '';
             const ok = await confirmDialog(
               '取消选题',
-              '将删除这条「选题中」的作品，并把知识库那条恢复成「未转选题」（退回灵感池）。删除后不可恢复，是否继续？',
+              `${dispatchedNote}将删除这条「选题中」的作品，并把知识库那条恢复成「未转选题」（退回灵感池）。删除后不可恢复，是否继续？`,
               '确认取消选题'
             );
             if (!ok) return;

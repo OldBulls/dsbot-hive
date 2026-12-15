@@ -2,9 +2,9 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "2.0.0",
-  "generatedAt": "2026-12-15T06:01:56.128Z",
+  "generatedAt": "2026-12-15T06:09:43.453Z",
   "fileCount": 242,
-  "totalBytes": 2958502,
+  "totalBytes": 2958728,
   "files": [
     {
       "path": "bin/wb.mjs",
@@ -203,8 +203,8 @@
     },
     {
       "path": "public/views/inspirations.js",
-      "sha256": "cd9207ba6a00c31c431e83491136539355511335fcf880288082d9972ee93894",
-      "bytes": 45504
+      "sha256": "2226cc96a8cc900641017c6ef51a87545239d82d7b00b8ce4c5b5292b643442d",
+      "bytes": 45526
     },
     {
       "path": "public/views/login.js",
@@ -243,8 +243,8 @@
     },
     {
       "path": "public/views/work-sheet.js",
-      "sha256": "f99772621e4d10fc5032930c5583383f2edeff5fc51b693c312f9b6af1f73359",
-      "bytes": 20429
+      "sha256": "1c1c066b176ad7e05f84316de4ae92f79248119a5f0aae67b806ada2ae0b2e23",
+      "bytes": 20633
     },
     {
       "path": "public/views/works.js",

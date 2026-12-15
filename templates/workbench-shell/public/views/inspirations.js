@@ -668,8 +668,8 @@ function buildInspSourceSection(doc, item) {
   const tags = Array.isArray(doc?.tags) && doc.tags.length ? doc.tags : Array.isArray(item?.tags) ? item.tags : [];
   const bodyText = String(doc?.body || '').trim();
   const docTitle = String(doc?.title || item?.title || '').trim();
-  const shallowBody = Boolean(bodyText) && isInspShallowBody(bodyText, docTitle);
   const placeholderSummary = /未提供更多正文信息|除标题外，当前源内容/.test(summaryText);
+  const shallowBody = Boolean(bodyText) && placeholderSummary && isInspShallowBody(bodyText, docTitle);
   const kids = [];
 
   if (summaryText && !(shallowBody && placeholderSummary)) {
