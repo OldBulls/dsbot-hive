@@ -1,6 +1,7 @@
 # 全 CLI 通用密钥文件与 DS Bot 运行时环境差异
 
 > 依据：2026-12-15 实测，同一条密钥在不同 Bot / CLI 宿主下通过 `$DSH_SECRET_*` 环境变量注入表现不一致。**结论：不要依赖宿主自动注入环境变量，统一以本机通用密钥文件为主路径。**
+> **下文 `<技能目录>` 定义（二选一）**：① 文件系统方式为 `~/.agents/skills/dsbot-hive`（Windows：`%USERPROFILE%\.agents\skills\dsbot-hive`）；② DSH 插件方式为 `preflight --stage 1 --json` 或交接卡片里的 `skill.dir`（即 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`）。
 
 ---
 
@@ -33,23 +34,23 @@
 
 ```bash
 # 1. 安全写入（只认标准输入 stdin，严禁通过命令行参数传密钥值）
-printf '%s' "$NEW_TOKEN" | node ~/.agents/skills/dsbot-hive/scripts/secret.mjs set WORKBENCH_BOT_TOKEN
+printf '%s' "$NEW_TOKEN" | node <技能目录>/scripts/secret.mjs set WORKBENCH_BOT_TOKEN
 
 # 2. 查看状态（只列名称和已设/未设状态，绝不打印值）
-node ~/.agents/skills/dsbot-hive/scripts/secret.mjs list
+node <技能目录>/scripts/secret.mjs list
 
 # 3. 推荐：给子进程同时注入 <NAME> 与 DSH_SECRET_<NAME> 后执行（透传退出码）
-node ~/.agents/skills/dsbot-hive/scripts/secret.mjs run -- bash -c 'curl -s -H "Authorization: Bearer $WORKBENCH_BOT_TOKEN" -H "X-Bot-Name: shiyi" http://127.0.0.1:8788/api/bot/health'
+node <技能目录>/scripts/secret.mjs run -- bash -c 'curl -s -H "Authorization: Bearer $WORKBENCH_BOT_TOKEN" -H "X-Bot-Name: shiyi" http://127.0.0.1:8788/api/bot/health'
 
 # 4. bash / zsh 直接读取（不落历史、不打印值）
-curl -s -H "Authorization: Bearer $(node ~/.agents/skills/dsbot-hive/scripts/secret.mjs get WORKBENCH_BOT_TOKEN)" -H "X-Bot-Name: shiyi" http://127.0.0.1:8788/api/bot/health
+curl -s -H "Authorization: Bearer $(node <技能目录>/scripts/secret.mjs get WORKBENCH_BOT_TOKEN)" -H "X-Bot-Name: shiyi" http://127.0.0.1:8788/api/bot/health
 # 或直接读文件（确保权限 0600）：
 curl -s -H "Authorization: Bearer $(cat ~/.dsbot-hive/secrets/WORKBENCH_BOT_TOKEN)" -H "X-Bot-Name: shiyi" http://127.0.0.1:8788/api/bot/health
 ```
 
 ```powershell
-# PowerShell（Windows）读取
-$token = (node "$env:USERPROFILE\.agents\skills\dsbot-hive\scripts\secret.mjs" get WORKBENCH_BOT_TOKEN).Trim()
+# PowerShell（Windows）读取（将 <技能目录> 替换为本机实际路径）
+$token = (node "<技能目录>\scripts\secret.mjs" get WORKBENCH_BOT_TOKEN).Trim()
 # 或直接读文件：
 $token = (Get-Content -Raw "$env:USERPROFILE\.dsbot-hive\secrets\WORKBENCH_BOT_TOKEN").Trim()
 ```

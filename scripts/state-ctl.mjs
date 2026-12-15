@@ -379,13 +379,24 @@ function findDshPluginSkillDirs(homeDir, env = process.env) {
  *    再回落探测 DSH profile 的 node_modules/dsbot-hive 与 ~/.agents/skills/dsbot-hive
  */
 export function resolveSkillDir({
-  explicitSkillDir = '',
+  explicitSkillDir = undefined,
   homeDir = getHomeDir(),
   env = process.env,
   scriptSkillRoot = SKILL_ROOT,
 } = {}) {
-  if (explicitSkillDir) {
-    const resolved = path.resolve(explicitSkillDir);
+  if (explicitSkillDir !== undefined && explicitSkillDir !== null) {
+    const trimmed = String(explicitSkillDir).trim();
+    if (!trimmed) {
+      return {
+        ok: false,
+        dir: '',
+        source: 'flag',
+        checked: [],
+        shadowWarning: '',
+        emptyFlag: true,
+      };
+    }
+    const resolved = path.resolve(trimmed);
     return {
       ok: isCompleteSkillDir(resolved),
       dir: resolved,
@@ -536,13 +547,20 @@ export function verifyStepObjective(step, state, opts = {}) {
     }
 
     case 's1-install': {
+      const hasExplicitSkillDir = Object.prototype.hasOwnProperty.call(opts, 'skill-dir');
       const skillRes = resolveSkillDir({
-        explicitSkillDir: opts['skill-dir'] || '',
+        explicitSkillDir: hasExplicitSkillDir ? opts['skill-dir'] : undefined,
         homeDir: HOME,
         env: process.env,
         scriptSkillRoot: opts._scriptSkillRoot !== undefined ? opts._scriptSkillRoot : SKILL_ROOT,
       });
       if (!skillRes.ok) {
+        if (skillRes.emptyFlag) {
+          return {
+            ok: false,
+            detail: '--skill-dir 参数不能为空，请传入包含 SKILL.md 与 scripts/preflight.mjs 的完整技能目录路径',
+          };
+        }
         return {
           ok: false,
           detail: `未检测到完整技能目录（缺少 SKILL.md 或 scripts/preflight.mjs；已检查：${skillRes.checked.join('、')}；可用 --skill-dir <目录> 指定）`,
@@ -720,13 +738,20 @@ export function verifyStepObjective(step, state, opts = {}) {
     }
 
     case 'skills-installed': {
+      const hasExplicitSkillDir = Object.prototype.hasOwnProperty.call(opts, 'skill-dir');
       const skillRes = resolveSkillDir({
-        explicitSkillDir: opts['skill-dir'] || '',
+        explicitSkillDir: hasExplicitSkillDir ? opts['skill-dir'] : undefined,
         homeDir: HOME,
         env: process.env,
         scriptSkillRoot: opts._scriptSkillRoot !== undefined ? opts._scriptSkillRoot : SKILL_ROOT,
       });
       if (!skillRes.ok) {
+        if (skillRes.emptyFlag) {
+          return {
+            ok: false,
+            detail: '--skill-dir 参数不能为空，请传入包含 SKILL.md 与 scripts/preflight.mjs 的完整技能目录路径',
+          };
+        }
         return {
           ok: false,
           detail: `未检测到完整 dsbot-hive 技能目录（已检查：${skillRes.checked.join('、')}；可用 --skill-dir <目录> 指定）`,
@@ -769,6 +794,19 @@ function runCli() {
   const args = process.argv.slice(2);
   const cmd = args[0] || '';
   const opts = {};
+  const VALUE_FLAGS = new Set([
+    'skill-dir',
+    'state-file',
+    'step',
+    'target',
+    'workbench-dir',
+    'report',
+    'evidence',
+    'vault-path',
+    'vault-name',
+    'dir',
+    'target-version',
+  ]);
   for (let i = 1; i < args.length; i++) {
     if (args[i].startsWith('--')) {
       const raw = args[i].slice(2);
@@ -777,8 +815,12 @@ function runCli() {
         opts[raw.slice(0, eqIdx)] = raw.slice(eqIdx + 1);
       } else {
         const key = raw;
-        const val = args[i + 1] && !args[i + 1].startsWith('--') ? args[++i] : 'true';
-        opts[key] = val;
+        const nextArg = args[i + 1];
+        if (nextArg !== undefined && !nextArg.startsWith('--')) {
+          opts[key] = args[++i];
+        } else {
+          opts[key] = VALUE_FLAGS.has(key) ? '' : 'true';
+        }
       }
     }
   }

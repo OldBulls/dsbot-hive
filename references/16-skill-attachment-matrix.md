@@ -51,7 +51,7 @@
 
 | 类型 | 放哪 / 怎么配 | 是否要逐个挂给 Bot | 例子 |
 |---|---|---|---|
-| **本机技能（Skills）** | 装进全局目录 `~/.agents/skills/<名字>/`（Windows：`%USERPROFILE%\.agents\skills\<名字>\`），目录内须有 `SKILL.md` | **不需要逐个挂**——所有 Bot 全局自动发现；上表「挂给哪个 Bot」指该技能由谁主用（单角色指令聚焦 3–6 个，避免贪多降准） | `dsbot-hive`、`kelip-edit`、`watch`、Obsidian 技能包 |
+| **本机技能（Skills）** | 装进全局目录 `~/.agents/skills/<名字>/`（Windows：`%USERPROFILE%\.agents\skills\<名字>\`），目录内须有 `SKILL.md`（其中 `dsbot-hive` 亦可通过 DSH 插件索引安装，二选一勿重复） | **不需要逐个挂**——所有 Bot 全局自动发现；上表「挂给哪个 Bot」指该技能由谁主用（单角色指令聚焦 3–6 个，避免贪多降准） | `dsbot-hive`、`kelip-edit`、`watch`、Obsidian 技能包 |
 | **DS Bot 共享能力（Capabilities）** | 在 DS Bot 里经 `save_capability` 或「设置 → 连接 → 连接器」登记 | **需要按需 `attach_capability`** 挂给指定 Bot | 远程 MCP（如 `xpan-mcp`，挂主助理与 `📚知识管家`） |
 
 **装完验收两步**：① 核对 `~/.agents/skills/<名字>/SKILL.md` 存在；② 让对应主用 Bot 说一句会触发的话（例如「帮我看这个视频讲了什么」），它能自动发现并调起即生效。

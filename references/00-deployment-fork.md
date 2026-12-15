@@ -1,5 +1,7 @@
 # 00 · 部署路线分叉（路线 A / 路线 B）
 
+> **`<技能目录>` 定义（二选一，严禁并存）**：① 文件系统方式为 `~/.agents/skills/dsbot-hive`（Windows：`%USERPROFILE%\.agents\skills\dsbot-hive`）；② DSH 插件方式为 `preflight --stage 1 --json` / 交接卡片里的 `skill.dir`（即 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`）。已通过 DSH 插件安装切勿再复制到 `~/.agents/skills/`（文件系统 `rank=500` 会覆盖插件 `rank=600`）。
+
 ## 一、先做一次选择（只问一句）
 
 > **「你愿意装命令行工具、以后在终端里敲命令吗？」**
@@ -53,9 +55,7 @@
 
 1. 下载官方桌面安装包（**Windows 装到非 C 盘**，见 `01-env-and-model-tiering.md`）。
 2. 首次启动后确认主界面能正常对话，即算本体装好。
-3. Skill 投放：把整个 `dsbot-hive/` 目录放到
-   - macOS / Linux：`~/.agents/skills/dsbot-hive/`
-   - Windows：`%USERPROFILE%\.agents\skills\dsbot-hive\`
+3. Skill 投放（**与 DSH 插件方式二选一，已装插件勿再复制**）：未走插件时，将整份 `dsbot-hive/` 放到 macOS/Linux `~/.agents/skills/dsbot-hive/` 或 Windows `%USERPROFILE%\.agents\skills\dsbot-hive\`；已走 DSH 插件索引安装则直接用插件目录作 `<技能目录>`。
 4. 回到主 Bot 会话，说一句「按 dsbot-hive 继续」，它会读 `state.json` 接着往下走。
 
 ## 五、路线 B 执行要点
@@ -70,22 +70,22 @@
    ```
    或在产品内置的插件管理界面里搜索 `ds-bot` 安装。
 3. 装完启动，拿到「主 Bot 唤醒口令」，在会话里粘贴即续跑。
-4. Skill 投放路径与路线 A 相同（`~/.agents/skills/dsbot-hive/`）。
+4. Skill 投放与路线 A 相同：方式一（文件系统 `~/.agents/skills/dsbot-hive/`）或方式二（DSH 插件索引，见 README）**二选一**，已装插件切勿再复制。
 
 ## 六、Skill 投放、升级、卸载
 
 | 动作 | 怎么做 |
 |---|---|
-| 安装 | 整个目录复制到 `~/.agents/skills/dsbot-hive/`，**不要只复制 SKILL.md**（`references/`、`templates/`、`SKILL.lock` 必须一起） |
-| 校验 | 目录里有 `SKILL.md`、`SKILL.lock`、`references/`（≥11 篇）、`templates/`（≥5 项）才算完整 |
-| 升级 | 先备份旧目录，再整目录覆盖；读 `CHANGELOG.md` 的迁移说明，`state.json` 里的版本号不匹配时按迁移步骤走 |
-| 卸载 | 删掉整个 `dsbot-hive/` 目录即可；**不要删** `~/.agents/skills/` 下其他技能，也不要删学员的知识库 |
+| 安装 | **二选一勿并存**：方式一（文件系统）整目录复制到 `~/.agents/skills/dsbot-hive/`（须含 `references/`、`templates/`、`SKILL.lock`）；方式二（DSH 插件）经插件索引安装（见 README），已装插件勿再复制 |
+| 校验 | `<技能目录>` 内有 `SKILL.md`、`SKILL.lock`、`references/`（≥11 篇）、`templates/`（≥5 项）才算完整 |
+| 升级 | 方式一走 `update.mjs self` 或备份后整目录覆盖；方式二在 DSH 插件页升级；均按 `CHANGELOG.md` 迁移 |
+| 卸载 | 方式一删 `dsbot-hive/`（勿动 `~/.agents/skills/` 其他技能）；方式二在 DSH 插件页卸载；均不动知识库 |
 
 ## 七、双验收清单（本步结束必须全部为「是」）
 
 **通用**
 - [ ] 能正常打开主界面并对话成功
-- [ ] `~/.agents/skills/dsbot-hive/SKILL.md` 存在
+- [ ] `<技能目录>/SKILL.md` 存在（文件系统或 DSH 插件目录二选一，可用 `preflight --stage 1 --json` 核对 `skill.dir`）
 - [ ] `state.json` 已生成（0600）且 `deploymentMode` 与选择一致
 
 **路线 A 专属**
@@ -127,7 +127,7 @@
 | `host-ready` | `probe` | 宿主可用 |
 | `vault-init` | `probe` | 可带 `--vault-name` / `--vault-path` |
 | `obsidian-cli` | `vault-init` | **可选步**，无 CLI 可跳过 |
-| `skills-installed` | `host-ready` | 技能落地 |
+| `skills-installed` | `host-ready` | 技能落地（自动识别 `<技能目录>`，外部调用可附 `--skill-dir`） |
 | `bot-roster` | `host-ready` | 必须带 `--evidence` |
 | `cold-backup` | `probe` + `vault-init` | **可选步**，无外接盘可跳过 |
 

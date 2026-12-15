@@ -203,6 +203,17 @@ test('state-ctl: 插件目录模式（无 ~/.agents/skills）与 --skill-dir 在
     assert.equal(flagBad.ok, false);
     assert.equal(flagBad.source, 'flag');
 
+    // 3b. 显式 --skill-dir 为空字符串时必须明确报错拒绝，严禁静默回落
+    const flagEmpty = resolveSkillDir({
+      explicitSkillDir: '',
+      homeDir: fakeHome,
+      env: { DSH_HOME: fakeDsh },
+      scriptSkillRoot: pluginDir,
+    });
+    assert.equal(flagEmpty.ok, false);
+    assert.equal(flagEmpty.source, 'flag');
+    assert.equal(flagEmpty.emptyFlag, true);
+
     // 4. 空环境（既无插件目录也无 ~/.agents/skills）返回失败
     const noneRes = resolveSkillDir({
       homeDir: fakeHome,
@@ -236,7 +247,7 @@ test('state-ctl: 插件目录模式（无 ~/.agents/skills）与 --skill-dir 在
     assert.ok(s1Out.detail.includes(fs.realpathSync(pnpmRealPluginDir)));
     assert.ok(s1Out.detail.includes('来源=self-plugin'));
 
-    // 6. CLI 支持 --skill-dir=<path> 语法
+    // 6. CLI 支持 --skill-dir=<path> 语法，且 --skill-dir= 空值或漏传值必须明确报错拒绝（不静默回落）
     const s1FlagOut = JSON.parse(
       execFileSync(process.execPath, [stateCtlPath, 'verify-and-advance', '--step', 's1-install', `--skill-dir=${pluginDir}`], {
         env: cliEnv,
@@ -245,6 +256,45 @@ test('state-ctl: 插件目录模式（无 ~/.agents/skills）与 --skill-dir 在
     );
     assert.equal(s1FlagOut.ok, true);
     assert.ok(s1FlagOut.detail.includes('来源=flag'));
+
+    for (const emptyArgs of [
+      [stateCtlPath, 'verify-and-advance', '--step', 's1-install', '--skill-dir='],
+      [stateCtlPath, 'verify-and-advance', '--step', 's1-install', '--skill-dir'],
+      [stateCtlPath, 'verify-and-advance', '--skill-dir', '--step', 's1-install'],
+    ]) {
+      let failedErr = null;
+      try {
+        execFileSync(process.execPath, emptyArgs, { env: cliEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+      } catch (err) {
+        failedErr = err;
+      }
+      assert.ok(failedErr, `空 --skill-dir 参数必须退出非 0：${emptyArgs.slice(1).join(' ')}`);
+      const errJson = JSON.parse(String(failedErr.stdout || failedErr.stderr || '{}'));
+      assert.equal(errJson.ok, false);
+      assert.match(String(errJson.detail || errJson.error || ''), /--skill-dir 参数不能为空/);
+    }
+
+    // 6b. 软链 CLI 入口扩展回归：经 pnpm 风格目录软链直接运行 preflight.mjs 与 secret.mjs 均须正常执行
+    const symlinkRepoDir = path.join(tmpRoot, 'linked-dsbot-hive');
+    fs.symlinkSync(REPO_ROOT, symlinkRepoDir, 'dir');
+    const preflightOut = JSON.parse(
+      execFileSync(process.execPath, [path.join(symlinkRepoDir, 'scripts', 'preflight.mjs'), '--stage', '0', '--json'], {
+        env: { ...cliEnv, DSH_HOME: fakeDsh },
+        encoding: 'utf8',
+      })
+    );
+    assert.equal(preflightOut.stage, 0);
+    assert.equal(typeof preflightOut.ok, 'boolean');
+
+    const secretOut = JSON.parse(
+      execFileSync(process.execPath, [path.join(symlinkRepoDir, 'scripts', 'secret.mjs'), 'list', '--json'], {
+        env: { ...cliEnv, DSBOT_HIVE_SECRETS_DIR: path.join(fakeHome, '.dsbot-hive', 'secrets') },
+        encoding: 'utf8',
+      })
+    );
+    assert.equal(secretOut.secretsDir, path.join(fakeHome, '.dsbot-hive', 'secrets'));
+    assert.equal(secretOut.count, 0);
+    assert.ok(Array.isArray(secretOut.items));
 
     // 7. 兼容 1.x 的 skills-installed 步骤同口径支持插件目录
     process.env.HOME = fakeHome;
@@ -398,10 +448,27 @@ test('plugin-index: checkExistingIndex 校验 git commit 真实存在且 package
   }
 });
 
-test('docs: 2.0 两段式引导、阶段 6 验收、SKILL.md 与四语 README 口径一致兼容 DSH 插件目录', () => {
+function walkMarkdownFiles(dir, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, ent.name);
+    if (ent.isDirectory()) {
+      if (ent.name === 'plans' || ent.name === '.git' || ent.name === 'node_modules') continue;
+      walkMarkdownFiles(full, out);
+    } else if (ent.isFile() && ent.name.endsWith('.md')) {
+      out.push(full);
+    }
+  }
+  return out;
+}
+
+test('docs: 2.0 两段式引导、00/22/env-and-secrets、SKILL.md 与四语 README 口径一致兼容 DSH 插件目录', () => {
   const s18a = fs.readFileSync(path.join(REPO_ROOT, 'references', '18a-prompt-stage1.md'), 'utf8');
   const s18b = fs.readFileSync(path.join(REPO_ROOT, 'references', '18b-prompt-stage2.md'), 'utf8');
   const s18 = fs.readFileSync(path.join(REPO_ROOT, 'references', '18-install-v2-stages.md'), 'utf8');
+  const s00 = fs.readFileSync(path.join(REPO_ROOT, 'references', '00-deployment-fork.md'), 'utf8');
+  const s22 = fs.readFileSync(path.join(REPO_ROOT, 'references', '22-scheduled-task-templates.md'), 'utf8');
+  const sEnv = fs.readFileSync(path.join(REPO_ROOT, 'references', '17-playbook', 'dsbot', 'env-and-secrets.md'), 'utf8');
   const skillMd = fs.readFileSync(path.join(REPO_ROOT, 'SKILL.md'), 'utf8');
 
   for (const [name, content] of [
@@ -414,6 +481,43 @@ test('docs: 2.0 两段式引导、阶段 6 验收、SKILL.md 与四语 README �
   }
   assert.ok(!s18.includes('ls ~/.agents/skills/dsbot-hive/SKILL.md'), '18-install-v2-stages.md 不得再写死 ls ~/.agents/skills/dsbot-hive/SKILL.md');
   assert.match(skillMd, /(?:DSH|DeepSeek Harness)\s*插件/, 'SKILL.md 应同步说明 DSH 插件安装方式');
+
+  // 00、22、17-playbook/dsbot/env-and-secrets.md 均必须定义 <技能目录> 两种取值且不得硬编码脚本/分册路径
+  for (const [name, content] of [
+    ['00-deployment-fork.md', s00],
+    ['22-scheduled-task-templates.md', s22],
+    ['17-playbook/dsbot/env-and-secrets.md', sEnv],
+  ]) {
+    assert.ok(content.includes('<技能目录>'), `${name} 应使用并定义 <技能目录> 占位`);
+    assert.ok(content.includes('~/.agents/skills/dsbot-hive'), `${name} 应定义文件系统方式的技能目录取值`);
+    assert.ok(content.includes('node_modules/dsbot-hive') && content.includes('skill.dir'), `${name} 应定义 DSH 插件方式的技能目录取值`);
+  }
+  assert.ok(s00.includes('DSH 插件') && s00.includes('二选一'), '00-deployment-fork.md 应明确文件系统与 DSH 插件二选一');
+  assert.ok(!s00.includes('`~/.agents/skills/dsbot-hive/SKILL.md` 存在'), '00-deployment-fork.md 通用验收不得写死 ~/.agents/skills/dsbot-hive/SKILL.md');
+  assert.ok(s22.includes('<技能目录>/scripts/secret.mjs'), '22 模板应使用 <技能目录>/scripts/secret.mjs');
+  assert.ok(s22.includes('<技能目录>/references/17-playbook/UPDATE-PROCESS.md'), '22 模板 C 应使用 <技能目录>/references/17-playbook/UPDATE-PROCESS.md');
+  assert.ok(sEnv.includes('<技能目录>/scripts/secret.mjs'), 'env-and-secrets.md 应使用 <技能目录>/scripts/secret.mjs');
+  assert.ok(sEnv.includes('<技能目录>\\scripts\\secret.mjs'), 'env-and-secrets.md PowerShell 示例应使用 <技能目录>\\scripts\\secret.mjs');
+
+  // 全量防回归：公开面向学员的 references/**/*.md、SKILL.md、templates/**/*.md、docs/**/*.md 不得出现写死脚本/分册的照抄 ENOENT 陷阱
+  const hardcodedSubpathRe = /(?:~\/\.agents\/skills\/dsbot-hive\/|%USERPROFILE%\\\.agents\\skills\\dsbot-hive\\|\$env:USERPROFILE\\\.agents\\skills\\dsbot-hive\\)(?:scripts|references|templates)/i;
+  const scanFiles = [
+    path.join(REPO_ROOT, 'SKILL.md'),
+    ...walkMarkdownFiles(path.join(REPO_ROOT, 'references')),
+    ...walkMarkdownFiles(path.join(REPO_ROOT, 'templates')),
+    ...walkMarkdownFiles(path.join(REPO_ROOT, 'docs')),
+  ];
+  const violations = [];
+  for (const file of scanFiles) {
+    const text = fs.readFileSync(file, 'utf8');
+    const lines = text.split(/\r?\n/);
+    lines.forEach((line, idx) => {
+      if (hardcodedSubpathRe.test(line)) {
+        violations.push(`${path.relative(REPO_ROOT, file)}:${idx + 1}: ${line.trim()}`);
+      }
+    });
+  }
+  assert.deepEqual(violations, [], `发现写死 ~/.agents/skills/dsbot-hive/(scripts|references|templates) 的插件 ENOENT 陷阱：\n${violations.join('\n')}`);
 
   for (const file of ['README.md', 'README.en.md', 'README.ja.md', 'README.ko.md']) {
     const md = fs.readFileSync(path.join(REPO_ROOT, file), 'utf8');
