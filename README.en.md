@@ -61,7 +61,7 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 
 1. **Probe**: which agent is the user in (DSH / Claude Code / Codex / agy / OpenCode), where its skills directory is, and whether DS Bot is installed.
 2. **Install this skill**: `git clone` into the skills directory, or extract the ZIP there — paths in "Using it inside DeepSeek Harness" below.
-3. **Check the DS Bot version**: below `0.4.12`? upgrade first (this skill does not support older builds); after upgrading the plugin build you **must restart** `dsh web`.
+3. **Check the DS Bot version**: below `0.4.12`? upgrade first (this skill does not support older builds). On the desktop app simply restart the app; only plugin/`dsh web` hosts need restarting `dsh web` (mobile remote via the official DS Bot mobile app does **not** require `dsh web`).
 4. **Ask about optional capabilities**: summarize the table below to the user and **install only what they approve** — never install everything at once.
 5. **Verify**: have the user open a new chat and say "Set up my AI team base" — if it starts checking the environment, you're connected.
 6. **Tell the user at the end**: how many bots they now have, what each one does, and what to say next.
@@ -164,7 +164,7 @@ Two routes — pick by whether you want a terminal:
 | macOS · Intel | `DS-Bot-x.y.z-mac-x64.zip` |
 | Linux (generic) | `DS-Bot-x.y.z-linux-x86_64.AppImage` |
 | Linux (Debian / Ubuntu) | `DS-Bot-x.y.z-linux-amd64.deb` |
-| Android (optional, for remote) | `DS-Bot-x.y.z-android.apk` |
+| Android (optional, official mobile remote, beta) | [DS-Bot-0.4.12-alpha.1-android.apk](https://github.com/Fei-Craft/DS-Bot/releases/download/v0.4.12-alpha.1/DS-Bot-0.4.12-alpha.1-android.apk) |
 
 **System floor** (upgrade the OS first if below): Windows 10 **64-bit Build ≥ 19041** or Win11; macOS **≥ 13.5 Ventura**; Linux 64-bit. Win7/8 and 32-bit systems are not supported.
 
@@ -180,6 +180,14 @@ Set up my AI team base
 ```
 
 If it starts checking the environment and asks whether you're on route A or B, you're connected. It then follows [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) to set up bots, groups, directories and the group notice.
+
+### Mobile remote access (optional)
+
+Use the **official DS Bot mobile app** (Android beta; no iOS build yet) via Phone link — end-to-end encrypted over the official relay (`wss://relay.dsbot.app/v1/link`). Your computer only makes outbound connections, so **no `dsh web`, no port forwarding, no SSH tunnel, and no boot autostart** are required:
+
+1. **Download (Android beta, ~59 MB)**: [DS-Bot-0.4.12-alpha.1-android.apk](https://github.com/Fei-Craft/DS-Bot/releases/download/v0.4.12-alpha.1/DS-Bot-0.4.12-alpha.1-android.apk).
+2. **Pair once**: on desktop DS Bot open **Settings → Connections → Mobile**, enable **Mobile Access**, then click **Pair Phone → Show QR Code** and scan it with the DS Bot app (auto-reconnects thereafter while desktop DS Bot is running online).
+3. Legacy third-party fallbacks (`dsh-Go` + `dsh web` + Tailscale/SSH, optional and only if the official app does not apply) live in [`references/04d-mobile-remote-access.md`](references/04d-mobile-remote-access.md).
 
 ### Using another agent (Claude Code / Codex / agy / OpenCode)
 

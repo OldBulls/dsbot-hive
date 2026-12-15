@@ -56,7 +56,7 @@
 
 1. **環境を調べる**：ユーザーがどのエージェントか（DSH / Claude Code / Codex / agy / OpenCode）、スキルディレクトリの場所、DS Bot の有無。
 2. **このスキルを導入**：`git clone` するか ZIP を展開してスキルディレクトリへ。パスは下の「DeepSeek Harness での使い方」参照。
-3. **DS Bot のバージョン確認**：`0.4.12` 未満なら先に更新（本スキルはそれ以前に非対応）。プラグイン版は更新後に **`dsh web` の再起動が必須**。
+3. **DS Bot のバージョン確認**：`0.4.12` 未満なら先に更新（本スキルはそれ以前に非対応）。デスクトップ版はアプリ再起動のみで、`dsh web` の再起動はプラグイン版／`dsh web` ホスト利用時のみ必要（公式スマホアプリによるリモート接続でも `dsh web` 不要）。
 4. **オプション機能を確認**：下の表を要約してユーザーに示し、**同意したものだけ**導入する。まとめて全部入れない。
 5. **動作確認**：新しいチャットで「AI チームの基盤を作って」と言ってもらい、環境確認が始まれば疎通。
 6. **最後に伝える**：現在いくつの Bot があり、それぞれ何ができ、次に何と言えばよいか。
@@ -159,7 +159,7 @@ ZIP をダウンロードして展開し、`dsbot-hive` フォルダを丸ごと
 | macOS · Intel | `DS-Bot-x.y.z-mac-x64.zip` |
 | Linux（汎用） | `DS-Bot-x.y.z-linux-x86_64.AppImage` |
 | Linux（Debian / Ubuntu） | `DS-Bot-x.y.z-linux-amd64.deb` |
-| Android（任意、リモート用） | `DS-Bot-x.y.z-android.apk` |
+| Android（任意、公式リモートアプリ beta） | [DS-Bot-0.4.12-alpha.1-android.apk](https://github.com/Fei-Craft/DS-Bot/releases/download/v0.4.12-alpha.1/DS-Bot-0.4.12-alpha.1-android.apk) |
 
 **動作要件**（満たさない場合は先に OS を更新）：Windows 10 **64bit Build ≥ 19041** または Win11、macOS **≥ 13.5 Ventura**、Linux は 64bit。Win7/8 と 32bit は非対応です。
 
@@ -175,6 +175,14 @@ AI チームの基盤を作って
 ```
 
 環境確認を始め、ルート A か B を聞いてくれば疎通しています。その後 [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) に沿って Bot・グループ・ディレクトリ・グループ告知まで進みます。
+
+### モバイルリモート接続（任意）
+
+外出先から操作したい場合は **DS Bot 公式スマホアプリ**（Android beta、iOS 版は未提供）を推奨します。公式リレー（`wss://relay.dsbot.app/v1/link`）経由のエンドツーエンド暗号化で PC 側からは外向き接続のみ。**`dsh web` 切替・ポート開放・SSH トンネル・自動起動設定は不要**です。
+
+1. **ダウンロード（Android beta・約 59 MB）**：[DS-Bot-0.4.12-alpha.1-android.apk](https://github.com/Fei-Craft/DS-Bot/releases/download/v0.4.12-alpha.1/DS-Bot-0.4.12-alpha.1-android.apk)
+2. **QR で 1 回ペアリング**：PC 版 DS Bot の **設定 → 接続 → モバイル**（`Settings → Connections → Mobile`）でモバイルアクセスを有効化し、ペアリング QR コードを公式アプリで読み取るだけで以後は自動接続されます（PC 版が起動・オンライン状態であることが前提）。
+3. 公式アプリが使えない場合のみの代替手段（`dsh-Go` + `dsh web` + Tailscale/SSH）は [`references/04d-mobile-remote-access.md`](references/04d-mobile-remote-access.md) を参照してください。
 
 ### 他の Agent で使う（Claude Code / Codex / agy / OpenCode）
 

@@ -19,6 +19,18 @@
 | 1.3.7 | 第 1 期（同课次） | ✅ 兼容 1.3.x 进度 | 工作台演示 GIF 按新 UI 重录；英文版 README 修复整段重复 |
 | 1.3.8 | 第 1 期（同课次） | ✅ 兼容 1.3.x 进度 | 新增知乎去 AI 化与防折叠规范分册（`04k`，只加规则不改接口） |
 
+## [Unreleased] - 2026-12-15
+
+### 变更（手机端远程首选改用官方 DS Bot 手机 App / Phone link）
+
+- `references/04d-mobile-remote-access.md` 重写首选路径：改用 **DS Bot 官方手机 App（Android beta）+ Phone link**（电脑端「设置 → 连接 → 手机 → 手机访问 → 配对手机 → 显示二维码」扫码一次、以后自动连），经官方 Relay（`wss://relay.dsbot.app/v1/link`）端到端加密，电脑只出网，无需开端口、无需 SSH 隧道、**无需切 `dsh web`**、无需第三方 `dsh-Go`；原 `dsh-Go + dsh web + SSH/Tailscale` 方案降级为备选/老办法。
+- `references/04e-dsh-web-autostart.md` 顶部补充说明：仅在以 `dsh web` 当宿主（如 Linux 无桌面）时才需配开机自启，使用官方手机 App 远程无需配 `dsh web` 自启。
+- `README.md` 及英 / 日 / 韩三语 README、`references/00-deployment-fork.md`、`references/02-dsbot-setup-and-upgrade.md`、`SKILL.md` 第 54 行路由表同步对齐新口径，附官方 Android APK 下载链接。
+
+### 兼容
+
+- 纯文档更新，不改动任何脚本、模板源码与状态字段；与 1.3.x 进度完全兼容。
+
 ## [1.3.8] - 2026-12-13
 
 ### 新增（知乎去 AI 化与防折叠规范）

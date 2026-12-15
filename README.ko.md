@@ -56,7 +56,7 @@
 
 1. **환경 확인**: 사용자가 어느 에이전트인지(DSH / Claude Code / Codex / agy / OpenCode), 스킬 디렉터리 위치, DS Bot 설치 여부.
 2. **이 스킬 설치**: 스킬 디렉터리에 `git clone` 또는 ZIP 압축 해제. 경로는 아래 "DeepSeek Harness에서 사용하기" 참고.
-3. **DS Bot 버전 확인**: `0.4.12` 미만이면 먼저 업그레이드(이 스킬은 그 이전 버전 미지원). 플러그인 버전은 업그레이드 후 **`dsh web` 재시작 필수**.
+3. **DS Bot 버전 확인**: `0.4.12` 미만이면 먼저 업그레이드(이 스킬은 그 이전 버전 미지원). 데스크톱 버전은 앱만 재시작하면 되며, `dsh web` 재시작은 `dsh web` 호스트를 직접 쓰는 경우에만 필요합니다(공식 모바일 앱 원격 접속에도 `dsh web` 불필요).
 4. **선택 기능 문의**: 아래 표를 요약해 사용자에게 보여주고, **동의한 것만** 설치하세요. 한꺼번에 다 설치하지 마세요.
 5. **검증**: 새 대화에서 "AI 팀 기반을 만들어 줘"라고 하게 하고, 환경 점검이 시작되면 연결된 것입니다.
 6. **마지막에 알려주기**: 지금 몇 개의 Bot이 있고 각각 무엇을 하며, 다음에 무엇이라고 말하면 되는지.
@@ -159,7 +159,7 @@ ZIP을 내려받아 압축을 풀고 `dsbot-hive` 폴더를 통째로 `~/.agents
 | macOS · Intel | `DS-Bot-x.y.z-mac-x64.zip` |
 | Linux(범용) | `DS-Bot-x.y.z-linux-x86_64.AppImage` |
 | Linux(Debian / Ubuntu) | `DS-Bot-x.y.z-linux-amd64.deb` |
-| Android(선택, 원격용) | `DS-Bot-x.y.z-android.apk` |
+| Android(선택, 공식 모바일 원격 beta) | [DS-Bot-0.4.12-alpha.1-android.apk](https://github.com/Fei-Craft/DS-Bot/releases/download/v0.4.12-alpha.1/DS-Bot-0.4.12-alpha.1-android.apk) |
 
 **최소 사양**(미달이면 OS를 먼저 업그레이드): Windows 10 **64비트 Build ≥ 19041** 또는 Win11, macOS **≥ 13.5 Ventura**, Linux 64비트. Win7/8과 32비트는 지원하지 않습니다.
 
@@ -175,6 +175,14 @@ AI 팀 기반을 만들어 줘
 ```
 
 환경 점검을 시작하고 경로 A인지 B인지 물어보면 연결된 것입니다. 이후 [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md)에 따라 Bot·그룹·디렉터리·그룹 공지까지 설정합니다.
+
+### 모바일 원격 접속(선택)
+
+밖에서 휴대폰으로 팀에 접속하려면 **DS Bot 공식 모바일 앱**(Android beta, iOS 버전은 미제공)을 권장합니다. 공식 Relay(`wss://relay.dsbot.app/v1/link`)를 통한 종단간 암호화 연결로 PC는 아웃바운드만 사용하므로 **`dsh web` 전환, 포트 개방, SSH 터널, 부팅 자동 시작이 필요 없습니다**.
+
+1. **다운로드(Android beta, 약 59 MB)**: [DS-Bot-0.4.12-alpha.1-android.apk](https://github.com/Fei-Craft/DS-Bot/releases/download/v0.4.12-alpha.1/DS-Bot-0.4.12-alpha.1-android.apk)
+2. **QR 한 번 스캔**: PC용 DS Bot에서 **Settings → Connections → Mobile**로 들어가 모바일 액세스를 켜고 페어링 QR 코드를 띄운 뒤 공식 앱으로 한 번 스캔하면 이후 자동 연결됩니다(PC용 DS Bot이 켜져 있고 인터넷에 연결되어 있어야 함).
+3. 공식 앱을 쓸 수 없는 경우만의 대안(`dsh-Go` + `dsh web` + Tailscale/SSH)은 [`references/04d-mobile-remote-access.md`](references/04d-mobile-remote-access.md)를 참고하세요.
 
 ### 다른 Agent에서 사용하기 (Claude Code / Codex / agy / OpenCode)
 

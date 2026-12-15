@@ -79,7 +79,7 @@
 |---|---|---|
 | 看模型/提供商 | 设置 → 模型 → 提供商 | Settings → Models → Providers |
 | 调审批与权限 | 设置 → 权限 / 安全 | Settings → Permissions |
-| 手机访问 | 设置 → 连接 → 手机 | Settings → Connections → Mobile |
+| 手机访问 | 设置 → 连接 → 手机（开启「手机访问」→「配对手机」→「显示二维码」，用官方 DS Bot 手机 App 扫码，见 `04d`） | Settings → Connections → Mobile |
 | 插件与技能 | 设置 → 插件 / 技能 | Settings → Plugins / Skills |
 | 查看数据目录 | 设置 → 关于 / 数据 | Settings → About / Data |
 
