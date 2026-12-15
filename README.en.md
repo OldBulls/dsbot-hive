@@ -30,7 +30,7 @@
 
 Send this single sentence to your AI — DeepSeek Harness, Claude Code, Codex or agy all work:
 
-> **Install the AI team base for me: put https://github.com/OldBulls/dsbot-hive into your skills directory, then follow its README and set me up step by step — check the environment first, ask me which optional capabilities I want, and finally build the multi-bot team.**
+> **Install or upgrade the AI team base for me: put https://github.com/OldBulls/dsbot-hive into your skills directory, then follow its README / SKILL.md and set me up step by step — check the environment first (if I already have an older version installed, take the incremental upgrade path instead of reinstalling), ask me which optional capabilities I want, and finally build the multi-bot team.**
 
 It will handle: install the skill → check the DS Bot version (upgrade you first if below 0.4.12) → ask which optional capabilities you want → create bots and groups → hand you an acceptance checklist → tell you what you can now do.
 
@@ -56,6 +56,8 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 > This section is written for **the AI reading this README**. The user may have just pasted the repo URL — you should proactively set the base up.
 
 **Your task**: install the base in order, and only stop where the user must decide something.
+
+**Step zero (branch first)**: check `~/.dsbot-hive/state.json` and `<workbench dir>/.workbench/installed.json` — **if either exists, this is an existing install**: do NOT start over; follow the incremental upgrade (`node scripts/update.mjs check --json`, see `references/20-update-prompt.md` / `references/08-incremental-upgrade.md`). Only when neither exists, run steps 1–7 below.
 
 **Steps**
 

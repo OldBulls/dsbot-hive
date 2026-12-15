@@ -43,6 +43,7 @@
 - 按最新 UI 重录 `docs/images/workbench-desktop.gif`、`docs/images/workbench-tour.gif`。
 - DSH 版本基线刷至 **0.3.0-rc.2**（2026-12-15 本机重启升级后实装）：`versions.manifest.json` 的 `components.dsh.verified/min` 与 `references/08` 版本表同步更新。
 - 2026-12-15 下午再按 2.0 最新 UI 重录两条 GIF（`workbench-desktop.gif` 1200×750 / 9 帧；`workbench-tour.gif` 390×844 / 6 帧），并修正四语图注漏掉的「知乎与线索」入口、把「总览」改为「今日作战台」。
+- README 四语「一句话安装」补上老用户升级口径（「如果我已经装过旧版，走增量升级，别重装」），并在「给 AI Agent 的说明」最前面加「第零步（先分叉）」：先看 `~/.dsbot-hive/state.json` 与 `<工作台目录>/.workbench/installed.json`，已有就走 `node scripts/update.mjs check --json` 增量升级，不重装。
 
 ### 兼容
 

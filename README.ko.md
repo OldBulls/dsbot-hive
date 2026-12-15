@@ -27,7 +27,7 @@
 
 아래 문장 하나를 그대로 AI에게 보내세요 — DeepSeek Harness, Claude Code, Codex, agy 모두 됩니다.
 
-> **AI 팀 기반을 설치해 줘: https://github.com/OldBulls/dsbot-hive 를 네 스킬 디렉터리에 넣고 README에 따라 차례로 설정해 줘. 먼저 환경을 확인하고, 어떤 선택 기능을 원하는지 물어보고, 마지막으로 멀티 Bot 팀을 구성해 줘.**
+> **AI 팀 기반을 설치(또는 업그레이드)해 줘: https://github.com/OldBulls/dsbot-hive 를 네 스킬 디렉터리에 넣고 README / SKILL.md에 따라 차례로 설정해 줘. 먼저 환경을 확인하고(이미 구버전이 있으면 재설치하지 말고 증분 업그레이드로), 어떤 선택 기능을 원하는지 물어보고, 마지막으로 멀티 Bot 팀을 구성해 줘.**
 
 자동으로 처리하는 일: 스킬 설치 → DS Bot 버전 확인(0.4.12 미만이면 먼저 업그레이드) → 선택 기능 문의 → Bot과 그룹 생성 → 검수 체크리스트 제공 → 지금 무엇을 할 수 있는지 안내.
 
@@ -51,6 +51,8 @@
 > 이 절은 **이 README를 읽는 AI**를 위한 것입니다. 사용자는 저장소 URL만 붙여넣었을 수 있습니다. 당신이 먼저 기반을 세워 주세요.
 
 **당신의 작업**: 순서대로 기반을 설치하고, **사용자가 결정해야 하는 지점에서만** 멈추세요.
+
+**0단계(먼저 분기)**: `~/.dsbot-hive/state.json` 와 `<워크벤치 폴더>/.workbench/installed.json` 를 확인하세요. **둘 중 하나라도 있으면 이미 설치된 것**이므로 처음부터 다시 설치하지 말고 증분 업그레이드로 가세요(`node scripts/update.mjs check --json`, `references/20-update-prompt.md` / `references/08-incremental-upgrade.md`). 둘 다 없을 때만 아래 1–7을 진행하세요.
 
 **절차**
 

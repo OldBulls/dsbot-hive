@@ -25,7 +25,7 @@
 
 把下面这句直接发给你的 AI——DeepSeek Harness、Claude Code、Codex、agy 都可以：
 
-> **帮我装 AI 团队底座：把 https://github.com/OldBulls/dsbot-hive 装进你的技能目录，然后按它的 README 带我一步步配置——先检查环境，再问我要哪些能力，最后把多 Bot 团队建起来。**
+> **帮我装（或升级）AI 团队底座：把 https://github.com/OldBulls/dsbot-hive 装进你的技能目录，然后按它的 README / SKILL.md 带我一步步配置——先检查环境（如果我已经装过旧版，走增量升级，别重装），再问我要哪些能力，最后把多 Bot 团队建起来。**
 
 它会自动完成：装 Skill → 查 DS Bot 版本（低于 0.4.12 先带你升级）→ 问你要哪些可选能力 → 建 Bot 和群 → 给你验收清单 → 告诉你现在能干什么。
 
@@ -51,6 +51,8 @@
 > 这一节是写给**读这个 README 的 AI** 的。用户可能只是把仓库地址丢给你，你要主动把这个底座装起来。
 
 **你的任务**：按顺序把底座装好，过程中只在「需要用户决定」的地方停一下。
+
+**第零步（先分叉）**：先看 `~/.dsbot-hive/state.json` 和 `<工作台目录>/.workbench/installed.json` —— **已有就说明装过，别从零重装**：改走增量升级 `node scripts/update.mjs check --json`（见 `references/20-update-prompt.md` / `references/08-incremental-upgrade.md`）；都没有才按下面 1–7 首次安装。
 
 **执行顺序**
 
