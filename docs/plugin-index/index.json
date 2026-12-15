@@ -1,0 +1,106 @@
+{
+  "format": 1,
+  "title": {
+    "en": "dsbot-hive Plugin Index",
+    "zh": "dsbot-hive 插件索引",
+    "ja": "dsbot-hive プラグインインデックス",
+    "ko": "dsbot-hive 플러그인 인덱스"
+  },
+  "description": {
+    "en": "Official DeepSeek Harness plugin bundle index for dsbot-hive (personal AI team, Obsidian knowledge base, and 2.0 workbench).",
+    "zh": "dsbot-hive 官方 DeepSeek Harness 插件索引：一键安装个人 AI 团队与知识库底座技能组合包。",
+    "ja": "dsbot-hive 公式 DeepSeek Harness プラグインインデックス：個人 AI チームとナレッジベース構築スキルバンドル。",
+    "ko": "dsbot-hive 공식 DeepSeek Harness 플러그인 인덱스: 개인 AI 팀과 지식 베이스 구축 스킬 번들."
+  },
+  "metadata": {
+    "categories": {
+      "productivity": {
+        "title": {
+          "en": "Productivity & Workflow",
+          "zh": "效率与工作流",
+          "ja": "生産性・ワークフロー",
+          "ko": "생산성·워크플로"
+        }
+      }
+    },
+    "labels": {
+      "skill": {
+        "title": {
+          "en": "Agent Skill",
+          "zh": "技能包",
+          "ja": "スキル",
+          "ko": "스킬"
+        }
+      },
+      "multi-bot": {
+        "title": {
+          "en": "Multi-Bot Team",
+          "zh": "多 Bot 团队",
+          "ja": "マルチ Bot",
+          "ko": "멀티 Bot"
+        }
+      },
+      "knowledge-base": {
+        "title": {
+          "en": "Knowledge Base",
+          "zh": "知识库",
+          "ja": "ナレッジベース",
+          "ko": "지식 베이스"
+        }
+      }
+    }
+  },
+  "plugins": [
+    {
+      "name": "dsbot-hive",
+      "title": {
+        "en": "dsbot-hive Personal AI Team Base",
+        "zh": "dsbot-hive 个人 AI 团队底座",
+        "ja": "dsbot-hive 個人 AI チーム基盤",
+        "ko": "dsbot-hive 개인 AI 팀 기반"
+      },
+      "description": {
+        "en": "Guided setup for a personal multi-Bot AI team, Obsidian knowledge base, 2.0 general workbench, local backup, and incremental upgrades.",
+        "zh": "一站式搭建多 Bot 协作团队、Obsidian 知识库、2.0 通用工作台与本机自动备份巡检，支持 1.x 到 2.0 增量升级。",
+        "ja": "マルチ Bot チーム、Obsidian ナレッジベース、2.0 汎用ワークベンチ、ローカル自動バックアップと増分アップグレードの構築ガイド。",
+        "ko": "멀티 Bot 팀, Obsidian 지식 베이스, 2.0 범용 워크벤치, 로컬 자동 백업 및 증분 업그레이드 구축 가이드."
+      },
+      "icon": "icons/dsbot-hive.svg",
+      "author": "程臻 (Cheng Zhen)",
+      "homepage": "https://github.com/OldBulls/dsbot-hive#readme",
+      "repository": {
+        "url": "https://github.com/OldBulls/dsbot-hive"
+      },
+      "metadata": {
+        "category": "productivity",
+        "keywords": [
+          "deepseek-harness",
+          "dsh-bundle",
+          "ds-bot",
+          "agent-skills",
+          "obsidian",
+          "workbench"
+        ],
+        "labels": [
+          "skill",
+          "multi-bot",
+          "knowledge-base"
+        ]
+      },
+      "versions": [
+        {
+          "version": "2.0.0",
+          "publishTimestamp": 1797323029,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/OldBulls/dsbot-hive",
+            "commit": "9bcaf583fbc92472e942cff815ba485dfdc965f6"
+          },
+          "engines": {
+            "dsh": ">=0.3.0-rc.2"
+          }
+        }
+      ]
+    }
+  ]
+}

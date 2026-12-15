@@ -117,18 +117,29 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 
 ### Step 1 · Install the skill (30 seconds)
 
-**Option 1: command line**
+**Option 1: command line (copy to skills directory)**
 
 ```bash
 git clone https://github.com/OldBulls/dsbot-hive.git
 cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 ```
 
-**Option 2: no git**
+**Option 2: via DeepSeek Harness Plugins → Discover → Add index source (DSH ≥ 0.3.0-rc.2)**
+
+1. Open DeepSeek Harness → **Plugins** → **Experimental plugins** → enable **Custom plugin index**;
+2. Open the **Discover** tab → click **Add index source** → paste the index URL:
+   ```text
+   https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
+   ```
+3. Find **dsbot-hive Personal AI Team Base** → click **Install** (verify the repository and pinned commit in the confirmation dialog), then **fully quit and reopen DeepSeek Harness**.
+
+> ⚠️ **Pick either Option 1 or Option 2 — do not install both**: a filesystem copy under `~/.agents/skills/dsbot-hive` (`rank=500`) takes precedence over the plugin-bundled skill (`rank=600`) in DSH and would shadow future plugin upgrades.
+
+**Option 3: no git (ZIP to skills directory)**
 
 Download the ZIP, extract it, and put the whole `dsbot-hive` folder into `~/.agents/skills/` (on Windows: `%USERPROFILE%\.agents\skills\`).
 
-**Option 3: confirm it landed**
+**Confirm it landed**
 
 Open a new chat and ask "list the skills you have installed" — seeing `dsbot-hive` means you're set.
 

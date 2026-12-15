@@ -112,18 +112,29 @@
 
 ### 1단계 · 스킬 설치 (30초)
 
-**방법 1: 명령줄**
+**방법 1: 명령줄(스킬 디렉터리에 복사)**
 
 ```bash
 git clone https://github.com/OldBulls/dsbot-hive.git
 cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 ```
 
-**방법 2: git 없이**
+**방법 2: DeepSeek Harness「플러그인 → 발견 → 인덱스 소스 추가」(DSH ≥ 0.3.0-rc.2 호환)**
+
+1. DeepSeek Harness → **플러그인** → **실험적 플러그인** → **사용자 지정 플러그인 인덱스** 켜기;
+2. **발견** 탭 → **인덱스 소스 추가** → 아래 인덱스 URL 입력:
+   ```text
+   https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
+   ```
+3. **dsbot-hive 개인 AI 팀 기반**을 찾아 **설치** 클릭(확인 창에서 저장소와 커밋 SHA 확인) 후, **DeepSeek Harness를 완전히 종료했다가 다시 열기**.
+
+> ⚠️ **방법 1과 방법 2 중 하나만 선택하세요**: `~/.agents/skills/dsbot-hive`에 수동 복사본이 함께 있으면 DSH에서 파일시스템 버전(`rank=500`)이 플러그인 내장 버전(`rank=600`)보다 우선 적용되어 향후 플러그인 업데이트가 가려집니다.
+
+**방법 3: git 없이(ZIP 압축 해제)**
 
 ZIP을 내려받아 압축을 풀고 `dsbot-hive` 폴더를 통째로 `~/.agents/skills/`에 넣습니다(Windows는 `%USERPROFILE%\.agents\skills\`).
 
-**방법 3: 설치 확인**
+**설치 확인**
 
 새 대화에서 "설치된 스킬 목록 보여줘"라고 물어 `dsbot-hive`가 보이면 성공입니다.
 

@@ -112,18 +112,29 @@
 
 ### ステップ 1 · スキルを入れる（30 秒）
 
-**方法 1：コマンドライン**
+**方法 1：コマンドライン（スキルディレクトリへコピー）**
 
 ```bash
 git clone https://github.com/OldBulls/dsbot-hive.git
 cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 ```
 
-**方法 2：git を使わない**
+**方法 2：DeepSeek Harness「プラグイン → 発見 → インデックスソースを追加」（DSH ≥ 0.3.0-rc.2 対応）**
+
+1. DeepSeek Harness を開き、**プラグイン** → **実験的プラグイン** → **カスタムプラグインインデックス** をオン；
+2. **発見** タブ → **インデックスソースを追加** → 次の URL を入力：
+   ```text
+   https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
+   ```
+3. **dsbot-hive 個人 AI チーム基盤** を選んで **インストール**（確認ダイアログでリポジトリとコミットを確認）し、完了後に **DeepSeek Harness を完全に終了して開き直す**。
+
+> ⚠️ **方法 1 と方法 2 はどちらか一方を選択**：`~/.agents/skills/dsbot-hive` にも手動コピーがあると、DSH ではファイルシステム版（`rank=500`）がプラグイン同梱版（`rank=600`）より優先され、プラグイン更新が反映されなくなります。
+
+**方法 3：git を使わない（ZIP を展開）**
 
 ZIP をダウンロードして展開し、`dsbot-hive` フォルダを丸ごと `~/.agents/skills/` に入れます（Windows は `%USERPROFILE%\.agents\skills\`）。
 
-**方法 3：入ったか確認**
+**入ったか確認**
 
 新しいチャットで「インストール済みのスキルを一覧して」と聞き、`dsbot-hive` が出れば成功です。
 

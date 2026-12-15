@@ -115,18 +115,29 @@
 
 ### 第 1 步 · 装 Skill（30 秒）
 
-**方式一：命令行**
+**方式一：命令行（复制到技能目录）**
 
 ```bash
 git clone https://github.com/OldBulls/dsbot-hive.git
 cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 ```
 
-**方式二：不装 git**
+**方式二：在 DeepSeek Harness 插件 → 发现 → 添加索引源（兼容 DSH ≥ 0.3.0-rc.2）**
+
+1. 打开 DeepSeek Harness → **插件** → **实验性插件** → 打开 **自定义插件索引** 开关；
+2. 切到 **发现** 标签页 → 点击 **添加索引源** → 填入索引 URL：
+   ```text
+   https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
+   ```
+3. 找到 **dsbot-hive 个人 AI 团队底座**，点击 **安装**（核对确认框中的来源仓库与提交 SHA），装完**完全退出并重开 DeepSeek Harness** 生效。
+
+> ⚠️ **方式一与方式二请二选一**：若同时在 `~/.agents/skills/dsbot-hive` 放了副本又装了插件，DSH 会优先加载 `~/.agents/skills/` 里的文件系统版本（`rank=500` 高于插件内置 `rank=600`），会导致后续通过插件升级后仍读到旧版。
+
+**方式三：不装 git（ZIP 手动放进技能目录）**
 
 下载 ZIP → 解压 → 把整个 `dsbot-hive` 目录放进 `~/.agents/skills/`（Windows 是 `%USERPROFILE%\.agents\skills\`）。
 
-**方式三：确认装上了**
+**确认装上了**
 
 新开一个对话，问一句「列出你已安装的 skill」，列表里能看到 `dsbot-hive` 就对了。
 
