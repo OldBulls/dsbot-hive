@@ -58,6 +58,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 | 可选增值 / 开发前 | `references/04g-xpan-mcp-setup.md`；`references/04f-github-and-workspace-permissions.md` | 接 XPAN MCP（作者自研可选服务，不捆绑）/ 做项目前配 Git、工作目录与权限 |
 | 升级 / 报错 | `references/08-incremental-upgrade.md`；`references/07-error-codes-and-evolution.md` | 已有 `state.json` 要升级（**替代**首次安装）或遇到报错分诊 |
 | 经验库 | `references/17-playbook/README.md` | 遇到平台限流/折叠、知识库踩坑、DS Bot 权限与换段、内容生产闭环问题时先查这里（真实踩坑沉淀，随发版更新；`platforms/` 各平台、`dsbot/` 运行时、`workbench/` 工作台） |
+| 灵感池 / 准入 | `references/21-inspiration-pool-gates.md` | 做「知识库 → 灵感池 → 自动选题 → 派单」前：防污染双层过滤、选题准入门禁、可配置模板 |
 | 2.0 引导 | `references/18-install-v2-stages.md`；`references/18a-prompt-stage1.md`；`references/18b-prompt-stage2.md` | 2.0 阶段 0–7 安装引导、路由表、两段式提示词与交接卡片（单机零外置存储默认闭环） |
 | 报错自愈 | `references/19-self-heal.md` | 命令失败时按 5 类高频 + E699 精简自愈手册分诊与重试（配套 `scripts/lib/heal.mjs`） |
 | 2.0 升级 | `references/20-update-prompt.md` | 1.x→2.0 迁移或 2.0.x 增量升级（`scripts/update.mjs self / check / apply`）与升级提示词 |

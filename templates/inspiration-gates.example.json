@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "note": "灵感池防污染 + 选题准入门禁的配置模板。把尖括号占位换成你自己业务的词；不要照抄别人的品牌词。放进 user/workbench.json 的 inspirationGate。",
+  "inspirationGate": {
+    "internalDocIdPrefixes": ["wiki_", "prj_", "dig_", "digest_"],
+    "internalDocTypes": ["wiki", "project", "digest", "lifelog"],
+    "internalRelPathPrefixes": ["10_Wiki/", "20_Projects/", "workbench-notes/"],
+    "retro_file_prefix": "复盘",
+    "admission": {
+      "anchorKeywords": ["<你的变现线锚点词1>", "<你的变现线锚点词2>"],
+      "weeklyPlanSource": "策略与选题/<当年>-<当周>-周排期.md",
+      "platformFreezeWindows": [
+        {
+          "platform": "<平台 id>",
+          "from": "<YYYY-MM-DDTHH:mm>",
+          "to": "<YYYY-MM-DDTHH:mm>",
+          "reason": "<冻结原因，如平台限流观察期>"
+        }
+      ],
+      "tierAQuota": 0.8,
+      "tierBQuota": 0.2,
+      "onNoCandidate": "report"
+    }
+  }
+}

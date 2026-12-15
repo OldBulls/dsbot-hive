@@ -47,5 +47,6 @@
 | [dsbot/sessions-and-schedules.md](dsbot/sessions-and-schedules.md) | /new-part 让定时任务失效、切引擎更狠、群聊过长卡死 |
 | [knowledge-base/kb-pitfalls.md](knowledge-base/kb-pitfalls.md) | 知识库踩坑：长文截断、token 0600、掉线兜底、多版本归档、冷热分层 |
 | [workbench/content-production-loop.md](workbench/content-production-loop.md) | 内容生产闭环：写稿→出图→合规→待发，封面不能漏 |
+| [workbench/inspiration-pool-pollution.md](workbench/inspiration-pool-pollution.md) | 灵感池被内部文档灌满（2026-12） |
 | [UPDATE-PROCESS.md](UPDATE-PROCESS.md) | 三层沉淀机制：当场留痕、每周扫描、发版固化 |
 <!-- PLAYBOOK-INDEX:END -->
