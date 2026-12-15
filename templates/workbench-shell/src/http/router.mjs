@@ -9,6 +9,7 @@ import { ulid } from '../lib/ulid.mjs';
 import { handleGetAsset } from '../api/assets.mjs';
 import { handleWechatPreview } from '../api/preview.mjs';
 import {
+  handleCancelIdeaWork,
   handleCheckAllWorks,
   handleCheckWork,
   handleConfirmLiveWorks,
@@ -194,6 +195,7 @@ export const ROUTES = [
   { method: 'POST', pattern: '/api/works/:id/undo-auto-publish', regex: /^\/api\/works\/(?<id>[^/]+)\/undo-auto-publish$/, handler: handleUndoAutoPublish },
   { method: 'POST', pattern: '/api/works/:id/review-archive', regex: /^\/api\/works\/(?<id>[^/]+)\/review-archive$/, handler: handleReviewArchiveWork },
   { method: 'POST', pattern: '/api/works/:id/retro', regex: /^\/api\/works\/(?<id>[^/]+)\/retro$/, handler: handleWorkRetro },
+  { method: 'POST', pattern: '/api/works/:id/cancel-idea', regex: /^\/api\/works\/(?<id>[^/]+)\/cancel-idea$/, handler: handleCancelIdeaWork },
 
   { method: 'GET', pattern: '/api/leads', regex: /^\/api\/leads$/, handler: handleListLeads },
   { method: 'POST', pattern: '/api/leads', regex: /^\/api\/leads$/, handler: handleCreateLead },

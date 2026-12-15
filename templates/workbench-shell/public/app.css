@@ -1854,7 +1854,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 
 .record-live-form {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px 10px;
   align-items: end;
   margin-top: 10px;
@@ -1865,8 +1865,10 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 }
 
 .record-live-submit {
+  grid-column: 1 / -1;
   display: flex;
   align-items: flex-end;
+  justify-content: flex-end;
 }
 
 .record-live-submit .btn {

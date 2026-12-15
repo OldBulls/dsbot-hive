@@ -2,9 +2,9 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "2.0.0",
-  "generatedAt": "2026-12-15T04:39:17.648Z",
-  "fileCount": 239,
-  "totalBytes": 2927988,
+  "generatedAt": "2026-12-15T05:24:02.912Z",
+  "fileCount": 241,
+  "totalBytes": 2947701,
   "files": [
     {
       "path": "bin/wb.mjs",
@@ -13,8 +13,8 @@
     },
     {
       "path": "public/app.css",
-      "sha256": "a9e06ea347d052cf8469544fa3311c3efdf3d62b1301c18898c7267b3f86512d",
-      "bytes": 84708
+      "sha256": "60b751779193b8edb747bb5048cd51fcdd4343db9f6552d34d9317b00ffe8b50",
+      "bytes": 84755
     },
     {
       "path": "public/components/api.js",
@@ -163,8 +163,8 @@
     },
     {
       "path": "public/styles/inspirations.css",
-      "sha256": "9259642cb3a941fd9a54358678efcd879217ed97d3a12cb205af80a04773fb7e",
-      "bytes": 13762
+      "sha256": "f80b5e5091442f26e8c22660cf9628b541771041f12a3b2e3c42cf55944adad3",
+      "bytes": 13894
     },
     {
       "path": "public/styles/ops.css",
@@ -203,8 +203,8 @@
     },
     {
       "path": "public/views/inspirations.js",
-      "sha256": "6a318ebe4ac85a1eae2a7dadb3cf5e7e078c9b09eafd06dfabafc9be4a5cac5f",
-      "bytes": 43322
+      "sha256": "cd9207ba6a00c31c431e83491136539355511335fcf880288082d9972ee93894",
+      "bytes": 45504
     },
     {
       "path": "public/views/login.js",
@@ -243,8 +243,8 @@
     },
     {
       "path": "public/views/work-sheet.js",
-      "sha256": "abc2aa39e94011ad36e15b0d33e74a2157af230fa2ca227a5c05367e3dfd3d19",
-      "bytes": 18276
+      "sha256": "e137461ddd0b4b766796b30806118f8913af2334c92ed2548844363acb754a9f",
+      "bytes": 19410
     },
     {
       "path": "public/views/works.js",
@@ -443,8 +443,8 @@
     },
     {
       "path": "src/api/works.mjs",
-      "sha256": "76b80c56d1cc25c3b803f788e140f858e9d3c73a1cd4a0df5fbee24c49d4ada5",
-      "bytes": 38718
+      "sha256": "776b5096c104181e036a2346aabd2b45463126b82b57aa770294c98024609d4a",
+      "bytes": 42203
     },
     {
       "path": "src/api/zhihu.mjs",
@@ -478,8 +478,8 @@
     },
     {
       "path": "src/http/router.mjs",
-      "sha256": "074add3c95d06bafcb1ae3d5fe4f511ad87f4aad3915f21f2598f694ddbebb7e",
-      "bytes": 21438
+      "sha256": "5cbb7e524c67659abd16a7c83239d718d4cbe705bffaef5ee3a5d8c02b44eec2",
+      "bytes": 21606
     },
     {
       "path": "src/http/static.mjs",
@@ -775,6 +775,16 @@
       "path": "test/m113-w253-hero-cover-settle.test.mjs",
       "sha256": "bf66f995b30b334890ca75e1f215af972cd528112366ab0f85d64c3cb93ac0a2",
       "bytes": 1899
+    },
+    {
+      "path": "test/m114-w254-insp-shallow-detail.test.mjs",
+      "sha256": "799d16a1cce53edd63ed112e8f021701a68d89dd863835ca95e1d3c276c4995d",
+      "bytes": 5691
+    },
+    {
+      "path": "test/m115-w255-cancel-idea.test.mjs",
+      "sha256": "1d40baa1ebd7aa84de2eeca525dc5809ad9849b799de543ec3eaa7611dc6b7c6",
+      "bytes": 6874
     },
     {
       "path": "test/m22-video.test.mjs",

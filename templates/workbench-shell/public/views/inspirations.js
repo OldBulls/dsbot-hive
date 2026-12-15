@@ -410,7 +410,7 @@ function renderInspTextWithBreaks(text) {
 }
 
 export function renderInspirationMarkdown(markdown) {
-  const blocks = parseInspirationMarkdownBlocks(markdown);
+  const blocks = parseInspirationMarkdownBlocks(stripInspMarkdownComments(markdown));
   const article = el('div', { class: 'insp-md-article' });
   for (const blk of blocks) {
     if (blk.type === 'heading') {
@@ -575,6 +575,46 @@ export function stripInspDuplicateHeading(markdown, title) {
   return cleanBody;
 }
 
+/** 去掉知识库自动生成的 HTML 注释（<!-- kb:auto:start --> 等），它们不该出现在正文里。 */
+export function stripInspMarkdownComments(markdown) {
+  return String(markdown || '')
+    .replace(/\r\n?/g, '\n')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** 去掉「## AI 提炼（自动生成）」整段（空壳收藏里它只有一句同义反复 + 行号）。 */
+export function stripInspAutoExtract(markdown) {
+  const lines = String(markdown || '').replace(/\r\n?/g, '\n').split('\n');
+  const out = [];
+  let skipping = false;
+  for (const line of lines) {
+    const m = /^(#{1,6})\s+(.*)$/.exec(line.trim());
+    if (m) {
+      const heading = m[2].replace(/#+\s*$/, '').trim();
+      if (/^AI\s*提炼/.test(heading)) {
+        skipping = true;
+        continue;
+      }
+      if (skipping && m[1].length <= 2) skipping = false;
+    }
+    if (!skipping) out.push(line);
+  }
+  return out.join('\n').trim();
+}
+
+/**
+ * 空壳收藏判定：去掉注释、AI 提炼段与重复标题后几乎没有正文
+ * （例如只抓到了标题的 manual 收藏）。
+ */
+export function isInspShallowBody(markdown, title) {
+  let body = stripInspAutoExtract(stripInspMarkdownComments(markdown));
+  body = stripInspDuplicateHeading(body, title);
+  const plain = body.replace(/\s+/g, '').replace(/[|*`>#\-_:·，。；;,.!?！？、()（）【】[\]]/g, '');
+  return plain.length < 8;
+}
+
 function buildInspWikiCardsSection(wikiDocs, bodyElRef) {
   const sectionChildren = [];
   if (wikiDocs.length >= 2) {
@@ -627,9 +667,12 @@ function buildInspSourceSection(doc, item) {
   const summaryText = String(doc?.summary || item?.summary || item?.snippet || '').trim();
   const tags = Array.isArray(doc?.tags) && doc.tags.length ? doc.tags : Array.isArray(item?.tags) ? item.tags : [];
   const bodyText = String(doc?.body || '').trim();
+  const docTitle = String(doc?.title || item?.title || '').trim();
+  const shallowBody = Boolean(bodyText) && isInspShallowBody(bodyText, docTitle);
+  const placeholderSummary = /未提供更多正文信息|除标题外，当前源内容/.test(summaryText);
   const kids = [];
 
-  if (summaryText) {
+  if (summaryText && !(shallowBody && placeholderSummary)) {
     kids.push(
       el('section', { class: 'insp-detail-summary' }, [
         el('div', { class: 'insp-detail-section-kicker', text: '内容摘要' }),
@@ -646,7 +689,14 @@ function buildInspSourceSection(doc, item) {
       )
     );
   }
-  if (bodyText) {
+  if (bodyText && shallowBody) {
+    kids.push(
+      el('div', { class: 'insp-detail-status insp-detail-shallow' }, [
+        el('p', { class: 'insp-detail-shallow-title', text: '这条只采到了标题，没有正文' }),
+        el('p', { class: 'muted', text: '抓取时没拿到正文，也没有深度看片的内容。可以删掉它，或让知识管家重新采集。' }),
+      ])
+    );
+  } else if (bodyText) {
     kids.push(
       el('section', { class: 'insp-detail-content' }, [
         el('div', { class: 'insp-detail-section-kicker', text: '原始收藏正文' }),

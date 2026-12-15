@@ -1129,3 +1129,83 @@ export async function handleUndoAutoPublish(ctx, req, res, params, url, traceId)
     work: serializeWork(updated),
   });
 }
+
+/**
+ * 取消选题：仅「选题中」（idea）可用。
+ * - 来自知识库的选题：先把知识库那条恢复为「未转选题 / linked_work_id 清空」；失败就不动本地，避免半截状态；
+ * - 成功后删除本地 works 行（metric_samples / kb_outbox 靠外键级联清掉）。
+ */
+export async function handleCancelIdeaWork(ctx, req, res, params, url, traceId) {
+  const session = ctx.auth.requireBrowserAuth(req, { requireAdmin: true });
+  const workId = String(params.id || '').trim();
+  if (!WORK_ID_RE.test(workId)) throw new WbError('INVALID_REQUEST', 400, '作品编号格式不正确');
+
+  const row = ctx.db.prepare('SELECT * FROM works WHERE id = ?').get(workId);
+  if (!row) throw new WbError('NOT_FOUND', 404, '找不到该作品');
+  if (row.status !== 'idea') {
+    const label = WORK_STATUS_LABELS[row.status] || row.status;
+    throw new WbError('WORK_NOT_IN_IDEA', 409, `只有「选题中」的作品才能取消选题（当前状态：${label}）`);
+  }
+
+  let kbRestored = false;
+  const docId = String(row.source_kb_doc_id || '').trim();
+  if (docId) {
+    let docRes;
+    try {
+      docRes = await ctx.kb.getDoc(docId);
+    } catch {
+      throw new WbError('KB_OFFLINE', 503, '知识库暂时连不上，未取消选题，请稍后重试');
+    }
+    if (docRes.status === 404) {
+      // 知识库里已经找不到这条了，直接清本地即可
+      kbRestored = false;
+    } else if (docRes.status >= 400) {
+      throw new WbError('KB_OFFLINE', 503, `知识库返回异常（${docRes.status}），未取消选题，请稍后重试`);
+    } else {
+      const shaOf = (r) =>
+        r?.data?.content_sha256 ||
+        (r?.headers?.etag ? String(r.headers.etag).replace(/^"|"$/g, '') : null);
+      const patchBody = { converted_to_topic: false, linked_work_id: null, workflow_note: '已取消选题，退回灵感池' };
+      let patchRes;
+      try {
+        patchRes = await ctx.kb.patchWorkflow(docId, patchBody, {
+          ifMatch: shaOf(docRes) ? `"${shaOf(docRes)}"` : null,
+          idempotencyKey: `cancel_idea:${workId}`,
+        });
+        if (patchRes.status === 409) {
+          const fresh = await ctx.kb.getDoc(docId);
+          if (fresh.status === 200) {
+            patchRes = await ctx.kb.patchWorkflow(docId, patchBody, {
+              ifMatch: shaOf(fresh) ? `"${shaOf(fresh)}"` : null,
+              idempotencyKey: `cancel_idea:${workId}`,
+            });
+          }
+        }
+      } catch {
+        throw new WbError('KB_OFFLINE', 503, '知识库暂时连不上，未取消选题，请稍后重试');
+      }
+      if (patchRes.status < 200 || patchRes.status >= 300) {
+        throw new WbError('KB_RESTORE_FAILED', 502, '知识库未恢复为「未转选题」，本地作品未删除，可稍后重试');
+      }
+      kbRestored = true;
+    }
+  }
+
+  const del = ctx.db.prepare('DELETE FROM works WHERE id = ? AND status = ?').run(row.id, 'idea');
+  if (del.changes === 0) {
+    throw new WbError('CONFLICT', 409, '作品状态已变化，未取消选题，请刷新后重试');
+  }
+
+  ctx.audit.record({
+    traceId,
+    actorRole: session.role,
+    actorLabel: session.actorLabel,
+    action: 'work_cancel_idea',
+    targetType: 'work',
+    targetId: row.id,
+    result: 'ok',
+    detail: { title: row.title, platform: row.platform, plan_date: row.plan_date, kb_restored: kbRestored },
+  });
+
+  sendJson(res, 200, { ok: true, cancelled: true, work_id: row.id, kb_restored: kbRestored });
+}

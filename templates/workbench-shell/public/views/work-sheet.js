@@ -126,6 +126,34 @@ export async function renderWorkDetailIntoSheet(dlg, workId) {
           }),
       })
     );
+    if (w.status === 'idea') {
+      actions.push(
+        el('button', {
+          class: 'btn btn-sm btn-soft',
+          type: 'button',
+          text: '取消选题',
+          onClick: async (ev) => {
+            const ok = await confirmDialog(
+              '取消选题',
+              '将删除这条「选题中」的作品，并把知识库那条恢复成「未转选题」（退回灵感池）。删除后不可恢复，是否继续？',
+              '确认取消选题'
+            );
+            if (!ok) return;
+            await withBusyButton(ev.currentTarget, '取消中…', async () => {
+              try {
+                await apiFetch(`/api/works/${encodeURIComponent(w.id)}/cancel-idea`, { method: 'POST', body: {} });
+                showToast('已取消选题，已退回灵感池');
+                closeWorkDetailSheet();
+                await refreshFaults({ force: true });
+                renderRoute({ preserveScroll: true });
+              } catch (err) {
+                showToast(formatActionErrorZh('取消选题', err));
+              }
+            });
+          },
+        })
+      );
+    }
     if (w.status === 'published' || w.status === 'restricted') {
       moreActions.push(
         el('button', {
