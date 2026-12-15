@@ -42,7 +42,7 @@
 | 🐝 **チーム** | 主助理 + アーキテクト / 開発 / 監査 / ナレッジ管理、さらに 6 つのコンテンツ役割 |
 | 🧠 **ナレッジベース** | Obsidian メイン + プライベート Vault、Web クリップ、ローカル自動バックアップ（暗号化・オフサイトコピーは任意）、復元訓練 |
 | 🖥 **ワークベンチ** | デスクトップとスマホで同じコード、固定 4 モジュール + ホットプラグ式の業務モジュール、アプリ化可能 |
-| 🛠 **自動化** | 起動時自動開始、スケジュール、状態バックアップ、ヘルスチェック、週次の上流バージョン確認 |
+| 🛠 **自動化** | ウィンドウ非表示の自動起動、ステージ 7 スケジュール、ローカル状態バックアップとヘルスチェック |
 
 ---
 
@@ -54,18 +54,18 @@
 
 **ステップ 0（先に分岐）**：`~/.dsbot-hive/state.json` と `<ワークベンチディレクトリ>/.workbench/installed.json` を確認。**どちらかがあれば既存インストール**：最初から入れ直さず増分アップグレードへ（`node scripts/update.mjs check --json`、`references/20-update-prompt.md` / `references/08-incremental-upgrade.md`）。どちらも無い場合だけ下の 1–7 を実行。
 
-**手順**
+**手順（2.0 単一路線 `references/18-install-v2-stages.md` に準拠）**
 
-1. **環境を調べる**：ユーザーがどのエージェントか（DSH / Claude Code / Codex / agy / OpenCode）、スキルディレクトリの場所、DS Bot の有無。
-2. **このスキルを導入**：`git clone` するか ZIP を展開してスキルディレクトリへ。パスは下の「DeepSeek Harness での使い方」参照。
-3. **DS Bot のバージョン確認**：`0.4.12` 未満なら先に更新（本スキルはそれ以前に非対応）。**ds-bot プラグインを更新したら、DeepSeek Harness を完全に終了して開き直さないと有効になりません**（ページの再読み込みでは不可）。スマホリモートは公式 DS Bot スマホアプリで QR を読み取るだけ（[`references/04d`](references/04d-mobile-remote-access.md)）。
-4. **オプション機能を確認**：下の表を要約してユーザーに示し、**同意したものだけ**導入する。まとめて全部入れない。
-5. **動作確認**：新しいチャットで「AI チームの基盤を作って」と言ってもらい、環境確認が始まれば疎通。
-6. **最後に伝える**：現在いくつの Bot があり、それぞれ何ができ、次に何と言えばよいか。
+1. **モデル入手先を先に確認（必須）**：本スキルはモデル枠を含みません。API Key または契約済み AI CLI の有無を確認し、どちらも無ければ導入前に案内して停止します。
+2. **ステージ 0 事前チェック**：`node <スキルディレクトリ>/scripts/preflight.mjs --stage 0 --json` を実行し、Node ≥ 22.19、実動作する **Git（`git --version`）**、DSH / `ds-bot`（≥ `0.4.12`）、二重導入（`W-SKILL-DUAL`）を確認します。
+3. **単一順序で導入**：① ホスト（DeepSeek Harness デスクトップ版 + Node ≥ 22.19 + Git）→ ② `dsbot-hive`（ファイルシステムか DSH プラグインの**どちらか一方**）→ ③ DSH UI から `ds-bot` プラグイン（更新後は **Windows のシステムトレイ終了を含め完全に終了して再起動**）→ ④ メインボットでステージ 2–7。
+4. **後置項目の徹底**：ワークベンチ（ステージ 2）→ 依存ツール・スキル導入 + `scripts/init-kb-vault.mjs --bind-workbench` で Obsidian 7+1 構成と私密 Vault を一括初期化＆連携（ステージ 3）→ 任意 XPAN MCP（URL 先・`request_secret` 後、ステージ 4）→ チーム構築と 14 項目検収（ステージ 5–6）→ **最後にステージ 7**（スマホ連携、Bot 経由 ego-lite QR ログインで ID 自動取得、任意公開検出、初グループ、日次スケジュール `references/22`）。
+5. **導入中の進捗タイマー禁止**：導入中に `schedule_create` で進捗報告タスクを作らず、短いテキストで都度報告します。
 
 **やってはいけないこと**
 
 - 有料・サブスクリプション系ツールを自動導入しない；
+- 導入中に `schedule_create` で仮の進捗報告タスクを作らない；
 - 「公開」ボタンを代理で押さない（下書きまで）；
 - 既存ファイルは編集前に読み、削除・移動前に絶対パスを確認する；
 - 許可なくユーザーの私的フォルダ・鍵・内部業務情報を公開物に書かない。
@@ -110,115 +110,80 @@
 
 > ひと言で：このスキルは Markdown とスクリプトの集まりで、スキルディレクトリに入れれば DSH が読みます。**マルチ Bot 連携の機能は DS Bot プラグイン由来**で、なくてもナレッジベースとワークベンチの部分は使えます。
 
-### ステップ 1 · スキルを入れる（30 秒）
+### ステップ 1 · ホスト基盤と前提ツール（DeepSeek Harness + Node + Git）
 
-**方法 1：コマンドライン（スキルディレクトリへコピー）**
+**道は 1 本だけ：DeepSeek Harness が公式の土台で、DS Bot はそのプラグインです。** 旧 DS-Bot 単体デスクトップクライアントは入れないでください。
+
+1. **公式 DeepSeek Harness デスクトップ版を導入（推奨・90%+）**（Windows は `D:\tools\` など非 C ドライブへ）；
+   - *デスクトップなしの Linux / CLI 専用環境*のみ `npm i -g @deepseek-ai/dsh`。デスクトップ版と CLI 版は混在させないこと。
+2. **ローカル前提ツール（デスクトップ版でもワークベンチ・スキル導入・自己診断に必須）**：**Node.js ≥ 22.19**（`node -v`）と実動作する **Git**（`git --version`）。
+
+**動作要件**（満たさない場合は先に OS を更新）：Windows 10 **64bit Build ≥ 19041** または Win11、macOS **≥ 13.5 Ventura**、Linux は 64bit。Win7/8 と 32bit は非対応です。
+
+### ステップ 2 · `dsbot-hive` スキルを入れる（方法 1 と方法 2 はどちらか一方）
+
+**方法 1：ファイルシステム（`git clone` または ZIP 展開）**
 
 ```bash
 git clone https://github.com/OldBulls/dsbot-hive.git
 cp -R dsbot-hive ~/.agents/skills/dsbot-hive
+# Windows：%USERPROFILE%\.agents\skills\dsbot-hive\
 ```
 
 **方法 2：DeepSeek Harness「プラグイン → 発見 → インデックスソースを追加」（DSH ≥ 0.3.0-rc.2 対応）**
 
-1. DeepSeek Harness を開き、**プラグイン** → **実験的プラグイン** → **カスタムプラグインインデックス** をオン；
+1. DeepSeek Harness を開き、左の **プラグイン**（DS Bot 画面にいる場合は左下の **`⚙ → クラシック Agent モード`** で DSH 本体へ戻る）→ **実験的プラグイン** → **カスタムプラグインインデックス** をオン；
 2. **発見** タブ → **インデックスソースを追加** → 次の URL を入力：
    ```text
    https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
    ```
-3. **dsbot-hive 個人 AI チーム基盤** を選んで **インストール**（確認ダイアログでリポジトリとコミットを確認）し、完了後に **DeepSeek Harness を完全に終了して開き直す**。
-4. **CLI での同等コマンド**（固定 40 桁 SHA は `docs/plugin-index/index.json` を参照）：
+3. **dsbot-hive 個人 AI チーム基盤** を選んで **インストール**（リポジトリとコミットを確認）し、完了後に **DeepSeek Harness を完全に終了（Windows はシステムトレイ右クリック終了）して開き直す**。
+4. **CLI / Linux 版のみの同等コマンド**（デスクトップ版は PATH に `dsh` を登録しないため上の UI を使用；SHA は `docs/plugin-index/index.json` 参照）：
    ```bash
    dsh plugin --profile <your-profile> add git+https://github.com/OldBulls/dsbot-hive.git#<commit-sha>
    ```
 
 > ⚠️ **方法 1 と方法 2 はどちらか一方を選択**：プラグイン導入後、2.0 二段階プロンプトの `<スキルディレクトリ>` は `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`（DSH が自動で Base directory として公開）になります。`~/.agents/skills/dsbot-hive` へ重ねて `git clone` しないでください（ファイルシステム版 `rank=500` がプラグイン版 `rank=600` を上書きし、更新が反映されなくなります）。
 
-**方法 3：git を使わない（ZIP を展開）**
+**入ったか確認**：新しいチャットで「インストール済みのスキルを一覧して」と聞き、`dsbot-hive` が出れば成功です。
 
-ZIP をダウンロードして展開し、`dsbot-hive` フォルダを丸ごと `~/.agents/skills/` に入れます（Windows は `%USERPROFILE%\.agents\skills\`）。
+### ステップ 3 · DS Bot プラグインの導入・バージョン確認（基準 ≥ `0.4.12`）
 
-**入ったか確認**
+#### ケース A：まだ入っていない → DSH 画面で 3 クリック
 
-新しいチャットで「インストール済みのスキルを一覧して」と聞き、`dsbot-hive` が出れば成功です。
-
-### ステップ 2 · DS Bot プラグインは入っていますか？
-
-2 つのケースがあります。
-
-#### ケース A：入っている → バージョンを確認
-
-1. DS Bot の「**設定 → バージョン情報**」でバージョンを確認；
-2. **本スキルの基準（`0.4.12`）と同じ** → 何もしなくて OK、ステップ 3 へ；
-3. **バージョンが違う** → Bot リスト左上の小さな雲をクリックしてワンクリック更新：
-
-<img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
-
-   それでも確信が持てない、またはプラグイン版ならコマンドで（本スキルの基準は 0.4.12、**それ以前は非対応**）：
-   - **デスクトップ版**：設定で更新を確認、または [Releases](https://github.com/Fei-Craft/DS-Bot/releases) から新しいパッケージを取得して上書き；
-   - **プラグイン版**：`dsh plugin --profile <your-profile> add ds-bot@0.4.12`；
-4. **ds-bot プラグインを更新したら、DeepSeek Harness を完全に終了して開き直さないと新しいプラグインは有効になりません**（ページの再読み込みでは不可）。スマホから使う場合は公式 DS Bot スマホアプリで QR を読み取るだけです（下の「モバイルリモート接続」参照）。
-
-#### ケース B：まだ入っていない → 先に DeepSeek Harness、そのあと DS Bot プラグイン
-
-**道は 1 本だけ：DeepSeek Harness が公式の土台で、DS Bot はそのプラグインです。** 先に土台を入れて、それからプラグイン。他のクライアントはダウンロードしないでください。
-
-1. **DeepSeek Harness を入れる**（公式の土台。`dsh` コマンドと Web UI を提供）:
-   ```bash
-   npm i -g @deepseek-ai/dsh      # Node ≥ 22.19 が必要
-   dsh --version                  # バージョン番号が出れば OK
-   ```
-2. **DS Bot プラグインを入れる**——2 通り。**まず UI から**：
-
-   **方法 1：UI（推奨、コマンドライン不要）**
-
-   a. DeepSeek Harness を開き、左の「プラグイン」をクリック：
+1. DeepSeek Harness 左の「プラグイン」（DS Bot 内なら左下 **`⚙ → クラシック Agent モード`**）を開く：
 
    <img src="docs/images/dsh-plugin-menu.png" width="300" alt="DSH 左侧的插件入口（红框处）">
 
-   b. 右上の「＋ プラグインを追加」をクリック：
+2. 右上の「＋ プラグインを追加」をクリック（アンインストール時は「インストール済みプラグイン」から対象をクリック）：
 
    <img src="docs/images/dsh-plugin-page.png" width="760" alt="插件页右上角的添加插件按钮（红框处）">
 
-   c. 入力欄に `ds-bot` と入れ、インストール元は「中国大陸ミラー」を選び、「インストール」をクリック：
+3. `ds-bot` と入力してインストール（`plugin_manager` の既定権限確認が出たら許可）：
 
    <img src="docs/images/dsh-plugin-add-dialog.png" width="620" alt="添加插件弹窗，输入 ds-bot 后点安装">
 
-   **方法 2：ターミナル**
+   *（デスクトップ版では `dsh plugin` 不要。CLI / Linux 版のみ `dsh plugin --profile web add ds-bot@0.4.12`。）*
 
-   ```bash
-   dsh plugin --profile web add ds-bot@0.4.12
-   ```
+#### ケース B：入っている → バージョン確認（≥ `0.4.12`）
 
-   **アンインストール**：プラグインページ → インストール済みプラグイン → 該当プラグインをクリック → アンインストール。
+1. DS Bot の **設定 → `About DS Bot`** でバージョンを確認；
+2. **`0.4.12` 以上** → ステップ 4 へ；
+3. **`0.4.12` 未満** → Bot リスト左上の小さな雲をクリック（または `⚙ → クラシック Agent モード → プラグイン` から更新；CLI 版のみ `dsh plugin --profile <your-profile> add ds-bot@0.4.12`）：
 
-3. **DeepSeek Harness を再起動**：ds-bot プラグインのインストール/更新後は、**DeepSeek Harness を完全に終了して開き直す**と新しいプラグインが有効になります。
+<img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
 
-> **ds-bot 付属のデスクトップクライアントは使わないでください**——古い入口で、土台とプラグインが一緒くたになり、バージョンもずれやすいです。公式 DeepSeek Harness を入れてください。デスクトップ版・コマンドライン版のどちらか一方にし、混在させないこと：
-> - **デスクトップ版**：GUI。プラグイン導入・モデル設定も画面でクリック。ほとんどの人に。
-> - **コマンドライン版**：`dsh` コマンド。ターミナル好き・デスクトップのない Linux 向け（スマホリモートにコマンドライン版は不要）。
+4. **`ds-bot` / `dsbot-hive` プラグインを更新したら、DeepSeek Harness を完全に終了（Windows はシステムトレイ右クリック終了）して開き直す**と有効になります。
 
-**動作要件**（満たさない場合は先に OS を更新）：Windows 10 **64bit Build ≥ 19041** または Win11、macOS **≥ 13.5 Ventura**、Linux は 64bit。Win7/8 と 32bit は非対応です。
+### ステップ 4 · メインボットで 2.0・7 段階セットアップを開始
 
-### ステップ 3 · 起動して疎通確認
-
-DeepSeek Harness を開いて、DS Bot の画面が見えれば疎通です。**プラグイン更新後は DeepSeek Harness を完全に終了して開き直す**と反映されます（ページの再読み込みでは不可）。
-
-**DeepSeek Harness のメイン画面が表示された場合**、左下の「DS Bot に戻る」をクリックすると Bot リストに入れます：
+DeepSeek Harness のメイン画面が表示されたら左下の「DS Bot に戻る」をクリック：
 
 <img src="docs/images/dsbot-return-button.png" width="760" alt="DeepSeek Harness 左下角的「返回 DS Bot」按钮（红框处）">
 
-Bot リストの一番上にある星マークのクジラがメインボットです。名前はデフォルトのままで使えますが、好みの名前（例：「十一」）に変えても構いません。導入の案内はこの Bot がリードします：
+Bot リスト一番上の星付きクジラが **Main Bot** です。[`references/18a-prompt-stage1.md`](references/18a-prompt-stage1.md)（既に Main Bot 内なら [`references/18b-prompt-stage2.md`](references/18b-prompt-stage2.md)）を貼るか「AI チームの基盤を作って」と送ると、ワークベンチ→依存・スキル＆Obsidian 一括初期化→チーム構築→最後にスマホ連携・ego-lite 自動 ID 取得・スケジュール設定の順で完了します。
 
-<img src="docs/images/dsbot-main-bot.png" width="330" alt="DS Bot 列表里最上面的主 Bot 十一（小鲸鱼头像）">
-
-新しいチャットでこう言います。
-
-```
-AI チームの基盤を作って
-```
-
-環境確認を始め、どんな任意機能を入れるか聞いてくれば疎通しています。その後 [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) に沿って Bot・グループ・ディレクトリ・グループ告知まで進みます。
+<img src="docs/images/dsbot-main-bot.png" width="330" alt="DS Bot 列表里最上面的主 Bot（小鲸鱼头像）">
 
 ### モバイルリモート接続（任意）
 
@@ -305,7 +270,7 @@ AI チームの基盤を作って
 | **グループ協働** | 1 グループ 1 プロジェクト、告知を戦況マップに、グループメモリ、Bot 同士の委任 |
 | **ナレッジベース** | Obsidian メイン + プライベート、7 フォルダ規約、Web クリップ、ローカル自動バックアップ（暗号化・オフサイトコピーは任意）、復元訓練 |
 | **ワークベンチ** | 依存ゼロの単一ファイル版（PC とスマホ共通）、固定 4 モジュール + ホットプラグ業務モジュール + PWA。公開自動検出（ワンタップで公開済みを確認）、縦横両方のカバー、トピック配信キュー付き |
-| **自動化** | 起動時自動開始、スケジュール、状態バックアップ、ヘルスチェック、週次上流チェック。毎日 09:30 にトピック化 → 09:45 に対応するコンテンツ Bot へ配信 |
+| **自動化** | ウィンドウ非表示の自動起動、ステージ 7 スケジュール、ローカル状態バックアップとヘルスチェック；コンテンツ機能有効時は 09:30 選定 → 09:45 配信に対応 |
 | **経験ライブラリ** | `references/17-playbook/`：各プラットフォームの制限・折り畳み、ナレッジベースの落とし穴、DS Bot の権限とセッションリセット、コンテンツ制作ループの実体験。毎週自動スキャンし、リリースごとに更新 |
 | **品質ゲート** | 独立監査フロー、リリース前チェックリスト、UI 視覚検収ルール |
 
@@ -326,7 +291,7 @@ AI チームの基盤を作って
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：ルーティング表、状況別に分冊を読み込む
-├── references/               # 21 分冊（各 150 行以内、長文切れ防止）
+├── references/               # 34 分冊（各 150 行以内、長文切れ防止）
 ├── templates/                # ワークベンチ雛形、Vault 骨格、Bot 名簿、スケジュール配方
 ├── scripts/                  # 環境調査、バックアップ、ヘルスチェック、リリースゲート
 ├── docs/images/              # README 用画像
@@ -353,7 +318,8 @@ dsbot-hive/
 
 | プロジェクト | 用途 | ライセンス | 上流 |
 |---|---|---|---|
-| `obsidian-skills`（7 種、うち 1 種は有料購読が必要で初期は無効） | Obsidian ノートと Bases | **MIT** | `obsidianmd/obsidian-skills` |
+| `obsidian-skills`（6 種自動導入、`obsidian-headless` は有料購読のため除外） | Obsidian ノート、Bases、Canvas、CLI、本文抽出とテンプレート | **MIT** | `obsidianmd/obsidian-skills` |
+| `kelip-edit` | トーク・知識系動画の編集計画 | **MIT** | `skJack/kelip-edit` |
 | `better-notes` | プロジェクト文書の整理 | **MIT** | `YTruman/better-notes` |
 | `knap` | データから Markdown を生成 | **MIT** | `obsidian-skills` 経由（単独リポジトリ `obsidianmd/knap` も存在） |
 | `defuddle` | Web ページから本文抽出 | **MIT** | `obsidian-skills` 経由（単独リポジトリ `kepano/defuddle` も存在） |
@@ -398,7 +364,7 @@ dsbot-hive/
 
 </details>
 
-導入手順の詳細：[`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md)。
+導入手順の詳細：[`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md)、PC・スマホ画面付き申請／リセット手順：[`references/04h-xpan-mcp-key-guide.md`](references/04h-xpan-mcp-key-guide.md)。
 
 ---
 

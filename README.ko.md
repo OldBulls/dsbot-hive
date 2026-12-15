@@ -21,8 +21,6 @@
 
 ---
 
----
-
 ## 🚀 한 줄 설치 (에이전트에 붙여넣기)
 
 아래 문장 하나를 그대로 AI에게 보내세요 — DeepSeek Harness, Claude Code, Codex, agy 모두 됩니다.
@@ -42,7 +40,7 @@
 | 🐝 **팀** | 수석 비서 + 아키텍트 / 개발 / 감사 / 지식 관리, 그리고 콘텐츠 6개 역할 |
 | 🧠 **지식 베이스** | Obsidian 메인 + 프라이빗 Vault, 웹 클리핑, 로컬 자동 백업(암호화 및 오프사이트 사본은 선택), 복원 훈련 |
 | 🖥 **워크벤치** | 데스크톱과 휴대폰이 같은 코드, 고정 4개 모듈 + 핫플러그 업무 모듈, 앱 설치 가능 |
-| 🛠 **자동화** | 부팅 시 자동 시작, 스케줄, 상태 백업, 상태 점검, 주간 상위 버전 점검 |
+| 🛠 **자동화** | 창 없는 부팅 자동 시작, 7단계 스케줄, 로컬 상태 백업과 상태 점검 |
 
 ---
 
@@ -54,18 +52,18 @@
 
 **0단계(먼저 분기)**: `~/.dsbot-hive/state.json` 와 `<워크벤치 폴더>/.workbench/installed.json` 를 확인하세요. **둘 중 하나라도 있으면 이미 설치된 것**이므로 처음부터 다시 설치하지 말고 증분 업그레이드로 가세요(`node scripts/update.mjs check --json`, `references/20-update-prompt.md` / `references/08-incremental-upgrade.md`). 둘 다 없을 때만 아래 1–7을 진행하세요.
 
-**절차**
+**절차(2.0 단일 경로 `references/18-install-v2-stages.md` 기준)**
 
-1. **환경 확인**: 사용자가 어느 에이전트인지(DSH / Claude Code / Codex / agy / OpenCode), 스킬 디렉터리 위치, DS Bot 설치 여부.
-2. **이 스킬 설치**: 스킬 디렉터리에 `git clone` 또는 ZIP 압축 해제. 경로는 아래 "DeepSeek Harness에서 사용하기" 참고.
-3. **DS Bot 버전 확인**: `0.4.12` 미만이면 먼저 업그레이드(이 스킬은 그 이전 버전 미지원). **ds-bot 플러그인을 업데이트한 뒤에는 DeepSeek Harness를 완전히 종료했다가 다시 열어야 새 플러그인이 적용됩니다**(페이지 새로고침으로는 안 됨). 모바일 원격은 공식 DS Bot 모바일 앱으로 QR만 찍으면 됩니다([`references/04d`](references/04d-mobile-remote-access.md)).
-4. **선택 기능 문의**: 아래 표를 요약해 사용자에게 보여주고, **동의한 것만** 설치하세요. 한꺼번에 다 설치하지 마세요.
-5. **검증**: 새 대화에서 "AI 팀 기반을 만들어 줘"라고 하게 하고, 환경 점검이 시작되면 연결된 것입니다.
-6. **마지막에 알려주기**: 지금 몇 개의 Bot이 있고 각각 무엇을 하며, 다음에 무엇이라고 말하면 되는지.
+1. **모델 출처 먼저 확인(필수)**: 이 스킬에는 모델 크레딧이 포함되지 않습니다. API Key 또는 구독 중인 AI CLI 보유 여부를 확인하고, 둘 다 없으면 설치 전에 안내하고 멈춥니다.
+2. **0단계 사전 점검**: `node <스킬 디렉터리>/scripts/preflight.mjs --stage 0 --json` 으로 Node ≥ 22.19, 실동작 **Git(`git --version`)**, DSH / `ds-bot`(≥ `0.4.12`), 이중 설치(`W-SKILL-DUAL`)를 점검합니다.
+3. **단일 순서 설치**: ① 호스트(DeepSeek Harness 데스크톱 + 로컬 Node ≥ 22.19 + Git) → ② `dsbot-hive`(파일시스템 또는 DSH 플러그인 **둘 중 하나만**) → ③ DSH UI에서 `ds-bot` 플러그인 설치(업데이트 후에는 **Windows 시스템 트레이 종료 포함 완전 종료 후 재실행**) → ④ 메인 봇에서 2–7단계 진행.
+4. **후치 항목 원칙**: 워크벤치(2단계) → 의존성·스킬 설치 및 `scripts/init-kb-vault.mjs --bind-workbench`로 Obsidian 7+1 Vault·프라이빗 Vault 일괄 초기화 및 연동(3단계) → 선택 XPAN MCP(URL 먼저, `request_secret` 다음, 4단계) → 팀 구성·14항목 검수(5–6단계) → **마지막 7단계**(모바일 원격, Bot의 ego-lite QR 로그인으로 플랫폼 ID 자동 수집, 선택 게시 감지, 첫 그룹, 일일 스케줄 `references/22`).
+5. **설치 중 진행 타이머 금지**: 설치 도중 `schedule_create`로 진행 보고 작업을 만들지 말고 짧은 텍스트로 알립니다.
 
 **하지 말 것**
 
 - 유료·구독형 도구를 자동 설치하지 않는다;
+- 설치 중 `schedule_create`로 임시 진행 보고 작업을 만들지 않는다;
 - 사용자 대신 "게시" 버튼을 누르지 않는다(초안까지만);
 - 기존 파일은 수정 전에 읽고, 삭제·이동 전에 절대 경로를 확인한다;
 - 허락 없이 사용자의 사적 폴더·키·내부 업무 정보를 공개 자료에 쓰지 않는다.
@@ -110,115 +108,80 @@
 
 > 한 줄 요약: 이 스킬은 Markdown과 스크립트 모음이라 스킬 디렉터리에 넣기만 하면 DSH가 읽습니다. **멀티 Bot 협업 기능은 DS Bot 플러그인에서 나오며**, 없어도 지식 베이스와 워크벤치 부분은 사용할 수 있습니다.
 
-### 1단계 · 스킬 설치 (30초)
+### 1단계 · 호스트 기반과 필수 도구 설치 (DeepSeek Harness + Node + Git)
 
-**방법 1: 명령줄(스킬 디렉터리에 복사)**
+**길은 하나뿐: DeepSeek Harness가 공식 기반이고, DS Bot은 그 플러그인입니다.** 옛 DS-Bot 단독 데스크톱 클라이언트는 받지 마세요.
+
+1. **공식 DeepSeek Harness 데스크톱 버전 설치(권장, 90%+)** (Windows는 `D:\tools\` 등 C 드라이브 외 위치에 설치);
+   - *데스크톱 없는 Linux / CLI 전용 환경*만 `npm i -g @deepseek-ai/dsh`. 데스크톱과 CLI 버전은 섞지 마세요.
+2. **로컬 필수 도구(데스크톱에서도 워크벤치·스킬 설치·자가 점검에 필수)**: **Node.js ≥ 22.19**(`node -v`)와 실동작 **Git**(`git --version`).
+
+**최소 사양**(미달이면 OS를 먼저 업그레이드): Windows 10 **64비트 Build ≥ 19041** 또는 Win11, macOS **≥ 13.5 Ventura**, Linux 64비트. Win7/8과 32비트는 지원하지 않습니다.
+
+### 2단계 · `dsbot-hive` 스킬 설치 (방법 1과 방법 2 중 하나만 선택)
+
+**방법 1: 파일시스템(`git clone` 또는 ZIP 압축 해제)**
 
 ```bash
 git clone https://github.com/OldBulls/dsbot-hive.git
 cp -R dsbot-hive ~/.agents/skills/dsbot-hive
+# Windows: %USERPROFILE%\.agents\skills\dsbot-hive\
 ```
 
 **방법 2: DeepSeek Harness「플러그인 → 발견 → 인덱스 소스 추가」(DSH ≥ 0.3.0-rc.2 호환)**
 
-1. DeepSeek Harness → **플러그인** → **실험적 플러그인** → **사용자 지정 플러그인 인덱스** 켜기;
+1. DeepSeek Harness → 왼쪽 **플러그인**(DS Bot 화면에 있다면 왼쪽 아래 **`⚙ → 클래식 Agent 모드`**로 DSH 기본 화면 복귀) → **실험적 플러그인** → **사용자 지정 플러그인 인덱스** 켜기;
 2. **발견** 탭 → **인덱스 소스 추가** → 아래 인덱스 URL 입력:
    ```text
    https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
    ```
-3. **dsbot-hive 개인 AI 팀 기반**을 찾아 **설치** 클릭(확인 창에서 저장소와 커밋 SHA 확인) 후, **DeepSeek Harness를 완전히 종료했다가 다시 열기**.
-4. **CLI 동등 명령**(고정 40자리 SHA는 `docs/plugin-index/index.json` 참고):
+3. **dsbot-hive 개인 AI 팀 기반**을 찾아 **설치** 클릭(저장소와 커밋 SHA 확인) 후, **DeepSeek Harness를 완전히 종료(Windows는 시스템 트레이 우클릭 종료)했다가 다시 열기**.
+4. **CLI / Linux 전용 동등 명령**(데스크톱 버전은 PATH에 `dsh`를 등록하지 않으므로 위 UI 사용; SHA는 `docs/plugin-index/index.json` 참고):
    ```bash
    dsh plugin --profile <your-profile> add git+https://github.com/OldBulls/dsbot-hive.git#<commit-sha>
    ```
 
 > ⚠️ **방법 1과 방법 2 중 하나만 선택하세요**: 플러그인으로 설치하면 2.0 2단계 프롬프트의 `<스킬 디렉터리>`는 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`(DSH가 자동으로 Base directory로 노출)입니다. `~/.agents/skills/dsbot-hive`에 중복으로 `git clone`하지 마세요(파일시스템 버전 `rank=500`이 플러그인 내장 버전 `rank=600`을 덮어써 업데이트가 가려집니다).
 
-**방법 3: git 없이(ZIP 압축 해제)**
+**설치 확인**: 새 대화에서 "설치된 스킬 목록 보여줘"라고 물어 `dsbot-hive`가 보이면 성공입니다.
 
-ZIP을 내려받아 압축을 풀고 `dsbot-hive` 폴더를 통째로 `~/.agents/skills/`에 넣습니다(Windows는 `%USERPROFILE%\.agents\skills\`).
+### 3단계 · DS Bot 플러그인 설치 또는 버전 확인 (기준 ≥ `0.4.12`)
 
-**설치 확인**
+#### 경우 A: 아직 없음 → DSH UI에서 3번 클릭
 
-새 대화에서 "설치된 스킬 목록 보여줘"라고 물어 `dsbot-hive`가 보이면 성공입니다.
-
-### 2단계 · DS Bot 플러그인이 이미 있나요?
-
-두 가지 경우가 있습니다.
-
-#### 경우 A: 이미 있음 → 버전을 확인
-
-1. DS Bot의 **설정 → 정보**에서 버전 확인;
-2. **이 스킬의 기준(`0.4.12`)과 같으면** → 그대로 두고 3단계로;
-3. **버전이 다르면** → Bot 목록 왼쪽 위의 작은 구름을 눌러 한 번에 업그레이드:
-
-<img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
-
-   그래도 확실치 않거나 플러그인 버전이면 명령으로(이 스킬의 기준은 0.4.12, **이전 버전 미지원**):
-   - **데스크톱 버전**: 설정에서 업데이트를 확인하거나 [Releases](https://github.com/Fei-Craft/DS-Bot/releases)에서 새 패키지를 받아 덮어 설치;
-   - **플러그인 버전**: `dsh plugin --profile <your-profile> add ds-bot@0.4.12`;
-4. **ds-bot 플러그인을 업데이트한 뒤에는 DeepSeek Harness를 완전히 종료했다가 다시 열어야 새 플러그인이 적용됩니다**(페이지 새로고침으로는 안 됨). 모바일 원격은 공식 DS Bot 모바일 앱으로 QR만 찍으면 됩니다(아래 "모바일 원격 접속" 참고).
-
-#### 경우 B: 아직 없음 → 먼저 DeepSeek Harness, 그다음 DS Bot 플러그인
-
-**길은 하나뿐: DeepSeek Harness가 공식 기반이고, DS Bot은 그 플러그인입니다.** 먼저 기반을 설치하고 그다음 플러그인을. 다른 클라이언트는 받지 마세요.
-
-1. **DeepSeek Harness 설치**(공식 기반, `dsh` 명령과 Web UI 제공):
-   ```bash
-   npm i -g @deepseek-ai/dsh      # Node ≥ 22.19 필요
-   dsh --version                  # 버전 번호가 나오면 설치됨
-   ```
-2. **DS Bot 플러그인 설치** — 방법 두 가지, **먼저 UI로**:
-
-   **방법 1: UI(권장, 명령줄 불필요)**
-
-   a. DeepSeek Harness를 열고 왼쪽의 "플러그인"을 클릭:
+1. DeepSeek Harness 왼쪽 "플러그인"(DS Bot 내부라면 왼쪽 아래 **`⚙ → 클래식 Agent 모드`**) 클릭:
 
    <img src="docs/images/dsh-plugin-menu.png" width="300" alt="DSH 左侧的插件入口（红框处）">
 
-   b. 오른쪽 위의 "+ 플러그인 추가"를 클릭:
+2. 오른쪽 위의 "+ 플러그인 추가" 클릭(제거 시에는 "설치된 플러그인"에서 해당 플러그인 클릭):
 
    <img src="docs/images/dsh-plugin-page.png" width="760" alt="插件页右上角的添加插件按钮（红框处）">
 
-   c. 입력창에 `ds-bot`을 넣고 설치 소스는 "중국 대륙 미러"를 선택한 뒤 "설치" 클릭:
+3. 입력창에 `ds-bot` 입력 후 설치(`plugin_manager` 기본 권한 확인 시 허용):
 
    <img src="docs/images/dsh-plugin-add-dialog.png" width="620" alt="添加插件弹窗，输入 ds-bot 后点安装">
 
-   **방법 2: 터미널**
+   *(데스크톱 버전에서는 `dsh plugin` 불필요. CLI / Linux 전용만 `dsh plugin --profile web add ds-bot@0.4.12`.)*
 
-   ```bash
-   dsh plugin --profile web add ds-bot@0.4.12
-   ```
+#### 경우 B: 이미 있음 → 버전 확인 (≥ `0.4.12`)
 
-   **제거**: 플러그인 페이지 → 설치된 플러그인 → 해당 플러그인 클릭 → 제거.
+1. DS Bot의 **설정 → `About DS Bot`**에서 버전 확인;
+2. **`0.4.12` 이상** → 4단계로;
+3. **`0.4.12` 미만** → Bot 목록 왼쪽 위 작은 구름 클릭(또는 `⚙ → 클래식 Agent 모드 → 플러그인`에서 업데이트; CLI 전용: `dsh plugin --profile <your-profile> add ds-bot@0.4.12`):
 
-3. **DeepSeek Harness 재시작**: ds-bot 플러그인 설치/업데이트 후에는 **DeepSeek Harness를 완전히 종료했다가 다시 열어야** 새 플러그인이 적용됩니다.
+<img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
 
-> **ds-bot에 딸린 데스크톱 클라이언트는 쓰지 마세요** — 옛 입구라 기반과 플러그인이 한 덩어리이고 버전도 어긋나기 쉽습니다. 공식 DeepSeek Harness를 설치하세요. 데스크톱 버전과 명령줄 버전 중 하나만 고르고 섞지 마세요:
-> - **데스크톱 버전**: GUI. 플러그인 설치·모델 설정도 화면에서 클릭. 대부분의 사람에게.
-> - **명령줄 버전**: `dsh` 명령. 터미널을 좋아하거나 데스크톱이 없는 Linux 환경용(모바일 원격에 명령줄 버전은 더 이상 불필요).
+4. **`ds-bot` / `dsbot-hive` 플러그인을 업데이트한 뒤에는 DeepSeek Harness를 완전히 종료(Windows는 시스템 트레이 우클릭 종료)했다가 다시 열어야 적용됩니다**.
 
-**최소 사양**(미달이면 OS를 먼저 업그레이드): Windows 10 **64비트 Build ≥ 19041** 또는 Win11, macOS **≥ 13.5 Ventura**, Linux 64비트. Win7/8과 32비트는 지원하지 않습니다.
+### 4단계 · 메인 봇에서 2.0 7단계 온보딩 시작
 
-### 3단계 · 실행하고 연결 확인
-
-DeepSeek Harness를 열었을 때 DS Bot 화면이 보이면 연결된 것입니다. **플러그인 업데이트 후에는 DeepSeek Harness를 완전히 종료했다가 다시 열어야 적용됩니다**(페이지 새로고침으로는 안 됨).
-
-**DeepSeek Harness 메인 화면이 보이면** 왼쪽 아래 "DS Bot으로 돌아가기"를 눌러 Bot 목록으로 갑니다:
+DeepSeek Harness 메인 화면이 보이면 왼쪽 아래 "DS Bot으로 돌아가기" 클릭:
 
 <img src="docs/images/dsbot-return-button.png" width="760" alt="DeepSeek Harness 左下角的「返回 DS Bot」按钮（红框处）">
 
-Bot 목록 맨 위의 별표가 있는 고래가 메인 빛입니다. 기본 이름이 있으니 원하는 이름(예: "十一")으로 바꿔도 됩니다. 이후 안내는 이 Bot이 이끕니다:
+Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-prompt-stage1.md`](references/18a-prompt-stage1.md)(이미 메인 봇 안이면 [`references/18b-prompt-stage2.md`](references/18b-prompt-stage2.md))를 붙여넣거나 "AI 팀 기반을 만들어 줘"라고 말하면 워크벤치 → 의존성·스킬 및 Obsidian 일괄 초기화 → 팀 구성 → 마지막 모바일 원격·ego-lite 자동 ID 수집·스케줄 순으로 완료됩니다.
 
-<img src="docs/images/dsbot-main-bot.png" width="330" alt="DS Bot 列表里最上面的主 Bot 十一（小鲸鱼头像）">
-
-그다음 새 대화에서 이렇게 말합니다.
-
-```
-AI 팀 기반을 만들어 줘
-```
-
-환경 점검을 시작하고 어떤 선택 기능을 넣을지 물어보면 연결된 것입니다. 이후 [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md)에 따라 Bot·그룹·디렉터리·그룹 공지까지 설정합니다.
+<img src="docs/images/dsbot-main-bot.png" width="330" alt="DS Bot 列表里最上面的主 Bot（小鲸鱼头像）">
 
 ### 모바일 원격 접속(선택)
 
@@ -305,7 +268,7 @@ AI 팀 기반을 만들어 줘
 | **그룹 협업** | 그룹 하나가 프로젝트 하나, 공지를 전황 지도로, 그룹 메모리, Bot 간 위임 |
 | **지식 베이스** | Obsidian 메인 + 프라이빗, 7폴더 규칙, 웹 클리핑, 로컬 자동 백업(암호화 및 오프사이트 사본은 선택), 복원 훈련 |
 | **워크벤치** | 의존성 없는 단일 파일 버전(PC·모바일 공용), 고정 4모듈 + 핫플러그 업무 모듈 + PWA. 게시 자동 감지(한 번 누르면 게시 확인), 세로·가로 표지, 토픽 배차 큐 포함 |
-| **자동화** | 부팅 시 자동 시작, 스케줄, 상태 백업, 상태 점검, 주간 상위 버전 점검. 매일 09:30 토픽 선정 → 09:45 해당 콘텐츠 Bot에 배차 |
+| **자동화** | 창 없는 부팅 자동 시작, 7단계 스케줄, 로컬 상태 백업과 상태 점검; 콘텐츠 플랫폼 활성화 시 09:30 토픽 선정 → 09:45 배차 지원 |
 | **실전 경험 라이브러리** | `references/17-playbook/`: 플랫폼 제한·접힘, 지식 베이스 함정, DS Bot 권한과 세션 리셋, 콘텐츠 제작 루프의 실제 경험. 매주 자동 스캔하고 릴리스마다 갱신 |
 | **품질 게이트** | 독립 감사 흐름, 릴리스 전 체크리스트, UI 시각 검수 규칙 |
 
@@ -326,7 +289,7 @@ AI 팀 기반을 만들어 줘
 ```
 dsbot-hive/
 ├── SKILL.md                  # 진입점: 라우팅 표, 상황별 분책 로드
-├── references/               # 21개 분책(각 150줄 이하, 장문 절단 방지)
+├── references/               # 34개 분책(각 150줄 이하, 장문 절단 방지)
 ├── templates/                # 워크벤치 템플릿, Vault 골격, Bot 명부, 스케줄 레시피
 ├── scripts/                  # 환경 탐지, 백업, 상태 점검, 릴리스 게이트
 ├── docs/images/              # README 이미지
@@ -353,7 +316,8 @@ dsbot-hive/
 
 | 프로젝트 | 용도 | 라이선스 | 업스트림 |
 |---|---|---|---|
-| `obsidian-skills`(7종, 그중 1종은 유료 구독 필요·기본 미설치) | Obsidian 노트와 Bases | **MIT** | `obsidianmd/obsidian-skills` |
+| `obsidian-skills`(6종 자동 설치, `obsidian-headless`는 유료 구독 필요로 제외) | Obsidian 노트, Bases, Canvas, CLI, 본문 추출과 템플릿 | **MIT** | `obsidianmd/obsidian-skills` |
+| `kelip-edit` | 토크·지식 영상 편집 계획 | **MIT** | `skJack/kelip-edit` |
 | `better-notes` | 프로젝트 문서 정리 | **MIT** | `YTruman/better-notes` |
 | `knap` | 데이터 → Markdown 템플릿 | **MIT** | `obsidian-skills`로 배포(독립 저장소 `obsidianmd/knap`도 존재) |
 | `defuddle` | 웹 페이지 본문 추출 | **MIT** | `obsidian-skills`로 배포(독립 저장소 `kepano/defuddle`도 존재) |
@@ -398,7 +362,7 @@ dsbot-hive/
 
 </details>
 
-설치 방법: [`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md).
+설치 방법: [`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md), PC + 모바일 화면 캡처 발급·재설정 가이드: [`references/04h-xpan-mcp-key-guide.md`](references/04h-xpan-mcp-key-guide.md).
 
 ---
 

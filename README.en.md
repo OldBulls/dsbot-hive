@@ -1,8 +1,3 @@
-> One source of truth plus one static demo — don't mix them up:
->
-> - **`templates/workbench-demo/`** — static demo: double-click `index.html` (no Node, no server needed); six switchable tabs, real cards/pager/help bubbles, **all sample data**;
-> - **`templates/workbench-shell/`** — the full-stack template (shown above), needs **Node ≥ 22.19** and `npm start`; ships local SQLite, sessions & CSRF, PWA icons, zero-business-cache `sw.js`, and triple path-traversal protection.
-
 <div align="center">
   <img src="docs/images/banner-intl.svg" alt="dsbot-hive · DS Bot Hive" width="100%">
 </div>
@@ -47,7 +42,7 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 | 🐝 **A team** | A chief-of-staff plus architect / developer / auditor / librarian, and 6 content roles — each owns one area |
 | 🧠 **A knowledge base** | Obsidian main vault + private vault, web clipping, automatic local backup (optional encryption & off-site copy), restore drills |
 | 🖥 **A workbench** | One codebase for desktop and phone, 4 fixed modules + hot-pluggable business modules, installable as an app |
-| 🛠 **Automation** | Boot autostart, schedules, state backups, health checks, weekly upstream version review |
+| 🛠 **Automation** | Windowless boot autostart, stage-7 schedules, local state backups & health checks |
 
 ---
 
@@ -59,18 +54,18 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 
 **Step zero (branch first)**: check `~/.dsbot-hive/state.json` and `<workbench dir>/.workbench/installed.json` — **if either exists, this is an existing install**: do NOT start over; follow the incremental upgrade (`node scripts/update.mjs check --json`, see `references/20-update-prompt.md` / `references/08-incremental-upgrade.md`). Only when neither exists, run steps 1–7 below.
 
-**Steps**
+**Steps (aligned with the 2.0 single path in `references/18-install-v2-stages.md`)**
 
-1. **Probe**: which agent is the user in (DSH / Claude Code / Codex / agy / OpenCode), where its skills directory is, and whether DS Bot is installed.
-2. **Install this skill**: `git clone` into the skills directory, or extract the ZIP there — paths in "Using it inside DeepSeek Harness" below.
-3. **Check the DS Bot version**: below `0.4.12`? upgrade first (this skill does not support older builds). **After updating the ds-bot plugin, fully quit and reopen DeepSeek Harness for it to take effect** (not a page refresh). For phone remote use the official DS Bot mobile app (see `references/04d`).
-4. **Ask about optional capabilities**: summarize the table below to the user and **install only what they approve** — never install everything at once.
-5. **Verify**: have the user open a new chat and say "Set up my AI team base" — if it starts checking the environment, you're connected.
-6. **Tell the user at the end**: how many bots they now have, what each one does, and what to say next.
+1. **Ask the model source first (never skip)**: this skill includes zero model quota — confirm the user has an **API Key** (DeepSeek / OpenAI / Claude / Gemini, etc.) or a **subscribed AI CLI** (Claude Code / Codex / Gemini CLI). If neither, stop and explain before installing.
+2. **Run stage-0 preflight**: run `node <skill-dir>/scripts/preflight.mjs --stage 0 --json` to verify Node ≥ 22.19, a real working **Git (`git --version`)**, DSH / `ds-bot` (≥ `0.4.12`), and dual-copy conflicts (`W-SKILL-DUAL`).
+3. **Follow the single order**: ① Host (DeepSeek Harness desktop + local Node ≥ 22.19 + Git) → ② `dsbot-hive` (filesystem OR DSH plugin index — pick one, never both) → ③ `ds-bot` plugin in DSH UI (after updating a plugin, **fully quit — on Windows right-click the system tray icon to quit — and reopen DeepSeek Harness**) → ④ Main Bot stages 2–7.
+4. **Keep late-stage items at the end**: install workbench + windowless autostart (stage 2) → install deps/skills and run `scripts/init-kb-vault.mjs --bind-workbench` for Obsidian 7+1 vault + private vault + workbench binding (stage 3) → optional XPAN MCP with URL first, then `request_secret` (stage 4) → core5/full11 team & 14-item verify (stages 5–6) → **stage 7 last**: mobile remote, bot-assisted ego-lite QR login to auto-fetch platform IDs (never ask users to dig up IDs), optional publish detection, first group, and daily schedules (`references/22`).
+5. **Never create progress schedules during setup**: send brief text updates instead of calling `schedule_create` mid-install.
 
 **Do not**
 
 - Never auto-install paid or subscription tools;
+- Never call `schedule_create` for progress timers during installation;
 - Never click "publish" for the user — prepare the draft only;
 - Read a file before editing it, and verify absolute paths before delete/move;
 - Never write the user's private folders, keys or internal business data into public content without permission.
@@ -115,115 +110,82 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 
 > In one line: this skill is just Markdown plus scripts — drop it into your skills directory and DSH reads it. **The multi-bot capability comes from the DS Bot plugin**; without it you can still use the knowledge base and workbench parts.
 
-### Step 1 · Install the skill (30 seconds)
+### Step 1 · Install the host & prerequisites (DeepSeek Harness + Node + Git)
 
-**Option 1: command line (copy to skills directory)**
+**There is only one path: DeepSeek Harness is the official base; DS Bot is its plugin.** Do not download legacy standalone DS-Bot desktop packages.
+
+1. **Install official DeepSeek Harness Desktop (recommended for 90%+ users)** (on Windows, install to a non-C drive such as `D:\tools\`);
+   - *Headless Linux / terminal-only users* may use the CLI build (`npm i -g @deepseek-ai/dsh`). Pick one — do not mix desktop and CLI builds.
+2. **Ensure local Node ≥ 22.19 and a working Git** (required even with Desktop for the workbench, skill installer, and self-check scripts — verify `node -v` and `git --version`).
+
+**System floor** (upgrade the OS first if below): Windows 10 **64-bit Build ≥ 19041** or Win11; macOS **≥ 13.5 Ventura**; Linux 64-bit. Win7/8 and 32-bit systems are not supported.
+
+### Step 2 · Install the `dsbot-hive` skill (pick Option 1 or Option 2 — never both)
+
+**Option 1: filesystem (`git clone` or ZIP extract to skills directory)**
 
 ```bash
 git clone https://github.com/OldBulls/dsbot-hive.git
 cp -R dsbot-hive ~/.agents/skills/dsbot-hive
+# Windows: copy into %USERPROFILE%\.agents\skills\dsbot-hive\
 ```
+
+(Without git, download the ZIP and extract the `dsbot-hive` folder into `~/.agents/skills/`.)
 
 **Option 2: via DeepSeek Harness Plugins → Discover → Add index source (DSH ≥ 0.3.0-rc.2)**
 
-1. Open DeepSeek Harness → **Plugins** → **Experimental plugins** → enable **Custom plugin index**;
+1. Open DeepSeek Harness → **Plugins** (if you are currently inside DS Bot, click bottom-left **`⚙ → Classic Agent Mode`** first to return to the native DSH Plugins sidebar) → **Experimental plugins** → enable **Custom plugin index**;
 2. Open the **Discover** tab → click **Add index source** → paste the index URL:
    ```text
    https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
    ```
-3. Find **dsbot-hive Personal AI Team Base** → click **Install** (verify the repository and pinned commit in the confirmation dialog), then **fully quit and reopen DeepSeek Harness**.
-4. **CLI equivalent** (see `docs/plugin-index/index.json` for the pinned 40-char commit SHA):
+3. Find **dsbot-hive Personal AI Team Base** → click **Install** (verify the repository and pinned commit), then **fully quit (on Windows, right-click the system tray icon and Quit) and reopen DeepSeek Harness**.
+4. **CLI / Linux build equivalent only** (Desktop build does not register `dsh` in PATH — use the UI above; see `docs/plugin-index/index.json` for the pinned 40-char SHA):
    ```bash
    dsh plugin --profile <your-profile> add git+https://github.com/OldBulls/dsbot-hive.git#<commit-sha>
    ```
 
 > ⚠️ **Pick either Option 1 or Option 2 — do not install both**: after installing via plugin, the `<skill-dir>` used by the 2.0 two-stage prompts is your profile's `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive` (exposed automatically as the skill Base directory) — **do not** also `git clone` into `~/.agents/skills/dsbot-hive`, because a filesystem copy (`rank=500`) outranks the plugin-bundled skill (`rank=600`) in DSH and shadows future plugin upgrades.
 
-**Option 3: no git (ZIP to skills directory)**
+**Confirm it landed**: open a new chat and ask "list the skills you have installed" — seeing `dsbot-hive` means you're set.
 
-Download the ZIP, extract it, and put the whole `dsbot-hive` folder into `~/.agents/skills/` (on Windows: `%USERPROFILE%\.agents\skills\`).
+### Step 3 · Install or verify the DS Bot plugin (baseline ≥ `0.4.12`)
 
-**Confirm it landed**
+#### Case A: not installed yet → 3 clicks in the DeepSeek Harness UI
 
-Open a new chat and ask "list the skills you have installed" — seeing `dsbot-hive` means you're set.
-
-### Step 2 · Do you already have the DS Bot plugin?
-
-Two cases — pick yours:
-
-#### Case A: already installed → check the version
-
-1. Open DS Bot → **Settings → About** and read the version;
-2. **Same as this skill's baseline (`0.4.12`)** → nothing to do, go to Step 3;
-3. **Different version** → click the small cloud at the top-left of the Bot list to upgrade in one click:
-
-<img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
-
-   Still unsure, or on the plugin build? Use the command (this skill's baseline is 0.4.12 and **does not support older versions**):
-   - **Desktop build**: check for updates in Settings, or download the new package from [Releases](https://github.com/Fei-Craft/DS-Bot/releases) and install over it;
-   - **Plugin build**: `dsh plugin --profile <your-profile> add ds-bot@0.4.12`;
-4. **After updating the ds-bot plugin, fully quit and reopen DeepSeek Harness — the new plugin only takes effect then** (not a page refresh). For phone access just scan with the official DS Bot mobile app (see "Mobile remote access" below).
-
-#### Case B: not installed yet → install DeepSeek Harness first, then the DS Bot plugin
-
-**There is only one path: DeepSeek Harness is the official base; DS Bot is its plugin.** Install the base first, then the plugin — do not download any other client.
-
-1. **Install DeepSeek Harness** (the official base, provides the `dsh` command and the web UI):
-   ```bash
-   npm i -g @deepseek-ai/dsh      # needs Node ≥ 22.19
-   dsh --version                  # prints a version number once installed
-   ```
-2. **Install the DS Bot plugin** — two ways; **prefer the UI**:
-
-   **Way 1: the UI (recommended, no terminal)**
-
-   a. Open DeepSeek Harness and click «Plugins» on the left:
+1. Open DeepSeek Harness and click «Plugins» on the left (if already inside DS Bot, click bottom-left **`⚙ → Classic Agent Mode`** first):
 
    <img src="docs/images/dsh-plugin-menu.png" width="300" alt="DSH 左侧的插件入口（红框处）">
 
-   b. Click «+ Add plugin» at the top right:
+2. Click «+ Add plugin» at the top right (to uninstall later, click the plugin under Installed plugins):
 
    <img src="docs/images/dsh-plugin-page.png" width="760" alt="插件页右上角的添加插件按钮（红框处）">
 
-   c. Type `ds-bot`, choose the "China mainland mirror" source, click «Install»:
+3. Type `ds-bot`, pick your preferred mirror/source, and click «Install» (allow the default `plugin_manager` permission prompt):
 
    <img src="docs/images/dsh-plugin-add-dialog.png" width="620" alt="添加插件弹窗，输入 ds-bot 后点安装">
 
-   **Way 2: terminal**
+   *(Desktop users do **not** run `dsh plugin`; first-time hot-install usually works immediately. Only CLI / headless Linux builds use `dsh plugin --profile web add ds-bot@0.4.12`.)*
 
-   ```bash
-   dsh plugin --profile web add ds-bot@0.4.12
-   ```
+#### Case B: already installed → verify version (≥ `0.4.12`)
 
-   **To uninstall**: Plugins → Installed plugins → click the plugin → Uninstall.
+1. Open DS Bot → **Settings → About DS Bot** and read the version;
+2. **Version ≥ `0.4.12`** → go straight to Step 4;
+3. **Below `0.4.12`** → click the small cloud at the top-left of the Bot list (or update `ds-bot` from `⚙ → Classic Agent Mode → Plugins`; CLI build only: `dsh plugin --profile <your-profile> add ds-bot@0.4.12`):
 
-3. **Restart DeepSeek Harness**: after installing/updating the ds-bot plugin, **fully quit and reopen DeepSeek Harness** for the new plugin to take effect.
+<img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
 
-> **Don't use the desktop client bundled with ds-bot** — that is the old entry point, with the base and plugin coupled together and versions easily mismatched. Install the official DeepSeek Harness instead — desktop or CLI build, pick one and don't mix:
-> - **Desktop build**: a GUI; installing plugins and configuring models all happen in the UI — best for most people;
-> - **CLI build**: use the `dsh` command; suited to terminal lovers and headless Linux environments (phone remote no longer needs the CLI build).
+4. **After updating `ds-bot` or `dsbot-hive`, fully quit (on Windows, right-click the system tray icon to quit — clicking `×` only minimizes to tray) and reopen DeepSeek Harness**.
 
-**System floor** (upgrade the OS first if below): Windows 10 **64-bit Build ≥ 19041** or Win11; macOS **≥ 13.5 Ventura**; Linux 64-bit. Win7/8 and 32-bit systems are not supported.
+### Step 4 · Open the Main Bot and run the 2.0 7-stage onboarding
 
-### Step 3 · Start it and verify
-
-Open DeepSeek Harness — if you can see the DS Bot UI, you're connected. **After updating the plugin you must fully quit and reopen DeepSeek Harness for it to take effect** (not a page refresh).
-
-**If what you see is the DeepSeek Harness main screen**, click «Back to DS Bot» at the lower left to reach the Bot list:
+Open DeepSeek Harness — if you see the main DSH screen, click «Back to DS Bot» at the lower left to reach the Bot list:
 
 <img src="docs/images/dsbot-return-button.png" width="760" alt="DeepSeek Harness 左下角的「返回 DS Bot」按钮（红框处）">
 
-In the Bot list, the whale with a star at the top is the Main Bot. It comes with a default name you can change (e.g. "Shiyi"). All the onboarding is led by it:
+The whale with a star at the top is the **Main Bot** (rename it if you like). Paste [`references/18a-prompt-stage1.md`](references/18a-prompt-stage1.md) (or [`references/18b-prompt-stage2.md`](references/18b-prompt-stage2.md) if already in Main Bot) or say `Set up my AI team base` — it walks through stages 0–7 in strict order (workbench + windowless autostart → deps/skills + one-click Obsidian 7+1 vault init & workbench bind → optional XPAN MCP → core5/full11 team & verification → mobile remote, ego-lite QR login to auto-fetch IDs, optional publish detection, first group & schedules last).
 
-<img src="docs/images/dsbot-main-bot.png" width="330" alt="DS Bot 列表里最上面的主 Bot 十一（小鲸鱼头像）">
-
-Then open a new chat and say:
-
-```
-Set up my AI team base
-```
-
-If it starts checking the environment and asking which capabilities you want, you're connected. It then follows [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) to set up bots, groups, directories and the group notice.
+<img src="docs/images/dsbot-main-bot.png" width="330" alt="DS Bot 列表里最上面的主 Bot（小鲸鱼头像）">
 
 ### Mobile remote access (optional)
 
@@ -300,27 +262,6 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 > - **`templates/workbench-demo/`** — static demo: double-click `index.html` (no Node, no server needed); six switchable tabs, real cards/pager/help bubbles, **all sample data**;
 > - **`templates/workbench-shell/`** — the full-stack template (shown above), needs **Node ≥ 22.19** and `npm start`; ships local SQLite, sessions & CSRF, PWA icons, zero-business-cache `sw.js`, and triple path-traversal protection.
 
-<div align="center">
-  <img src="docs/images/banner-intl.svg" alt="dsbot-hive · DS Bot Hive" width="100%">
-</div>
-
-<p align="center">
-  <a href="README.md">简体中文</a> · <b>English</b> · <a href="README.ja.md">日本語</a> · <a href="README.ko.md">한국어</a>
-</p>
-
-<p align="center">
-  <a href="#using-it-inside-deepseek-harness-start-here"><img alt="Quick Start" src="https://img.shields.io/badge/quick%20start-3%20steps-5663DC?style=flat-square"></a>
-  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-14161A?style=flat-square"></a>
-  <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.12-D45044?style=flat-square"></a>
-  <img alt="Node" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4B5563?style=flat-square">
-  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-6E7681?style=flat-square">
-</p>
-
-<p align="center">
-  <b>Give DeepSeek Harness + DS Bot a real AI team</b><br>
-  <sub>Multi-bot roles · knowledge base · workbench · automated backups & health checks — set up with one prompt</sub>
-</p>
-
 ---
 
 ## What's inside
@@ -331,7 +272,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 | **Group collaboration** | One group per project, group notice as the battle map, group memory, bots delegating to each other |
 | **Knowledge base** | Obsidian main + private vault, seven-folder convention, web clipping, automatic local backup (optional encryption & off-site copy), restore drills |
 | **Workbench** | Zero-dependency single-file workbench (desktop + mobile), 4 fixed modules + hot-pluggable business modules + PWA; plus publish auto-detection (one tap confirms a post went live), portrait + landscape covers, and a topic dispatch queue |
-| **Automation** | Boot autostart, schedules, state backup, health checks, weekly upstream version review; daily 09:30 topic selection → 09:45 dispatch to the matching content bot |
+| **Automation** | Windowless boot autostart, stage-7 schedules, local state backup & health checks; when content platforms are enabled, optional daily 09:30 topic selection → 09:45 dispatch |
 | **Experience library** | `references/17-playbook/`: real lessons on platform throttling and collapse, knowledge-base pitfalls, DS Bot permissions and session resets, content production loop; scanned weekly and shipped with every release |
 | **Quality gates** | Independent audit flow, pre-release checklist, UI visual acceptance rules |
 
@@ -352,7 +293,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 ```
 dsbot-hive/
 ├── SKILL.md                  # entry: routing table, loads references per scenario
-├── references/               # 21 chapters (each ≤150 lines, prevents truncation)
+├── references/               # 34 chapters (each ≤150 lines, prevents truncation)
 ├── templates/                # workbench templates, vault skeleton, bot roster, schedules
 ├── scripts/                  # env probe, backup, health check, release gate, image-gen probe
 ├── docs/images/              # README images
@@ -379,7 +320,8 @@ This repository **does not include** the code of the projects below. You install
 
 | Project | Purpose | License | Upstream |
 |---|---|---|---|
-| `obsidian-skills` (7 sets, 1 paid-only and off by default) | Obsidian notes and Bases | **MIT** | `obsidianmd/obsidian-skills` |
+| `obsidian-skills` (6 auto-installed; `obsidian-headless` excluded due to paid subscription) | Obsidian notes, Bases, Canvas, CLI, web extract & templates | **MIT** | `obsidianmd/obsidian-skills` |
+| `kelip-edit` | Talking-head & knowledge video edit planning | **MIT** | `skJack/kelip-edit` |
 | `better-notes` | Project document grooming | **MIT** | `YTruman/better-notes` |
 | `knap` | Data → Markdown templating | **MIT** | ships via `obsidian-skills` (standalone `obsidianmd/knap` also exists) |
 | `defuddle` | Web page to clean Markdown | **MIT** | ships via `obsidian-skills` (standalone `kepano/defuddle` also exists) |
@@ -424,7 +366,7 @@ All four tools are **read-only** (no rename, no delete, no upload). Each documen
 
 </details>
 
-Setup details: [`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md).
+Setup details: [`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md); PC + mobile step-by-step annotated screenshots: [`references/04h-xpan-mcp-key-guide.md`](references/04h-xpan-mcp-key-guide.md).
 
 ---
 

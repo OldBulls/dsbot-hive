@@ -32,7 +32,7 @@
 
 ### 1) 缺依赖
 
-- **先自检**：`node -v`、`git --version`、`restic version`（Windows 用 `pwsh -Command "node -v"`）
+- **先自检**：`node -v`、`git --version`（Windows 必须实测输出版本号，拦截注册表残留僵尸项）、`restic version`（Windows 用 `pwsh -Command "node -v"`）
 - **修复**：
   - Node（需 ≥ 22.19）：macOS `brew install node@22`；Windows `winget install OpenJS.NodeJS.LTS`；Linux `nvm install 22`
   - git：macOS `xcode-select --install`；Windows `winget install Git.Git`；Linux `sudo apt install git`
@@ -45,7 +45,7 @@
 - **修复**：换等价脚本，不要硬跑：
   - 环境探测：macOS/Linux `bash scripts/probe.sh`；Windows `pwsh -File scripts/probe.ps1`；三端通用 `node scripts/probe.mjs`
   - 状态管理：macOS/Linux `bash scripts/state-ctl.sh`；Windows `pwsh -File scripts/state-ctl.ps1`
-  - 健康巡检 / 状态备份：`dsh-health-check.sh`、`dsh-state-backup.sh` 是 **macOS（launchd）** 版本；Linux 用 `templates/autostart/linux-systemd-user.service.tmpl`，Windows 用 `templates/autostart/windows-scheduled-task.xml.tmpl`
+  - 健康巡检 / 状态备份 / 开机自启：`dsh-health-check.sh`、`dsh-state-backup.sh` 适用于 macOS / Linux POSIX 环境；工作台自启请直接用 `install-workbench.mjs --enable-autostart / --disable-autostart`（macOS `launchd`、Linux `systemd --user` `templates/autostart/linux-systemd-user.service.tmpl`、Windows `wscript.exe` 无黑框 `windows-start-workbench.vbs.tmpl` + `windows-scheduled-task.xml.tmpl`）
 - **重新执行**：用对应系统的命令重跑；文档里的 `./xxx.sh` 一律改成 `bash scripts/xxx.sh`
 
 ### 3) 权限不足

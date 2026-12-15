@@ -42,7 +42,7 @@
 | 🐝 **一支团队** | 主助理 + 架构 / 研发 / 审计 / 知识库 + 6 位内容角色，各管一摊 |
 | 🧠 **一个知识库** | Obsidian 主库 + 私密库，网页剪藏、本机自动备份（可选加密与异地副本）、恢复演练 |
 | 🖥 **一个工作台** | 桌面与手机共用，4 固定底座 + 热插拔业务模块，可装成 App |
-| 🛠 **一套自动化** | 开机自启、定时任务、状态备份、健康巡检、每周版本演进检查 |
+| 🛠 **一套自动化** | 无黑框开机自启、阶段 7 定时任务、本机状态备份与健康巡检 |
 
 ---
 
@@ -54,37 +54,35 @@
 
 **第零步（先分叉）**：先看 `~/.dsbot-hive/state.json` 和 `<工作台目录>/.workbench/installed.json` —— **已有就说明装过，别从零重装**：改走增量升级 `node scripts/update.mjs check --json`（见 `references/20-update-prompt.md` / `references/08-incremental-upgrade.md`）；都没有才按下面 1–7 首次安装。
 
-**执行顺序**
+**执行顺序（与 2.0 唯一主线 `references/18-install-v2-stages.md` 一致）**
 
-1. **探环境**：确认用户在哪个 Agent 里（DSH / Claude Code / Codex / agy / OpenCode）、技能目录在哪、有没有 DS Bot。
-2. **先问模型来源（别跳过）**：本 Skill 不含任何模型额度，每个 Bot 都得绑一个能用的模型。先确认用户手上有没有 **API Key**（DeepSeek / OpenAI / Claude / Gemini 等）或 **已订阅的 AI 会员 CLI**（Claude Code / Codex / Gemini CLI 这类）。两样都没有，就把「要去买或订阅」讲清楚，**别继续装**——装完 Bot 也回不了话。
-3. **装本 Skill**：`git clone` 到技能目录，或把 ZIP 解压进去；路径见下方「在 DeepSeek Harness 里使用」。
-4. **查 DS Bot 版本**：低于 `0.4.12` 先带用户升级（本 Skill 不兼容更早版本）。**更新完 ds-bot 插件后，要完全退出并重新打开 DeepSeek Harness，新插件才生效**（不是刷新页面）。手机远程首选官方 DS Bot 手机 App 扫码，见 [`references/04d`](references/04d-mobile-remote-access.md)。
-5. **问用户要不要可选能力**：把下面「装了它就多什么能力」的表摘要给用户，**只装他点头的**，别一股脑全装。
-6. **装完验证**：让用户新开对话说「帮我搭一套 AI 团队底座」，能正常开始就是通了。
-7. **最后告诉用户**：他现在有几个 Bot、各自能干什么、下一步该说什么。
+1. **先问模型来源（别跳过）**：本 Skill 不含任何模型额度，每个 Bot 都得绑一个能用的模型。先确认用户手上有没有 **API Key**（DeepSeek / OpenAI / Claude / Gemini 等）或 **已订阅的 AI 会员 CLI**（Claude Code / Codex / Gemini CLI 这类）。两样都没有，先把「要去买或订阅」讲清楚，**别继续装**——装完 Bot 也回不了话。
+2. **跑阶段 0 预检**：运行 `node <技能目录>/scripts/preflight.mjs --stage 0 --json`，核实 Node ≥ 22.19、**真实可用 Git（`git --version`）**、宿主与 `ds-bot`（≥ `0.4.12`）状态，并检查是否存在双副本冲突（`W-SKILL-DUAL`）。
+3. **按唯一顺序装底座**：① 装宿主（DeepSeek Harness 桌面版 + 本机 Node ≥ 22.19 + Git）→ ② 装 `dsbot-hive`（文件系统或 DSH 插件索引**二选一勿并存**）→ ③ 在 DSH 图形界面装 `ds-bot` 插件（更新插件后须**完全退出——Windows 从系统托盘右键退出——并重开 DSH**）→ ④ 进 DS Bot 主 Bot 走 `references/18-install-v2-stages.md` 阶段 2–7。
+4. **严格按序后置**：阶段 2 装工作台与无黑框自启 → 阶段 3 装齐软件/技能并用 `scripts/init-kb-vault.mjs --bind-workbench` **一键铺齐 Obsidian 7+1 骨架与私密库并回绑工作台** → 阶段 4 可选 XPAN MCP（按 `04g`+`04h` 先收 URL 再安全卡片收密钥）→ 阶段 5–6 建 Bot 团队（5 核心 / 11 完整）与 14 项验收 → **阶段 7 最后再配手机远程、由 Bot 用 ego-lite 扫码登录自动获取平台 ID、可选发布检测、建首个项目群与按 `22` 建日常定时任务**。
+5. **严禁中途建临时定时任务**：安装过程中只发简短进度消息，**严禁调用 `schedule_create` 建任何进度汇报定时任务**；严禁在 ego-lite 装好前向用户索要平台账号 ID。
 
 **禁止事项**
 
 - 不自动装任何**付费/需订阅**的工具；
+- 安装过程绝不调用 `schedule_create` 建进度汇报类临时定时任务；
 - 不替用户点「发布」按钮，只把草稿备好；
 - 改用户已有文件前先读一遍，删改前确认绝对路径；
 - 未获授权不把用户的私密目录、密钥或内部业务信息写进任何公网内容。
 
-**装了什么能力（按需挑，别全装）**
+**装了什么能力（按需挑，别全装；A 类随 `--all` 自动安装，B/C 类按需自装不阻塞建队）**
 
 | 装了这个 | 你的 Bot 就多出这个能力 | 主要给谁用 |
 |---|---|---|
-| `kelip-edit` | **会做剪辑决策**：哪句该切、配什么画面、画面提前几帧（出 plan.json + plan.md） | 🎬视频剪辑 |
-| `hyperframes` | **按计划渲染成片**：HTML/CSS/JS 逐帧出 mp4，不用视频模型 | 🎬视频剪辑 |
-| `remotion` | **另一条渲染路线**：React 逐帧出 mp4，动效最顺（商用规模需按 Remotion 授权） | 🎬视频剪辑 |
-| `watch` + `yt-dlp-watch` | **能“看”视频**：抽帧、抽字幕、拆竞品结构 | 📚知识管家 / 📝文案 |
-| `video-shotcraft` | **做产品宣传片**：真实页面录屏 + 镜头卡 + 音效对齐 | 🎨视觉设计 |
-| `obsidian-markdown` / `obsidian-bases` / `obsidian-cli` | **会管知识库**：双链、数据库视图、命令行增删改查 | 📚知识管家 |
-| `better-notes` | **会整理长文档**：项目建目录、编号分册、防截断 | 📚知识管家 |
-| `defuddle` / `knap` | **网页正文提取 + 模板化出笔记** | 📚知识管家 |
-| `finesse-brief` / `finesse-ui` | **会做高质感界面**：工作台、后台、H5 的规格与视觉 | 🎨视觉设计 |
-| `restic` | **本机自动备份（可选加密与异地副本）**：增量快照、保留策略、恢复演练 | 运维 |
+| `kelip-edit`（A 类 MIT） | **会做剪辑决策**：哪句该切、配什么画面、画面提前几帧（出 plan.json + plan.md） | 🎬视频剪辑 |
+| `obsidian-skills` 6 套自动装（A 类 MIT，`obsidian-headless` 付费已排除） | **会管知识库**：双链、Bases 视图、Canvas、命令行、网页正文提取与模板化（含 `defuddle` / `knap`） | 📚知识管家 |
+| `better-notes`（A 类 MIT） | **会整理长文档**：项目建目录、编号分册、防截断 | 📚知识管家 |
+| `finesse-brief` / `finesse-ui`（A 类 MIT） | **会做高质感界面**：工作台、后台、H5 的规格与视觉 | 🎨视觉设计 / 💻全栈研发 |
+| `video-shotcraft`（A 类 Apache-2.0） | **做产品宣传片**：真实页面录屏 + 镜头卡 + 音效对齐 | 🎨视觉设计 |
+| `ego-browser` / `obsidian-clipper`（B 类自装） | **操控已登录浏览器（自动扫码取 ID / 预填）** + 浏览器一键剪藏 | 📡社媒运营 / 📚知识管家 |
+| `remotion`（B 类） / `hyperframes`（C 类自装） | **代码逐帧渲染成片**（React / HTML 路线，按原协议自装） | 🎬视频剪辑 |
+| `yt-dlp` + `ffmpeg`（阶段 3 装） / `watch` 系列（C 类可选） | **能抽字幕与拆竞品结构**（`watch` / `yt-dlp-watch` 无公开锁表上游，缺省不阻塞） | 📚知识管家 / 📝文案 |
+| `restic`（可选 CLI） | **本机自动备份（可选加密与异地副本）**：增量快照、保留策略、恢复演练 | 运维 |
 
 **不装会怎样**：底座、多 Bot 协作、知识库框架、工作台、备份脚本**照样能用**；上面这些只是让对应角色的 Bot 从「会写文字」升级成「会出片、会看图、会管库」。
 
@@ -113,115 +111,86 @@
 
 > **开工前要准备的一件事：模型。** 本 Skill 不含任何模型额度，每个 Bot 都必须绑一个能用的模型来源——自备**厂商 API Key**（DeepSeek / OpenAI / Claude / Gemini 等），或自备**已订阅的 AI 会员 CLI**（Claude Code / Codex / Gemini CLI 这类）。二选一，都得自己开通，本 Skill 不提供免费额度。
 
-### 第 1 步 · 装 Skill（30 秒）
+### 第 1 步 · 先装宿主底座与运行前提（DeepSeek Harness + Node + Git）
 
-**方式一：命令行（复制到技能目录）**
+**只有一条路：DeepSeek Harness 是官方底座，DS Bot 是它的插件。** 请按这个顺序准备宿主（别下载老旧的 DS Bot 独立客户端）：
+
+1. **安装官方 DeepSeek Harness 桌面版（推荐 90%+ 用户）**：前往 DeepSeek Harness 官方发布通道下载桌面安装包（Windows 建议装在**非 C 盘**，如 `D:\tools\`）；
+   - *仅 Linux 无桌面或纯终端用户*可选 CLI 版：`npm i -g @deepseek-ai/dsh`。桌面版与 CLI 版**二选一勿混装**。
+2. **备齐本机运行前提（桌面版同样必需，用于工作台、技能拉取与自检脚本）**：
+   - **Node.js ≥ 22.19**（`node -v` 核实）；
+   - **可用 Git**（务必实测 `git --version` 打印真实版本号，Windows 可拦截僵尸注册表项）。
+
+**系统门槛**（不满足先升级系统，别硬装）：Windows 10 **64 位 Build ≥ 19041** 或 Win11；macOS **≥ 13.5 Ventura**；Linux 需 64 位。Win7/8 与 32 位系统一律不支持。
+
+### 第 2 步 · 装 `dsbot-hive` 技能（两种方式二选一，严禁并存）
+
+**方式一：文件系统安装（`git clone` 或解压 ZIP 到技能目录）**
 
 ```bash
 git clone https://github.com/OldBulls/dsbot-hive.git
 cp -R dsbot-hive ~/.agents/skills/dsbot-hive
+# Windows（PowerShell）：复制到 %USERPROFILE%\.agents\skills\dsbot-hive\
 ```
+
+（不装 git 也可直接下载仓库 ZIP 解压整目录到 `~/.agents/skills/dsbot-hive/`。）
 
 **方式二：在 DeepSeek Harness 插件 → 发现 → 添加索引源（兼容 DSH ≥ 0.3.0-rc.2）**
 
-1. 打开 DeepSeek Harness → **插件** → **实验性插件** → 打开 **自定义插件索引** 开关；
+1. 打开 DeepSeek Harness → 左侧 **插件**（若当前已在 DS Bot 界面，先点左下角 **`⚙ → 经典 Agent 模式`** 即可回到 DSH 原生插件页）→ **实验性插件** → 打开 **自定义插件索引** 开关；
 2. 切到 **发现** 标签页 → 点击 **添加索引源** → 填入索引 URL：
    ```text
    https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
    ```
-3. 找到 **dsbot-hive 个人 AI 团队底座**，点击 **安装**（核对确认框中的来源仓库与提交 SHA），装完**完全退出并重开 DeepSeek Harness** 生效。
-4. **命令行等价安装**（锁定提交 SHA 可在 `docs/plugin-index/index.json` 查看）：
+3. 找到 **dsbot-hive 个人 AI 团队底座**，点击 **安装**（核对确认框中的来源仓库与提交 SHA），装完**完全退出（Windows 需在右下角系统托盘右键退出）并重开 DeepSeek Harness** 生效。
+4. **仅 CLI / Linux 版等价命令**（桌面版不向 PATH 注册 `dsh`，请用上面图形界面；锁定提交 SHA 见 `docs/plugin-index/index.json`）：
    ```bash
    dsh plugin --profile <你的 profile> add git+https://github.com/OldBulls/dsbot-hive.git#<commit-sha>
    ```
 
 > ⚠️ **方式一与方式二请二选一**：装插件后，走 2.0 两段式提示词时 `<技能目录>` 即对应 profile 的 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`（DSH 自动暴露为 Skill Base directory），**不要**再 `git clone` 到 `~/.agents/skills/dsbot-hive`——若两处同时存在，文件系统版本（`rank=500`）会覆盖插件内置版本（`rank=600`），导致后续通过插件升级后仍读到旧版。
 
-**方式三：不装 git（ZIP 手动放进技能目录）**
+**确认装上了**：新开一个对话，问一句「列出你已安装的 skill」，列表里能看到 `dsbot-hive` 就对了。
 
-下载 ZIP → 解压 → 把整个 `dsbot-hive` 目录放进 `~/.agents/skills/`（Windows 是 `%USERPROFILE%\.agents\skills\`）。
+### 第 3 步 · 安装或核对 DS Bot 插件（基线 ≥ `0.4.12`）
 
-**确认装上了**
+#### 情况 A：还没装 `ds-bot` → 在 DeepSeek Harness 图形界面点 3 下即可
 
-新开一个对话，问一句「列出你已安装的 skill」，列表里能看到 `dsbot-hive` 就对了。
-
-### 第 2 步 · 你已经装了 DS Bot 插件吗？
-
-分两种情况，先对号入座：
-
-#### 情况 A：已经装了 → 先看版本
-
-1. 打开 DS Bot 的「**设置 → 关于**」，看版本号；
-2. **版本和本 Skill 基线（`0.4.12`）一致** → 不用动，直接进第 3 步；
-3. **版本不一致** → 点 Bot 列表顶部最左边的小云朵，一键升级：
-
-<img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
-
-   升完仍不放心、或者你是插件版，再走命令（本 Skill 基线就是 0.4.12，**不兼容更早版本**）：
-   - **桌面版**：设置里检查更新，或去 [Releases](https://github.com/Fei-Craft/DS-Bot/releases) 下新包覆盖安装；
-   - **插件版**：`dsh plugin --profile <你的 profile> add ds-bot@0.4.12`；
-4. **更新完 ds-bot 插件后，必须完全退出并重新打开 DeepSeek Harness，新插件才生效**（不是刷新页面）。需要手机远程时直接用官方 DS Bot 手机 App 扫码即可（见下面「手机端远程（可选）」）。
-
-#### 情况 B：还没装 → 先装 DeepSeek Harness，再加 DS Bot 插件
-
-**只有一条路：DeepSeek Harness 是官方底座，DS Bot 是它的插件。** 先装底座，再加插件，不要下别的客户端。
-
-1. **装 DeepSeek Harness**（官方底座，提供 `dsh` 命令与 Web 界面）：
-   ```bash
-   npm i -g @deepseek-ai/dsh      # 需要 Node ≥ 22.19
-   dsh --version                  # 能打印版本号就装好了
-   ```
-2. **装 DS Bot 插件**——两种方式，**优先用界面点**：
-
-   **方式一：界面（推荐，不碰命令行）**
-
-   a. 打开 DeepSeek Harness，点左侧「插件」：
+1. 打开 DeepSeek Harness，点左侧「插件」（若已在 DS Bot 内，先点左下角 **`⚙ → 经典 Agent 模式`**）：
 
    <img src="docs/images/dsh-plugin-menu.png" width="300" alt="DSH 左侧的插件入口（红框处）">
 
-   b. 点右上角「+ 添加插件」：
+2. 点右上角「+ 添加插件」（若后续需要卸载，点「已安装插件」里对应插件进去即可看到卸载按钮）：
 
    <img src="docs/images/dsh-plugin-page.png" width="760" alt="插件页右上角的添加插件按钮（红框处）">
 
-   c. 输入框填 `ds-bot`，安装源选「中国大陆镜像源」，点「安装」：
+3. 输入框填 `ds-bot`，安装源选「中国大陆镜像源」，点「安装」（弹窗确认默认 `plugin_manager` 权限时点允许即可）：
 
    <img src="docs/images/dsh-plugin-add-dialog.png" width="620" alt="添加插件弹窗，输入 ds-bot 后点安装">
 
-   **方式二：终端命令**
+   *（注：桌面版**无需**在终端敲 `dsh plugin`；首次热装通常直接可用，若未出现入口再完全退出重开即可。仅 CLI / Linux 版可在终端跑 `dsh plugin --profile web add ds-bot@0.4.12`。）*
 
-   ```bash
-   dsh plugin --profile web add ds-bot@0.4.12
-   ```
+#### 情况 B：已经装了 `ds-bot` → 核对版本（低于 `0.4.12` 先升级）
 
-   **要卸载插件**：插件页 → 已安装插件 → 点对应插件进去 → 卸载按钮。
+1. 打开 DS Bot 的 **设置 → `About DS Bot（关于 DS Bot）`**，查看版本号；
+2. **版本 ≥ `0.4.12`** → 不用动，直接进第 4 步；
+3. **版本低于 `0.4.12`** → 点 Bot 列表顶部最左边的小云朵一键升级（或切回 `⚙ → 经典 Agent 模式 → 插件` 更新 `ds-bot`；仅 CLI 版可用 `dsh plugin --profile <你的 profile> add ds-bot@0.4.12`）：
 
-3. **重启 DeepSeek Harness**：装完/更新完 ds-bot 插件后，**完全退出并重新打开 DeepSeek Harness**，新插件才生效。
+<img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
 
-> **别用 ds-bot 自带的那个桌面客户端**——它是老入口，底座和插件绑在一起，版本容易和官方错配。统一装官方 DeepSeek Harness，桌面版或命令行版都行，二者择一不要混装：
-> - **桌面版**：图形界面，装插件、配模型都在界面里点，适合大多数人；
-> - **命令行版**：用 `dsh` 命令，适合喜欢终端或 Linux 无桌面环境的人（用官方手机 App 远程不再需要命令行版）。
+4. **更新完 `ds-bot` 或 `dsbot-hive` 插件后，必须完全退出并重新打开 DeepSeek Harness 才生效**（Windows 务必在右下角**系统托盘右键退出**，只点窗口右上角 × 只会最小化到后台；不是刷新页面）。
 
-**系统门槛**（不满足先升级系统，别硬装）：Windows 10 **64 位 Build ≥ 19041** 或 Win11；macOS **≥ 13.5 Ventura**；Linux 需 64 位。Win7/8 与 32 位系统一律不支持。
+### 第 4 步 · 进入主 Bot 并启动 2.0 七阶段安装引导
 
-### 第 3 步 · 启动并验证接通
-
-打开 DeepSeek Harness，能看到 DS Bot 界面就是接通了。**更新完插件要完全退出并重新打开 DeepSeek Harness 才生效**（不是刷新页面）。
-
-**如果你看到的是 DeepSeek Harness 主界面**，点左下角的「返回 DS Bot」就能进到 Bot 列表：
+打开 DeepSeek Harness，能看到 DS Bot 界面就是接通了。**如果你看到的是 DeepSeek Harness 主界面**，点左下角的「返回 DS Bot」就能进到 Bot 列表：
 
 <img src="docs/images/dsbot-return-button.png" width="760" alt="DeepSeek Harness 左下角的「返回 DS Bot」按钮（红框处）">
 
-进到 Bot 列表后，最上面那个带星标的小鲸鱼就是主 Bot。它装好就自带一个默认名字，你可以改成自己喜欢的（比如「十一」）。后面的安装引导都由它带队：
+进到 Bot 列表后，最上面那个带星标的小鲸鱼就是主 Bot（副标题 `Main Bot`）。可按自己喜好改名（如「小助」「十一」），后面的安装引导都由它带队：
 
-<img src="docs/images/dsbot-main-bot.png" width="330" alt="DS Bot 列表里最上面的主 Bot 十一（小鲸鱼头像）">
+<img src="docs/images/dsbot-main-bot.png" width="330" alt="DS Bot 列表里最上面的主 Bot（小鲸鱼头像）">
 
-然后新开一个对话，说：
-
-```
-帮我搭一套 AI 团队底座
-```
-
-它开始检查环境、问你有哪些可选能力，就说明接通了。之后它会按 [`references/14-team-bootstrap-execution.md`](references/14-team-bootstrap-execution.md) 带你把 Bot、群、目录、群公告一路配完。
+进入主 Bot 对话框后，直接把 [`references/18a-prompt-stage1.md`](references/18a-prompt-stage1.md)（或已在主 Bot 内直接发 [`references/18b-prompt-stage2.md`](references/18b-prompt-stage2.md) / 说「帮我搭一套 AI 团队底座」）发给它。它会严格按 2.0 七阶段顺序带你完成：工作台与无黑框自启 → 软件/技能与一键 Obsidian 7+1 建库回绑 → 可选 XPAN MCP → 多 Bot 建队与验收 → **最后统一配手机远程、ego-lite 扫码登录自动获取平台 ID、可选发布检测、首群与日常定时任务**。
 
 ### 手机端远程（可选）
 
@@ -316,7 +285,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 | **群协作** | 一群一个项目、群公告作战地图、群记忆、Bot 之间互相派活与收工 |
 | **知识库** | Obsidian 主库 + 私密库 + 七目录规范、网页剪藏、本机自动备份（可选加密与异地副本）、恢复演练 |
 | **工作台** | 零依赖单文件工作台（桌面与移动共用），4 个固定底座 + 热插拔业务模块 + PWA；含发布自动检测（发完点一下自动确认上线）、横竖双封面、选题派单队列 |
-| **自动化** | 开机自启、定时任务、团队状态自动备份、健康巡检；每日 09:30 转选题 → 09:45 按平台派给对应内容 Bot |
+| **自动化** | 无黑框开机自启、阶段 7 定时任务、本机状态备份与健康巡检；启用内容平台后可配每日 09:30 转选题 → 09:45 自动派单 |
 | **实战经验库** | `references/17-playbook/`：六平台限流与折叠、知识库踩坑、DS Bot 权限与换段、内容生产闭环的真实经验；每周自动扫描沉淀，随发版更新，学员升级即继承 |
 | **增量升级** | 版本落后时按文件指纹只更新通用层，学员改过的文件与业务代码不动，失败自动回滚 |
 | **质量门禁** | 独立审计流程、发版前自检清单、UI 视觉验收规范 |
@@ -338,7 +307,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：路由表，按场景加载对应分册
-├── references/               # 21 篇分册（每篇 ≤150 行，防长文截断）
+├── references/               # 34 篇分册（每篇 ≤150 行，防长文截断）
 ├── templates/                # 工作台母版、知识库骨架、Bot 花名册、定时任务配方
 ├── scripts/                  # 环境探测、备份、巡检、发版门禁、生图能力探测
 ├── docs/images/              # README 配图
@@ -365,7 +334,8 @@ dsbot-hive/
 
 | 项目 | 用途 | 许可 | 上游 |
 |---|---|---|---|
-| `obsidian-skills`（7 套，其中 1 套需付费订阅、默认不装） | Obsidian 笔记与 Bases 操作 | **MIT** | `obsidianmd/obsidian-skills` |
+| `obsidian-skills`（6 套自动装，`obsidian-headless` 因付费订阅已排除） | Obsidian 笔记、Bases、Canvas、CLI、正文提取与模板 | **MIT** | `obsidianmd/obsidian-skills` |
+| `kelip-edit` | 口播 / 知识视频剪辑决策 | **MIT** | `skJack/kelip-edit` |
 | `better-notes` | 项目文档分册治理 | **MIT** | `YTruman/better-notes` |
 | `knap` | 数据转 Markdown 模板 | **MIT** | 随 `obsidian-skills` 分发（同名独立仓库 `obsidianmd/knap` 亦存在） |
 | `defuddle` | 网页正文提取 | **MIT** | 随 `obsidian-skills` 分发（同名独立仓库 `kepano/defuddle` 亦存在） |
@@ -410,7 +380,7 @@ dsbot-hive/
 
 </details>
 
-详细接入步骤见 [`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md)。
+详细接入步骤见 [`references/04g-xpan-mcp-setup.md`](references/04g-xpan-mcp-setup.md)，PC + 手机红框图文申请与重置指引见 [`references/04h-xpan-mcp-key-guide.md`](references/04h-xpan-mcp-key-guide.md)。
 
 ---
 

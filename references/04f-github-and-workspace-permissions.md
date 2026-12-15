@@ -51,7 +51,7 @@ gh auth status         # 3. 是否已登录 GitHub（第 4 项）
 
 | Bot 类型 | 怎么接 GitHub | 说明 |
 |---|---|---|
-| **原生 API 模型 Bot**（平台内建、走官方接口） | **设置 → 连接 → 连接器**（`Settings → Connect → Connectors`）→ 授权官方内置 **GitHub 连接器** | 走平台侧凭据，不给本地进程 |
+| **原生 API 模型 Bot**（平台内建、走官方接口） | 在 DS Bot 共享能力（`save_capability` / 插件提供的官方连接器）中授权 GitHub | 走平台侧凭据，不穿透到本地进程 |
 | **本地 Agent CLI Bot**（`agy` / `claude` / `codex` / `opencode` / `codebuddy` / `qoder` / `kimi` 等） | **在本机终端执行 `gh auth login`**，由该 CLI 用本机集成 | 见下方红线 |
 
 🔴 **核心事实**：**平台内置的 MCP 连接器不会穿透到本地 Agent CLI**。给平台授权了 GitHub，不等于本机 `git push` 就能用。
@@ -64,8 +64,8 @@ gh auth status         # 3. 是否已登录 GitHub（第 4 项）
 
 | 对象 | 建议目录 | 禁止 |
 |---|---|---|
-| 主 Bot / 全局 Bot | 干净的非系统根目录：macOS `~/AIWorkspace`、Windows `D:\AIWorkspace` | ❌ 挂整个 `C:\` 或 `/` |
-| 单个项目群 | 该群绑定**专属 `work_dir`**，需要引用别的项目时用 `extra_dirs` | ❌ 全局共用一个巨大目录 |
+| 主 Bot / 全部团队 Bot | 统一总工作目录（纯英文非系统盘）：macOS/Linux `~/ai-team`、Windows `D:\ai-team` | ❌ 挂整个 `C:\` 或 `/` |
+| 单个项目群 | 群专属项目工作区：`~/ai-team/projects/<项目名>` 或 `D:\ai-team\projects\<项目名>`，跨目录引用走 `extra_dirs` | ❌ 全局共用一个杂乱根目录 |
 
 - 一个项目一个目录，**多项目靠「独立项目群 + 专属 `work_dir` + `extra_dirs`」隔离**，防串台改错文件。
 - 目录命名用英文与连字符，别用中文与空格（脚本、Git、构建工具都会踩）。
@@ -83,7 +83,7 @@ gh auth status         # 3. 是否已登录 GitHub（第 4 项）
 **推荐话术（照这个顺序说）**：
 1. 先问：「这台电脑和这个目录是你自己完全掌控的吗？会不会有别人的数据？」
 2. 再讲：「只读最安全但改不了文件；工作区写入 + 审批最常见；完全权限最顺但风险最高。」
-3. 最后让用户**自己在设置里点**，不要代劳；改完回一句「设好了」。
+3. 最后让用户**自己在 `设置 → Team（团队） → Bots → 具体 Bot → 权限`（或 Bot 对话页右上角「详情」抽屉）里点选**，不要代劳；改完回一句「设好了」。
 
 ### 按角色给默认档位（装多 Bot 团队照这个配）
 

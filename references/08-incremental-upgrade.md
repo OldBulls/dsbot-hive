@@ -1,6 +1,6 @@
 # 08 · 增量升级（1.0 → 2.0 及以后）
 
-> 首次安装走 `00`–`07`；**本机底座已存在时走这篇**。不许重跑首次安装流程，不许覆盖学员已有资产。
+> 首次安装走 `18` 阶段 0–7；**本机底座已存在时优先用 `scripts/update.mjs`（见 `references/20-update-prompt.md`）或本篇手动核对**。不许重跑首次安装流程，不许覆盖学员已有资产。
 
 ## 一、触发条件（满足任一即进入本流程）
 
@@ -34,7 +34,7 @@ bot-roster.json(version)  vs  list_bots 实际在用的 Bot 阵型
 
 ## 三、P0 · 先备份，再动手（不可跳过）
 
-1. **外部备份**：把 `state.json`、知识库目录、`~/.agents/skills/` 各压一份，落到**数据目录之外**（例：`~/backups/atb-<日期>/`），记录路径。
+1. **外部备份**：把 `state.json`、知识库目录、`~/.agents/skills/` 各压一份，落到**数据目录之外**（默认 `~/.dsbot-hive/backups/atb-<日期>/`），记录路径。
 2. **前置体检**：跑 `probe`（见 `01`），确认磁盘余量、运行时版本、网络可用。
 3. **给回滚命令**：每条升级命令都要配一条回滚命令，写进诊断单给学员看。
 4. **等确认**：明说「会发生什么、停多久、怎么退回去」，学员点头才继续。
@@ -103,7 +103,7 @@ bot-roster.json(version)  vs  list_bots 实际在用的 Bot 阵型
 
 **升级脚本必须做的事（顺序不能变）**
 
-1. **先备份**：整目录复制到 `~/.dsh/backups/workbench-<旧版本>-<时间戳>/`，并打印回滚命令；
+1. **先备份**：整目录复制到 `~/.dsbot-hive/backups/workbench-<旧版本>-<时间戳>/`，并打印回滚命令；
 2. **按指纹逐个判定**（发布包带 `core-manifest.json`，记录每个通用文件的 sha256）：
    - 本地文件的 sha256 == 上一版清单里的值 → 无改动，**直接覆盖**；
    - 不相等 → 说明用户改过 → **跳过**，把新版写到 `.upgrade/conflicts/<路径>`，最后列清单让他自己合；
@@ -126,7 +126,7 @@ node scripts/upgrade-workbench.mjs --target <工作台> --package <新版> --dry
 node scripts/upgrade-workbench.mjs --target <工作台> --package <新版>             # 再执行
 ```
 
-`--dry-run` 只打计划不写文件；升级前整目录备份到 `~/.dsh/backups/`（`--backup-dir` 可改），失败自动回滚；没有上一版清单时默认保守（已存在文件一律当改过、只加新增），确认没动过通用层才加 `--assume-pristine`；成功后写回新版清单与 `state.json`，冲突/移除/报告都在 `<target>/.upgrade/`。
+`--dry-run` 只打计划不写文件；升级前整目录备份到 `~/.dsbot-hive/backups/`（`--backup-dir` 可改），失败自动回滚；没有上一版清单时默认保守（已存在文件一律当改过、只加新增），确认没动过通用层才加 `--assume-pristine`；成功后写回新版清单与 `state.json`，冲突/移除/报告都在 `<target>/.upgrade/`。
 
 **验收**：升级后让他打开工作台看一眼——他自己的业务页面照常、新组件能用；`.upgrade/conflicts/` 里有东西就必须逐条说明，不许"跳过了"却不解释。
 

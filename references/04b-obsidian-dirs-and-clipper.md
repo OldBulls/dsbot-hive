@@ -1,8 +1,8 @@
 # 04b · 目录骨架、剪藏配置与「讲目录」环节
 
-## 一、建骨架（照抄，不增不减）
+## 一、建骨架（推荐一键脚本，照抄不增不减）
 
-把 `templates/vault-skeleton/` 整个目录内容复制进新仓库根目录。目标结构：
+2.0 推荐直接运行 `node <技能目录>/scripts/init-kb-vault.mjs --vault <总工作目录>/kb --bind-workbench <总工作目录>/workbench` 一键铺齐主库骨架、私密库、`.obsidian` 预设、`cn-folders.css`、`知识库总览.base`、`web-clipper-default.json` 并自动回绑工作台；手动操作则把 `templates/vault-skeleton/` 整个目录内容复制进新仓库根目录。目标结构：
 
 ```text
 00_Inbox/            _Conflicts/  待审/

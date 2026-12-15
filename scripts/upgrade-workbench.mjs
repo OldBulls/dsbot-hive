@@ -54,7 +54,7 @@ function usage() {
     '',
     '选项：',
     '  --dry-run           只打印计划，不写任何文件',
-    '  --backup-dir <目录>  备份落地位置（默认 ~/.dsh/backups）',
+    '  --backup-dir <目录>  备份落地位置（默认 ~/.dsbot-hive/backups）',
     '  --assume-pristine   没有上一版清单时，仍按未改过覆盖（需学员确认）',
     '  --skip-selftest     跳过单测与冒烟（不推荐）',
     '  --json              额外输出机器可读结果',

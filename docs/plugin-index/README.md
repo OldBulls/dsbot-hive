@@ -2,6 +2,11 @@
 
 本目录存放面向 **DeepSeek Harness（DSH ≥ 0.3.0-rc.2）** 的官方插件市场索引（format 1），通过 GitHub Pages（`main` 分支 `/docs`）直接对外提供静态访问。
 
+## 安装前置条件
+
+1. 已安装官方 **DeepSeek Harness 桌面版**（Linux 无桌面环境可用 CLI 版），并确保本机已备齐 **Node.js ≥ 22.19** 与可用 **Git**（`git --version` 真实输出版本号）。
+2. 若当前已停留在 DS Bot 界面，请先点左下角 **`⚙ → 经典 Agent 模式`** 切回带左侧「插件」菜单的 DeepSeek Harness 原生界面。
+
 ## 索引源 URL
 
 ```text
@@ -10,11 +15,11 @@ https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
 
 ## 学员如何使用
 
-1. 打开 DeepSeek Harness → **插件** → **实验性插件** → 打开 **自定义插件索引** 开关。
+1. 打开 DeepSeek Harness → 左侧 **插件** → **实验性插件** → 打开 **自定义插件索引** 开关。
 2. 切换到 **发现** 标签页 → 点击 **添加索引源** → 粘贴上面的索引源 URL。
-3. 在列表中找到 **dsbot-hive 个人 AI 团队底座**，点击 **安装**（确认框核对来源仓库与提交 SHA 后确认），装完**完全退出并重开 DeepSeek Harness** 生效。
+3. 在列表中找到 **dsbot-hive 个人 AI 团队底座**，点击 **安装**（确认框核对来源仓库与提交 SHA 后确认），装完**完全退出（Windows 需在右下角系统托盘右键退出）并重开 DeepSeek Harness** 生效。
 
-> **重要提醒**：插件安装方式与手动复制到 `~/.agents/skills/dsbot-hive` **二选一即可**。若两处同时存在，DSH 的文件系统技能（`~/.agents/skills/`，优先级 `rank=500`）会覆盖插件内置技能（`rank=600`），升级插件后可能看不到新版；如改用插件方式，请先移走手动副本。
+> **重要提醒**：插件安装方式与手动复制到 `~/.agents/skills/dsbot-hive` **二选一即可**。若两处同时存在，DSH 的文件系统技能（`~/.agents/skills/`，优先级 `rank=500`）会覆盖插件内置技能（`rank=600`），升级插件后可能看不到新版；如改用插件方式，请先移走手动副本。通过插件安装后，后续升级也直接在 DSH 插件页更新，切勿手拷 ZIP 覆盖 `node_modules`。
 
 ## 维护与重新生成
 
