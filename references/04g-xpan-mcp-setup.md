@@ -48,7 +48,7 @@
 
 ### 第 2 步：DS Bot 原生 API 模型 Bot 配置
 
-1. 在**主 Bot 私聊**里录入密钥（走安全卡片，Agent 看不到明文）：`XPAN_MCP_TOKEN` = 你的 API Key。
+1. 在**主 Bot 私聊**里用安全卡片录入密钥（绝不贴进聊天）：`XPAN_MCP_TOKEN` = 你的 API Key；若需同时供本地 Agent CLI 共用，按 `references/17-playbook/dsbot/env-and-secrets.md` 用 `scripts/secret.mjs set XPAN_MCP_TOKEN`（stdin）落到本机 `0600` 通用密钥文件 `~/.dsbot-hive/secrets/XPAN_MCP_TOKEN`。
 2. 在「**设置 → 连接 → 连接器**」新增远程 MCP：类型选 **`streamable-http`**，地址填你的 MCP 地址，鉴权引用上一步保存的 `XPAN_MCP_TOKEN`。
 3. 挂载给**主助理**与**📚知识管家**（其余 Bot 按需再开）。
 
@@ -60,12 +60,12 @@
 请帮我配置一个远程 MCP 服务，类型是 streamable-http：
 - 名称：xpan
 - 地址：<你的 MCP 地址>
-- 鉴权：从环境变量读取 XPAN_MCP_TOKEN（不要把明文写进任何配置文件）
+- 鉴权：从环境变量 XPAN_MCP_TOKEN 或本机通用密钥文件 ~/.dsbot-hive/secrets/XPAN_MCP_TOKEN（经 scripts/secret.mjs）读取，不要把明文写进任何配置文件
 - 配置完请重启/重载使配置生效，然后只调用 list_my_authorized_folders 验证是否连通，
   把返回的授权文件夹数量报给我，不要输出任何密钥内容。
 ```
 
-- 把 `<你的 MCP 地址>` 换成自己的地址；**Key 自己设进环境变量**，不要贴进这段文字。
+- 把 `<你的 MCP 地址>` 换成自己的地址；Key 自己写入 `~/.dsbot-hive/secrets/XPAN_MCP_TOKEN`（`0600`，或设进环境变量），不要贴进这段文字。
 - 各 CLI 的 MCP 配置位置不同，让 Agent 自己查本机文档，不用背。
 
 ### 第 4 步：验通 + 三句上手示例

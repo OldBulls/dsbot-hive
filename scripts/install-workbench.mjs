@@ -5,7 +5,8 @@
  * 用法：
  *   node scripts/install-workbench.mjs --dest <目录> --brand "<名称>" [--platforms ...]
  *        [--port 8788] [--kb-vault <目录>] [--no-start] [--autostart] [--service-name <id>]
- *        [--autostart-dir <目录>] [--no-load-autostart] [--json]
+ *        [--autostart-dir <目录>] [--no-load-autostart] [--bot-token-name WORKBENCH_BOT_TOKEN]
+ *        [--show-credentials] [--json]
  *        [--migrate-from <1.x 工作台目录>] [--accept-system-drive] [--template-dir <模板目录>]
  *   node scripts/install-workbench.mjs --refresh-deps --target <工作台目录> [--no-restart] [--json]
  *   node scripts/install-workbench.mjs --configure-detect --target <工作台目录>
@@ -30,7 +31,7 @@ import {
   validateInstallDest,
 } from './lib/paths.mjs';
 import { detectEgoLite } from './preflight.mjs';
-import { resolveSecretsDir, writeSecretFile } from './secret.mjs';
+import { normalizeSecretName, resolveSecretsDir, writeSecretFile } from './secret.mjs';
 
 export { recommendWorkDir, validateInstallDest };
 
@@ -714,10 +715,13 @@ export async function installWorkbench({
   loadAutostart = true,
   migrateFrom = '',
   acceptSystemDrive = false,
+  showCredentials = false,
+  botTokenName = 'WORKBENCH_BOT_TOKEN',
   templateDir = process.env.WB_TEMPLATE_DIR || DEFAULT_TEMPLATE_DIR,
   originalArgs = [],
   homeDir = getHomeDir(),
 } = {}) {
+  const effectiveBotTokenName = normalizeSecretName(botTokenName || 'WORKBENCH_BOT_TOKEN');
   const check = validateInstallDest(dest, { acceptSystemDrive, homeDir, originalArgs });
   if (!check.ok) {
     const err = new Error([check.reason, `recommendedWorkDir: ${check.recommendedWorkDir}`, check.altCmd].join('\n'));
@@ -945,7 +949,7 @@ export async function installWorkbench({
     // 安装与启动验真均通过后，再将 wbb_ Bot 令牌写入全 CLI 通用密钥文件（0700/0600），避免失败回滚误覆写旧令牌
     if (credentials) {
       const secretsDir = resolveSecretsDir({ homeDir });
-      botTokenSecret = writeSecretFile('WORKBENCH_BOT_TOKEN', credentials.botKey, { secretsDir });
+      botTokenSecret = writeSecretFile(effectiveBotTokenName, credentials.botKey, { secretsDir });
     }
 
     // 签发真正的一次性 lt_ 登录票据（5 分钟有效，满足 0001_base.sql CHECK 约束，不把长期 adminKey 放进 URL）
@@ -956,7 +960,14 @@ export async function installWorkbench({
       }
     }
   } catch (err) {
-    // P1-5：启动失败自动回滚清理新建目录，确保重试不会撞 E-DEST-NOT-EMPTY
+    // Fail-closed 回滚：若本次安装已拉起后台进程，先停进程释放端口，再清理新建目录（确保不留孤儿进程与半成品）
+    if (smoke?.pid) {
+      try {
+        process.kill(smoke.pid, 'SIGTERM');
+      } catch {
+        // ignore if already exited
+      }
+    }
     rollbackDestDir(destDir, existedBefore);
     throw err;
   }
@@ -970,7 +981,7 @@ export async function installWorkbench({
     deps,
     installed,
     configCreated: !migrateFrom,
-    credentials,
+    ...(showCredentials && credentials ? { credentials } : {}),
     botTokenSecret,
     loginUrl,
     running: Boolean(smoke?.ok),
@@ -1288,6 +1299,8 @@ function parseArgs(argv) {
     loadAutostart: true,
     restart: true,
     json: false,
+    showCredentials: false,
+    botTokenName: 'WORKBENCH_BOT_TOKEN',
     migrateFrom: '',
     acceptSystemDrive: false,
     refreshDeps: false,
@@ -1316,6 +1329,8 @@ function parseArgs(argv) {
     else if (a === '--no-load-autostart') opts.loadAutostart = false;
     else if (a === '--no-restart') opts.restart = false;
     else if (a === '--json') opts.json = true;
+    else if (a === '--show-credentials') opts.showCredentials = true;
+    else if (a === '--bot-token-name') opts.botTokenName = argv[++i] || 'WORKBENCH_BOT_TOKEN';
     else if (a === '--migrate-from') opts.migrateFrom = argv[++i] || '';
     else if (a === '--accept-system-drive') opts.acceptSystemDrive = true;
     else if (a === '--refresh-deps') opts.refreshDeps = true;
@@ -1374,8 +1389,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename
       }
       if (res.botTokenSecret) {
         console.log(
-          `Bot 令牌已写入通用密钥文件（${res.botTokenSecret.mode}）：${res.botTokenSecret.filePath}，任何 CLI 都可用 node scripts/secret.mjs get WORKBENCH_BOT_TOKEN 读取`
+          `Bot 令牌已写入通用密钥文件（${res.botTokenSecret.mode}）：${res.botTokenSecret.filePath}，任何 CLI 都可用 node scripts/secret.mjs get ${res.botTokenSecret.name} 读取`
         );
+      }
+      if (opts.showCredentials && res.credentials) {
+        console.log('一次性明文凭据（已显式指定 --show-credentials，请勿贴进聊天或日志）：');
+        console.log(`  adminKey: ${res.credentials.adminKey}`);
+        console.log(`  readonlyKey: ${res.credentials.readonlyKey}`);
+        console.log(`  botKey: ${res.credentials.botKey}`);
       }
       if (res.autostart) {
         console.log(`开机自启已配置：${res.autostart.appId}（${res.autostart.filePath}）`);

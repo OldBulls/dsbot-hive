@@ -25,9 +25,10 @@ import {
   listSecrets,
   normalizeSecretName,
   resolveSecretsDir,
+  tightenWindowsAcl,
   writeSecretFile,
 } from '../secret.mjs';
-import { installWorkbench } from '../install-workbench.mjs';
+import { findFreePortInRange, installWorkbench } from '../install-workbench.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -235,9 +236,104 @@ test('secret.mjs: run 同时注入 <NAME> 与 DSH_SECRET_<NAME> 并透传退出�
   }
 });
 
-test('install-workbench.mjs 集成：新装自动写入 0600 通用密钥文件 WORKBENCH_BOT_TOKEN 且 config.json 仍只存 sha256', async () => {
+test('secret.mjs: 拒绝符号链接（含悬空软链）与目录，list 明确报 invalid_type 且绝不出现 undefined', () => {
+  if (process.platform === 'win32') return;
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-secret-symlink-'));
+  try {
+    const secretsDir = path.join(tmp, 'secrets');
+    fs.mkdirSync(secretsDir, { recursive: true, mode: 0o700 });
+    const env = { HOME: tmp, DSBOT_HIVE_SECRETS_DIR: secretsDir };
+
+    // 指向普通文件的软链（不能通过软链读出目标内容）
+    const outsideTarget = path.join(tmp, 'outside.txt');
+    const decoyVal = 'outside_secret_should_never_leak_7766';
+    fs.writeFileSync(outsideTarget, `${decoyVal}\n`, { mode: 0o600 });
+    fs.symlinkSync(outsideTarget, path.join(secretsDir, 'SYM_TOKEN'));
+
+    // 悬空软链
+    fs.symlinkSync(path.join(tmp, 'does-not-exist'), path.join(secretsDir, 'DANGLING_TOKEN'));
+
+    // 目录伪装密钥文件
+    fs.mkdirSync(path.join(secretsDir, 'DIR_TOKEN'), { mode: 0o700 });
+
+    for (const badKey of ['SYM_TOKEN', 'DANGLING_TOKEN', 'DIR_TOKEN']) {
+      const g = runSecretCli(['get', badKey], { env });
+      assert.notEqual(g.exitCode, 0, `${badKey} 必须被 get 拒绝`);
+      assert.match(g.stderr, /拒绝符号链接或目录/);
+      assert.ok(!g.stdout.includes(decoyVal));
+      assert.ok(!g.stderr.includes(decoyVal));
+
+      const r = runSecretCli(['run', '--name', badKey, '--', process.execPath, '-e', 'process.exit(0)'], { env });
+      assert.notEqual(r.exitCode, 0, `${badKey} 必须被 run 拒绝`);
+    }
+
+    const listText = runSecretCli(['list'], { env });
+    assert.equal(listText.exitCode, 0);
+    assert.ok(!listText.stdout.includes('undefined'), `list 输出不得含 undefined：\n${listText.stdout}`);
+    assert.match(listText.stdout, /SYM_TOKEN\t非法类型（拒绝符号链接或目录/);
+    assert.match(listText.stdout, /DANGLING_TOKEN\t非法类型（拒绝符号链接或目录/);
+    assert.match(listText.stdout, /DIR_TOKEN\t非法类型（拒绝符号链接或目录/);
+
+    const listJson = runSecretCli(['list', '--json'], { env });
+    assert.equal(listJson.exitCode, 0);
+    const parsed = JSON.parse(listJson.stdout);
+    const byName = Object.fromEntries(parsed.items.map((it) => [it.name, it]));
+    for (const badKey of ['SYM_TOKEN', 'DANGLING_TOKEN', 'DIR_TOKEN']) {
+      assert.equal(byName[badKey].status, 'invalid_type');
+      assert.equal(byName[badKey].permsOk, false);
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('secret.mjs: Windows 写入调用 icacls 收紧当前用户 ACL，icacls 不可用时安全降级为 default-acl', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-secret-winacl-'));
+  try {
+    const secretsDir = path.join(tmp, 'secrets');
+    const calls = [];
+    const okRunner = (bin, args) => {
+      calls.push({ bin, args });
+      return { status: 0, error: null };
+    };
+    const rOk = writeSecretFile('WIN_TOKEN', 'win_val_123', {
+      secretsDir,
+      platform: 'win32',
+      env: { USERNAME: 'Alice', USERDOMAIN: 'WORKSTATION' },
+      icaclsRunner: okRunner,
+    });
+    assert.equal(rOk.mode, 'acl');
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].bin, 'icacls');
+    assert.ok(calls[0].args.includes('/inheritance:r'));
+    assert.ok(calls[0].args.includes('WORKSTATION\\Alice:(OI)(CI)(F)'));
+    assert.ok(calls[1].args.includes('WORKSTATION\\Alice:(F)'));
+
+    const failAcl = tightenWindowsAcl(path.join(secretsDir, 'WIN_TOKEN'), {
+      env: { USERNAME: 'Alice' },
+      icaclsRunner: () => ({ status: 1, error: null }),
+    });
+    assert.equal(failAcl.applied, false);
+
+    const rFallback = writeSecretFile('WIN_TOKEN_2', 'win_val_456', {
+      secretsDir,
+      platform: 'win32',
+      env: { USERNAME: 'Alice' },
+      icaclsRunner: () => ({ status: 1, error: null }),
+    });
+    assert.equal(rFallback.mode, 'default-acl');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('install-workbench.mjs 集成：自动落盘 0600 通用密钥文件、默认 --json/文本绝不泄漏明文凭据、显式 --show-credentials 与 --bot-token-name 生效', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-secret-install-'));
   try {
+    const port1 = await findFreePortInRange(18700, 18799);
+    const port2 = await findFreePortInRange(port1 + 1, 18899);
+    const port3 = await findFreePortInRange(port2 + 1, 18999);
+
     const wbDir = path.join(tmp, 'wb');
     const customSecretsDir = path.join(tmp, 'my-secrets');
     const prevOverride = process.env.DSBOT_HIVE_SECRETS_DIR;
@@ -247,7 +343,7 @@ test('install-workbench.mjs 集成：新装自动写入 0600 通用密钥文件 
       res = await installWorkbench({
         dest: wbDir,
         brand: '密钥集成测试',
-        port: 8793,
+        port: port1,
         noStart: true,
         homeDir: tmp,
       });
@@ -257,7 +353,8 @@ test('install-workbench.mjs 集成：新装自动写入 0600 通用密钥文件 
     }
 
     assert.equal(res.ok, true);
-    assert.ok(res.credentials?.botKey?.startsWith('wbb_'));
+    // P1-2：默认返回值绝不携带明文 credentials
+    assert.equal(res.credentials, undefined, '默认 installWorkbench 返回值不得包含明文 credentials');
     assert.equal(res.botTokenSecret?.name, 'WORKBENCH_BOT_TOKEN');
     assert.equal(res.botTokenSecret?.filePath, path.join(customSecretsDir, 'WORKBENCH_BOT_TOKEN'));
     assert.ok(fs.existsSync(res.botTokenSecret.filePath));
@@ -266,25 +363,99 @@ test('install-workbench.mjs 集成：新装自动写入 0600 通用密钥文件 
       assert.equal(fs.statSync(res.botTokenSecret.filePath).mode & 0o777, 0o600);
     }
 
-    // 通过 secret.mjs get 读回来的令牌与生成的 botKey 完全一致，且与 config.json 的 bot_sha256 匹配
+    // 通过 secret.mjs get 读回来的令牌与 config.json 的 bot_sha256 匹配，且默认返回值序列化不含明文
     const readBack = runSecretCli(['get', 'WORKBENCH_BOT_TOKEN', '--no-newline'], {
       env: { HOME: tmp, DSBOT_HIVE_SECRETS_DIR: customSecretsDir },
     });
     assert.equal(readBack.exitCode, 0);
-    assert.equal(readBack.stdout, res.credentials.botKey);
+    const botToken = readBack.stdout;
+    assert.ok(botToken.startsWith('wbb_'));
+    assert.ok(!JSON.stringify(res).includes(botToken), '默认返回对象序列化后不得包含 botKey 明文');
 
     const cfgRaw = fs.readFileSync(path.join(wbDir, 'config.json'), 'utf8');
-    assert.ok(!cfgRaw.includes(res.credentials.botKey), 'config.json 严禁出现明文 botKey');
+    assert.ok(!cfgRaw.includes(botToken), 'config.json 严禁出现明文 botKey');
     const cfg = JSON.parse(cfgRaw);
-    const expectedSha = crypto.createHash('sha256').update(res.credentials.botKey).digest('hex');
+    const expectedSha = crypto.createHash('sha256').update(botToken).digest('hex');
     assert.equal(cfg.keys.bot_sha256, expectedSha);
 
-    // 验证 CLI 输出包含中文提示且不打印原始 wbb_ 明文
+    // 验证 CLI 默认 --json 输出脱敏：无 credentials、无 wbb_/wba_/wbr_ 明文，但保留 botTokenSecret.filePath 等
+    const wbJsonDir = path.join(tmp, 'wb-json');
+    const jsonSecretsDir = path.join(tmp, 'json-secrets');
+    const cliJson = spawnSync(
+      process.execPath,
+      [
+        path.join(REPO_ROOT, 'scripts', 'install-workbench.mjs'),
+        '--dest',
+        wbJsonDir,
+        '--port',
+        String(port2),
+        '--no-start',
+        '--json',
+      ],
+      {
+        env: { ...process.env, HOME: tmp, DSBOT_HIVE_SECRETS_DIR: jsonSecretsDir },
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }
+    );
+    assert.equal(cliJson.status, 0, cliJson.stderr);
+    const jsonToken = fs.readFileSync(path.join(jsonSecretsDir, 'WORKBENCH_BOT_TOKEN'), 'utf8').trim();
+    assert.ok(jsonToken.startsWith('wbb_'));
+    assert.ok(!cliJson.stdout.includes(jsonToken), '默认 --json stdout 绝不能泄露 botKey 明文');
+    assert.ok(!/\bwba_[0-9a-f]+\b/.test(cliJson.stdout), '默认 --json stdout 绝不能泄露 adminKey 明文');
+    assert.ok(!/\bwbr_[0-9a-f]+\b/.test(cliJson.stdout), '默认 --json stdout 绝不能泄露 readonlyKey 明文');
+    const parsedJson = JSON.parse(cliJson.stdout);
+    assert.equal(parsedJson.credentials, undefined);
+    assert.equal(parsedJson.botTokenSecret?.filePath, path.join(jsonSecretsDir, 'WORKBENCH_BOT_TOKEN'));
+    assert.equal(parsedJson.ok, true);
+
+    // 验证显式 --show-credentials 与 --bot-token-name（多工作台独立密钥名）
+    const wbShowDir = path.join(tmp, 'wb-show');
+    const cliShow = spawnSync(
+      process.execPath,
+      [
+        path.join(REPO_ROOT, 'scripts', 'install-workbench.mjs'),
+        '--dest',
+        wbShowDir,
+        '--port',
+        String(port3),
+        '--no-start',
+        '--bot-token-name',
+        'WORKBENCH_BOT_TOKEN_SECOND',
+        '--show-credentials',
+        '--json',
+      ],
+      {
+        env: { ...process.env, HOME: tmp, DSBOT_HIVE_SECRETS_DIR: jsonSecretsDir },
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      }
+    );
+    assert.equal(cliShow.status, 0, cliShow.stderr);
+    const parsedShow = JSON.parse(cliShow.stdout);
+    assert.ok(parsedShow.credentials?.adminKey?.startsWith('wba_'));
+    assert.ok(parsedShow.credentials?.readonlyKey?.startsWith('wbr_'));
+    assert.ok(parsedShow.credentials?.botKey?.startsWith('wbb_'));
+    assert.equal(parsedShow.botTokenSecret?.name, 'WORKBENCH_BOT_TOKEN_SECOND');
+    const secondToken = fs.readFileSync(path.join(jsonSecretsDir, 'WORKBENCH_BOT_TOKEN_SECOND'), 'utf8').trim();
+    assert.equal(secondToken, parsedShow.credentials.botKey);
+    // 第一个工作台的 WORKBENCH_BOT_TOKEN 未被覆盖
+    assert.equal(fs.readFileSync(path.join(jsonSecretsDir, 'WORKBENCH_BOT_TOKEN'), 'utf8').trim(), jsonToken);
+
+    // 验证 CLI 默认非 JSON 文本输出不含明文令牌
+    const port4 = await findFreePortInRange(port3 + 1, 19099);
     const wbCliDir = path.join(tmp, 'wb-cli');
     const cliSecretsDir = path.join(tmp, 'cli-secrets');
     const cliRun = spawnSync(
       process.execPath,
-      [path.join(REPO_ROOT, 'scripts', 'install-workbench.mjs'), '--dest', wbCliDir, '--port', '8792', '--no-start'],
+      [
+        path.join(REPO_ROOT, 'scripts', 'install-workbench.mjs'),
+        '--dest',
+        wbCliDir,
+        '--port',
+        String(port4),
+        '--no-start',
+      ],
       {
         env: { ...process.env, HOME: tmp, DSBOT_HIVE_SECRETS_DIR: cliSecretsDir },
         encoding: 'utf8',
@@ -296,7 +467,8 @@ test('install-workbench.mjs 集成：新装自动写入 0600 通用密钥文件 
     assert.match(cliRun.stdout, /scripts\/secret\.mjs get WORKBENCH_BOT_TOKEN/);
     const cliToken = fs.readFileSync(path.join(cliSecretsDir, 'WORKBENCH_BOT_TOKEN'), 'utf8').trim();
     assert.ok(cliToken.startsWith('wbb_'));
-    assert.ok(!cliRun.stdout.includes(cliToken), '安装器 CLI 输出绝不能泄露原始 botKey 明文');
+    assert.ok(!cliRun.stdout.includes(cliToken), '安装器 CLI 非 JSON 输出绝不能泄露原始 botKey 明文');
+    assert.ok(!/\bwba_[0-9a-f]+\b/.test(cliRun.stdout), '安装器 CLI 非 JSON 输出绝不能泄露 adminKey 明文');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

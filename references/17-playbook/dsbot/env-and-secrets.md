@@ -21,12 +21,13 @@
 
 - **路径约定**：
   - macOS / Linux：`~/.dsbot-hive/secrets/<KEY_NAME>`（目录 `0700`，文件 `0600`）
-  - Windows：`%USERPROFILE%\.dsbot-hive\secrets\<KEY_NAME>`（仅当前用户可读 ACL）
+  - Windows：`%USERPROFILE%\.dsbot-hive\secrets\<KEY_NAME>`（写入时自动调用 `icacls` 禁用继承并仅授予当前用户完全控制权限；若环境受限无法调用 `icacls`，则沿用 `%USERPROFILE%` 默认用户 ACL）
   - 可用环境变量 `DSBOT_HIVE_SECRETS_DIR` 覆盖目录（测试或多隔离环境）
 - **命名规则**：`<KEY_NAME>` = 环境变量去掉 `DSH_SECRET_` 前缀（如 `DSH_SECRET_WORKBENCH_BOT_TOKEN` ↔ `WORKBENCH_BOT_TOKEN`），仅允许大写字母、数字与下划线；**一个密钥一个文件，内容即纯 UTF-8 密钥值（无引号）**。
+- **多工作台说明**：默认一个密钥文件对应一个工作台（`WORKBENCH_BOT_TOKEN`），重复新装第二个工作台会覆盖同名文件；如确需同机并存多个工作台，请在安装时传 `--bot-token-name WORKBENCH_BOT_TOKEN_<别名>` 指定独立密钥名，或用 `DSBOT_HIVE_SECRETS_DIR` 隔离目录。
 - **配套工具**：`scripts/secret.mjs`（Node 22+ 零依赖、跨平台）：
   - **查找优先级**：`DSH_SECRET_<NAME>` 环境变量 → 通用密钥文件；
-  - **权限策略（POSIX）**：`set` 自动创建 `0700` 目录与 `0600` 文件；`get` / `run` 若发现密钥文件权限过宽（组或其他用户有任意读写执行位，如 `0644`），**直接拒绝读取并退出非 0**，提示执行 `chmod 600 "<路径>"`。
+  - **权限与类型策略（POSIX）**：`set` 自动创建 `0700` 目录与 `0600` 文件；`get` / `run` 使用 `O_NOFOLLOW` 原子打开，遇到符号链接/目录（`E-SECRET-TYPE`）或权限过宽（组或其他用户有任意读写执行位，如 `0644`）**直接拒绝读取并退出非 0**，提示执行 `chmod 600 "<路径>"`。
 
 ### 任何 CLI 怎么读写
 
@@ -78,6 +79,7 @@ $token = (Get-Content -Raw "$env:USERPROFILE\.dsbot-hive\secrets\WORKBENCH_BOT_T
 |---|---|---|
 | `401 Missing Bearer token` | 环境变量未注入且未走通用密钥文件 | 跑 `node scripts/secret.mjs list` 核对；改用 `secret.mjs run` 或 `secret.mjs get` |
 | `拒绝读取权限过宽的密钥文件` | 密钥文件权限不是 `0600` | 按报错提示执行 `chmod 600 "<路径>"` |
+| `密钥路径必须是普通文件` / `非法类型` | 目标路径是符号链接或目录 | 删除符号链接/目录后用 `secret.mjs set <NAME>` 重新写入普通 `0600` 文件 |
 | `403 Unknown or disallowed X-Bot-Name` | 用了中文 Bot 名 | `X-Bot-Name` 必须传英文（如 `shiyi`、`growth`、`social_ops`） |
 | `400 Idempotency-Key header is required` | Bot 写接口缺幂等键 | 补 `Idempotency-Key` 请求头 |
 | `428 PRECONDITION_REQUIRED` | 缺 `If-Match` 版本号 | 先查当前 `version` 再带 `If-Match` |

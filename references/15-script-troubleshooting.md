@@ -103,6 +103,6 @@ node scripts/collect-env.mjs --out env.txt
 
 - 不要为了绕过报错去**改系统设置**（关 SIP、改安全策略、改注册表策略）。
 - 不要建议**关闭杀毒软件 / 防火墙**。
-- 不要**索要密钥、令牌、密码**；需要密钥时走安全卡片（`request_secret`），学员自己填。
+- 不要**在聊天里索要密钥、令牌、密码**；需要用户录入新密钥时走安全卡片（`request_secret`）由学员自己填，多 Bot / 本地 CLI 共用时统一落到本机 `0600` 通用密钥文件 `~/.dsbot-hive/secrets/<NAME>` 并通过 `scripts/secret.mjs` 读取（见 `references/17-playbook/dsbot/env-and-secrets.md`）。
 - 不要让学员执行来源不明的 `curl | bash`。
 - 不要在未确认的情况下删除数据目录或 `~/.dsh`。

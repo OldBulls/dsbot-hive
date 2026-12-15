@@ -43,7 +43,7 @@
 | [platforms/zhihu.md](platforms/zhihu.md) | 知乎账号级折叠识别、五类二次扣分动作、14 天养号、发稿节奏、验收闸门 |
 | [platforms/channels.md](platforms/channels.md) | 视频号单条数据采集：首页总数≠单条、必须进详情页读六项、三级兜底 |
 | [dsbot/permissions.md](dsbot/permissions.md) | 权限四档实际行为、完全权限不是自动同意、宿主级动作被拒、create_bot 改不了权限 |
-| [dsbot/env-and-secrets.md](dsbot/env-and-secrets.md) | 不同 Bot 会话的密钥注入差异：别假设 `$DSH_SECRET_*` 存在，定时任务优先用本地 CLI |
+| [dsbot/env-and-secrets.md](dsbot/env-and-secrets.md) | 全 CLI 通用密钥文件（`~/.dsbot-hive/secrets/`）与 `scripts/secret.mjs`，消除 `$DSH_SECRET_*` 宿主注入差异 |
 | [dsbot/sessions-and-schedules.md](dsbot/sessions-and-schedules.md) | /new-part 让定时任务失效、切引擎更狠、群聊过长卡死 |
 | [knowledge-base/kb-pitfalls.md](knowledge-base/kb-pitfalls.md) | 知识库踩坑：长文截断、token 0600、掉线兜底、多版本归档、冷热分层 |
 | [workbench/content-production-loop.md](workbench/content-production-loop.md) | 内容生产闭环：写稿→出图→合规→待发，封面不能漏 |

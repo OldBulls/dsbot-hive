@@ -62,33 +62,101 @@ export function getSecretFilePath(rawName, opts = {}) {
   return full;
 }
 
-function checkPosixFilePerms(filePath, platform = process.platform) {
-  const st = fs.lstatSync(filePath);
-  if (st.isSymbolicLink() || !st.isFile()) {
-    const err = new Error(`密钥路径必须是普通文件（拒绝符号链接或目录）：${filePath}`);
-    err.code = 'E-SECRET-TYPE';
-    throw err;
-  }
-  if (platform === 'win32') {
-    return { ok: true, modeOctal: null };
-  }
-  const mode = st.mode & 0o777;
-  const modeOctal = mode.toString(8).padStart(4, '0');
-  if ((mode & 0o077) !== 0) {
-    return { ok: false, modeOctal };
-  }
-  return { ok: true, modeOctal };
+function makeSecretTypeError(filePath) {
+  const err = new Error(`密钥路径必须是普通文件（拒绝符号链接或目录）：${filePath}`);
+  err.code = 'E-SECRET-TYPE';
+  return err;
 }
 
-function assertSafeSecretFile(filePath, platform = process.platform) {
-  const chk = checkPosixFilePerms(filePath, platform);
-  if (!chk.ok) {
-    const err = new Error(
-      `拒绝读取权限过宽的密钥文件（当前 ${chk.modeOctal}，要求 0600）：${filePath}\n请先执行：chmod 600 "${filePath}"`
-    );
-    err.code = 'E-SECRET-PERMS';
-    err.modeOctal = chk.modeOctal;
+function makeSecretPermsError(filePath, modeOctal) {
+  const err = new Error(
+    `拒绝读取权限过宽的密钥文件（当前 ${modeOctal}，要求 0600）：${filePath}\n请先执行：chmod 600 "${filePath}"`
+  );
+  err.code = 'E-SECRET-PERMS';
+  err.modeOctal = modeOctal;
+  return err;
+}
+
+export function tightenWindowsAcl(targetPath, { isDir = false, env = process.env, icaclsRunner = null } = {}) {
+  let rawUser = String(env.USERNAME || '').trim();
+  if (!rawUser) {
+    try {
+      rawUser = String(os.userInfo().username || '').trim();
+    } catch {
+      rawUser = '';
+    }
+  }
+  const rawDomain = String(env.USERDOMAIN || '').trim();
+  const principal = rawDomain && rawUser ? `${rawDomain}\\${rawUser}` : rawUser;
+  if (!principal) {
+    return { applied: false, principal: '', reason: 'missing_principal' };
+  }
+  const grantSpec = `${principal}:${isDir ? '(OI)(CI)(F)' : '(F)'}`;
+  const args = [targetPath, '/inheritance:r', '/grant:r', grantSpec];
+  try {
+    const res = icaclsRunner
+      ? icaclsRunner('icacls', args)
+      : spawnSync('icacls', args, { stdio: 'ignore', windowsHide: true, shell: false });
+    const applied = Boolean(res && !res.error && res.status === 0);
+    return { applied, principal, status: res?.status ?? null };
+  } catch {
+    return { applied: false, principal, reason: 'spawn_error' };
+  }
+}
+
+function readSafeSecretFile(filePath, platform = process.platform) {
+  if (platform === 'win32') {
+    let st;
+    try {
+      st = fs.lstatSync(filePath);
+    } catch (err) {
+      if (err && err.code === 'ENOENT') {
+        const nf = new Error(`密钥文件不存在：${filePath}`);
+        nf.code = 'E-SECRET-NOT-FOUND';
+        throw nf;
+      }
+      throw err;
+    }
+    if (st.isSymbolicLink() || !st.isFile()) {
+      throw makeSecretTypeError(filePath);
+    }
+    return { text: fs.readFileSync(filePath, 'utf8'), modeOctal: null };
+  }
+
+  const openFlags = fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0);
+  let fd;
+  try {
+    fd = fs.openSync(filePath, openFlags);
+  } catch (err) {
+    if (err && (err.code === 'ELOOP' || err.code === 'EISDIR')) {
+      throw makeSecretTypeError(filePath);
+    }
+    if (err && err.code === 'ENOENT') {
+      const nf = new Error(`密钥文件不存在：${filePath}`);
+      nf.code = 'E-SECRET-NOT-FOUND';
+      throw nf;
+    }
     throw err;
+  }
+
+  try {
+    const st = fs.fstatSync(fd);
+    if (!st.isFile()) {
+      throw makeSecretTypeError(filePath);
+    }
+    const mode = st.mode & 0o777;
+    const modeOctal = mode.toString(8).padStart(4, '0');
+    if ((mode & 0o077) !== 0) {
+      throw makeSecretPermsError(filePath, modeOctal);
+    }
+    const text = fs.readFileSync(fd, 'utf8');
+    return { text, modeOctal };
+  } finally {
+    try {
+      fs.closeSync(fd);
+    } catch {
+      // ignore close errors
+    }
   }
 }
 
@@ -96,7 +164,11 @@ function stripTrailingNewlines(raw) {
   return String(raw ?? '').replace(/[\r\n]+$/, '');
 }
 
-export function writeSecretFile(rawName, rawValue, { secretsDir = '', homeDir = '', env = process.env, platform = process.platform } = {}) {
+export function writeSecretFile(
+  rawName,
+  rawValue,
+  { secretsDir = '', homeDir = '', env = process.env, platform = process.platform, icaclsRunner = null } = {}
+) {
   const name = normalizeSecretName(rawName);
   const value = stripTrailingNewlines(rawValue);
   if (!value.trim()) {
@@ -106,7 +178,9 @@ export function writeSecretFile(rawName, rawValue, { secretsDir = '', homeDir = 
   }
   const dir = resolveSecretsDir({ secretsDir, homeDir, env });
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  if (platform !== 'win32') {
+  if (platform === 'win32') {
+    tightenWindowsAcl(dir, { isDir: true, env, icaclsRunner });
+  } else {
     try {
       fs.chmodSync(dir, 0o700);
     } catch {
@@ -117,14 +191,18 @@ export function writeSecretFile(rawName, rawValue, { secretsDir = '', homeDir = 
   const tmpPath = `${filePath}.tmp.${process.pid}.${Date.now()}`;
   fs.writeFileSync(tmpPath, value + '\n', { encoding: 'utf8', mode: 0o600 });
   fs.renameSync(tmpPath, filePath);
-  if (platform !== 'win32') {
+  let modeLabel = '0600';
+  if (platform === 'win32') {
+    const fileAcl = tightenWindowsAcl(filePath, { isDir: false, env, icaclsRunner });
+    modeLabel = fileAcl.applied ? 'acl' : 'default-acl';
+  } else {
     try {
       fs.chmodSync(filePath, 0o600);
     } catch {
       // ignore
     }
   }
-  return { ok: true, name, filePath, mode: platform === 'win32' ? 'acl' : '0600' };
+  return { ok: true, name, filePath, mode: modeLabel };
 }
 
 export function getSecret(rawName, { secretsDir = '', homeDir = '', env = process.env, platform = process.platform } = {}) {
@@ -137,16 +215,21 @@ export function getSecret(rawName, { secretsDir = '', homeDir = '', env = proces
     return { name, value: stripTrailingNewlines(envVal), source: 'env', filePath };
   }
 
-  if (!fs.existsSync(filePath)) {
-    const err = new Error(
-      `未找到密钥 ${name}：环境变量 ${envKey} 未设置，且密钥文件不存在（${filePath}）`
-    );
-    err.code = 'E-SECRET-NOT-FOUND';
+  let rawText;
+  try {
+    rawText = readSafeSecretFile(filePath, platform).text;
+  } catch (err) {
+    if (err && err.code === 'E-SECRET-NOT-FOUND') {
+      const nf = new Error(
+        `未找到密钥 ${name}：环境变量 ${envKey} 未设置，且密钥文件不存在（${filePath}）`
+      );
+      nf.code = 'E-SECRET-NOT-FOUND';
+      throw nf;
+    }
     throw err;
   }
 
-  assertSafeSecretFile(filePath, platform);
-  const content = stripTrailingNewlines(fs.readFileSync(filePath, 'utf8'));
+  const content = stripTrailingNewlines(rawText);
   if (!content.trim()) {
     const err = new Error(`密钥文件内容为空：${name}（${filePath}）`);
     err.code = 'E-SECRET-EMPTY';
@@ -186,25 +269,37 @@ export function listSecrets({ names = [], secretsDir = '', homeDir = '', env = p
     const envKey = `${ENV_PREFIX}${name}`;
     const inEnv = typeof env[envKey] === 'string' && env[envKey].trim().length > 0;
     const filePath = path.join(dir, name);
-    const fileExists = fs.existsSync(filePath);
+    let fileExists = false;
+    try {
+      fs.lstatSync(filePath);
+      fileExists = true;
+    } catch {
+      fileExists = false;
+    }
     let inFile = false;
     let permsOk = null;
     let modeOctal = null;
+    let fileIssue = null;
     if (fileExists) {
       try {
-        const chk = checkPosixFilePerms(filePath, platform);
-        permsOk = chk.ok;
-        modeOctal = chk.modeOctal;
-        if (chk.ok) {
-          const text = stripTrailingNewlines(fs.readFileSync(filePath, 'utf8'));
-          inFile = text.trim().length > 0;
-        }
-      } catch {
+        const read = readSafeSecretFile(filePath, platform);
+        permsOk = true;
+        modeOctal = read.modeOctal;
+        inFile = stripTrailingNewlines(read.text).trim().length > 0;
+      } catch (err) {
         permsOk = false;
+        if (err && err.code === 'E-SECRET-TYPE') {
+          fileIssue = 'invalid_type';
+        } else if (err && err.code === 'E-SECRET-PERMS') {
+          fileIssue = 'unsafe_perms';
+          modeOctal = err.modeOctal || null;
+        } else {
+          fileIssue = 'unreadable';
+        }
       }
     }
     const source = inEnv && inFile ? 'env+file' : inEnv ? 'env' : inFile ? 'file' : 'none';
-    const status = inEnv || inFile ? 'set' : fileExists && permsOk === false ? 'unsafe_perms' : 'unset';
+    const status = inEnv || inFile ? 'set' : fileIssue || 'unset';
     items.push({
       name,
       status,
@@ -360,9 +455,13 @@ async function mainCli() {
       const stateZh =
         item.status === 'set'
           ? `已设（来源：${item.source}）`
-          : item.status === 'unsafe_perms'
-            ? `权限过宽（${item.mode}，请 chmod 600）`
-            : '未设';
+          : item.status === 'invalid_type'
+            ? '非法类型（拒绝符号链接或目录，请替换为普通 0600 文件）'
+            : item.status === 'unsafe_perms'
+              ? `权限过宽（${item.mode || '未知'}，请 chmod 600）`
+              : item.status === 'unreadable'
+                ? '无法读取（请检查文件权限）'
+                : '未设';
       console.log(`${item.name}\t${stateZh}`);
     }
     return;
