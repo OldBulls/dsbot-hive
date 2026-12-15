@@ -1,60 +1,84 @@
-# DS Bot 运行时环境差异：密钥与 CLI
+# 全 CLI 通用密钥文件与 DS Bot 运行时环境差异
 
-> 依据：2026-12-15 实测，两个 Bot 用同一个密钥拿到不同结果。
+> 依据：2026-12-15 实测，同一条密钥在不同 Bot / CLI 宿主下通过 `$DSH_SECRET_*` 环境变量注入表现不一致。**结论：不要依赖宿主自动注入环境变量，统一以本机通用密钥文件为主路径。**
 
 ---
 
-## 一、现象：同一个密钥，不同 Bot 会话不一样
+## 一、为什么不能只靠 `$DSH_SECRET_*`
 
-| Bot | 宿主 | `$DSH_SECRET_<工作台Bot密钥>` | curl 工作台接口 |
+| Bot / 会话 | 运行宿主 | `$DSH_SECRET_<KEY_NAME>` | 调用工作台接口 |
 |---|---|---|---|
 | 十一 | 云端 API | ✅ 可用 | 200 |
-| 💡增长策划 | 切到 Antigravity 后 | ❌ **没注入** | 401 `Missing Bearer token` |
+| 💡增长策划 | 切到本地 CLI / Antigravity 后 | ❌ **未注入** | 401 `Missing Bearer token` |
 
-而 `list_secrets` 里明明有这条密钥。
+`list_secrets` 里能看到密钥，**不等于**当前终端或本地 CLI 子进程能拿到 `$DSH_SECRET_*`。切换运行引擎、换本地 CLI（Claude Code / Codex / Gemini CLI / Antigravity / OpenCode）、宿主重启或新开段，都可能导致环境变量丢失。
 
 ---
 
-## 二、结论
+## 二、主路径：全 CLI 通用密钥文件
 
-**不要假设 `$DSH_SECRET_*` 在任何 Bot 会话里都存在。**
+任何 Agent CLI、脚本与定时任务统一读同一份本机权限文件，不再受宿主注入差异影响：
 
-可用性可能随这些变化：
-- Bot 跑在云端 API 还是本地 CLI
-- 切换运行引擎（会开新段）
-- 宿主重启、新开段
+- **路径约定**：
+  - macOS / Linux：`~/.dsbot-hive/secrets/<KEY_NAME>`（目录 `0700`，文件 `0600`）
+  - Windows：`%USERPROFILE%\.dsbot-hive\secrets\<KEY_NAME>`（仅当前用户可读 ACL）
+  - 可用环境变量 `DSBOT_HIVE_SECRETS_DIR` 覆盖目录（测试或多隔离环境）
+- **命名规则**：`<KEY_NAME>` = 环境变量去掉 `DSH_SECRET_` 前缀（如 `DSH_SECRET_WORKBENCH_BOT_TOKEN` ↔ `WORKBENCH_BOT_TOKEN`），仅允许大写字母、数字与下划线；**一个密钥一个文件，内容即纯 UTF-8 密钥值（无引号）**。
+- **配套工具**：`scripts/secret.mjs`（Node 22+ 零依赖、跨平台）：
+  - **查找优先级**：`DSH_SECRET_<NAME>` 环境变量 → 通用密钥文件；
+  - **权限策略（POSIX）**：`set` 自动创建 `0700` 目录与 `0600` 文件；`get` / `run` 若发现密钥文件权限过宽（组或其他用户有任意读写执行位，如 `0644`），**直接拒绝读取并退出非 0**，提示执行 `chmod 600 "<路径>"`。
 
-`list_secrets` 证明「密钥存在」，**不等于**「当前 shell 能拿到」。
+### 任何 CLI 怎么读写
+
+```bash
+# 1. 安全写入（只认标准输入 stdin，严禁通过命令行参数传密钥值）
+printf '%s' "$NEW_TOKEN" | node ~/.agents/skills/dsbot-hive/scripts/secret.mjs set WORKBENCH_BOT_TOKEN
+
+# 2. 查看状态（只列名称和已设/未设状态，绝不打印值）
+node ~/.agents/skills/dsbot-hive/scripts/secret.mjs list
+
+# 3. 推荐：给子进程同时注入 <NAME> 与 DSH_SECRET_<NAME> 后执行（透传退出码）
+node ~/.agents/skills/dsbot-hive/scripts/secret.mjs run -- bash -c 'curl -s -H "Authorization: Bearer $WORKBENCH_BOT_TOKEN" -H "X-Bot-Name: shiyi" http://127.0.0.1:8788/api/bot/health'
+
+# 4. bash / zsh 直接读取（不落历史、不打印值）
+curl -s -H "Authorization: Bearer $(node ~/.agents/skills/dsbot-hive/scripts/secret.mjs get WORKBENCH_BOT_TOKEN)" -H "X-Bot-Name: shiyi" http://127.0.0.1:8788/api/bot/health
+# 或直接读文件（确保权限 0600）：
+curl -s -H "Authorization: Bearer $(cat ~/.dsbot-hive/secrets/WORKBENCH_BOT_TOKEN)" -H "X-Bot-Name: shiyi" http://127.0.0.1:8788/api/bot/health
+```
+
+```powershell
+# PowerShell（Windows）读取
+$token = (node "$env:USERPROFILE\.agents\skills\dsbot-hive\scripts\secret.mjs" get WORKBENCH_BOT_TOKEN).Trim()
+# 或直接读文件：
+$token = (Get-Content -Raw "$env:USERPROFILE\.dsbot-hive\secrets\WORKBENCH_BOT_TOKEN").Trim()
+```
+
+### 安全红线（绝不可破）
+
+1. **绝不入仓**：`~/.dsbot-hive/secrets/` 位于项目仓库外，严禁复制进 Git 仓库或知识库目录。
+2. **绝不发聊天 / 不进 argv**：不要把密钥明文贴进聊天记录，也不要用 `secret.mjs set NAME <明文>`（命令行参数会进 `ps` 与 shell 历史，脚本会直接拒绝）。
+3. **绝不打印明文**：调试时只用 `secret.mjs list` 或 `wc -c` / `${#VAR}` 检查是否非空，严禁 `echo`、写日志或写入笔记。
+4. **守住 0700 / 0600**：POSIX 系统下发现权限过宽立刻 `chmod 700 ~/.dsbot-hive/secrets && chmod 600 ~/.dsbot-hive/secrets/*`。
 
 ---
 
 ## 三、定时任务的正确写法
 
-**优先用本地 CLI，不要绕 HTTP。**
-
 | 方式 | 依赖 | 推荐 |
 |---|---|---|
-| `node bin/wb.mjs ...`（本地 CLI） | 只需要文件系统和 Node | ✅ 首选 |
-| `curl` + `$DSH_SECRET_*` | 密钥注入 + 服务在跑 + 端口对 | ⚠️ 备选 |
-
-定时任务本来就在本机跑，走本地 CLI 更稳，少两个失败点。
+| `node bin/wb.mjs ...`（本地 CLI） | 仅文件系统与 Node | ✅ 首选 |
+| `node scripts/secret.mjs run -- curl ...`（通用密钥文件） | 通用密钥文件 + 服务在跑 | ✅ HTTP 调用首选 |
+| 裸依赖 `$DSH_SECRET_*` | 依赖宿主注入（换引擎易断） | ⚠️ 不推荐单独依赖 |
 
 ---
 
-## 四、排查步骤
+## 四、常见报错排查
 
-curl 报 `401 Missing Bearer token` 时：
-
-1. `echo ${#DSH_SECRET_<工作台Bot密钥>}` —— 只看长度，不打印值
-2. 长度为 `0` → 环境没注入，**改用本地 CLI**
-3. 长度正常 → 检查 `X-Bot-Name` 是否为**英文**（中文会 403 `Unknown or disallowed X-Bot-Name`）
-
-其他常见错误：
-
-| 错误码 | 原因 |
-|---|---|
-| `401 Missing Bearer token` | 密钥没注入 |
-| `403 Unknown or disallowed X-Bot-Name` | 用了中文 Bot 名，要英文（如 `shiyi`） |
-| `400 Idempotency-Key header is required` | Bot 写接口缺幂等键 |
-| `428 PRECONDITION_REQUIRED` | 缺 `If-Match` 版本号 |
-| `401 Bearer token is not accepted on browser API routes` | 走错路由，浏览器接口不认 Bearer，要用 `/api/bot/*` |
+| 现象 / 错误码 | 原因 | 解法 |
+|---|---|---|
+| `401 Missing Bearer token` | 环境变量未注入且未走通用密钥文件 | 跑 `node scripts/secret.mjs list` 核对；改用 `secret.mjs run` 或 `secret.mjs get` |
+| `拒绝读取权限过宽的密钥文件` | 密钥文件权限不是 `0600` | 按报错提示执行 `chmod 600 "<路径>"` |
+| `403 Unknown or disallowed X-Bot-Name` | 用了中文 Bot 名 | `X-Bot-Name` 必须传英文（如 `shiyi`、`growth`、`social_ops`） |
+| `400 Idempotency-Key header is required` | Bot 写接口缺幂等键 | 补 `Idempotency-Key` 请求头 |
+| `428 PRECONDITION_REQUIRED` | 缺 `If-Match` 版本号 | 先查当前 `version` 再带 `If-Match` |
+| `401 Bearer token is not accepted on browser API routes` | 走错路由 | 浏览器路由不认 Bearer，Bot 调用改走 `/api/bot/*` |

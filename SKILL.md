@@ -57,7 +57,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 | 建队 | `references/14-team-bootstrap-execution.md` | 学员说「帮我搭多 Bot 团队」时（有工具自动建 / 无工具出手工清单，含槽位、权限、群公告、验收） |
 | 可选增值 / 开发前 | `references/04g-xpan-mcp-setup.md`；`references/04f-github-and-workspace-permissions.md` | 接 XPAN MCP（作者自研可选服务，不捆绑）/ 做项目前配 Git、工作目录与权限 |
 | 升级 / 报错 | `references/08-incremental-upgrade.md`；`references/07-error-codes-and-evolution.md` | 已有 `state.json` 要升级（**替代**首次安装）或遇到报错分诊 |
-| 经验库 | `references/17-playbook/README.md` | 遇到平台限流/折叠、知识库踩坑、DS Bot 权限与换段、内容生产闭环问题时先查这里（真实踩坑沉淀，随发版更新；`platforms/` 各平台、`dsbot/` 运行时、`workbench/` 工作台） |
+| 经验库 | `references/17-playbook/README.md` | 遇到平台限流/折叠、知识库踩坑、DS Bot 权限/全 CLI 通用密钥文件（`dsbot/env-and-secrets.md` + `scripts/secret.mjs`）、内容生产闭环问题时先查这里 |
 | 2.0 引导 | `references/18-install-v2-stages.md`；`references/18a-prompt-stage1.md`；`references/18b-prompt-stage2.md` | 2.0 阶段 0–7 安装引导、路由表、两段式提示词与交接卡片（单机零外置存储默认闭环） |
 | 报错自愈 | `references/19-self-heal.md` | 命令失败时按 5 类高频 + E699 精简自愈手册分诊与重试（配套 `scripts/lib/heal.mjs`） |
 | 2.0 升级 | `references/20-update-prompt.md` | 1.x→2.0 迁移或 2.0.x 增量升级（`scripts/update.mjs self / check / apply`）与升级提示词 |
@@ -65,7 +65,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 ## 安全红线（写死，任何情况不许破）
 
 1. **不自动执行高危操作**：不停宿主进程、不跑 `doctor --fix`、不改运行中环境的 `profiles/` 与 `state.json`、不擅自升级/卸载本体。只做**只读诊断 → 出诊断单与逐条回滚命令 → 用户明确点头 → 先备份到数据目录之外 → 才执行**。
-2. **不读本地 Agent 命令行的密钥变量**（`$DSH_SECRET_*`、`$env:DSH_SECRET_*`、各厂商 API Key）。密钥只能由用户在**主 Bot 私聊里的安全卡片**录入，Agent 永不接触明文，也永不打印、不写日志、不写笔记。
+2. **绝不泄露密钥明文**：严禁把密钥贴进聊天、打印到终端输出、写进日志/笔记或提交进仓库。需要让多个 Bot 与本地 CLI 共用密钥时，统一存入本机 `0700/0600` 通用密钥文件（`~/.dsbot-hive/secrets/<KEY_NAME>`），通过 `scripts/secret.mjs`（`set` 仅走 stdin、`run -- <cmd>` 注入子进程、`list` 只看状态）按需使用；详见 `references/17-playbook/dsbot/env-and-secrets.md`。
 3. **不外发用户数据**：不上传知识库、不把本机路径与用户名写进报告、不在对外文案里出现真实公网 IP。
 4. **不动用户的既有资产**：只写被授权的目录；改文件前先读；删除或移动前确认解析后的绝对路径就是要动的那个目标。
 

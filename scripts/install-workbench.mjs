@@ -30,6 +30,7 @@ import {
   validateInstallDest,
 } from './lib/paths.mjs';
 import { detectEgoLite } from './preflight.mjs';
+import { resolveSecretsDir, writeSecretFile } from './secret.mjs';
 
 export { recommendWorkDir, validateInstallDest };
 
@@ -780,6 +781,7 @@ export async function installWorkbench({
   }
 
   let credentials = null;
+  let botTokenSecret = null;
   let loginUrl = '';
   let installed = null;
   let smoke = null;
@@ -940,6 +942,12 @@ export async function installWorkbench({
       }
     }
 
+    // 安装与启动验真均通过后，再将 wbb_ Bot 令牌写入全 CLI 通用密钥文件（0700/0600），避免失败回滚误覆写旧令牌
+    if (credentials) {
+      const secretsDir = resolveSecretsDir({ homeDir });
+      botTokenSecret = writeSecretFile('WORKBENCH_BOT_TOKEN', credentials.botKey, { secretsDir });
+    }
+
     // 签发真正的一次性 lt_ 登录票据（5 分钟有效，满足 0001_base.sql CHECK 约束，不把长期 adminKey 放进 URL）
     if (!migrateFrom && smoke?.ok) {
       const ticket = issueOneTimeLoginTicket(destDir, 300000);
@@ -963,6 +971,7 @@ export async function installWorkbench({
     installed,
     configCreated: !migrateFrom,
     credentials,
+    botTokenSecret,
     loginUrl,
     running: Boolean(smoke?.ok),
     pid: smoke?.pid ?? null,
@@ -1362,6 +1371,11 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename
       }
       if (res.loginUrl) {
         console.log(`一次性登录链接（5 分钟内有效，用一次即失效，请尽快打开）：${res.loginUrl}`);
+      }
+      if (res.botTokenSecret) {
+        console.log(
+          `Bot 令牌已写入通用密钥文件（${res.botTokenSecret.mode}）：${res.botTokenSecret.filePath}，任何 CLI 都可用 node scripts/secret.mjs get WORKBENCH_BOT_TOKEN 读取`
+        );
       }
       if (res.autostart) {
         console.log(`开机自启已配置：${res.autostart.appId}（${res.autostart.filePath}）`);
