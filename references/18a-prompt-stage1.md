@@ -42,11 +42,14 @@
      ① 若已在 DS Bot 界面，先点左下角齿轮 `⚙ → 经典 Agent 模式` 切回 DSH 原生主界面；
      ② 点左侧「插件」（`dsh-plugin-menu.png`）→ 点右上角「+ 添加插件」（`dsh-plugin-page.png`）→ 包名填 `ds-bot`，安装源选「中国大陆镜像源」→ 点「安装」（`dsh-plugin-add-dialog.png`）。
      ⚠️ **严禁对桌面版使用 `dsh plugin add` 命令行备选**（desktop profile 由 Electron 独占锁定，CLI 必报错）。
-   - **是否需要重启**：首次安装 `ds-bot` 会**当场热加载生效**（不用强退重启）；只有从旧版（`< 0.4.12`）覆盖升级后才需要完全退出并重开 DSH——Windows 注意点右上角 `×` 只会缩进托盘，必须**右键任务栏右下角托盘小鲸鱼图标点「退出 DeepSeek Harness」**再重开。
+   - **装完/升级后动态检测是否需要重启（不预设「免重启」也不一刀切强退）**：立刻运行：
+     `node <技能目录>/scripts/preflight.mjs --check-dsbot-runtime --json`（如当前会话已可直接调 `list_bots` 或经 `plugin_manager` 实证 `ds-bot` 已加载激活，可加 `--dsbot-tools-ready`；该检测同样内嵌于下方 `s1-install` 验真）：
+     · **`status === "active_ready"`（`needsRestart: false, needsRelogin: false`）**：`ds-bot` 已在当前宿主激活运行（`bot/state.lock` 持有存活进程或会话已具备 DS Bot 工具）、无待重载 `update.json` 且无版本滞后、无需重新登录 → **不要退出托盘、不要重启 DSH，直接进入下一步交接**；
+     · **`status === "restart_required"`（`needsRestart: true`）**（或进入 DS Bot 界面仍提示未加载/需重新登录）：提示我完全退出并重开 DSH——**Windows 注意点窗口右上角 `×` 只会缩进托盘，必须右键任务栏右下角托盘小鲸鱼图标点「退出 DeepSeek Harness」再重开**；重开后再运行一次 `--check-dsbot-runtime --json` 确认变为 `active_ready` 才继续。
    - 提前提醒我：首次进入 DS Bot 若弹出「帮助改进 / 先选模型 / 想先处理哪件事」新手卡，选好模型即可，不用在那个对话里继续聊业务。
 4. 问我：「主 Bot 想叫什么名字？（默认保持 Chief，不改也行）」，然后预建总工作目录并记录进度：
    `node <技能目录>/scripts/state-ctl.mjs init --work-dir "<总工作目录>" --assistant-name "<主 Bot 名字，不改留空>"`
-   `node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s1-install --work-dir "<总工作目录>"`（外部单独调用可附 `--skill-dir <技能目录>`）。
+   `node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s1-install --work-dir "<总工作目录>"`（若 `s1-install` 检出 `ds-bot` 为 `restart_required` 会直接拦截，按提示退出重开并复测通过后再推进；外部单独调用可附 `--skill-dir <技能目录>`，若当前会话已可直接调 `list_bots` 可附 `--dsbot-tools-ready`）。
 
 【收尾交接】
 读取 `<技能目录>/references/18b-prompt-stage2.md`，按下面交接卡片输出（{…} 换实值），把 `18b` 第二段提示词完整原样放进代码块（无需手改占位符，主 Bot 会自动读 `state.json`），说完即止。

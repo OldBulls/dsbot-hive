@@ -58,7 +58,7 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 
 1. **Ask the model source first (never skip)**: this skill includes zero model quota — confirm the user has an **API Key** (DeepSeek / OpenAI / Claude / Gemini, etc.) or a **subscribed AI CLI** (Claude Code / Codex / Gemini CLI). If neither, stop and explain before installing.
 2. **Run stage-0 preflight**: run `node <skill-dir>/scripts/preflight.mjs --stage 0 --json` to verify Node ≥ 22.19, a real working **Git (`git --version`)**, DSH / `ds-bot` (≥ `0.4.12`), and dual-copy conflicts (`W-SKILL-DUAL`).
-3. **Follow the single order**: ① Host (DeepSeek Harness desktop + local Node ≥ 22.19 + Git) → ② `dsbot-hive` (filesystem OR DSH plugin index — pick one, never both) → ③ `ds-bot` plugin in DSH UI (after updating a plugin, **fully quit — on Windows right-click the system tray icon to quit — and reopen DeepSeek Harness**) → ④ Main Bot stages 2–7.
+3. **Follow the single order**: ① Host (DeepSeek Harness desktop + local Node ≥ 22.19 + Git) → ② `dsbot-hive` (filesystem OR DSH plugin index — pick one, never both) → ③ `ds-bot` plugin in DSH UI, then **dynamically probe runtime activation** with `node <skill-dir>/scripts/preflight.mjs --check-dsbot-runtime --json` (if `active_ready` with `needsRestart: false` and no re-login required, continue directly without quitting tray/restarting; only when `restart_required`, fully quit — on Windows right-click the system tray icon and click "Quit DeepSeek Harness", never just `×` — and reopen, then re-check) → ④ Main Bot stages 2–7.
 4. **Keep late-stage items at the end**: install workbench + windowless autostart (stage 2) → install deps/skills and run `scripts/init-kb-vault.mjs --bind-workbench` for Obsidian 7+1 vault + private vault + workbench binding (stage 3) → optional XPAN MCP with URL first, then `request_secret` (stage 4) → core5/full11 team & 14-item verify (stages 5–6) → **stage 7 last**: mobile remote, bot-assisted ego-lite QR login to auto-fetch platform IDs (never ask users to dig up IDs), optional publish detection, first group, and daily schedules (`references/22`).
 5. **Never create progress schedules during setup**: send brief text updates instead of calling `schedule_create` mid-install.
 
@@ -139,7 +139,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
    ```text
    https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
    ```
-3. Find **dsbot-hive Personal AI Team Base** → click **Install** (verify the repository and pinned commit), then **fully quit (on Windows, right-click the system tray icon and Quit) and reopen DeepSeek Harness**.
+3. Find **dsbot-hive Personal AI Team Base** → click **Install** (verify the repository and pinned commit). Then ask "list the skills you have installed" in a new chat to verify dynamically; if already active, continue directly without restarting — only if not yet loaded, fully quit (on Windows, right-click the system tray icon and click "Quit DeepSeek Harness", not just `×`) and reopen DeepSeek Harness.
 4. **CLI / Linux build equivalent only** (Desktop build does not register `dsh` in PATH — use the UI above; see `docs/plugin-index/index.json` for the pinned 40-char SHA):
    ```bash
    dsh plugin --profile <your-profile> add git+https://github.com/OldBulls/dsbot-hive.git#<commit-sha>
@@ -165,7 +165,14 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
    <img src="docs/images/dsh-plugin-add-dialog.png" width="620" alt="添加插件弹窗，输入 ds-bot 后点安装">
 
-   *(Desktop users do **not** run `dsh plugin`; first-time hot-install usually works immediately. Only CLI / headless Linux builds use `dsh plugin --profile web add ds-bot@0.4.12`.)*
+   *(Desktop users do **not** run `dsh plugin`; only CLI / headless Linux builds use `dsh plugin --profile web add ds-bot@0.4.12`. Do **not** assume either "no restart needed" or "always restart" — run the dynamic runtime probe below.)*
+
+   **Dynamic check after install/update**:
+   ```bash
+   node <skill-dir>/scripts/preflight.mjs --check-dsbot-runtime --json
+   ```
+   - **`status: "active_ready"`** (`needsRestart: false, needsRelogin: false`) → `ds-bot` is already active in the running host and no re-login is needed; **skip quitting the tray / restarting DeepSeek Harness and go straight to Step 4**;
+   - **`status: "restart_required"`** (`needsRestart: true`) → **fully quit and reopen DeepSeek Harness** (on Windows, right-click the whale icon in the bottom-right **system tray** and click "Quit DeepSeek Harness" — clicking `×` only minimizes to tray), then re-run the check until `active_ready`.
 
 #### Case B: already installed → verify version (≥ `0.4.12`)
 
@@ -175,7 +182,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
 <img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
 
-4. **After updating `ds-bot` or `dsbot-hive`, fully quit (on Windows, right-click the system tray icon to quit — clicking `×` only minimizes to tray) and reopen DeepSeek Harness**.
+4. **After updating, run the same dynamic check (`preflight.mjs --check-dsbot-runtime --json`)**: if `active_ready` with no re-login required, continue directly; if `restart_required`, **fully quit (on Windows, right-click the system tray icon to quit — clicking `×` only minimizes to tray) and reopen DeepSeek Harness**, then re-check.
 
 ### Step 4 · Open the Main Bot and run the 2.0 7-stage onboarding
 

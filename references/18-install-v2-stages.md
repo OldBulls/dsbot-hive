@@ -23,6 +23,7 @@
 ## 第 1a 节 · 阶段 0/1 环境闸门（Git 实测 + npm 全局目录 + 双副本检查）
 
 - `preflight --stage 0 --json` 实测 `git --version`（拦截 Windows 僵尸注册表 `E-GIT-MISSING`）、探测 `DSH_HOME`/`DS_BOT_HOME`/`%APPDATA%`/`profiles/desktop`，并检测双副本并存（`W-SKILL-DUAL`：文件系统 `rank=500` 会覆盖插件 `rank=600`，按提示清理其一）。`<技能目录>` 为 `~/.agents/skills/dsbot-hive` 或 DSH 插件目录 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`（以 `preflight --stage 1 --json` 的 `skill.dir` 为准，`state-ctl.mjs` 也支持 `--skill-dir <路径>` 显式指定）。
+- **`ds-bot` 安装/更新后动态生效检测（不预设免重启，也不一刀切强退）**：运行 `node <技能目录>/scripts/preflight.mjs --check-dsbot-runtime --json`（同时内嵌于 `state-ctl.mjs verify-and-advance --step s1-install`），依据 `dsh.profile.bundles` 启用态、`bot/state.lock` 存活 PID、`bot/update.json` 待重载标记与 `bot/state.json.lastSeenVersion` 版本比对（以及可选 `--dsbot-tools-ready`）输出两分支：① `active_ready`（`needsRestart: false, needsRelogin: false`）→ 直接继续下一阶段，**无需退出托盘、无需重启**；② `restart_required` → 提示完全退出（Windows 必须右键右下角系统托盘图标点「退出 DeepSeek Harness」，勿只点 `×`）并重开 DSH 后复测至 `active_ready`。
 - Windows `prefixOnSystemDrive` / `prefixHasNonAscii` 或 macOS/Linux `EACCES` 时，先说明改什么/为什么/怎么撤销并获同意再改（`state-ctl.mjs record-env-change`）：Windows `npm config set prefix "D:\dev\npm-global"` + `cache "D:\dev\cache\npm"` 并加用户 `Path`；macOS/Linux 设 `~/.npm-global`。
 
 ## 第 2 节 · 装工作台与无黑框开机自启（本阶段不问发布检测、不问手机远程）

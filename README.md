@@ -58,7 +58,7 @@
 
 1. **先问模型来源（别跳过）**：本 Skill 不含任何模型额度，每个 Bot 都得绑一个能用的模型。先确认用户手上有没有 **API Key**（DeepSeek / OpenAI / Claude / Gemini 等）或 **已订阅的 AI 会员 CLI**（Claude Code / Codex / Gemini CLI 这类）。两样都没有，先把「要去买或订阅」讲清楚，**别继续装**——装完 Bot 也回不了话。
 2. **跑阶段 0 预检**：运行 `node <技能目录>/scripts/preflight.mjs --stage 0 --json`，核实 Node ≥ 22.19、**真实可用 Git（`git --version`）**、宿主与 `ds-bot`（≥ `0.4.12`）状态，并检查是否存在双副本冲突（`W-SKILL-DUAL`）。
-3. **按唯一顺序装底座**：① 装宿主（DeepSeek Harness 桌面版 + 本机 Node ≥ 22.19 + Git）→ ② 装 `dsbot-hive`（文件系统或 DSH 插件索引**二选一勿并存**）→ ③ 在 DSH 图形界面装 `ds-bot` 插件（更新插件后须**完全退出——Windows 从系统托盘右键退出——并重开 DSH**）→ ④ 进 DS Bot 主 Bot 走 `references/18-install-v2-stages.md` 阶段 2–7。
+3. **按唯一顺序装底座**：① 装宿主（DeepSeek Harness 桌面版 + 本机 Node ≥ 22.19 + Git）→ ② 装 `dsbot-hive`（文件系统或 DSH 插件索引**二选一勿并存**）→ ③ 在 DSH 图形界面装 `ds-bot` 插件，装完/更新后先运行 `node <技能目录>/scripts/preflight.mjs --check-dsbot-runtime --json` **动态检测运行态**（返回 `active_ready` 且无需重新登录则直接继续、无需退出托盘或重启；仅返回 `restart_required` 时才提示完全退出——Windows 右键右下角托盘图标点「退出 DeepSeek Harness」，勿只点 `×`——再重开复测）→ ④ 进 DS Bot 主 Bot 走 `references/18-install-v2-stages.md` 阶段 2–7。
 4. **严格按序后置**：阶段 2 装工作台与无黑框自启 → 阶段 3 装齐软件/技能并用 `scripts/init-kb-vault.mjs --bind-workbench` **一键铺齐 Obsidian 7+1 骨架与私密库并回绑工作台** → 阶段 4 可选 XPAN MCP（按 `04g`+`04h` 先收 URL 再安全卡片收密钥）→ 阶段 5–6 建 Bot 团队（5 核心 / 11 完整）与 14 项验收 → **阶段 7 最后再配手机远程、由 Bot 用 ego-lite 扫码登录自动获取平台 ID、可选发布检测、建首个项目群与按 `22` 建日常定时任务**。
 5. **严禁中途建临时定时任务**：安装过程中只发简短进度消息，**严禁调用 `schedule_create` 建任何进度汇报定时任务**；严禁在 ego-lite 装好前向用户索要平台账号 ID。
 
@@ -142,7 +142,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
    ```text
    https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
    ```
-3. 找到 **dsbot-hive 个人 AI 团队底座**，点击 **安装**（核对确认框中的来源仓库与提交 SHA），装完**完全退出（Windows 需在右下角系统托盘右键退出）并重开 DeepSeek Harness** 生效。
+3. 找到 **dsbot-hive 个人 AI 团队底座**，点击 **安装**（核对确认框中的来源仓库与提交 SHA）。装完先在新对话问「列出你已安装的 skill」动态确认是否已生效；已生效则直接继续、无需重启，未生效再完全退出（Windows 需右键右下角系统托盘图标点「退出 DeepSeek Harness」，勿只点 `×`）并重开 DeepSeek Harness。
 4. **仅 CLI / Linux 版等价命令**（桌面版不向 PATH 注册 `dsh`，请用上面图形界面；锁定提交 SHA 见 `docs/plugin-index/index.json`）：
    ```bash
    dsh plugin --profile <你的 profile> add git+https://github.com/OldBulls/dsbot-hive.git#<commit-sha>
@@ -168,7 +168,14 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
    <img src="docs/images/dsh-plugin-add-dialog.png" width="620" alt="添加插件弹窗，输入 ds-bot 后点安装">
 
-   *（注：桌面版**无需**在终端敲 `dsh plugin`；首次热装通常直接可用，若未出现入口再完全退出重开即可。仅 CLI / Linux 版可在终端跑 `dsh plugin --profile web add ds-bot@0.4.12`。）*
+   *（注：桌面版**无需**在终端敲 `dsh plugin`；仅 CLI / Linux 版可在终端跑 `dsh plugin --profile web add ds-bot@0.4.12`。安装或更新完后**不要预设免重启也不要一刀切强退**，先按下方动态检测确认客户端当前是否需要重启。）*
+
+   **装完/升级后动态检测是否需要重启**：
+   ```bash
+   node <技能目录>/scripts/preflight.mjs --check-dsbot-runtime --json
+   ```
+   - 输出 **`status: "active_ready"`**（`needsRestart: false, needsRelogin: false`）→ `ds-bot` 已在当前宿主激活且无需重新登录，**无需退出托盘、无需重启 DeepSeek Harness，直接进入第 4 步**；
+   - 输出 **`status: "restart_required"`**（`needsRestart: true`，未热加载激活或存在待重载更新/版本滞后）→ **完全退出并重开 DeepSeek Harness**（Windows 必须右键任务栏右下角**系统托盘小鲸鱼图标点「退出 DeepSeek Harness」**，只点窗口右上角 `×` 只会最小化到后台），重开后再跑一次上面命令确认变为 `active_ready`。
 
 #### 情况 B：已经装了 `ds-bot` → 核对版本（低于 `0.4.12` 先升级）
 
@@ -178,7 +185,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
 <img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
 
-4. **更新完 `ds-bot` 或 `dsbot-hive` 插件后，必须完全退出并重新打开 DeepSeek Harness 才生效**（Windows 务必在右下角**系统托盘右键退出**，只点窗口右上角 × 只会最小化到后台；不是刷新页面）。
+4. **升级完成后同样运行上面的动态检测**（`preflight.mjs --check-dsbot-runtime --json`）：若返回 `active_ready` 且无需重新登录则直接继续；若返回 `restart_required`（如存在待重载升级标记或运行态版本滞后），再**完全退出并重新打开 DeepSeek Harness**（Windows 右键右下角系统托盘图标点「退出 DeepSeek Harness」，勿只点 `×`）后复测确认生效。
 
 ### 第 4 步 · 进入主 Bot 并启动 2.0 七阶段安装引导
 

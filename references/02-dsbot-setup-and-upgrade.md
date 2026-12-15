@@ -4,7 +4,9 @@
 
 - **DeepSeek Harness 桌面版（推荐）**：下载官方桌面安装包（Windows 装到**非 C 盘**，同时备齐本机 Node ≥ 22.19 与可用 Git）→ 打开后在左侧「插件」页点「+ 添加插件」搜 `ds-bot` 安装（**无需敲 `dsh plugin` 命令**，桌面版不向 PATH 注册 `dsh`）。
 - **DeepSeek Harness CLI 版（Linux 无桌面 / 纯终端）**：`npm i -g @deepseek-ai/dsh` → `dsh plugin --profile <name> add ds-bot@0.4.12`。
-- **生效与退出铁律**：首次热装 `ds-bot` 插件后通常可直接进入；**更新 `ds-bot` 插件后，必须完全退出并重开 DeepSeek Harness 才生效**（Windows 需在右下角**系统托盘右键退出**，只点窗口右上角 × 会最小化到后台导致更新不生效）。
+- **生效动态检测（不预设免重启，也不一刀切强退）**：安装或更新 `ds-bot` 插件后，运行 `node <技能目录>/scripts/preflight.mjs --check-dsbot-runtime --json`（或经 `state-ctl.mjs verify-and-advance --step s1-install` 自动判定）：
+  - 返回 `active_ready`（`needsRestart: false, needsRelogin: false`）→ 已在当前宿主激活且无需重新登录，**直接继续下一步，不要退出托盘、不要重启 DeepSeek Harness**；
+  - 返回 `restart_required`（未热加载激活或存在待重载升级/版本滞后）→ **完全退出并重开 DeepSeek Harness**（Windows 必须右键任务栏右下角**系统托盘小鲸鱼图标点「退出 DeepSeek Harness」**，只点窗口右上角 `×` 会最小化到托盘），重开后再测一次确认变为 `active_ready`。
 
 ## 二、切入 DS Bot、主 Bot 4 项首配与续跑接力
 

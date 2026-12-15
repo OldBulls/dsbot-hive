@@ -8,7 +8,7 @@
 帮我升级 dsbot-hive 技能和本地工作台，按 references/20-update-prompt.md 执行：
 
 1. 先更新技能本身：运行 node <技能目录>/scripts/update.mjs self。
-   - 如果输出提示 pluginManaged: true（说明当前是经 DeepSeek Harness 插件安装的 dsbot-hive），不要手动复制 ZIP 覆盖 node_modules：请切回 DSH 原生界面（左下角 ⚙ → 经典 Agent 模式 → 左侧「插件」→ 已安装插件 → dsbot-hive）更新，更新后完全退出（Windows 需从系统托盘右键退出）并重开 DeepSeek Harness。
+   - 如果输出提示 pluginManaged: true（说明当前是经 DeepSeek Harness 插件安装的 dsbot-hive），不要手动复制 ZIP 覆盖 node_modules：请切回 DSH 原生界面（左下角 ⚙ → 经典 Agent 模式 → 左侧「插件」→ 已安装插件 → dsbot-hive）更新；更新完先跑 `preflight.mjs --check-dsbot-runtime --json` 动态检测，若返回 `restart_required` 或插件未刷到新版，再完全退出（Windows 需右键右下角系统托盘图标点「退出 DeepSeek Harness」，切勿只点 ×）并重开 DeepSeek Harness 后复测。
    - 如果提示文件系统技能目录有本地改动，不要卡死：把三条出口（① backup-reset 备份到 ~/.dsbot-hive/backups/skill-<时间>/ 后重置［推荐］；② stash 暂存后拉取；③ 仅改动 .md 时的 merge-md 三方合并）用选择卡发给我，等我选完再继续。
    - 更新完后重新起子进程跑下一步，确保用新版脚本判定。
 2. 跑只读检查：node <技能目录>/scripts/update.mjs check --json。
@@ -44,4 +44,4 @@ node <技能目录>/scripts/update.mjs apply --target <工作台目录> [--yes] 
 
 - **版本基准单轨化**：2.0 工作台版本只认 `<工作台目录>/.workbench/installed.json`，且强制校对整数 `schema`（绝不降级；若工作台代数高于当前技能，先跑 `update.mjs self`）。
 - **个人经验别写进技能目录**：自己的踩坑记录请写在 `~/.dsbot-hive/playbook-local/` 或个人知识库里，保持技能目录干净，日后升级一路绿灯。
-- **插件更新提醒**：如同时更新了 `ds-bot` 或 `dsbot-hive` 插件，请**完全退出（Windows 需从系统托盘右键退出，勿只点窗口右上角 ×）并重新打开 DeepSeek Harness** 才生效；切勿手工解压 ZIP 覆盖 `node_modules/dsbot-hive`。
+- **插件更新后动态检测**：如同时更新了 `ds-bot` 或 `dsbot-hive` 插件，先运行 `node <技能目录>/scripts/preflight.mjs --check-dsbot-runtime --json` 核对当前运行态：输出 `active_ready` 且无需重新登录则可直接继续；输出 `restart_required`（存在待重载标记或版本滞后）时再**完全退出（Windows 必须右键右下角系统托盘图标点「退出 DeepSeek Harness」，勿只点窗口右上角 ×）并重新打开 DeepSeek Harness** 后复测；切勿手工解压 ZIP 覆盖 `node_modules/dsbot-hive`。

@@ -19,6 +19,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
+  detectDsBotRuntimeStatus,
   detectDualSkillCopies,
   findDshProfilePackageDirs,
   getDsBotLegacyRoots,
@@ -26,6 +27,8 @@ import {
   recommendWorkDir,
   validateInstallDest,
 } from './lib/paths.mjs';
+
+export { detectDsBotRuntimeStatus };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -491,9 +494,16 @@ export async function runPreflight({
       });
     }
     const { dsh, dsBot } = detectDshAndDsBot({ platform, homeDir, env, runCmd, fsMod });
+    const dsBotRuntime = detectDsBotRuntimeStatus({ platform, homeDir, env, fsMod });
     const skillCopies = detectDualSkillCopies({ platform, homeDir, env, fsMod });
     if (skillCopies.hasDualCopy) {
       warnings.push({ code: 'W-SKILL-DUAL', msg: skillCopies.cleanupHint });
+    }
+    if (dsBotRuntime.status === 'restart_required') {
+      warnings.push({
+        code: 'W-DSBOT-RESTART-REQUIRED',
+        msg: `${dsBotRuntime.reasons.join('；')}。${dsBotRuntime.nextAction}`,
+      });
     }
 
     const envSet = MODEL_ENV_KEYS.filter((k) => String(env[k] ?? '').trim() !== '');
@@ -517,6 +527,7 @@ export async function runPreflight({
       git: { version: gitVer, ok: gitOk },
       dsh,
       dsBot,
+      dsBotRuntime,
       skillCopies,
       paths: { homeHasNonAscii, homeHasSpace },
       modelSources: { envSet, clis, none },
@@ -557,6 +568,13 @@ export async function runPreflight({
     if (skillCopies.hasDualCopy) {
       warnings.push({ code: 'W-SKILL-DUAL', msg: skillCopies.cleanupHint });
     }
+    const dsBotRuntime = detectDsBotRuntimeStatus({ platform, homeDir, env, fsMod });
+    if (dsBotRuntime.status === 'restart_required') {
+      warnings.push({
+        code: 'W-DSBOT-RESTART-REQUIRED',
+        msg: `${dsBotRuntime.reasons.join('；')}。${dsBotRuntime.nextAction}`,
+      });
+    }
 
     return {
       stage: 1,
@@ -569,6 +587,7 @@ export async function runPreflight({
         dualCopy: skillCopies.hasDualCopy,
         activeDir: skillCopies.activeDir,
       },
+      dsBotRuntime,
       paths: { recommendedWorkDir: rec.recommendedWorkDir, reason: rec.reason },
       blocking,
       warnings,
@@ -678,13 +697,23 @@ export async function runPreflight({
 }
 
 function parseCliArgs(argv) {
-  const opts = { stage: 0, dest: '', acceptSystemDrive: false, stateFile: '', json: false };
+  const opts = {
+    stage: 0,
+    dest: '',
+    acceptSystemDrive: false,
+    stateFile: '',
+    json: false,
+    checkDsBotRuntime: false,
+    dsBotToolsReady: false,
+  };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--stage') opts.stage = Number(argv[++i]);
     else if (a === '--dest') opts.dest = argv[++i] || '';
     else if (a === '--accept-system-drive') opts.acceptSystemDrive = true;
     else if (a === '--state-file') opts.stateFile = argv[++i] || '';
+    else if (a === '--check-dsbot-runtime') opts.checkDsBotRuntime = true;
+    else if (a === '--dsbot-tools-ready') opts.dsBotToolsReady = true;
     else if (a === '--json') opts.json = true;
     else if (a === '--help' || a === '-h') opts.help = true;
     else throw new Error(`未知参数：${a}`);
@@ -704,8 +733,28 @@ if (isMain) {
   (async () => {
     const opts = parseCliArgs(process.argv.slice(2));
     if (opts.help) {
-      console.log('用法：node scripts/preflight.mjs --stage <0..7> [--dest <目录>] [--state-file <路径>] [--json]');
+      console.log(
+        '用法：\n' +
+          '  node scripts/preflight.mjs --stage <0..7> [--dest <目录>] [--state-file <路径>] [--json]\n' +
+          '  node scripts/preflight.mjs --check-dsbot-runtime [--dsbot-tools-ready] [--json]'
+      );
       process.exit(0);
+    }
+    if (opts.checkDsBotRuntime) {
+      const rt = detectDsBotRuntimeStatus({
+        homeDir: process.env.HOME || process.env.USERPROFILE || os.homedir(),
+        platform: process.platform,
+        env: process.env,
+        dsBotToolsReady: opts.dsBotToolsReady,
+      });
+      if (opts.json) {
+        console.log(JSON.stringify(rt, null, 2));
+      } else {
+        console.log(`DS Bot 运行态动态检测：${rt.status}（needsRestart=${rt.needsRestart}, needsRelogin=${rt.needsRelogin}）`);
+        for (const r of rt.reasons) console.log(`  · 依据：${r}`);
+        console.log(`  · 下一步：${rt.nextAction}`);
+      }
+      process.exit(rt.ok ? 0 : 1);
     }
     const res = await runPreflight(opts);
     if (opts.json) {

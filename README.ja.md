@@ -58,7 +58,7 @@
 
 1. **モデル入手先を先に確認（必須）**：本スキルはモデル枠を含みません。API Key または契約済み AI CLI の有無を確認し、どちらも無ければ導入前に案内して停止します。
 2. **ステージ 0 事前チェック**：`node <スキルディレクトリ>/scripts/preflight.mjs --stage 0 --json` を実行し、Node ≥ 22.19、実動作する **Git（`git --version`）**、DSH / `ds-bot`（≥ `0.4.12`）、二重導入（`W-SKILL-DUAL`）を確認します。
-3. **単一順序で導入**：① ホスト（DeepSeek Harness デスクトップ版 + Node ≥ 22.19 + Git）→ ② `dsbot-hive`（ファイルシステムか DSH プラグインの**どちらか一方**）→ ③ DSH UI から `ds-bot` プラグイン（更新後は **Windows のシステムトレイ終了を含め完全に終了して再起動**）→ ④ メインボットでステージ 2–7。
+3. **単一順序で導入**：① ホスト（DeepSeek Harness デスクトップ版 + Node ≥ 22.19 + Git）→ ② `dsbot-hive`（ファイルシステムか DSH プラグインの**どちらか一方**）→ ③ DSH UI から `ds-bot` プラグイン導入／更新後、`node <スキルディレクトリ>/scripts/preflight.mjs --check-dsbot-runtime --json` で**動的に稼働状態を確認**（`active_ready` かつ再ログイン不要ならトレイ終了や再起動なしで続行、`restart_required` の場合のみ Windows のシステムトレイ右クリック終了を含め完全に終了して再起動後に再確認）→ ④ メインボットでステージ 2–7。
 4. **後置項目の徹底**：ワークベンチ（ステージ 2）→ 依存ツール・スキル導入 + `scripts/init-kb-vault.mjs --bind-workbench` で Obsidian 7+1 構成と私密 Vault を一括初期化＆連携（ステージ 3）→ 任意 XPAN MCP（URL 先・`request_secret` 後、ステージ 4）→ チーム構築と 14 項目検収（ステージ 5–6）→ **最後にステージ 7**（スマホ連携、Bot 経由 ego-lite QR ログインで ID 自動取得、任意公開検出、初グループ、日次スケジュール `references/22`）。
 5. **導入中の進捗タイマー禁止**：導入中に `schedule_create` で進捗報告タスクを作らず、短いテキストで都度報告します。
 
@@ -137,7 +137,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
    ```text
    https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
    ```
-3. **dsbot-hive 個人 AI チーム基盤** を選んで **インストール**（リポジトリとコミットを確認）し、完了後に **DeepSeek Harness を完全に終了（Windows はシステムトレイ右クリック終了）して開き直す**。
+3. **dsbot-hive 個人 AI チーム基盤** を選んで **インストール**（リポジトリとコミットを確認）。導入後、新しいチャットで「インストール済みのスキルを一覧して」と動的に確認し、すでに反映済みなら再起動せず続行；未反映のときのみ **DeepSeek Harness を完全に終了（Windows は右下システムトレイ右クリックから終了、`×` のみ不可）して開き直す**。
 4. **CLI / Linux 版のみの同等コマンド**（デスクトップ版は PATH に `dsh` を登録しないため上の UI を使用；SHA は `docs/plugin-index/index.json` 参照）：
    ```bash
    dsh plugin --profile <your-profile> add git+https://github.com/OldBulls/dsbot-hive.git#<commit-sha>
@@ -163,7 +163,14 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
    <img src="docs/images/dsh-plugin-add-dialog.png" width="620" alt="添加插件弹窗，输入 ds-bot 后点安装">
 
-   *（デスクトップ版では `dsh plugin` 不要。CLI / Linux 版のみ `dsh plugin --profile web add ds-bot@0.4.12`。）*
+   *（デスクトップ版では `dsh plugin` 不要。CLI / Linux 版のみ `dsh plugin --profile web add ds-bot@0.4.12`。導入・更新後は「再起動不要」とも「必ず再起動」とも決めつけず、下の動的チェックを実行してください。）*
+
+   **導入／更新後の動的稼働チェック**：
+   ```bash
+   node <スキルディレクトリ>/scripts/preflight.mjs --check-dsbot-runtime --json
+   ```
+   - **`status: "active_ready"`**（`needsRestart: false, needsRelogin: false`）→ すでに有効で再ログイン不要。**トレイ終了や再起動は不要で、そのままステップ 4 へ進めます**；
+   - **`status: "restart_required"`**（`needsRestart: true`）→ **DeepSeek Harness を完全に終了して開き直し**（Windows はウィンドウ右上の `×` ではなく、タスクバー右下の**システムトレイアイコンを右クリックして終了**）、再起動後に再実行して `active_ready` を確認します。
 
 #### ケース B：入っている → バージョン確認（≥ `0.4.12`）
 
@@ -173,7 +180,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
 <img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
 
-4. **`ds-bot` / `dsbot-hive` プラグインを更新したら、DeepSeek Harness を完全に終了（Windows はシステムトレイ右クリック終了）して開き直す**と有効になります。
+4. **更新後も上の動的チェック（`preflight.mjs --check-dsbot-runtime --json`）を実行**：`active_ready` かつ再ログイン不要ならそのまま続行、`restart_required` のときのみ **DeepSeek Harness を完全に終了（Windows はシステムトレイ右クリック終了、`×` のみ不可）して開き直し**、再チェックしてください。
 
 ### ステップ 4 · メインボットで 2.0・7 段階セットアップを開始
 

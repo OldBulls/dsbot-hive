@@ -18,6 +18,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
+  detectDsBotRuntimeStatus,
   detectDualSkillCopies,
   findDshProfilePackageDirs,
   getDsBotLegacyRoots,
@@ -574,6 +575,26 @@ export function verifyStepObjective(step, state, opts = {}) {
       if (!hasHost) {
         return { ok: false, detail: '未检测到 DeepSeek Harness 宿主目录或可执行文件' };
       }
+      // 动态检测 ds-bot 插件真实运行态：已生效则直接通过不强制重启；已装但未生效/待重载升级则明确拦下并给退出重开指引
+      const dsBotRuntime = detectDsBotRuntimeStatus({
+        platform: process.platform,
+        homeDir: HOME,
+        env: process.env,
+        dsBotToolsReady: Boolean(opts['dsbot-tools-ready']),
+        ...(typeof opts._isPidAlive === 'function' ? { isPidAlive: opts._isPidAlive } : {}),
+      });
+      if (dsBotRuntime.status === 'version_too_old') {
+        return {
+          ok: false,
+          detail: `${dsBotRuntime.reasons.join('；')}。${dsBotRuntime.nextAction}`,
+        };
+      }
+      if (dsBotRuntime.status === 'restart_required') {
+        return {
+          ok: false,
+          detail: `${dsBotRuntime.reasons.join('；')}。${dsBotRuntime.nextAction}`,
+        };
+      }
       // 阶段 1 若传入 --work-dir 或 state.workDir，提前建好推荐总工作目录，交接后由主 Bot 自动切 work_dir
       const reqWorkDir = String(opts['work-dir'] || state?.workDir || '').trim();
       const patchState = {};
@@ -582,13 +603,24 @@ export function verifyStepObjective(step, state, opts = {}) {
         fs.mkdirSync(resolvedWorkDir, { recursive: true });
         patchState.workDir = resolvedWorkDir;
       }
+      const patchComponents = {};
+      let runtimeSummary = '';
+      if (dsBotRuntime.status === 'active_ready') {
+        patchComponents.dsBotRuntimeStatus = 'active_ready';
+        patchComponents.dsBotNeedsRestart = false;
+        if (dsBotRuntime.installedVersion) {
+          patchComponents.dsBotVersion = dsBotRuntime.installedVersion;
+        }
+        runtimeSummary = `；DS Bot 运行态=active_ready（版本=${dsBotRuntime.installedVersion || 'session-verified'}，无需重启或重新登录）`;
+      }
       const dual = detectDualSkillCopies({ platform: process.platform, homeDir: HOME, env: process.env });
       const warnMsg = skillRes.shadowWarning || (dual.hasDualCopy ? dual.cleanupHint : '');
       const note = warnMsg ? `（提示：${warnMsg}）` : '';
       return {
         ok: true,
-        detail: `技能目录（${skillRes.dir}，来源=${skillRes.source}）与 DeepSeek Harness 宿主校验通过${note}`,
+        detail: `技能目录（${skillRes.dir}，来源=${skillRes.source}）与 DeepSeek Harness 宿主校验通过${runtimeSummary}${note}`,
         ...(Object.keys(patchState).length > 0 ? { patchState } : {}),
+        ...(Object.keys(patchComponents).length > 0 ? { patchComponents } : {}),
       };
     }
 

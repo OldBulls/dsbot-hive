@@ -33,7 +33,11 @@ import {
 } from '../install-workbench.mjs';
 import { initKbVault } from '../init-kb-vault.mjs';
 import { runPreflight } from '../preflight.mjs';
-import { findDshProfilePackageDirs, detectDualSkillCopies } from '../lib/paths.mjs';
+import {
+  detectDsBotRuntimeStatus,
+  findDshProfilePackageDirs,
+  detectDualSkillCopies,
+} from '../lib/paths.mjs';
 import { verifyStep } from '../lib/heal.mjs';
 import { verifyStepObjective } from '../state-ctl.mjs';
 import { runSelfUpdate } from '../update.mjs';
@@ -532,5 +536,227 @@ test('W316-9: 四语 README、18b、22、04g/04h 与真实菜单路径文档契�
     const doc = readRepo(rel);
     assert.match(doc, /设置 → Team（团队） → Bots/, `${rel} 应使用真实菜单路径「设置 → Team（团队） → Bots」`);
     assert.doesNotMatch(doc, /「设置 → Bots」|打开 \*\*设置 → Bots/, `${rel} 不得保留不存在的「设置 → Bots」路径`);
+  }
+});
+
+test('W316-10: ds-bot 运行态动态检测全分支 + CLI --check-dsbot-runtime + state-ctl s1-install 门禁', () => {
+  const tmp = makeTemp('w316-dsbot-rt-');
+  try {
+    const fakeHome = path.join(tmp, 'home');
+    const fakeDsh = path.join(tmp, 'dsh');
+    const profDir = path.join(fakeDsh, 'profiles', 'desktop');
+    const dsBotDir = path.join(profDir, 'node_modules', 'ds-bot');
+    const botHome = path.join(fakeDsh, 'bot');
+    fs.mkdirSync(fakeHome, { recursive: true });
+    fs.mkdirSync(profDir, { recursive: true });
+    fs.mkdirSync(botHome, { recursive: true });
+
+    const baseOpts = { homeDir: fakeHome, env: { DSH_HOME: fakeDsh }, platform: 'win32' };
+
+    // 1. not_installed
+    const r0 = detectDsBotRuntimeStatus(baseOpts);
+    assert.equal(r0.status, 'not_installed');
+    assert.equal(r0.ok, false);
+    assert.equal(r0.needsRestart, false);
+
+    // 2. version_too_old
+    fs.mkdirSync(dsBotDir, { recursive: true });
+    fs.writeFileSync(path.join(dsBotDir, 'package.json'), JSON.stringify({ name: 'ds-bot', version: '0.4.11' }), 'utf8');
+    fs.writeFileSync(
+      path.join(profDir, 'package.json'),
+      JSON.stringify({ dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', 'ds-bot'] } }, dependencies: { 'ds-bot': '0.4.11' } }),
+      'utf8'
+    );
+    const rOld = detectDsBotRuntimeStatus(baseOpts);
+    assert.equal(rOld.status, 'version_too_old');
+    assert.equal(rOld.ok, false);
+    assert.equal(rOld.needsRestart, false);
+
+    // 3. 已装 >=0.4.12 但无存活 state.lock → restart_required（给出 Windows 托盘退出指引）
+    fs.writeFileSync(path.join(dsBotDir, 'package.json'), JSON.stringify({ name: 'ds-bot', version: '0.4.13' }), 'utf8');
+    fs.writeFileSync(
+      path.join(profDir, 'package.json'),
+      JSON.stringify({ dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', 'ds-bot'] } }, dependencies: { 'ds-bot': '0.4.13' } }),
+      'utf8'
+    );
+    const rNoLock = detectDsBotRuntimeStatus({ ...baseOpts, isPidAlive: () => false });
+    assert.equal(rNoLock.status, 'restart_required');
+    assert.equal(rNoLock.ok, false);
+    assert.equal(rNoLock.needsRestart, true);
+    assert.match(rNoLock.nextAction, /系统托盘/);
+    assert.match(rNoLock.nextAction, /退出 DeepSeek Harness/);
+
+    // 4. 存活 state.lock + 版本一致 + 无待重载标记 → active_ready（不要求重启、不要求退托盘、无需重新登录）
+    fs.writeFileSync(
+      path.join(botHome, 'state.lock'),
+      JSON.stringify({ pid: process.pid, host: 'test', since: Date.now() }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(botHome, 'state.json'),
+      JSON.stringify({ version: 1, lastSeenVersion: '0.4.13', mainBotIds: ['main-1'], bots: { 'main-1': {} } }),
+      'utf8'
+    );
+    const rActive = detectDsBotRuntimeStatus({ ...baseOpts, isPidAlive: (pid) => pid === process.pid });
+    assert.equal(rActive.status, 'active_ready');
+    assert.equal(rActive.ok, true);
+    assert.equal(rActive.needsRestart, false);
+    assert.equal(rActive.needsRelogin, false);
+    assert.equal(rActive.lockAlive, true);
+    assert.match(rActive.nextAction, /无需重启/);
+
+    // 5. 存在 bot/update.json 待重载升级标记 → restart_required
+    fs.writeFileSync(
+      path.join(botHome, 'update.json'),
+      JSON.stringify({ from: '0.4.12', to: '0.4.13' }),
+      'utf8'
+    );
+    const rPendingUpd = detectDsBotRuntimeStatus({ ...baseOpts, isPidAlive: (pid) => pid === process.pid });
+    assert.equal(rPendingUpd.status, 'restart_required');
+    assert.equal(rPendingUpd.pendingUpdate, true);
+    assert.equal(rPendingUpd.needsRestart, true);
+    fs.unlinkSync(path.join(botHome, 'update.json'));
+
+    // 6. 磁盘 0.4.13 > lastSeenVersion 0.4.12（内存仍跑旧版）→ restart_required
+    fs.writeFileSync(
+      path.join(botHome, 'state.json'),
+      JSON.stringify({ version: 1, lastSeenVersion: '0.4.12', mainBotIds: ['main-1'], bots: {} }),
+      'utf8'
+    );
+    const rMismatch = detectDsBotRuntimeStatus({ ...baseOpts, isPidAlive: (pid) => pid === process.pid });
+    assert.equal(rMismatch.status, 'restart_required');
+    assert.equal(rMismatch.versionMismatch, true);
+    assert.equal(rMismatch.needsRestart, true);
+
+    // 7. profile bundles 未启用 ds-bot → restart_required
+    fs.writeFileSync(
+      path.join(botHome, 'state.json'),
+      JSON.stringify({ version: 1, lastSeenVersion: '0.4.13', mainBotIds: ['main-1'], bots: {} }),
+      'utf8'
+    );
+    fs.writeFileSync(
+      path.join(profDir, 'package.json'),
+      JSON.stringify({ dsh: { profile: { bundles: ['@deepseek-ai/dsh-base'] } }, dependencies: { 'ds-bot': '0.4.13' } }),
+      'utf8'
+    );
+    const rDisabled = detectDsBotRuntimeStatus({ ...baseOpts, isPidAlive: (pid) => pid === process.pid });
+    assert.equal(rDisabled.status, 'restart_required');
+    assert.equal(rDisabled.bundleEnabled, false);
+
+    // 恢复 bundles 启用态，实测 preflight CLI 与 state-ctl s1-install 联动
+    fs.writeFileSync(
+      path.join(profDir, 'package.json'),
+      JSON.stringify({ dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', 'ds-bot'] } }, dependencies: { 'ds-bot': '0.4.13' } }),
+      'utf8'
+    );
+    const cliEnv = { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, DSH_HOME: fakeDsh };
+    const preflightScript = path.join(REPO_ROOT, 'scripts', 'preflight.mjs');
+    const stateCtlScript = path.join(REPO_ROOT, 'scripts', 'state-ctl.mjs');
+
+    // 8a. CLI 存活态 → exit 0, active_ready
+    const cliActive = JSON.parse(
+      execFileSync(process.execPath, [preflightScript, '--check-dsbot-runtime', '--json'], {
+        env: cliEnv,
+        encoding: 'utf8',
+      })
+    );
+    assert.equal(cliActive.ok, true);
+    assert.equal(cliActive.status, 'active_ready');
+    assert.equal(cliActive.needsRestart, false);
+
+    // 8b. 移走 state.lock → CLI 退 1 且 restart_required；加 --dsbot-tools-ready 则直证通过
+    fs.unlinkSync(path.join(botHome, 'state.lock'));
+    let cliRestartErr = null;
+    try {
+      execFileSync(process.execPath, [preflightScript, '--check-dsbot-runtime', '--json'], {
+        env: cliEnv,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (e) {
+      cliRestartErr = e;
+    }
+    assert.ok(cliRestartErr, '未激活时 --check-dsbot-runtime 应退出非 0');
+    const cliRestartJson = JSON.parse(String(cliRestartErr.stdout || '{}'));
+    assert.equal(cliRestartJson.status, 'restart_required');
+    assert.equal(cliRestartJson.needsRestart, true);
+
+    const cliToolsOk = JSON.parse(
+      execFileSync(process.execPath, [preflightScript, '--check-dsbot-runtime', '--dsbot-tools-ready', '--json'], {
+        env: cliEnv,
+        encoding: 'utf8',
+      })
+    );
+    assert.equal(cliToolsOk.ok, true);
+    assert.equal(cliToolsOk.status, 'active_ready');
+
+    // 8c. state-ctl s1-install：未激活时拦截，恢复存活 state.lock 后放行并写入 dsBotRuntimeStatus
+    const stateFile = path.join(fakeHome, '.dsbot-hive', 'state.json');
+    execFileSync(process.execPath, [stateCtlScript, 'init', '--state-file', stateFile], { env: cliEnv, encoding: 'utf8' });
+    execFileSync(process.execPath, [stateCtlScript, 'verify-and-advance', '--step', 's0-probe', '--state-file', stateFile], {
+      env: cliEnv,
+      encoding: 'utf8',
+    });
+
+    let s1Blocked = null;
+    try {
+      execFileSync(
+        process.execPath,
+        [stateCtlScript, 'verify-and-advance', '--step', 's1-install', '--state-file', stateFile],
+        { env: cliEnv, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }
+      );
+    } catch (e) {
+      s1Blocked = e;
+    }
+    assert.ok(s1Blocked, 'ds-bot 已装但未激活时 s1-install 必须拦截');
+    const s1BlockedJson = JSON.parse(String(s1Blocked.stdout || '{}'));
+    assert.equal(s1BlockedJson.ok, false);
+    assert.match(String(s1BlockedJson.detail || ''), /退出|托盘|state\.lock/);
+
+    fs.writeFileSync(
+      path.join(botHome, 'state.lock'),
+      JSON.stringify({ pid: process.pid, host: 'test', since: Date.now() }),
+      'utf8'
+    );
+    const s1Passed = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [stateCtlScript, 'verify-and-advance', '--step', 's1-install', '--state-file', stateFile],
+        { env: cliEnv, encoding: 'utf8' }
+      )
+    );
+    assert.equal(s1Passed.ok, true);
+    assert.equal(s1Passed.verified, true);
+    assert.equal(s1Passed.state.installedComponents.dsBotRuntimeStatus, 'active_ready');
+    assert.equal(s1Passed.state.installedComponents.dsBotNeedsRestart, false);
+    assert.equal(s1Passed.state.installedComponents.dsBotVersion, '0.4.13');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('W316-11: 动态重启检测口径在四语 README 与 18a/18b/18/02/20/plugin-index 全部一致且无预设免重启旧句', () => {
+  const mustHaveDynamic = [
+    'README.md',
+    'README.en.md',
+    'README.ja.md',
+    'README.ko.md',
+    'docs/plugin-index/README.md',
+    'references/02-dsbot-setup-and-upgrade.md',
+    'references/18-install-v2-stages.md',
+    'references/18a-prompt-stage1.md',
+    'references/18b-prompt-stage2.md',
+    'references/20-update-prompt.md',
+  ];
+  for (const rel of mustHaveDynamic) {
+    const text = readRepo(rel);
+    assert.match(text, /--check-dsbot-runtime/, `${rel} 必须引用动态检测命令 --check-dsbot-runtime`);
+    assert.match(text, /active_ready/, `${rel} 必须写明 active_ready 分支（免重启直接继续）`);
+    assert.match(text, /restart_required/, `${rel} 必须写明 restart_required 分支（退出托盘重开）`);
+    assert.doesNotMatch(
+      text,
+      /首次热装免重启|当场热加载生效|首次热装通常直接可用|first-time hot-install usually/,
+      `${rel} 不得再预设「首次热装免重启」固定结论`
+    );
   }
 });

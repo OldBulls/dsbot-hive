@@ -10,7 +10,7 @@
 
 【接手首步（自动对齐名字、工作目录与断点）】
 1. 运行 `node <技能目录>/scripts/state-ctl.mjs read`。
-   - 若 `state.json` 尚不存在（说明我是直接在 DS Bot 主 Bot 内起步的），原地运行 `preflight --stage 0 --json`、`state-ctl init --deployment-mode desktop --work-dir <recommendedWorkDir>`、`verify-and-advance --step s0-probe`、`verify-and-advance --step s1-install --work-dir <recommendedWorkDir>` 后直接进入阶段 2，不要把我踢回外部 Agent。
+   - 若 `state.json` 尚不存在（说明我是直接在 DS Bot 主 Bot 内起步的），原地运行 `preflight --stage 0 --json`、`preflight --check-dsbot-runtime --dsbot-tools-ready --json`、`state-ctl init --deployment-mode desktop --work-dir <recommendedWorkDir>`、`verify-and-advance --step s0-probe`、`verify-and-advance --step s1-install --work-dir <recommendedWorkDir> --dsbot-tools-ready` 后直接进入阶段 2，不要把我踢回外部 Agent。
    - 读出 `workDir`（下文称 **`<总工作目录>`**，如 `~/ai-team` 或 `D:\ai-team`）与 `assistantName`：若 `workDir` 已存在且与你当前工作目录不同，立刻调用 `update_bot` 把你的 `work_dir` 切到 `<总工作目录>`（**切勿设成 `<总工作目录>/workbench` 子目录**）；若 `assistantName` 非空且与你当前名字不同，同步调用 `update_bot` 改名并用 `list_bots` 核对（未设则保持当前名字，绝不改叫占位符）。
 2. 三词路径严格区分：**总工作目录** = `<总工作目录>`（全部 Bot 的 `work_dir`）；**工作台目录** = `<总工作目录>/workbench`；**项目工作区** = `<总工作目录>/projects/<项目名>`。
 
@@ -20,7 +20,7 @@
 3. 密钥红线：手动录入新密钥走 `request_secret` 安全卡片，跨 CLI / 独立工作台共用时用 `node <技能目录>/scripts/secret.mjs set <NAME> --from-env` 安全落入 `0600` 文件 `~/.dsbot-hive/secrets/<NAME>`，绝不让我贴明文进聊天，也绝不打印。
 4. 报错按 `references/19-self-heal.md` 分类自修，同一错误最多自动修 2 次；修不好用三句话说清（哪步错、试过什么、现在要我做什么）+ 最多 5 行关键报错原文。
 5. 阶段开头跑 `node <技能目录>/scripts/preflight.mjs --stage <N> --json`；阶段末尾必跑带完整参数的 `state-ctl.mjs verify-and-advance --step <id>`（`s1-install` 外部调用可附 `--skill-dir <技能目录>`；`s2/s3` 带 `--target`；`s4` 带 `--folders-count`/`--evidence` 或 `skip`；`s5` 带 `--evidence` 与 `--roster-tier`；`s6` 带 `--evidence`；`s7` 带 `--group-name`/`--evidence`）。
-6. 权限与菜单用真实路径：改 Bot 权限走左侧点具体 Bot → 右侧「详情」抽屉（或 `设置 → Team（团队） → Bots → 点具体 Bot`），**不要提不存在的 `设置 → Bots` / `设置 → 权限` / `设置 → Secrets`**；若要装/更新 DSH 插件，点左下角 `⚙ → 经典 Agent 模式` 切回 DSH 左侧「插件」（升级旧版 `ds-bot` 后需彻底退出托盘重开，首次热装免重启）。全程单机目录闭环，不追问 NAS/外置盘。
+6. 权限与菜单用真实路径：改 Bot 权限走左侧点具体 Bot → 右侧「详情」抽屉（或 `设置 → Team（团队） → Bots → 点具体 Bot`），**不要提不存在的 `设置 → Bots` / `设置 → 权限` / `设置 → Secrets`**；若要装/更新 DSH 插件，点左下角 `⚙ → 经典 Agent 模式` 切回 DSH 左侧「插件」，**装完/更新后先跑 `preflight.mjs --check-dsbot-runtime --json` 动态检测**：输出 `active_ready`（`needsRestart: false`）且无需重新登录就直接继续、不强退托盘；仅当输出 `restart_required` 时才提示完全退出重开（Windows 右键右下角系统托盘图标点「退出 DeepSeek Harness」，勿只点 `×`）并复测。全程单机目录闭环，不追问 NAS/外置盘。
 
 【进度 2/7 · 装工作台与自启】（`s2-workbench`，本阶段不问发布检测、不问手机远程、不问平台 ID）
 用**一张卡片**一次问清三件事：① 工作台名称（默认「我的工作台」）；② 启用平台（抖音、B站、小红书、视频号、知乎、公众号，可多选）；③ 是否开启开机自启（默认推荐开，Windows 为无黑框后台启动）。
