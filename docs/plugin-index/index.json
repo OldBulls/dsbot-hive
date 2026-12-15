@@ -90,11 +90,11 @@
       "versions": [
         {
           "version": "2.0.0",
-          "publishTimestamp": 1797347864,
+          "publishTimestamp": 1797349204,
           "source": {
             "type": "git",
             "url": "https://github.com/OldBulls/dsbot-hive",
-            "commit": "7dfd335bb0e3a43d09be1c81670b8329b49a2739"
+            "commit": "2b0db53be803245119cbb075b9513ede8ec52573"
           },
           "engines": {
             "dsh": ">=0.3.0-rc.2"
