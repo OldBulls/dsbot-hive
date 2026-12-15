@@ -9,7 +9,7 @@
 | 系统 | 硬门槛 | 推荐 | 不达标怎么办 |
 |---|---|---|---|
 | Windows | Win10 **64 位 Build ≥ 19041** 或 Win11 64 位 | Win10 **22H2（19045）** / Win11 | Win7 / 8 / 32 位 / Build < 19041 → 红灯，先升 Win11 |
-| Linux | 64 位；**glibc ≥ 2.28 + 内核 ≥ 4.18** | Ubuntu 22.04+ / Debian 12 / Fedora 38+（glibc ≥ 2.34） | 低于门槛 → 红灯，先换发行版 |
+| Linux | 64 位；**glibc ≥ 2.28 + 内核 ≥ 4.18**（不支持 Alpine 等 `musl` 发行版） | Ubuntu 22.04+ / Debian 12 / Fedora 38+（glibc ≥ 2.34） | 低于门槛或命中 `musl` → 红灯，先换发行版 |
 
 - **Windows 10 22H2**：绿灯完整支持；温和提示「Win10 已结束常规支持，硬件达标建议抽空升 Win11」。
 - **Linux 无原生桌面包** → 自动走路线 B（命令行 + 插件）；`ego-lite` 无 Linux 版 → 用 Chrome / Edge / Chromium + Obsidian Web Clipper；桌面自动化**优先 X11**。
@@ -20,12 +20,22 @@
 ### 1. 中文用户名与避开 C 盘
 **先探测**（`probe.ps1` 自动做）：家目录是否 `C:\Users\<中文名>`；有无 `D:` / `E:` 等非系统盘及余量。有非系统盘 → **一律迁到非 C 盘纯英文目录**（例 `D:\MyAIKB`、`D:\dev\`）。
 
-**迁移清单（一条条设，别只搬知识库）**
+**迁移清单（一条条设，别只搬知识库；须用户同意后执行，无需管理员权限）**
 ```powershell
-npm config set cache D:\dev\cache\npm
-setx UV_CACHE_DIR  D:\dev\cache\uv
-setx PIP_CACHE_DIR D:\dev\cache\pip
+npm config set prefix "D:\dev\npm-global"
+npm config set cache  "D:\dev\cache\npm"
+$userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+if ($userPath -notlike '*D:\dev\npm-global*') {
+  [Environment]::SetEnvironmentVariable('Path', "$userPath;D:\dev\npm-global", 'User')
+}
+setx UV_CACHE_DIR  "D:\dev\cache\uv"
+setx PIP_CACHE_DIR "D:\dev\cache\pip"
+# 重开终端后验证：
+npm config get prefix
+where.exe dsh
 ```
+- **撤销方式**：`npm config delete prefix`、`npm config delete cache`，再从用户级 `Path` 中移除 `D:\dev\npm-global`。
+- **`dsh.ps1` 被执行策略拦截**：改用 `dsh.cmd`，或用 `pwsh -NoProfile -ExecutionPolicy Bypass -File` 单次执行，不要放宽全局执行策略。
 - 装桌面软件时**把默认 `C:\...` 改成 `D:\...`**：桌面端、Obsidian、ego-lite、Node、Python 全部照此。
 - 路径只用英文与数字，**别用中文和空格**；设完变量要**重开终端**才生效。
 

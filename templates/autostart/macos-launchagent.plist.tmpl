@@ -4,15 +4,26 @@
 <dict>
   <key>Label</key>
   <string>{{APP_ID}}</string>
+  <key>LimitLoadToSessionType</key>
+  <string>Aqua</string>
   <key>ProgramArguments</key>
   <array>
-    <string>{{NODE_BIN}}</string>
-    <string>{{WORKDIR}}/src/server.mjs</string>
+    <string>/bin/sh</string>
+    <string>-c</string>
+    <string>test -f "{{WORKDIR}}/src/server.mjs" || exit 0; cd "{{WORKDIR}}" || exit 0; exec "{{NODE_BIN}}" "{{WORKDIR}}/src/server.mjs"</string>
   </array>
   <key>WorkingDirectory</key>
-  <string>{{WORKDIR}}</string>
+  <string>{{HOME_DIR}}</string>
   <key>EnvironmentVariables</key>
   <dict>
+    <key>PATH</key>
+    <string>{{DEP_PATH}}</string>
+    <key>HOME</key>
+    <string>{{HOME_DIR}}</string>
+    <key>WB_HOME</key>
+    <string>{{WORKDIR}}</string>
+    <key>WORKBENCH_HOME</key>
+    <string>{{WORKDIR}}</string>
     <key>HOST</key>
     <string>127.0.0.1</string>
     <key>PORT</key>
@@ -27,7 +38,12 @@
   <key>RunAtLoad</key>
   <true/>
   <key>KeepAlive</key>
-  <true/>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>30</integer>
   <key>StandardOutPath</key>
   <string>{{LOG_DIR}}/stdout.log</string>
   <key>StandardErrorPath</key>

@@ -1,0 +1,46 @@
+# 20 · 2.0 升级提示词与更新指引
+
+> 适用场景：已安装 1.x 工作台要平滑升到 2.0，或已是 2.0.x 要拉取最新技能与工作台增量更新。入口统一：`scripts/update.mjs`（一个脚本覆盖技能自更新、1.x→2.0 迁移路径 A、2.0.x 增量路径 B）。
+
+## 一、升级提示词全文（直接发给主 Bot）
+
+```text
+帮我升级 dsbot-hive 技能和本地工作台，按 references/20-update-prompt.md 执行：
+
+1. 先更新技能本身：运行 node <技能目录>/scripts/update.mjs self。
+   - 如果提示技能目录有本地改动，不要卡死：把三条出口（① backup-reset 备份到 ~/.dsbot-hive/backups/skill-<时间>/ 后重置［推荐］；② stash 暂存后拉取；③ 仅改动 .md 时的 merge-md 三方合并）用选择卡发给我，等我选完再继续。
+   - 更新完后重新起子进程跑下一步，确保用新版脚本判定。
+2. 跑只读检查：node <技能目录>/scripts/update.mjs check --json。
+   - 把检查结果翻译成一张中文清单发给我：当前技能与工作台版本、走哪条路径（1.x→2.0 架构迁移 / 2.0.x 增量更新 / 已是最新）、有没有残留的 -v2 目录或未完成切换标记、预计动哪些文件或表。
+   - 等我回复确认后，再执行 apply。
+3. 执行升级：node <技能目录>/scripts/update.mjs apply --target <工作台目录> --yes。
+   - 严禁删除我的旧数据、严禁跳过备份、严禁降级版本。
+   - 如果存在 .upgrade/conflicts/ 冲突文件，逐个用中文说明差异让我决定保留或采纳新版。
+4. 升级完成后验证：确认工作台首页与 /api/health 返回 200、旧账号仍可登录、单测全绿，并把报告路径与回滚命令告诉我。
+```
+
+## 二、命令行速查
+
+```bash
+# 1. 更新技能本身（脏工作区支持 backup-reset | stash | merge-md 三出口）
+node <技能目录>/scripts/update.mjs self [--on-dirty backup-reset|stash|merge-md]
+
+# 2. 只读检测技能、全部工作台与 state.json 迁移需求
+node <技能目录>/scripts/update.mjs check [--target <工作台目录>] [--json]
+
+# 3. 执行升级（支持 --dry-run 预演）
+node <技能目录>/scripts/update.mjs apply --target <工作台目录> [--yes] [--dry-run]
+```
+
+## 三、两条升级路径一览
+
+| 路径 | 触发条件 | 核心保障 |
+|---|---|---|
+| **路径 A：1.x → 2.0** | 无 `.workbench/installed.json` 或 `schema === 1` | ① 先完整备份目录与 `VACUUM INTO` 数据库到 `~/.dsbot-hive/backups/`；② 残留 `-v2` 自动改名 `-v2-stale-<ts>` 不卡死；③ 字段级迁移 `config.json`（保留旧管理员/Bot 认证哈希、权限 `0600`）；④ 保留 `sessions` 与业务数据并幂等迁移 `automation_* → works`；⑤ 写 `.workbench-switch-<ts>.json` 原子切换，中断可自动恢复 |
+| **路径 B：2.0.x 增量** | `installed.json.schema === 2` 且有新版本 | 复用 `scripts/upgrade-workbench.mjs` 三方 sha256 判定：本地未改的覆盖、本地改过的进 `.upgrade/conflicts/`、仅读写 `.workbench/installed.json`（残留旧 `state.json` 自动归档为 `state.json.1x-bak`）、跑迁移与全量单测，失败自动回滚 |
+
+## 四、重要约定
+
+- **版本基准单轨化**：2.0 工作台版本只认 `<工作台目录>/.workbench/installed.json`，且强制校对整数 `schema`（绝不降级；若工作台代数高于当前技能，先跑 `update.mjs self`）。
+- **个人经验别写进技能目录**：自己的踩坑记录请写在 `~/.dsbot-hive/playbook-local/` 或个人知识库里，保持技能目录干净，日后升级一路绿灯。
+- **插件更新提醒**：如同时更新了 DS Bot 插件，请**完全退出并重新打开 DeepSeek Harness** 才生效。

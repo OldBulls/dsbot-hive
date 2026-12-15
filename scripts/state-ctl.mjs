@@ -1,7 +1,15 @@
 #!/usr/bin/env node
 /**
- * dsbot-hive: ~/.dsbot-hive/state.json 唯一受控写入脚本
- * 安全边界：AI 只读 state.json，所有写入必须经本脚本白名单校验、敏感信息递归拦截、前置步骤顺序校验与客观验真通过后落盘（0600 权限）。
+ * dsbot-hive: ~/.dsbot-hive/state.json 唯一受控写入脚本（2.0 升级版）
+ * 安全边界：AI 只读 state.json，所有写入必须经本脚本白名单校验、敏感信息递归拦截、
+ * 前置步骤顺序校验与客观验真通过后落盘（0600 权限原子写）。
+ *
+ * 兼容 1.x 旧 7 步与 2.0 新 8 阶段（s0-probe .. s7-first-run），新增：
+ * - skip --step s4-xpan（仅允许跳过 s4-xpan，其他阶段一律拒绝，P1-6）
+ * - envChanges[]（记录 §4.2a 环境初始化改动，方便撤销）
+ * - lastError（记录 §6.1 最近一次脱敏失败摘要）
+ * - workbenchDir / extraWorkbenchDirs[] / options（2.0 工作台指针与可选项）
+ * - migrate（自动把 1.x 旧完成步骤映射到 2.0 阶段 id）
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -13,8 +21,14 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const SKILL_ROOT = path.resolve(__dirname, '..');
-const HOME = os.homedir();
-const EXPECTED_HOME_HASH = crypto.createHash('sha256').update(`dsbot-hive-v1:${HOME}`).digest('hex').slice(0, 12);
+
+function getHomeDir() {
+  return process.env.HOME || process.env.USERPROFILE || os.homedir();
+}
+
+function getExpectedHomeHash(homeDir = getHomeDir()) {
+  return crypto.createHash('sha256').update(`dsbot-hive-v1:${homeDir}`).digest('hex').slice(0, 12);
+}
 
 const ALLOWED_OS = new Set(['darwin', 'win32', 'linux']);
 const ALLOWED_MODES = new Set(['desktop', 'plugin']);
@@ -35,8 +49,9 @@ const SENSITIVE_VAL_PATTERNS = [
 // 允许存放 64 位 sha256 摘要的显式白名单键名
 const SHA256_KEY_RE = /sha256$/i;
 
-// 步骤顺序与前置依赖
-const STEP_PREREQS = {
+// 步骤顺序与前置依赖（同时兼容 1.x 旧 7 步与 2.0 新 8 阶段）
+export const STEP_PREREQS = Object.freeze({
+  // 1.x legacy steps
   probe: [],
   'host-ready': ['probe'],
   'vault-init': ['probe'],
@@ -44,15 +59,40 @@ const STEP_PREREQS = {
   'skills-installed': ['host-ready'],
   'bot-roster': ['host-ready'],
   'cold-backup': ['probe', 'vault-init'],
-};
+  // 2.0 v2 stages (§4)
+  's0-probe': [],
+  's1-install': ['s0-probe'],
+  's2-workbench': ['s1-install'],
+  's3-deps': ['s2-workbench'],
+  's4-xpan': ['s3-deps'],
+  's5-team': ['s2-workbench', 's3-deps'],
+  's6-verify': ['s5-team'],
+  's7-first-run': ['s6-verify'],
+});
+
+// 阶段 5/6/7 要求 s4-xpan 必须已完成或已跳过
+const STEP_ALLOW_SKIPPED_PREREQS = Object.freeze({
+  's5-team': ['s4-xpan'],
+  's6-verify': ['s4-xpan'],
+  's7-first-run': ['s4-xpan'],
+});
+
 const OPTIONAL_STEPS = new Set(['obsidian-cli', 'cold-backup']);
+export const SKIPPABLE_V2_STEPS = new Set(['s4-xpan']);
+
+export const LEGACY_TO_V2_STEP_MAP = Object.freeze({
+  probe: 's0-probe',
+  'host-ready': 's1-install',
+  'skills-installed': 's3-deps',
+  'bot-roster': 's5-team',
+});
 
 function loadManifestVersion() {
   try {
     const m = JSON.parse(fs.readFileSync(path.join(SKILL_ROOT, 'versions.manifest.json'), 'utf8'));
-    return m.skillVersion || '1.0.0';
+    return m.skillVersion || '2.0.0';
   } catch {
-    return '1.0.0';
+    return '2.0.0';
   }
 }
 
@@ -81,7 +121,7 @@ function isHighEntropySecret(val, keyName) {
   return false;
 }
 
-function assertNoSensitiveData(node, pathTrail = '$', parentKey = '') {
+export function assertNoSensitiveData(node, pathTrail = '$', parentKey = '') {
   if (node === null || node === undefined) return;
   if (typeof node === 'string') {
     for (const pat of SENSITIVE_VAL_PATTERNS) {
@@ -110,7 +150,7 @@ function assertNoSensitiveData(node, pathTrail = '$', parentKey = '') {
   }
 }
 
-function validateAndSanitizeState(obj) {
+export function validateAndSanitizeState(obj) {
   const skillVersion = String(obj.skillVersion ?? '');
   if (!SEMVER_RE.test(skillVersion)) {
     throw new Error(`Invalid skillVersion (must match SemVer): ${skillVersion}`);
@@ -132,12 +172,42 @@ function validateAndSanitizeState(obj) {
     throw new Error(`Invalid vaultName (must match ${VAULT_NAME_RE}): ${vaultName}`);
   }
   const vaultPath = String(obj.vaultPath ?? '');
+  const workbenchDir = String(obj.workbenchDir ?? '');
+  const extraWorkbenchDirs = Array.isArray(obj.extraWorkbenchDirs)
+    ? [...new Set(obj.extraWorkbenchDirs.map((x) => String(x || '').trim()).filter(Boolean))]
+    : [];
   const installedComponents =
     typeof obj.installedComponents === 'object' && obj.installedComponents !== null && !Array.isArray(obj.installedComponents)
       ? obj.installedComponents
       : {};
   const completedSteps = Array.isArray(obj.completedSteps) ? [...new Set(obj.completedSteps.map(String))] : [];
   const skippedOptionalSteps = Array.isArray(obj.skippedOptionalSteps) ? [...new Set(obj.skippedOptionalSteps.map(String))] : [];
+  const skippedSteps = Array.isArray(obj.skippedSteps) ? [...new Set(obj.skippedSteps.map(String))] : [];
+  const options =
+    typeof obj.options === 'object' && obj.options !== null && !Array.isArray(obj.options)
+      ? obj.options
+      : undefined;
+  const envChanges = Array.isArray(obj.envChanges)
+    ? obj.envChanges.map((item) => ({
+        at: String(item?.at || new Date().toISOString()),
+        kind: String(item?.kind || 'env'),
+        detail: String(item?.detail || ''),
+        undo: String(item?.undo || ''),
+      }))
+    : undefined;
+  const lastError =
+    obj.lastError && typeof obj.lastError === 'object' && !Array.isArray(obj.lastError)
+      ? {
+          at: String(obj.lastError.at || new Date().toISOString()),
+          step: String(obj.lastError.step || ''),
+          code: String(obj.lastError.code || 'E699'),
+          class: String(obj.lastError.class || 'unknown'),
+          tried: Array.isArray(obj.lastError.tried) ? obj.lastError.tried.map(String) : [],
+          snippet: String(obj.lastError.snippet || '').slice(0, 500),
+        }
+      : obj.lastError === null
+        ? null
+        : undefined;
 
   const clean = {
     skillVersion,
@@ -146,9 +216,15 @@ function validateAndSanitizeState(obj) {
     tier,
     vaultName,
     vaultPath,
+    ...(workbenchDir !== '' || Object.prototype.hasOwnProperty.call(obj, 'workbenchDir') ? { workbenchDir } : {}),
+    ...(extraWorkbenchDirs.length > 0 ? { extraWorkbenchDirs } : {}),
+    ...(options ? { options } : {}),
     installedComponents,
     completedSteps,
+    ...(skippedSteps.length > 0 ? { skippedSteps } : {}),
     ...(skippedOptionalSteps.length > 0 ? { skippedOptionalSteps } : {}),
+    ...(envChanges && envChanges.length > 0 ? { envChanges } : {}),
+    ...(lastError !== undefined ? { lastError } : {}),
     updatedAt: new Date().toISOString(),
   };
 
@@ -156,11 +232,11 @@ function validateAndSanitizeState(obj) {
   return clean;
 }
 
-function writeStateAtomic(stateFile, data) {
+export function writeStateAtomic(stateFile, data) {
   const validated = validateAndSanitizeState(data);
   const dir = path.dirname(stateFile);
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const tmp = `${stateFile}.tmp.${process.pid}`;
+  const tmp = `${stateFile}.tmp.${process.pid}.${Date.now()}`;
   fs.writeFileSync(tmp, JSON.stringify(validated, null, 2) + '\n', { encoding: 'utf8', mode: 0o600 });
   fs.renameSync(tmp, stateFile);
   if (process.platform !== 'win32') {
@@ -169,11 +245,55 @@ function writeStateAtomic(stateFile, data) {
   return validated;
 }
 
-function readState(stateFile) {
+export function readState(stateFile) {
   if (!fs.existsSync(stateFile)) return null;
   const parsed = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
   assertNoSensitiveData(parsed);
   return parsed;
+}
+
+export function defaultBaseState() {
+  return {
+    skillVersion: loadManifestVersion(),
+    deploymentMode: 'desktop',
+    os: ALLOWED_OS.has(process.platform) ? process.platform : 'linux',
+    tier: 'tier0',
+    vaultName: '',
+    vaultPath: '',
+    workbenchDir: '',
+    installedComponents: {},
+    completedSteps: [],
+  };
+}
+
+export function clearWorkbenchDirInState(stateFile, expectedDir = '') {
+  const existing = readState(stateFile);
+  if (!existing) return { updated: false, reason: 'state_not_found' };
+  const currentDir = String(existing.workbenchDir || '');
+  if (!currentDir) return { updated: false, reason: 'already_empty' };
+  if (expectedDir) {
+    const normCur = path.resolve(currentDir);
+    const normExp = path.resolve(expectedDir);
+    if (normCur !== normExp) {
+      return { updated: false, reason: 'dir_mismatch', currentDir };
+    }
+  }
+  existing.workbenchDir = '';
+  const saved = writeStateAtomic(stateFile, existing);
+  return { updated: true, state: saved };
+}
+
+export function recordLastErrorInState(stateFile, summary) {
+  const existing = readState(stateFile) || defaultBaseState();
+  existing.lastError = {
+    at: summary?.at || new Date().toISOString(),
+    step: String(summary?.step || ''),
+    code: String(summary?.code || 'E699'),
+    class: String(summary?.class || 'unknown'),
+    tried: Array.isArray(summary?.tried) ? summary.tried.map(String) : [],
+    snippet: String(summary?.snippet || '').slice(0, 500),
+  };
+  return writeStateAtomic(stateFile, existing);
 }
 
 function sha256File(filePath) {
@@ -188,7 +308,19 @@ function runCmdQuiet(bin, args = []) {
   }
 }
 
+function readJsonSafe(filePath) {
+  try {
+    if (!filePath || !fs.existsSync(filePath)) return null;
+    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
 function verifyStepObjective(step, state, opts) {
+  const HOME = getHomeDir();
+  const EXPECTED_HOME_HASH = getExpectedHomeHash(HOME);
+
   switch (step) {
     case 'probe': {
       const reportPath = opts.report;
@@ -218,6 +350,143 @@ function verifyStepObjective(step, state, opts) {
       }
       return { ok: true, detail: `probe 报告校验通过（homeHash=${repHomeHash}）`, patchComponents: { probeReportSha256: sha256File(reportPath) } };
     }
+
+    case 's0-probe': {
+      if (opts.report) {
+        const rep = readJsonSafe(opts.report);
+        if (!rep) return { ok: false, detail: `s0-probe 报告文件缺失或非合法 JSON: ${opts.report}` };
+        if (rep.stage === 0 && rep.ok === true) {
+          return { ok: true, detail: 'preflight --stage 0 报告校验通过', patchComponents: { s0ReportSha256: sha256File(opts.report) } };
+        }
+        const repHomeHash = rep?.system?.homeHash || rep?.homeHash || '';
+        if (repHomeHash && repHomeHash === EXPECTED_HOME_HASH) {
+          return { ok: true, detail: `probe 报告校验通过（homeHash=${repHomeHash}）`, patchComponents: { s0ReportSha256: sha256File(opts.report) } };
+        }
+        return { ok: false, detail: 's0-probe 报告未通过校验（需 preflight stage 0 ok=true 或本机有效 probe 报告）' };
+      }
+      const m = /^(\d+)\.(\d+)/.exec(process.versions.node);
+      const major = m ? Number(m[1]) : 0;
+      const minor = m ? Number(m[2]) : 0;
+      if (major < 22 || (major === 22 && minor < 19)) {
+        return { ok: false, detail: `Node 版本 ${process.versions.node} 低于 22.19 门槛` };
+      }
+      return { ok: true, detail: `阶段 0 环境门槛校验通过（Node ${process.versions.node}，OS ${process.platform}）` };
+    }
+
+    case 's1-install': {
+      const skillDir = opts['skill-dir'] || path.join(HOME, '.agents', 'skills', 'dsbot-hive');
+      const hasSkill =
+        fs.existsSync(path.join(skillDir, 'SKILL.md')) &&
+        fs.existsSync(path.join(skillDir, 'scripts', 'preflight.mjs'));
+      if (!hasSkill) {
+        return { ok: false, detail: `未检测到完整技能目录（缺少 SKILL.md 或 scripts/preflight.mjs）：${skillDir}` };
+      }
+      const hasHost =
+        fs.existsSync(path.join(HOME, '.dsh')) ||
+        fs.existsSync(path.join(HOME, '.ds-bot')) ||
+        (process.platform === 'darwin' && fs.existsSync('/Applications/DeepSeek Harness.app')) ||
+        /\d+\.\d+\.\d+/.test(runCmdQuiet('dsh', ['--version']));
+      if (!hasHost) {
+        return { ok: false, detail: '未检测到 DeepSeek Harness 宿主目录或可执行文件' };
+      }
+      return { ok: true, detail: '技能目录与 DeepSeek Harness 宿主校验通过' };
+    }
+
+    case 's2-workbench': {
+      const targetDir = path.resolve(opts.target || opts['workbench-dir'] || state.workbenchDir || '');
+      if (!opts.target && !opts['workbench-dir'] && !state.workbenchDir) {
+        return { ok: false, detail: 's2-workbench 必须提供 --target <工作台目录> 或 state.workbenchDir' };
+      }
+      const inst = readJsonSafe(path.join(targetDir, '.workbench', 'installed.json'));
+      if (!inst || inst.schema !== 2) {
+        return { ok: false, detail: `${targetDir}/.workbench/installed.json 缺失或 schema 非 2` };
+      }
+      const userCfg = readJsonSafe(path.join(targetDir, 'user', 'workbench.json'));
+      if (!userCfg) {
+        return { ok: false, detail: `${targetDir}/user/workbench.json 缺失或格式无效` };
+      }
+      return {
+        ok: true,
+        detail: `工作台已就绪（${targetDir}，schema=2，版本=${inst.workbenchVersion || '2.0.0'}）`,
+        patchState: { workbenchDir: targetDir },
+      };
+    }
+
+    case 's3-deps': {
+      const targetDir = opts.target || opts['workbench-dir'] || state.workbenchDir || '';
+      if (!targetDir) {
+        return { ok: false, detail: 's3-deps 必须提供 --target <工作台目录> 或已登记 state.workbenchDir' };
+      }
+      const resolved = path.resolve(targetDir);
+      const userCfg = readJsonSafe(path.join(resolved, 'user', 'workbench.json'));
+      if (!userCfg || !String(userCfg.depsRefreshedAt || '').trim()) {
+        return {
+          ok: false,
+          detail: '未检测到 user/workbench.json 中的 depsRefreshedAt，请先运行 install-workbench.mjs --refresh-deps --target <工作台目录>',
+        };
+      }
+      return { ok: true, detail: `依赖路径已刷新（depsRefreshedAt=${userCfg.depsRefreshedAt}）` };
+    }
+
+    case 's4-xpan': {
+      if (opts.evidence) {
+        if (!fs.existsSync(opts.evidence) || fs.statSync(opts.evidence).size === 0) {
+          return { ok: false, detail: `s4-xpan 证据文件不存在或为空：${opts.evidence}` };
+        }
+        return { ok: true, detail: 'XPAN MCP 连通证据校验通过', patchComponents: { s4EvidenceSha256: sha256File(opts.evidence) } };
+      }
+      if (opts['folders-count'] !== undefined && /^\d+$/.test(String(opts['folders-count']))) {
+        return { ok: true, detail: `XPAN MCP 连通通过（授权文件夹 ${opts['folders-count']} 个）` };
+      }
+      return { ok: false, detail: 's4-xpan 须提供 --evidence <回执文件> 或 --folders-count <数量>；非会员请运行 state-ctl.mjs skip --step s4-xpan' };
+    }
+
+    case 's5-team': {
+      const evidencePath = opts.evidence;
+      if (!evidencePath || !fs.existsSync(evidencePath) || fs.statSync(evidencePath).size === 0) {
+        return { ok: false, detail: 's5-team 必须提供非空 --evidence <list_bots 回执文件>' };
+      }
+      const raw = fs.readFileSync(evidencePath, 'utf8').trim();
+      try {
+        const parsed = JSON.parse(raw);
+        const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.bots) ? parsed.bots : null;
+        if (list && list.length !== 11) {
+          return { ok: false, detail: `list_bots 回执中 Bot 数量为 ${list.length}（要求 11 个）` };
+        }
+      } catch {
+        // 允许纯文本脱敏回执
+      }
+      const digest = sha256File(evidencePath);
+      return { ok: true, detail: `11 个 Bot 建队证据校验通过（sha256=${digest.slice(0, 12)}）`, patchComponents: { botRosterEvidenceSha256: digest } };
+    }
+
+    case 's6-verify': {
+      if (opts.evidence) {
+        if (!fs.existsSync(opts.evidence) || fs.statSync(opts.evidence).size === 0) {
+          return { ok: false, detail: `s6-verify 验收报告不存在或为空：${opts.evidence}` };
+        }
+        return { ok: true, detail: '阶段 6 验收报告校验通过', patchComponents: { s6VerifySha256: sha256File(opts.evidence) } };
+      }
+      const targetDir = opts.target || state.workbenchDir || '';
+      if (targetDir) {
+        const inst = readJsonSafe(path.join(path.resolve(targetDir), '.workbench', 'installed.json'));
+        if (inst?.schema === 2) {
+          return { ok: true, detail: '阶段 6 工作台基础验收校验通过' };
+        }
+      }
+      return { ok: false, detail: 's6-verify 须提供 --evidence <验收记录文件> 或有效工作台目录' };
+    }
+
+    case 's7-first-run': {
+      if (opts.evidence && fs.existsSync(opts.evidence) && fs.statSync(opts.evidence).size > 0) {
+        return { ok: true, detail: '阶段 7 首次实战回执校验通过', patchComponents: { s7FirstRunSha256: sha256File(opts.evidence) } };
+      }
+      if (opts['group-name'] && String(opts['group-name']).trim()) {
+        return { ok: true, detail: `阶段 7 首次实战群已建（${opts['group-name']}）` };
+      }
+      return { ok: false, detail: 's7-first-run 须提供 --evidence <回执文件> 或 --group-name <项目群名>' };
+    }
+
     case 'host-ready': {
       const hasA = fs.existsSync(path.join(HOME, '.ds-bot'));
       const hasB = fs.existsSync(path.join(HOME, '.dsh'));
@@ -229,6 +498,7 @@ function verifyStepObjective(step, state, opts) {
       }
       return { ok: true, detail: `hostDataReady(routeA=${hasA}, routeB=${hasB})` };
     }
+
     case 'vault-init': {
       const vp = state.vaultPath;
       if (!vp || !fs.existsSync(vp) || !fs.statSync(vp).isDirectory()) {
@@ -236,7 +506,7 @@ function verifyStepObjective(step, state, opts) {
       }
       const realVp = fs.realpathSync(vp);
       if (isSyncDangerZone(realVp)) {
-        return { ok: false, detail: 'vaultPath 位于同步盘禁区（iCloud/OneDrive/Dropbox/坚果云），拒绝推进' };
+        return { ok: false, detail: 'vaultPath 位于同步盘禁区，拒绝推进' };
       }
       const missing = REQUIRED_VAULT_DIRS.filter((d) => !fs.existsSync(path.join(realVp, d)));
       if (missing.length > 0) {
@@ -253,6 +523,7 @@ function verifyStepObjective(step, state, opts) {
       }
       return { ok: true, detail: 'Vault 7+1 结构、.gitignore 与同步盘禁区校验通过' };
     }
+
     case 'obsidian-cli': {
       const bins = process.platform === 'win32'
         ? ['Obsidian.com']
@@ -265,6 +536,7 @@ function verifyStepObjective(step, state, opts) {
       }
       return { ok: false, detail: '未从 obsidian version stdout 解析到有效版本号（不可只看 exit 0）' };
     }
+
     case 'skills-installed': {
       const target = path.join(HOME, '.agents', 'skills', 'dsbot-hive', 'SKILL.md');
       if (!fs.existsSync(target)) {
@@ -272,6 +544,7 @@ function verifyStepObjective(step, state, opts) {
       }
       return { ok: true, detail: 'dsbot-hive Skill 已物理落盘' };
     }
+
     case 'bot-roster': {
       const evidencePath = opts.evidence;
       if (!evidencePath) {
@@ -287,128 +560,230 @@ function verifyStepObjective(step, state, opts) {
       const digest = sha256File(evidencePath);
       return { ok: true, detail: `bot-roster 证据校验通过（sha256=${digest.slice(0, 12)}）`, patchComponents: { botRosterEvidenceSha256: digest } };
     }
+
     case 'cold-backup': {
       const out = runCmdQuiet('restic', ['version']);
       if (!/restic\s+\d+\.\d+/i.test(out)) {
-        return { ok: false, detail: '未检测到 restic 可执行文件（Tier 3 冷备前置）' };
+        return { ok: false, detail: '未检测到 restic 可执行文件' };
       }
       return { ok: true, detail: out.split('\n')[0] };
     }
+
     default:
       return { ok: false, detail: `未知步骤名: ${step}` };
   }
 }
 
-// ==================== CLI 解析 ====================
-const args = process.argv.slice(2);
-const cmd = args[0] || '';
-const opts = {};
-for (let i = 1; i < args.length; i++) {
-  if (args[i].startsWith('--')) {
-    const key = args[i].slice(2);
-    const val = args[i + 1] && !args[i + 1].startsWith('--') ? args[++i] : 'true';
-    opts[key] = val;
+function runCli() {
+  const args = process.argv.slice(2);
+  const cmd = args[0] || '';
+  const opts = {};
+  for (let i = 1; i < args.length; i++) {
+    if (args[i].startsWith('--')) {
+      const key = args[i].slice(2);
+      const val = args[i + 1] && !args[i + 1].startsWith('--') ? args[++i] : 'true';
+      opts[key] = val;
+    }
+  }
+
+  const HOME = getHomeDir();
+  const stateFile = opts['state-file'] || process.env.DSBOT_HIVE_STATE_FILE || path.join(HOME, '.dsbot-hive', 'state.json');
+
+  try {
+    if (cmd === 'read') {
+      const st = readState(stateFile);
+      if (!st) {
+        console.log(JSON.stringify({ exists: false, stateFile }, null, 2));
+        process.exit(0);
+      }
+      console.log(JSON.stringify({ exists: true, state: st }, null, 2));
+    } else if (cmd === 'init') {
+      const existing = readState(stateFile);
+      let extraComponents = {};
+      if (opts['components-json']) {
+        extraComponents = JSON.parse(opts['components-json']);
+      }
+      const nextOptions = { ...(existing?.options || {}) };
+      if (opts['mobile-remote'] !== undefined) {
+        nextOptions.mobileRemote = opts['mobile-remote'] === 'true' || opts['mobile-remote'] === '1';
+      }
+      const next = {
+        skillVersion: opts['skill-version'] ?? existing?.skillVersion ?? loadManifestVersion(),
+        deploymentMode: opts['deployment-mode'] ?? opts.mode ?? existing?.deploymentMode ?? 'desktop',
+        os: opts.os ?? existing?.os ?? (ALLOWED_OS.has(process.platform) ? process.platform : 'linux'),
+        tier: opts.tier ?? existing?.tier ?? 'tier0',
+        vaultName: opts['vault-name'] ?? existing?.vaultName ?? '',
+        vaultPath: opts['vault-path'] ?? existing?.vaultPath ?? '',
+        workbenchDir: opts['workbench-dir'] ?? existing?.workbenchDir ?? '',
+        extraWorkbenchDirs: existing?.extraWorkbenchDirs || [],
+        options: Object.keys(nextOptions).length > 0 ? nextOptions : existing?.options,
+        installedComponents: { ...(existing?.installedComponents || {}), ...extraComponents },
+        completedSteps: existing?.completedSteps || [],
+        skippedSteps: existing?.skippedSteps || [],
+        skippedOptionalSteps: existing?.skippedOptionalSteps || [],
+        envChanges: existing?.envChanges || [],
+        ...(existing?.lastError !== undefined ? { lastError: existing.lastError } : {}),
+      };
+      const saved = writeStateAtomic(stateFile, next);
+      console.log(JSON.stringify({ ok: true, action: 'init', state: saved }, null, 2));
+    } else if (cmd === 'skip') {
+      const step = opts.step;
+      if (!step) {
+        console.error(JSON.stringify({ ok: false, error: '缺少 --step 参数（仅允许 --step s4-xpan）' }));
+        process.exit(2);
+      }
+      if (!SKIPPABLE_V2_STEPS.has(step)) {
+        console.error(JSON.stringify({
+          ok: false,
+          step,
+          error: `步骤 ${step} 禁止跳过（仅允许跳过：${[...SKIPPABLE_V2_STEPS].join(', ')}）`,
+        }));
+        process.exit(1);
+      }
+      const existing = readState(stateFile);
+      if (!existing) {
+        console.error(JSON.stringify({ ok: false, error: 'state.json 不存在，请先运行 state-ctl init' }));
+        process.exit(1);
+      }
+      existing.skippedSteps = [...new Set([...(existing.skippedSteps || []), step])];
+      const saved = writeStateAtomic(stateFile, existing);
+      console.log(JSON.stringify({ ok: true, action: 'skip', step, state: saved }, null, 2));
+    } else if (cmd === 'verify-and-advance') {
+      const step = opts.step;
+      if (!step || !Object.prototype.hasOwnProperty.call(STEP_PREREQS, step)) {
+        console.error(JSON.stringify({ ok: false, error: `Invalid or missing --step (allowed: ${Object.keys(STEP_PREREQS).join(', ')})` }));
+        process.exit(2);
+      }
+      const existing = readState(stateFile);
+      if (!existing) {
+        console.error(JSON.stringify({ ok: false, error: 'state.json 不存在，请先运行 state-ctl init' }));
+        process.exit(1);
+      }
+      // 顺序前置断言：必需前置步骤未完成一律拒绝（兼容旧步骤映射）
+      const completedSet = new Set(existing.completedSteps || []);
+      for (const s of [...completedSet]) {
+        if (LEGACY_TO_V2_STEP_MAP[s]) completedSet.add(LEGACY_TO_V2_STEP_MAP[s]);
+      }
+      const skippedSet = new Set([...(existing.skippedSteps || []), ...(existing.skippedOptionalSteps || [])]);
+      const missingPrereqs = STEP_PREREQS[step].filter((p) => !completedSet.has(p));
+      const allowSkipped = STEP_ALLOW_SKIPPED_PREREQS[step] || [];
+      for (const optP of allowSkipped) {
+        if (!completedSet.has(optP) && !skippedSet.has(optP)) {
+          missingPrereqs.push(`${optP}(完成或跳过)`);
+        }
+      }
+      if (missingPrereqs.length > 0) {
+        console.error(JSON.stringify({
+          ok: false,
+          step,
+          error: `顺序前置校验失败：请先完成前置步骤 [${missingPrereqs.join(', ')}]`,
+        }));
+        process.exit(1);
+      }
+
+      if (opts['allow-skip-optional'] === 'true') {
+        if (!OPTIONAL_STEPS.has(step) && !SKIPPABLE_V2_STEPS.has(step)) {
+          console.error(JSON.stringify({ ok: false, step, error: `步骤 ${step} 不是可选步，禁止跳过` }));
+          process.exit(1);
+        }
+        if (SKIPPABLE_V2_STEPS.has(step)) {
+          existing.skippedSteps = [...new Set([...(existing.skippedSteps || []), step])];
+        } else {
+          existing.skippedOptionalSteps = [...new Set([...(existing.skippedOptionalSteps || []), step])];
+        }
+        const saved = writeStateAtomic(stateFile, existing);
+        console.log(JSON.stringify({ ok: true, step, skippedOptional: true, state: saved }, null, 2));
+        process.exit(0);
+      }
+
+      if (opts['vault-path']) existing.vaultPath = opts['vault-path'];
+      if (opts['vault-name']) existing.vaultName = opts['vault-name'];
+      const check = verifyStepObjective(step, existing, opts);
+      if (!check.ok) {
+        console.log(JSON.stringify({ ok: false, step, verified: false, detail: check.detail }, null, 2));
+        process.exit(1);
+      }
+      if (!existing.completedSteps.includes(step)) {
+        existing.completedSteps.push(step);
+      }
+      if (check.patchComponents) {
+        existing.installedComponents = { ...(existing.installedComponents || {}), ...check.patchComponents };
+      }
+      if (check.patchState) {
+        Object.assign(existing, check.patchState);
+      }
+      const saved = writeStateAtomic(stateFile, existing);
+      console.log(JSON.stringify({ ok: true, step, verified: true, detail: check.detail, state: saved }, null, 2));
+    } else if (cmd === 'record-env-change') {
+      const existing = readState(stateFile) || defaultBaseState();
+      const entry = {
+        at: new Date().toISOString(),
+        kind: opts.kind || 'env',
+        detail: opts.detail || '',
+        undo: opts.undo || '',
+      };
+      existing.envChanges = [...(existing.envChanges || []), entry];
+      const saved = writeStateAtomic(stateFile, existing);
+      console.log(JSON.stringify({ ok: true, action: 'record-env-change', entry, state: saved }, null, 2));
+    } else if (cmd === 'record-error') {
+      const saved = recordLastErrorInState(stateFile, {
+        step: opts.step || '',
+        code: opts.code || 'E699',
+        class: opts.class || 'unknown',
+        tried: opts.tried ? String(opts.tried).split('|').filter(Boolean) : [],
+        snippet: opts.snippet || '',
+      });
+      console.log(JSON.stringify({ ok: true, action: 'record-error', state: saved }, null, 2));
+    } else if (cmd === 'set-workbench') {
+      if (!opts.dir) {
+        console.error(JSON.stringify({ ok: false, error: '缺少 --dir 参数' }));
+        process.exit(2);
+      }
+      const existing = readState(stateFile) || defaultBaseState();
+      existing.workbenchDir = path.resolve(opts.dir);
+      const saved = writeStateAtomic(stateFile, existing);
+      console.log(JSON.stringify({ ok: true, action: 'set-workbench', state: saved }, null, 2));
+    } else if (cmd === 'clear-workbench') {
+      const res = clearWorkbenchDirInState(stateFile, opts.dir || '');
+      console.log(JSON.stringify({ ok: true, action: 'clear-workbench', ...res }, null, 2));
+    } else if (cmd === 'migrate') {
+      const existing = readState(stateFile);
+      if (!existing) {
+        console.error(JSON.stringify({ ok: false, error: 'state.json 不存在，无法执行增量迁移' }));
+        process.exit(1);
+      }
+      const targetVer = opts['target-version'] || loadManifestVersion();
+      const prevVer = existing.skillVersion;
+      const mappedSteps = new Set(existing.completedSteps || []);
+      const addedV2Steps = [];
+      for (const oldStep of existing.completedSteps || []) {
+        const mapped = LEGACY_TO_V2_STEP_MAP[oldStep];
+        if (mapped && !mappedSteps.has(mapped)) {
+          mappedSteps.add(mapped);
+          addedV2Steps.push(mapped);
+        }
+      }
+      existing.completedSteps = [...mappedSteps];
+      existing.skillVersion = targetVer;
+      existing.installedComponents = {
+        ...(existing.installedComponents || {}),
+        migratedFrom: prevVer,
+      };
+      const saved = writeStateAtomic(stateFile, existing);
+      console.log(JSON.stringify({ ok: true, action: 'migrate', from: prevVer, to: targetVer, addedV2Steps, state: saved }, null, 2));
+    } else {
+      console.log(
+        'Usage: state-ctl.mjs <read|init|verify-and-advance|skip|migrate|record-env-change|record-error|set-workbench|clear-workbench> [--state-file <path>] [--step <step>]'
+      );
+      process.exit(cmd === '-h' || cmd === '--help' ? 0 : 2);
+    }
+  } catch (err) {
+    console.error(JSON.stringify({ ok: false, error: err.message }));
+    process.exit(1);
   }
 }
 
-const stateFile = opts['state-file'] || path.join(HOME, '.dsbot-hive', 'state.json');
-
-try {
-  if (cmd === 'read') {
-    const st = readState(stateFile);
-    if (!st) {
-      console.log(JSON.stringify({ exists: false, stateFile }, null, 2));
-      process.exit(0);
-    }
-    console.log(JSON.stringify({ exists: true, state: st }, null, 2));
-  } else if (cmd === 'init') {
-    const existing = readState(stateFile);
-    let extraComponents = {};
-    if (opts['components-json']) {
-      extraComponents = JSON.parse(opts['components-json']);
-    }
-    const next = {
-      skillVersion: opts['skill-version'] ?? existing?.skillVersion ?? loadManifestVersion(),
-      deploymentMode: opts['deployment-mode'] ?? opts.mode ?? existing?.deploymentMode ?? 'desktop',
-      os: opts.os ?? existing?.os ?? (ALLOWED_OS.has(process.platform) ? process.platform : 'linux'),
-      tier: opts.tier ?? existing?.tier ?? 'tier0',
-      vaultName: opts['vault-name'] ?? existing?.vaultName ?? '',
-      vaultPath: opts['vault-path'] ?? existing?.vaultPath ?? '',
-      installedComponents: { ...(existing?.installedComponents || {}), ...extraComponents },
-      completedSteps: existing?.completedSteps || [],
-      skippedOptionalSteps: existing?.skippedOptionalSteps || [],
-    };
-    const saved = writeStateAtomic(stateFile, next);
-    console.log(JSON.stringify({ ok: true, action: 'init', state: saved }, null, 2));
-  } else if (cmd === 'verify-and-advance') {
-    const step = opts.step;
-    if (!step || !Object.prototype.hasOwnProperty.call(STEP_PREREQS, step)) {
-      console.error(JSON.stringify({ ok: false, error: `Invalid or missing --step (allowed: ${Object.keys(STEP_PREREQS).join(', ')})` }));
-      process.exit(2);
-    }
-    const existing = readState(stateFile);
-    if (!existing) {
-      console.error(JSON.stringify({ ok: false, error: 'state.json 不存在，请先运行 state-ctl init' }));
-      process.exit(1);
-    }
-    // 顺序前置断言：必需前置步骤未完成一律拒绝
-    const completedSet = new Set(existing.completedSteps || []);
-    const missingPrereqs = STEP_PREREQS[step].filter((p) => !completedSet.has(p));
-    if (missingPrereqs.length > 0) {
-      console.error(JSON.stringify({
-        ok: false,
-        step,
-        error: `顺序前置校验失败：请先完成前置步骤 [${missingPrereqs.join(', ')}]`,
-      }));
-      process.exit(1);
-    }
-
-    if (opts['allow-skip-optional'] === 'true') {
-      if (!OPTIONAL_STEPS.has(step)) {
-        console.error(JSON.stringify({ ok: false, step, error: `步骤 ${step} 不是可选步，禁止跳过` }));
-        process.exit(1);
-      }
-      existing.skippedOptionalSteps = [...new Set([...(existing.skippedOptionalSteps || []), step])];
-      const saved = writeStateAtomic(stateFile, existing);
-      console.log(JSON.stringify({ ok: true, step, skippedOptional: true, state: saved }, null, 2));
-      process.exit(0);
-    }
-
-    if (opts['vault-path']) existing.vaultPath = opts['vault-path'];
-    if (opts['vault-name']) existing.vaultName = opts['vault-name'];
-    const check = verifyStepObjective(step, existing, opts);
-    if (!check.ok) {
-      console.log(JSON.stringify({ ok: false, step, verified: false, detail: check.detail }, null, 2));
-      process.exit(1);
-    }
-    if (!existing.completedSteps.includes(step)) {
-      existing.completedSteps.push(step);
-    }
-    if (check.patchComponents) {
-      existing.installedComponents = { ...(existing.installedComponents || {}), ...check.patchComponents };
-    }
-    const saved = writeStateAtomic(stateFile, existing);
-    console.log(JSON.stringify({ ok: true, step, verified: true, detail: check.detail, state: saved }, null, 2));
-  } else if (cmd === 'migrate') {
-    const existing = readState(stateFile);
-    if (!existing) {
-      console.error(JSON.stringify({ ok: false, error: 'state.json 不存在，无法执行增量迁移' }));
-      process.exit(1);
-    }
-    const targetVer = opts['target-version'] || loadManifestVersion();
-    const prevVer = existing.skillVersion;
-    existing.skillVersion = targetVer;
-    existing.installedComponents = {
-      ...(existing.installedComponents || {}),
-      migratedFrom: prevVer,
-    };
-    const saved = writeStateAtomic(stateFile, existing);
-    console.log(JSON.stringify({ ok: true, action: 'migrate', from: prevVer, to: targetVer, state: saved }, null, 2));
-  } else {
-    console.log('Usage: state-ctl.mjs <read|init|verify-and-advance|migrate> [--state-file <path>] [--step <step>] [--report <file>] [--evidence <file>] [--allow-skip-optional] [--deployment-mode desktop|plugin] [--os darwin|win32|linux] [--tier tier0..tier3] [--skill-version <semver>]');
-    process.exit(cmd === '-h' || cmd === '--help' ? 0 : 2);
-  }
-} catch (err) {
-  console.error(JSON.stringify({ ok: false, error: err.message }));
-  process.exit(1);
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
+if (isMain) {
+  runCli();
 }

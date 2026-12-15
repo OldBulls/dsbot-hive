@@ -4,15 +4,19 @@ After=network.target
 
 [Service]
 Type=simple
-WorkingDirectory={{WORKDIR}}
-Environment=HOST=127.0.0.1
-Environment=PORT={{PORT}}
-Environment=WORKBENCH_ALLOWED_HOSTS={{ALLOWED_HOSTS}}
-Environment=NO_PROXY=127.0.0.1,localhost
-Environment=no_proxy=127.0.0.1,localhost
-ExecStart={{NODE_BIN}} {{WORKDIR}}/src/server.mjs
+WorkingDirectory="{{WORKDIR}}"
+Environment="PATH={{DEP_PATH}}"
+Environment="WB_HOME={{WORKDIR}}"
+Environment="WORKBENCH_HOME={{WORKDIR}}"
+Environment="HOST=127.0.0.1"
+Environment="PORT={{PORT}}"
+Environment="WORKBENCH_ALLOWED_HOSTS={{ALLOWED_HOSTS}}"
+Environment="NO_PROXY=127.0.0.1,localhost"
+Environment="no_proxy=127.0.0.1,localhost"
+ExecCondition=/usr/bin/test -f "{{WORKDIR}}/src/server.mjs"
+ExecStart="{{NODE_BIN}}" "{{WORKDIR}}/src/server.mjs"
 Restart=on-failure
-RestartSec=5
+RestartSec=10
 StandardOutput=append:{{LOG_DIR}}/stdout.log
 StandardError=append:{{LOG_DIR}}/stderr.log
 

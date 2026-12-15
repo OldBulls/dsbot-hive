@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-16"?>
+<!-- 通过 start-workbench.cmd 注入 DEP_PATH 并在入口文件缺失时退出 0 防无限重启 -->
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo>
-    <Description>{{APP_NAME}} - 本地工作台开机自启任务（仅监听 127.0.0.1:{{PORT}}）</Description>
+    <Description>{{APP_NAME}} - 本地工作台开机自启任务（仅监听 127.0.0.1:{{PORT}}，含 PATH 与入口文件守卫）</Description>
     <URI>\{{APP_ID}}</URI>
   </RegistrationInfo>
   <Triggers>
@@ -35,8 +36,8 @@
   </Settings>
   <Actions Context="Author">
     <Exec>
-      <Command>{{NODE_BIN}}</Command>
-      <Arguments>src/server.mjs</Arguments>
+      <Command>cmd.exe</Command>
+      <Arguments>/c "{{WORKDIR}}\start-workbench.cmd"</Arguments>
       <WorkingDirectory>{{WORKDIR}}</WorkingDirectory>
     </Exec>
   </Actions>

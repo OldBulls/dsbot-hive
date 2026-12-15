@@ -373,7 +373,12 @@ if ($ghBin) {
     if ($LASTEXITCODE -eq 0) { $ghAuth = $true }
 }
 
-$egoLite = [bool]((Find-AllExe "ego-lite.exe" | Select-Object -First 1) -or (Test-Path "$env:LOCALAPPDATA\Programs\ego-lite"))
+$egoLiteViaWinget = $false
+if (Get-Command winget -ErrorAction SilentlyContinue) {
+    $wgOut = (& winget list --id CitroLabs.EgoLite 2>$null | Out-String)
+    if ($wgOut -match 'CitroLabs\.EgoLite') { $egoLiteViaWinget = $true }
+}
+$egoLite = [bool]((Get-Command ego-browser -ErrorAction SilentlyContinue) -or (Test-Path -LiteralPath "C:\Program Files\Citro Labs\ego lite\Application\ego.exe") -or $egoLiteViaWinget)
 
 $cliNames = @(
     "codebuddy","codebuddy-code","qodercli","qoder","qoderclicn","qodercn","qoder-cn","qwen","kimi","glm-acp-agent","mcode","iflow",

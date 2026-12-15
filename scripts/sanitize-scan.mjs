@@ -36,6 +36,8 @@ const PUBLIC_ALLOWLIST = [
   b64('WFBBTiDnvZHnm5g='),
   b64('WFBBTue9keebmA=='),
   b64('5ZCN56ew77yaeHBhbg=='),
+  b64('czQteHBhbg=='),
+  b64('bmV0d29yazogeyB4cGFu'),
 ];
 
 const FORBIDDEN_LITERALS = [
@@ -68,7 +70,7 @@ const FORBIDDEN_LITERALS = [
 ];
 
 const SAFE_USER_PLACEHOLDERS = new Set([
-  'user', 'username', 'yourname', 'your_name', 'your-name', 'alice', 'bob', 'demo', 'example', 'student', 'tunnel',
+  'user', 'username', 'yourname', 'your_name', 'your-name', 'alice', 'bob', 'demo', 'example', 'student', 'tunnel', 'shared',
 ]);
 
 const ABS_USER_PATH_RE = /(?:\/Users\/|\/home\/|[A-Za-z]:\\Users\\)([A-Za-z0-9._-]{2,32})(?=[/\\\s"'`]|$)/g;

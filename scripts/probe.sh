@@ -499,8 +499,10 @@ if [ -n "$GH_BIN" ]; then
 fi
 
 EGOLITE_INSTALLED="false"
-if [ -d "/Applications/ego-lite.app" ] || [ -d "/Applications/Ego Lite.app" ] || [ -n "$(find_tool ego-lite)" ]; then
-  EGOLITE_INSTALLED="true"
+if [ "$(uname -s)" = "Darwin" ]; then
+  if [ -n "$(find_tool ego-browser)" ] || [ -d "/Applications/ego lite.app" ] || [ -f "$HOME/.local/share/ego/lite_running_version" ]; then
+    EGOLITE_INSTALLED="true"
+  fi
 fi
 
 DSH_BIN="$(find_tool dsh)"

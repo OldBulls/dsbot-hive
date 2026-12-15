@@ -34,7 +34,7 @@ Send this single sentence to your AI — DeepSeek Harness, Claude Code, Codex or
 
 It will handle: install the skill → check the DS Bot version (upgrade you first if below 0.4.12) → ask which optional capabilities you want → create bots and groups → hand you an acceptance checklist → tell you what you can now do.
 
-> Prefer not to use the one-liner? See [For AI agents](#for-ai-agents-read-this-and-you-can-install-it-for-the-user) (the execution manual written for agents) or [Using it inside DeepSeek Harness](#using-it-inside-deepseek-harness-start-here) (manual steps).
+> For the 2.0 guided two-stage prompt (with preflight checks, self-healing and handoff card), copy [`references/18a-prompt-stage1.md`](references/18a-prompt-stage1.md) directly. Prefer manual reading? See [For AI agents](#for-ai-agents-read-this-and-you-can-install-it-for-the-user) or [Using it inside DeepSeek Harness](#using-it-inside-deepseek-harness-start-here).
 
 ---
 
@@ -45,7 +45,7 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 | What you get | Details |
 |---|---|
 | 🐝 **A team** | A chief-of-staff plus architect / developer / auditor / librarian, and 6 content roles — each owns one area |
-| 🧠 **A knowledge base** | Obsidian main vault + private vault, web clipping, encrypted cold backup, restore drills |
+| 🧠 **A knowledge base** | Obsidian main vault + private vault, web clipping, automatic local backup (optional encryption & off-site copy), restore drills |
 | 🖥 **A workbench** | One codebase for desktop and phone, 4 fixed modules + hot-pluggable business modules, installable as an app |
 | 🛠 **Automation** | Boot autostart, schedules, state backups, health checks, weekly upstream version review |
 
@@ -86,7 +86,7 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 | `better-notes` | **Groom long documents**: folders, numbered chapters, avoid truncation | 📚 Curator |
 | `defuddle` / `knap` | **Web text extraction + templated notes** | 📚 Curator |
 | `finesse-brief` / `finesse-ui` | **High-craft interfaces**: specs and visuals for workbenches, consoles, H5 | 🎨 Design |
-| `restic` | **Encrypted cold backup**: incremental snapshots, retention, restore drills | Ops |
+| `restic` | **Automatic local backup (optional encryption & off-site copy)**: incremental snapshots, retention, restore drills | Ops |
 
 **If you skip them**: the base, multi-bot collaboration, knowledge-base skeleton, workbench and backup scripts **still work**; these upgrades only take a role from "writes text" to "produces video / reads documents / curates a library".
 
@@ -312,7 +312,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 |---|---|
 | **Multi-bot team** | 5 core roles (architect / developer / auditor / curator / chief) + 6 content roles, each with model slot, permission advice, and behavior instructions |
 | **Group collaboration** | One group per project, group notice as the battle map, group memory, bots delegating to each other |
-| **Knowledge base** | Obsidian main + private vault, seven-folder convention, web clipping, encrypted cold backup, restore drills |
+| **Knowledge base** | Obsidian main + private vault, seven-folder convention, web clipping, automatic local backup (optional encryption & off-site copy), restore drills |
 | **Workbench** | Zero-dependency single-file workbench (desktop + mobile), 4 fixed modules + hot-pluggable business modules + PWA; plus publish auto-detection (one tap confirms a post went live), portrait + landscape covers, and a topic dispatch queue |
 | **Automation** | Boot autostart, schedules, state backup, health checks, weekly upstream version review; daily 09:30 topic selection → 09:45 dispatch to the matching content bot |
 | **Experience library** | `references/17-playbook/`: real lessons on platform throttling and collapse, knowledge-base pitfalls, DS Bot permissions and session resets, content production loop; scanned weekly and shipped with every release |
@@ -372,13 +372,13 @@ This repository **does not include** the code of the projects below. You install
 | `video-shotcraft` | Product promos and sound alignment | **Apache-2.0** | See upstream (keep LICENSE / NOTICE) |
 | `marketing-copy-psychology` | Conversion and marketing psychology | **MIT** (adapted) | `coreyhaines31/marketingskills` |
 | `yt-dlp` | Video subtitles, audio, metadata | **Unlicense** | `yt-dlp/yt-dlp` |
-| `restic` (optional CLI) | Encrypted incremental backup | **BSD-2-Clause** | `restic/restic` |
+| `restic` (optional CLI) | Automatic local backup (optional encryption & off-site copy) | **BSD-2-Clause** | `restic/restic` |
 
 ### Explicitly not bundled
 
 This repository includes **none** of the following code and will not auto-install them:
 
-- **Paid / subscription tools**: paid sync (Obsidian Sync / Publish), paid CLIs, metered APIs — activate them yourself under their terms;
+- **Paid / subscription tools**: paid cloud sync or publishing services, paid CLIs, metered APIs — activate them yourself under their terms;
 - **Skills whose license forbids redistribution**: `lieflat-less-ai-tone` (**CC BY-NC 4.0**) and `dbskill` (custom terms) — study them under their own licenses; this project neither bundles nor resells them.
 
 ---
@@ -423,6 +423,12 @@ The core experience (multiple bots, group collaboration, delegation) depends on 
 <summary><b>Does it cost money?</b></summary>
 
 No. The skill itself is free and every feature is free. Models can run on a local CLI or your own API quota; XPAN MCP is optional.
+</details>
+
+<details>
+<summary><b>Do I need a NAS or external hard drive?</b></summary>
+
+No. The knowledge base, workbench and automatic backups all default to local folders on your computer — a single ordinary PC or Mac runs the full workflow and restore drills. If you ever add an external drive or network storage later, changing one path adds an off-site copy.
 </details>
 
 <details>
