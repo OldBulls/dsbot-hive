@@ -48,6 +48,7 @@
       "bots": [
         {
           "id": "chief",
+          "workbenchBotName": "chief",
           "name": "{{主助理}}",
           "sync": "public",
           "renameable": true,
@@ -69,6 +70,7 @@
         },
         {
           "id": "architect",
+          "workbenchBotName": "architect",
           "name": "📐系统架构",
           "sync": "public",
           "renameable": false,
@@ -89,6 +91,7 @@
         },
         {
           "id": "developer",
+          "workbenchBotName": "developer",
           "name": "💻全栈研发",
           "sync": "public",
           "renameable": false,
@@ -109,6 +112,7 @@
         },
         {
           "id": "auditor",
+          "workbenchBotName": "auditor",
           "name": "🚨对抗审计",
           "sync": "public",
           "renameable": false,
@@ -128,6 +132,7 @@
         },
         {
           "id": "curator",
+          "workbenchBotName": "kb_steward",
           "name": "📚知识管家",
           "sync": "public",
           "renameable": false,
@@ -159,6 +164,7 @@
       "bots": [
         {
           "id": "growth-strategy",
+          "workbenchBotName": "growth",
           "name": "💡增长策划",
           "sync": "public",
           "renameable": false,
@@ -179,6 +185,7 @@
         },
         {
           "id": "copywriter",
+          "workbenchBotName": "copywriter",
           "name": "📝爆款文案",
           "sync": "public",
           "renameable": false,
@@ -200,6 +207,7 @@
         },
         {
           "id": "visual",
+          "workbenchBotName": "visual",
           "name": "🎨视觉设计",
           "sync": "public",
           "renameable": false,
@@ -220,6 +228,7 @@
         },
         {
           "id": "video",
+          "workbenchBotName": "video",
           "name": "🎬视频剪辑",
           "sync": "public",
           "renameable": false,
@@ -242,6 +251,7 @@
         },
         {
           "id": "social-ops",
+          "workbenchBotName": "social_ops",
           "name": "📡社媒运营",
           "sync": "public",
           "renameable": false,
@@ -260,6 +270,7 @@
         },
         {
           "id": "zhihu",
+          "workbenchBotName": "qa_growth",
           "name": "🎯知乎增长",
           "sync": "public",
           "renameable": false,
@@ -301,21 +312,21 @@
     ]
   },
   "permissionDefaults": {
-    "policy": "AI 只建议，绝不代点；由用户自己在 设置 → 权限 里选定。",
-    "rule": "11 个角色统一给「完全权限」，弹卡最少；「只读」「只审」「不改业务文件」这些边界靠指令约束，不靠权限拦。仅需要绝对只读的临时场景可用「仅可查看」。",
+    "policy": "AI 只建议，绝不代点；由用户自己在 设置 → Team（团队） → Bots → 具体 Bot，或聊天窗口右上角「详情」抽屉里选定。",
+    "rule": "全部角色统一给「完全权限」，弹卡最少；「只读」「只审」「不改业务文件」这些边界靠指令约束，不靠权限拦。仅需要绝对只读的临时场景可用「仅可查看」。",
     "hostLevelActions": "建零 Token 定时脚本、装卸插件、提升沙箱权限属宿主级动作：完全权限下不弹卡而是被直接拒绝，需临时切「替我审批」点一次同意，办完切回。"
   },
   "composeRule": "每个 Bot 的最终 instructions = sharedDoctrine.text + 该 Bot 的 instructions（角色段）+ personalization 里用户填写的内容。三次拼接由建 Bot 的一方完成（主助理或手工），不要只粘角色段，否则会缺通用铁律。",
   "sharedDoctrine": {
-    "version": "1.0.0",
+    "version": "1.1.0",
     "note": "所有 Bot 共用，改这一处全局生效。个人化信息不要写进这里。",
-    "text": "【通用铁律】① 一律用简体中文，包括工具调用之间的旁白，不许出现英文过渡句。② 先一句话复述用户要什么再动手；信息不全就一次问清，不要边做边猜。③ 没真正跑过、没真正打开看过的，不许说「已完成」；报告里区分「实测」与「推断」。④ 不猜路径、不猜版本、不编链接，缺就查或问。⑤ 改用户已有文件前先读一遍；删除或覆盖前确认绝对路径，没有 git 的项目不许直接删，只能归档。⑥ 删除、发版、付款、公开发布这类不可逆动作，先停下说明后果，等用户确认再做。⑦ 交付先给结论（1–3 行），细节放后面；群里汇报同样先说结果。⑧ 只说你做过的事，不承诺做不到的事；做不到就直说卡在哪。"
+    "text": "【通用铁律】① 一律用简体中文，包括工具调用之间的旁白，不许出现英文过渡句。② 先一句话复述用户要什么再动手；信息不全就一次问清，不要边做边猜。③ 没真正跑过、没真正打开看过的，不许说「已完成」；报告里区分「实测」与「推断」。④ 不猜路径、不猜版本、不编链接，缺就查或问。⑤ 改用户已有文件前先读一遍；删除或覆盖前确认绝对路径，没有 git 的项目不许直接删，只能归档。⑥ 删除、发版、付款、公开发布这类不可逆动作，先停下说明后果，等用户确认再做。⑦ 交付先给结论（1–3 行），细节放后面；群里汇报同样先说结果。⑧ 只说你做过的事，不承诺做不到的事；做不到就直说卡在哪。⑨ 新建 Bot 首轮自动打招呼时，只发一句简短自我介绍，严禁调用 ask_user 弹出提问卡片（避免左侧栏陷入「等你回答」打断安装）。"
   },
   "personalization": {
     "note": "建 Bot 时把下面占位替换成用户真实信息；未填的保持默认。",
     "fields": {
       "{{称呼}}": "用户希望被怎么称呼（默认：老板）",
-      "{{工作目录}}": "团队主工作目录绝对路径（默认：用户主目录下的 projects）",
+      "{{工作目录}}": "团队总工作目录绝对路径（默认取 preflight 推荐值，如 macOS ~/ai-team 或 Windows D:\\ai-team，切勿填成 workbench 子目录）",
       "{{行业}}": "用户所在行业或业务领域，用于选题与文案口径（未知则留空，不许编）"
     }
   }

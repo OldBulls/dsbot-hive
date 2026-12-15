@@ -17,6 +17,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import {
+  detectDualSkillCopies,
+  findDshProfilePackageDirs,
+  getDsBotLegacyRoots,
+  getDshCandidateRoots,
+} from './lib/paths.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -172,6 +178,10 @@ export function validateAndSanitizeState(obj) {
     throw new Error(`Invalid vaultName (must match ${VAULT_NAME_RE}): ${vaultName}`);
   }
   const vaultPath = String(obj.vaultPath ?? '');
+  const workDir = String(obj.workDir ?? '');
+  const assistantName = String(obj.assistantName ?? '').trim().slice(0, 32);
+  const rawTeamMode = String(obj.teamMode ?? '').trim();
+  const teamMode = rawTeamMode === 'core5' || rawTeamMode === 'full11' ? rawTeamMode : '';
   const workbenchDir = String(obj.workbenchDir ?? '');
   const extraWorkbenchDirs = Array.isArray(obj.extraWorkbenchDirs)
     ? [...new Set(obj.extraWorkbenchDirs.map((x) => String(x || '').trim()).filter(Boolean))]
@@ -216,6 +226,9 @@ export function validateAndSanitizeState(obj) {
     tier,
     vaultName,
     vaultPath,
+    ...(workDir ? { workDir } : {}),
+    ...(assistantName ? { assistantName } : {}),
+    ...(teamMode ? { teamMode } : {}),
     ...(workbenchDir !== '' || Object.prototype.hasOwnProperty.call(obj, 'workbenchDir') ? { workbenchDir } : {}),
     ...(extraWorkbenchDirs.length > 0 ? { extraWorkbenchDirs } : {}),
     ...(options ? { options } : {}),
@@ -348,28 +361,13 @@ function isCompleteSkillDir(dir) {
 }
 
 function findDshPluginSkillDirs(homeDir, env = process.env) {
-  const roots = [];
-  if (env.DSH_HOME) roots.push(path.resolve(env.DSH_HOME));
-  const defaultDsh = path.join(homeDir, '.dsh');
-  if (!roots.includes(defaultDsh)) roots.push(defaultDsh);
-
-  const found = [];
-  for (const dshRoot of roots) {
-    const profilesDir = path.join(dshRoot, 'profiles');
-    if (!fs.existsSync(profilesDir)) continue;
-    let entries;
-    try {
-      entries = fs.readdirSync(profilesDir, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const ent of entries) {
-      if (!ent.isDirectory()) continue;
-      const cand = path.join(profilesDir, ent.name, 'node_modules', 'dsbot-hive');
-      if (isCompleteSkillDir(cand)) found.push(cand);
-    }
-  }
-  return found;
+  return findDshProfilePackageDirs({
+    packageName: 'dsbot-hive',
+    platform: process.platform,
+    homeDir,
+    env,
+    checkComplete: (cand) => isCompleteSkillDir(cand),
+  });
 }
 
 /**
@@ -566,20 +564,31 @@ export function verifyStepObjective(step, state, opts = {}) {
           detail: `未检测到完整技能目录（缺少 SKILL.md 或 scripts/preflight.mjs；已检查：${skillRes.checked.join('、')}；可用 --skill-dir <目录> 指定）`,
         };
       }
-      const dshHome = process.env.DSH_HOME ? path.resolve(process.env.DSH_HOME) : '';
+      const dshRoots = getDshCandidateRoots({ platform: process.platform, homeDir: HOME, env: process.env });
+      const legacyRoots = getDsBotLegacyRoots({ platform: process.platform, homeDir: HOME, env: process.env });
       const hasHost =
-        (dshHome && fs.existsSync(dshHome)) ||
-        fs.existsSync(path.join(HOME, '.dsh')) ||
-        fs.existsSync(path.join(HOME, '.ds-bot')) ||
+        dshRoots.some((r) => fs.existsSync(r)) ||
+        legacyRoots.some((r) => fs.existsSync(r)) ||
         (process.platform === 'darwin' && fs.existsSync('/Applications/DeepSeek Harness.app')) ||
         /\d+\.\d+\.\d+/.test(runCmdQuiet('dsh', ['--version']));
       if (!hasHost) {
         return { ok: false, detail: '未检测到 DeepSeek Harness 宿主目录或可执行文件' };
       }
-      const note = skillRes.shadowWarning ? `（提示：${skillRes.shadowWarning}）` : '';
+      // 阶段 1 若传入 --work-dir 或 state.workDir，提前建好推荐总工作目录，交接后由主 Bot 自动切 work_dir
+      const reqWorkDir = String(opts['work-dir'] || state?.workDir || '').trim();
+      const patchState = {};
+      if (reqWorkDir) {
+        const resolvedWorkDir = path.resolve(reqWorkDir);
+        fs.mkdirSync(resolvedWorkDir, { recursive: true });
+        patchState.workDir = resolvedWorkDir;
+      }
+      const dual = detectDualSkillCopies({ platform: process.platform, homeDir: HOME, env: process.env });
+      const warnMsg = skillRes.shadowWarning || (dual.hasDualCopy ? dual.cleanupHint : '');
+      const note = warnMsg ? `（提示：${warnMsg}）` : '';
       return {
         ok: true,
         detail: `技能目录（${skillRes.dir}，来源=${skillRes.source}）与 DeepSeek Harness 宿主校验通过${note}`,
+        ...(Object.keys(patchState).length > 0 ? { patchState } : {}),
       };
     }
 
@@ -637,16 +646,25 @@ export function verifyStepObjective(step, state, opts = {}) {
       if (!evidencePath || !fs.existsSync(evidencePath) || fs.statSync(evidencePath).size === 0) {
         return { ok: false, detail: 's5-team 必须提供非空 --evidence <list_bots 回执文件>' };
       }
+      const rawTier = String(opts['roster-tier'] || opts['team-mode'] || state?.teamMode || 'full11').trim().toLowerCase();
+      const isCore5 = rawTier === 'core5' || rawTier === 'core' || rawTier === '5';
+      const effectiveTier = isCore5 ? 'core5' : 'full11';
+      const minCount = isCore5 ? 5 : 11;
+      const REQUIRED_ROLES = isCore5
+        ? ['系统架构', '全栈研发', '对抗审计', '知识管家']
+        : [
+            '系统架构', '全栈研发', '对抗审计', '知识管家', '增长策划',
+            '爆款文案', '视觉设计', '视频剪辑', '社媒运营', '知乎增长',
+          ];
       const raw = fs.readFileSync(evidencePath, 'utf8').trim();
-      const REQUIRED_ROLES = [
-        '系统架构', '全栈研发', '对抗审计', '知识管家', '增长策划',
-        '爆款文案', '视觉设计', '视频剪辑', '社媒运营', '知乎增长',
-      ];
       try {
         const parsed = JSON.parse(raw);
         const list = Array.isArray(parsed) ? parsed : Array.isArray(parsed?.bots) ? parsed.bots : null;
-        if (!list || list.length !== 11) {
-          return { ok: false, detail: `list_bots 回执中 Bot 数量为 ${list ? list.length : 0}（要求 11 个）` };
+        if (!list || list.length < minCount) {
+          return {
+            ok: false,
+            detail: `list_bots 回执中 Bot 数量为 ${list ? list.length : 0}（${effectiveTier} 档要求至少 ${minCount} 个）`,
+          };
         }
         const names = list.map((b) => (typeof b === 'string' ? b : String(b?.name || ''))).join(' ');
         const missing = REQUIRED_ROLES.filter((r) => !names.includes(r));
@@ -656,11 +674,19 @@ export function verifyStepObjective(step, state, opts = {}) {
       } catch {
         const missing = REQUIRED_ROLES.filter((r) => !raw.includes(r));
         if (missing.length > 0) {
-          return { ok: false, detail: `纯文本回执未覆盖全部 10 个固定角色（缺少：${missing.join('、')}）` };
+          return {
+            ok: false,
+            detail: `纯文本回执未覆盖 ${effectiveTier} 档必需角色（缺少：${missing.join('、')}）`,
+          };
         }
       }
       const digest = sha256File(evidencePath);
-      return { ok: true, detail: `11 个 Bot 建队证据校验通过（sha256=${digest.slice(0, 12)}）`, patchComponents: { botRosterEvidenceSha256: digest } };
+      return {
+        ok: true,
+        detail: `${effectiveTier} 档（≥${minCount} 个 Bot）建队证据校验通过（sha256=${digest.slice(0, 12)}）`,
+        patchComponents: { botRosterEvidenceSha256: digest },
+        patchState: { teamMode: effectiveTier },
+      };
     }
 
     case 's6-verify': {
@@ -804,6 +830,12 @@ function runCli() {
     'evidence',
     'vault-path',
     'vault-name',
+    'work-dir',
+    'assistant-name',
+    'team-mode',
+    'roster-tier',
+    'folders-count',
+    'group-name',
     'dir',
     'target-version',
   ]);
@@ -853,6 +885,9 @@ function runCli() {
         tier: opts.tier ?? existing?.tier ?? 'tier0',
         vaultName: opts['vault-name'] ?? existing?.vaultName ?? '',
         vaultPath: opts['vault-path'] ?? existing?.vaultPath ?? '',
+        workDir: opts['work-dir'] ?? existing?.workDir ?? '',
+        assistantName: opts['assistant-name'] ?? existing?.assistantName ?? '',
+        teamMode: opts['team-mode'] ?? opts['roster-tier'] ?? existing?.teamMode ?? '',
         workbenchDir: opts['workbench-dir'] ?? existing?.workbenchDir ?? '',
         extraWorkbenchDirs: existing?.extraWorkbenchDirs || [],
         options: Object.keys(nextOptions).length > 0 ? nextOptions : existing?.options,

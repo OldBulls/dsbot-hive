@@ -548,15 +548,17 @@ test('§11.11 #6/#7/#9: ego_not_reachable vs ego_not_installed, no_mid/breakers/
   const fakeCommonDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb2-fake-bin-'));
   try {
     const { app } = env;
-    const fakeEgo = path.join(fakeCommonDir, 'ego-browser');
-    fs.writeFileSync(fakeEgo, '#!/bin/sh\necho ok\n', { mode: 0o755 });
-    fs.chmodSync(fakeEgo, 0o755);
+    const fakeEgo = path.join(fakeCommonDir, process.platform === 'win32' ? 'ego-browser.cmd' : 'ego-browser');
+    const emptyPathDir = path.join(fakeCommonDir, 'empty-path');
+    fs.mkdirSync(emptyPathDir, { recursive: true });
+    fs.writeFileSync(fakeEgo, process.platform === 'win32' ? '@echo ok\r\n' : '#!/bin/sh\necho ok\n', { mode: 0o755 });
+    if (process.platform !== 'win32') fs.chmodSync(fakeEgo, 0o755);
 
-    // #6：PATH 仅有 /usr/bin:/bin，egoBrowserBin 置空，假常见目录存在 ego-browser → ego_not_reachable
+    // #6：PATH 仅有空目录，egoBrowserBin 置空，假常见目录存在 ego-browser → ego_not_reachable
     app.ctx.cfg.publishDetect.deep.egoBrowserBin = '';
     app.ctx.cfg.publish_detect.ego_browser_bin = '';
     const notReachable = await detectDeepViaEgo(app.ctx.db, app.ctx.cfg, ['douyin'], {
-      resolveOpts: { platform: 'darwin', envPath: '/usr/bin:/bin', commonDirs: [fakeCommonDir] },
+      resolveOpts: { platform: process.platform, envPath: emptyPathDir, commonDirs: [fakeCommonDir] },
       egoRunningCheck: async () => true,
       egoRunner: async () => ({ ok: true, stdout: '', stderr: '' }),
     });
@@ -565,7 +567,7 @@ test('§11.11 #6/#7/#9: ego_not_reachable vs ego_not_installed, no_mid/breakers/
 
     // 假常见目录也没有 → ego_not_installed
     const notInstalled = await detectDeepViaEgo(app.ctx.db, app.ctx.cfg, ['douyin'], {
-      resolveOpts: { platform: 'darwin', envPath: '/usr/bin:/bin', commonDirs: [path.join(fakeCommonDir, 'empty')] },
+      resolveOpts: { platform: process.platform, envPath: emptyPathDir, commonDirs: [path.join(fakeCommonDir, 'empty')] },
       egoRunningCheck: async () => true,
       egoRunner: async () => ({ ok: true, stdout: '', stderr: '' }),
     });
@@ -575,7 +577,7 @@ test('§11.11 #6/#7/#9: ego_not_reachable vs ego_not_installed, no_mid/breakers/
     app.ctx.cfg.publishDetect.deep.egoBrowserBin = fakeEgo;
     let called = false;
     const reachable = await detectDeepViaEgo(app.ctx.db, app.ctx.cfg, ['douyin'], {
-      resolveOpts: { platform: 'darwin', envPath: '/usr/bin:/bin', commonDirs: [fakeCommonDir] },
+      resolveOpts: { platform: process.platform, envPath: emptyPathDir, commonDirs: [fakeCommonDir] },
       egoRunningCheck: async () => true,
       egoRunner: async (bin) => {
         called = true;

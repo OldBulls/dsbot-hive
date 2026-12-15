@@ -308,6 +308,39 @@
       ]
     },
     {
+      "id": "kelip-edit",
+      "displayName": "kelip-edit 口播与知识类视频剪辑决策",
+      "upstream": "https://github.com/skJack/kelip-edit",
+      "pinnedCommitSha": "5e45fbb0f364d09417befd5bacf4ade581a58510",
+      "tarballSha256": "pending-first-online-audit",
+      "verifiedBy": "local git remote + HEAD + MIT LICENSE 首行实读",
+      "license": {
+        "spdx": "MIT",
+        "verifiedFrom": "仓库根目录 LICENSE 首行 'MIT License' / Copyright (c) 2026 skJack",
+        "commercialUse": true,
+        "redistribution": true,
+        "note": "MIT 允许再分发与商用，随包或引用须保留 LICENSE 与作者署名（skJack）。"
+      },
+      "groups": ["optional-growth"],
+      "tier": "按需选装（做口播/知识视频剪辑决策时）",
+      "install": {
+        "method": "git fetch 锁定 commit 后整目录复制",
+        "targetPathUnix": "~/.agents/skills/kelip-edit/",
+        "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\kelip-edit\\",
+        "sourceSubPath": "/",
+        "autoInstall": true,
+        "distributionAllowed": true
+      },
+      "skills": [
+        {
+          "name": "kelip-edit",
+          "purpose": "口播与知识类视频的剪辑决策：切点、画面提前量、停顿换景与素材规划",
+          "requires": [],
+          "group": "optional-growth"
+        }
+      ]
+    },
+    {
       "id": "marketing-copy-psychology",
       "displayName": "marketing-copy-psychology 营销文案与转化结构",
       "upstream": "https://github.com/coreyhaines31/marketingskills",
@@ -322,15 +355,16 @@
         "note": "MIT 允许再分发与商用。本条目为**改编版**（软文转化与营销心理学框架），须保留上游 MIT 声明与改编说明。"
       },
       "groups": ["optional-growth"],
-      "tier": "按需选装（写公域软文/落地页时）",
+      "tier": "按需选装（写公域软文/落地页时，B 类自装）",
       "install": {
-        "method": "以改编 Skill 形式分发，正文需附上游地址与 MIT 声明",
+        "method": "上游为多目录营销技能集合；本条目为改编版，不走自动安装，可自行参考上游 MIT 仓库",
         "targetPathUnix": "~/.agents/skills/marketing-copy-psychology/",
         "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\marketing-copy-psychology\\",
-        "sourceSubPath": "改写自 coreyhaines31/marketingskills（本机已装载改编版）",
-        "autoInstall": true,
+        "sourceSubPath": null,
+        "autoInstall": false,
         "distributionAllowed": true,
-        "derivative": true
+        "derivative": true,
+        "note": "改写自 coreyhaines31/marketingskills（上游子目录名与改编版不同，按 B 类人工自装处理）"
       },
       "skills": [
         {

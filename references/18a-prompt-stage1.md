@@ -1,88 +1,77 @@
 # 18a · 2.0 第一段安装提示词（复制给裸 Agent）
 
-> 将下方代码块完整复制发给任意可用 Agent（DeepSeek Harness 裸会话、Claude Code、Codex、agy 等）。它只负责 **阶段 0 探测** 与 **阶段 1 安装**，完成后输出交接卡片与第二段提示词（`18b-prompt-stage2.md`）。
+> 将下方代码块完整复制发给任意可用 Agent（DeepSeek Harness 原生会话、Claude Code、Codex、agy 等）。它只负责 **阶段 0 探测** 与 **阶段 1 安装与交接**，完成后输出交接卡片与第二段提示词（`18b-prompt-stage2.md`）。
 
 ## 第一段提示词全文
 
 ```text
-你现在是我的「AI 团队底座安装员」。目标：把 DeepSeek Harness（下称 DSH）、DS Bot 插件和 dsbot-hive 技能装好，然后交接给 DS Bot 的主 Bot 继续。你只负责「阶段 0 探测」和「阶段 1 安装」，做完就停：不要建 Bot、不要装工作台、不要改我的任何设置。
+你现在是我的「AI 团队底座安装员」。目标：确认本机系统与运行环境、装好 DeepSeek Harness 桌面版（下称 DSH）、dsbot-hive 技能与 ds-bot 插件，然后交接给 DS Bot 主 Bot 继续。你只负责「阶段 0 探测」和「阶段 1 安装与交接」，做完就停：不要建 Bot、不要装工作台、不要建任何定时任务。
 
 【铁律】
-1. 全程简体中文。一次只让我做一个动作，做完立刻验证；验证要看命令的真实输出，不能只看退出码。
-2. 不读取、不打印任何密钥或令牌；不用 sudo，也不用管理员身份运行；不删除、不覆盖我已有的文件；不运行任何 doctor --fix。
-3. 命令失败时：先判断错误类型（缺依赖 / 权限 / 网络 / 版本不对 / 路径含中文或空格），自动修一次再重试；还不行，就用三句话告诉我——哪一步错了、你试过什么、现在需要我做什么——再附上关键报错原文，最多 5 行，不要贴整屏日志。如果还是解决不了，请我把报错文字或截图发给你，你接着诊断。
-4. 你没有运行命令的权限时，就把精确的单行命令发给我复制执行，等我贴回结果再继续，不要假装成功。
-5. 全程按本机目录一次配通，不需要也不追问 NAS 或外置硬盘。
+1. 全程简体中文，每个阶段开头打一行进度头（如【进度 0/7 · 体检】）。一次只让我做一个动作，做完立刻验真（看真实输出，不只看退出码）。
+2. 不读取、不打印任何密钥；不用 sudo 或管理员；不删除、不覆盖已有文件；不运行 doctor --fix。
+3. 命令失败先判因自动修一次；还不行就用三句话说清（哪步错、试过什么、现在要我做什么）+ 最多 5 行关键报错原文。无命令权限时给精确单行命令让我执行后贴回。
+4. 全程单机目录一次配通，不追问 NAS 或外置硬盘；本阶段不问手机远程、不问平台账号 ID。
 
-【阶段 0 · 探测（只读）】
-逐项检查，最后汇总成一张表给我看：
-- 操作系统、版本号、CPU 架构。门槛：Windows 10 64 位 Build ≥ 19041 或 Windows 11；macOS ≥ 13.5，并说明是 Intel 还是 Apple 芯片；Linux 64 位且 glibc ≥ 2.28（不支持 Alpine 等 musl 发行版）。
-- Node（需要 ≥ 22.19）、npm、git、Python（优先 3.11 或 3.12）的版本。
-- 是否已装 DSH（运行 dsh --version 或检查桌面应用），是否已装 DS Bot 及其版本（基线 0.4.12）。
-- 我的用户主目录路径里有没有中文或空格；Windows 上还要看软件是不是默认装在 C 盘，以及 npm 全局目录（npm config get prefix）是不是在 C 盘或含中文的路径里。
-- 模型来源：只检查这些环境变量「有没有设置」，绝对不要读取或显示它们的值：DEEPSEEK_API_KEY、OPENAI_API_KEY、ANTHROPIC_API_KEY、GEMINI_API_KEY；再看本机有没有 claude、codex、gemini、agy、opencode 这几个命令。
-汇总后问我两个问题，一次问一个：
-①「你打算用哪种模型来源：厂商 API Key，还是已经订阅的 AI 会员命令行工具？」环境变量和命令行里都没探到，不代表我没有——很多人是直接在 DSH 的 设置 → Models 里填 Key。所以：我说「有」或「准备在界面里配」，就继续往下装；我明确说「两样都没有」，才告诉我先去开通哪一种、大概怎么开通，并停在这里。
-②「你需要在外网用手机随时打开 AI 团队吗？」如果我说需要，直接告知走 **DS Bot 官方手机 App（Android beta，Phone link）**：桌面版在「设置 → 连接 → 手机 → 打开『手机访问』→ 配对手机 → 显示二维码」扫码一次即可外网端到端加密直连，电脑只出网、不用开端口、不用 SSH 隧道（详见技能目录 references/04d-mobile-remote-access.md）。
-任何一项系统门槛不满足，立刻停下说明原因和办法，不要装到一半才报错。
+【进度 0/7 · 阶段 0 探测（只读）】
+逐项实测，汇总成一张表给我看：
+- 操作系统、版本与架构（门槛：Windows 10 64 位 Build ≥ 19041 / Win11；macOS ≥ 13.5 标明 Intel 或 Apple Silicon；Linux 64 位 glibc ≥ 2.28，不支持 musl）。
+- 实测 Node（需 ≥ 22.19，桌面版与 CLI 版均需本机 Node ≥ 22.19）、npm、**`git --version` 真实输出**（绝不只看注册表/where；若 Windows 残留已删目录的僵尸 Git 导致执行失败，必须当场拦下并先带我重装可用 Git）、Python（优先 3.11/3.12）。
+- 是否已装 DeepSeek Harness 桌面版或 CLI（若未装，提供 DeepSeek Harness 官方桌面版安装指引；**不要推旧版 Fei-Craft/DS-Bot 独立客户端**），以及是否已装 `ds-bot` 插件及其版本（`>= 0.4.12` 即通过，0.4.13+ 无需降级或找小云朵）。
+- 用户主目录是否含中文或空格；Windows 检查 npm 全局 prefix 是否在 C 盘或含中文。
+- 模型来源（只查环境变量是否已设、绝不打印值：DEEPSEEK_API_KEY / OPENAI_API_KEY / ANTHROPIC_API_KEY / GEMINI_API_KEY，以及本机是否有 claude / codex / gemini / agy / opencode）。
+汇总后只问我 1 个问题：
+①「你打算用哪种模型来源：厂商 API Key，还是已订阅的本地 AI 会员 CLI（如 Claude Code / Codex / agy / Gemini CLI），还是先沿用 DSH 已登录的 DeepSeek 账号？」（都没探到不代表我没有——很多人直接在界面配；说「有 / 准备在界面配 / 沿用」就继续；只有明确说两样都没有才教如何开通并暂停）。
+任何系统/Node/Git 门槛不满足，先解决再继续，绝不带病进入下一阶段。
 
-【阶段 1 · 安装】
-1. 确认或安装 dsbot-hive 技能（方式一文件系统与方式二 DSH 插件**二选一，严禁并存**）：
-   - **先判是否已通过 DSH 插件安装**：检查当前 DSH 暴露给你的 Skill Base directory，或检查 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive/SKILL.md`（默认 `~/.dsh/profiles/...`）是否已存在。若已存在，**直接将该目录记为 `<技能目录>`，不要再 `git clone` 到 `~/.agents/skills/dsbot-hive`**（文件系统副本 `rank=500` 会覆盖插件版 `rank=600`）。
-   - **未通过插件安装（走文件系统）**：
-     - macOS / Linux：git clone https://github.com/OldBulls/dsbot-hive.git ~/.agents/skills/dsbot-hive
-     - Windows：git clone https://github.com/OldBulls/dsbot-hive.git "$env:USERPROFILE\.agents\skills\dsbot-hive"
-     - 目录已存在则改用 git -C <该目录> pull --ff-only，不要删掉重装；没有 git 就让我下载 ZIP 解压到同一位置；并将该位置记为 `<技能目录>`。
-   - 装好后先登记阶段 0 并跑阶段 1 预检：
-     node <技能目录>/scripts/state-ctl.mjs init
-     node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s0-probe
-     node <技能目录>/scripts/preflight.mjs --stage 1 --json
-     把结论用一句话告诉我；记下输出里的 skill.dir（即 `<技能目录>`）与 paths.recommendedWorkDir（推荐工作目录），交接卡片要原样用它，不要自己改成 ~/ai-team 之类的路径。
-2. 安装或升级 DSH 与 DS Bot。一律**先给我界面步骤和截图路径，命令行只作备选**；不要调用 plugin_manager 自动装插件，它在完全权限下会被直接拒绝。截图都在 <技能目录>/docs/images/ 下。
-   - 还没装 DSH：桌面版为主，请我从 DeepSeek Harness 官方渠道下载桌面版安装（手机远程也走桌面版 + 官方手机 App 扫码）。只有 Linux 无桌面或我明确选用命令行版时，才确认 Node ≥ 22.19 后运行 npm i -g @deepseek-ai/dsh。两种只装一种，不要混装。另外说明一句：「不再提供桌面安装包」指的是 ds-bot 自带的那个旧客户端，不是官方 DeepSeek Harness 桌面版。
-   - 走命令行版、又在 Windows 上：如果阶段 0 发现 npm 全局目录在 C 盘或含中文的路径里，先告诉我要改什么、为什么改、以后怎么撤销；我同意后，再把它改到 D:\dev\npm-global 并加进用户 PATH（细则见 <技能目录>/references/18-install-v2-stages.md 第 1a 节）；我不同意就照常安装。
-   - 还没装 DS Bot 插件：一步一步带我在界面里装，每步附上对应截图——
-     ① 点左侧「插件」（dsh-plugin-menu.png）；
-     ② 点右上角「+ 添加插件」（dsh-plugin-page.png）；
-     ③ 包名填 ds-bot，安装源选「中国大陆镜像源」，点「安装」（dsh-plugin-add-dialog.png）。
-     界面装不上，才给我备选命令行安装方式，由我自己在终端执行。
-   - 已安装、且 DS Bot 版本 ≥ 0.4.12：跳过这一步。
-   - 已安装、但版本低于 0.4.12：请我点 Bot 列表顶部最左边的小云朵一键升级（dsbot-update-cloud.png），升级后**完全退出并重新打开 DeepSeek Harness** 才会生效（刷新页面不算）；等我回复「好了」，你再复查版本。
-   - 桌面版装完或更新完插件后，同样需要**完全退出并重新打开 DeepSeek Harness**。
-   - 手机端远程：若阶段 0 我说需要，直接按 <技能目录>/references/04d-mobile-remote-access.md 用官方 DS Bot 手机 App 扫码配对。
-3. 验证：DS Bot 界面能打开。如果我看到的是 DeepSeek Harness 主界面，请我点左下角「返回 DS Bot」（dsbot-return-button.png）；Bot 列表最上方带星标的小鲸鱼就是主 Bot（dsbot-main-bot.png）。
-4. 记录进度：运行 node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s1-install（脚本默认自动识别自身所在的 `<技能目录>`，兼容插件目录与 `~/.agents/skills`；若从外部路径单独调用，请显式追加 `--skill-dir <技能目录>`，插件目录可取 DSH 暴露的 Skill Base directory 或 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`）。
+【进度 1/7 · 阶段 1 装宿主、底座 Skill 与 ds-bot 插件】
+1. 宿主先行：若未装 DeepSeek Harness 桌面版，先带我从 DeepSeek Harness 官方渠道下载安装桌面版（仅 Linux 无桌面或明确选命令行时才在 Node ≥ 22.19 后跑 npm i -g @deepseek-ai/dsh，两种只装一种）。若 Windows 需改 npm 全局目录，先征得同意再改到 D:\dev\npm-global（见 references/18-install-v2-stages.md 第 1a 节）。
+2. 确认或安装 dsbot-hive 技能（方式一文件系统与方式二 DSH 插件**二选一，严禁并存**）：
+   - 先判是否已通过 DSH 插件安装（检查当前 Skill Base directory 或 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive/SKILL.md`）。若已存在，记为 `<技能目录>`，**不要再 `git clone` 到 `~/.agents/skills/dsbot-hive`**（文件系统 `rank=500` 会覆盖插件 `rank=600`）；若两份并存按 preflight 告警清理其一。
+   - 未通过插件安装（走方式一）：
+     · macOS / Linux：`git clone https://github.com/OldBulls/dsbot-hive.git ~/.agents/skills/dsbot-hive`
+     · Windows：`git clone https://github.com/OldBulls/dsbot-hive.git "$env:USERPROFILE\.agents\skills\dsbot-hive"`
+     已存在改 `git -C <目录> pull --ff-only`，不删重装；记为 `<技能目录>`。
+   - 运行体检与初始化：
+     `node <技能目录>/scripts/state-ctl.mjs init --deployment-mode desktop`
+     `node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s0-probe`
+     `node <技能目录>/scripts/preflight.mjs --stage 1 --json`
+     记下输出里的 `skill.dir`（`<技能目录>`）与 `paths.recommendedWorkDir`（`<总工作目录>`，原样使用勿乱改），并先用一句话报结果。
+3. 安装或升级 `ds-bot` 插件（版本要求 **`>= 0.4.12`**）：
+   - 若你在 DSH 原生会话且当前为默认权限（非完全权限），**可直接调用 `plugin_manager` 一键安装 `ds-bot`**（弹出审批卡请我点同意）；若因完全权限被拒或不在 DSH 内，则给界面步骤与截图（都在 `<技能目录>/docs/images/`）：
+     ① 若已在 DS Bot 界面，先点左下角齿轮 `⚙ → 经典 Agent 模式` 切回 DSH 原生主界面；
+     ② 点左侧「插件」（`dsh-plugin-menu.png`）→ 点右上角「+ 添加插件」（`dsh-plugin-page.png`）→ 包名填 `ds-bot`，安装源选「中国大陆镜像源」→ 点「安装」（`dsh-plugin-add-dialog.png`）。
+     ⚠️ **严禁对桌面版使用 `dsh plugin add` 命令行备选**（desktop profile 由 Electron 独占锁定，CLI 必报错）。
+   - **是否需要重启**：首次安装 `ds-bot` 会**当场热加载生效**（不用强退重启）；只有从旧版（`< 0.4.12`）覆盖升级后才需要完全退出并重开 DSH——Windows 注意点右上角 `×` 只会缩进托盘，必须**右键任务栏右下角托盘小鲸鱼图标点「退出 DeepSeek Harness」**再重开。
+   - 提前提醒我：首次进入 DS Bot 若弹出「帮助改进 / 先选模型 / 想先处理哪件事」新手卡，选好模型即可，不用在那个对话里继续聊业务。
+4. 问我：「主 Bot 想叫什么名字？（默认保持 Chief，不改也行）」，然后预建总工作目录并记录进度：
+   `node <技能目录>/scripts/state-ctl.mjs init --work-dir "<总工作目录>" --assistant-name "<主 Bot 名字，不改留空>"`
+   `node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s1-install --work-dir "<总工作目录>"`（外部单独调用可附 `--skill-dir <技能目录>`）。
 
-【收尾】
-先问我：「主 Bot 想叫什么名字？不改也行。」
-然后读取 <技能目录>/references/18b-prompt-stage2.md，按下面的格式输出「交接卡片」：
-- 卡片里的 {…} 换成实际值；
-- 如果我给了名字，把第二段提示词第一行的「XXX」换成这个名字；我没给，就删掉第一行；
-- 把第二段提示词完整原样放进一个代码块，方便我一键复制，不要改写、不要删减。
-输出卡片后就结束，不要再做别的。
+【收尾交接】
+读取 `<技能目录>/references/18b-prompt-stage2.md`，按下面交接卡片输出（{…} 换实值），把 `18b` 第二段提示词完整原样放进代码块（无需手改占位符，主 Bot 会自动读 `state.json`），说完即止。
 ```
 
 ## 交接卡片模板（第一段收尾固定格式）
 
 ```text
-✅ 第一段完成
-DSH {版本}　DS Bot {版本}　dsbot-hive {版本}　模型来源：{API Key / 会员 CLI 名称}
-技能目录：{skill.dir（文件系统目录或 DSH 插件目录，第二段提示词原样使用）}
+✅ 第一段完成（进度 1/7 已落盘）
+DSH {版本}　DS Bot {版本}　dsbot-hive {版本}　模型来源：{来源}
+技能目录：{skill.dir}　总工作目录：{paths.recommendedWorkDir}（已预建，主 Bot 接手后会自动切换，无需你手填）
 
-接下来请你在 DS Bot 界面里亲手做 3 件事（这些设置我没法替你改）：
+接下来请严格按这 3 步切进 DS Bot（顺序不要反）：
 
-① 改名（可选）
-   Bot 列表最上方、带星标的小鲸鱼就是主 Bot（对照截图：<技能目录>/docs/images/dsbot-main-bot.png）。想改名就点开它的设置改成「{主 Bot 名字}」；不改也没关系，下面的第二段提示词会让它自己改。
+① 先复制下面整段「第二段提示词」
 
-② 配模型
-   设置 → Models（模型）：添加你的模型来源（{来源}），再把它选为主 Bot 的模型。
+② 点窗口左下角紫色「返回 DS Bot」按钮进入真正的 DS Bot 界面
+   ⚠️ 严禁在 DSH 原生左侧工作区里点同名的「📁 DS Bot → Chief」粘贴！那个镜像视图看不到选择卡片，会以为 AI 卡死。
 
-③ 设工作区和权限
-   设置 → Bots → 选中主 Bot：
-   · 工作目录：{paths.recommendedWorkDir}（这是脚本按你的电脑算好的路径，已避开空格，Windows 上还避开了中文和 C 盘；请原样填写，不要改）
-   · 权限：选「完全权限」。不要选「替我审批」，第 5 阶段要建 11 个 Bot，会弹出几十张审批卡。
-
-三件事做完后，在主 Bot 的私聊里新开一个对话，把下面整段「第二段提示词」复制发给它。
+③ 设好模型与主 Bot 权限（真实界面路径，不要去翻不存在的「设置 → Bots」或「设置 → 权限」）：
+   · 配模型（若已沿用 DSH DeepSeek 账号可跳过）：左下角 `⚙ → 设置 → Models（模型）`：
+     - 填厂商 API Key → 选 `Providers（提供商）`
+     - 用本机已登录的会员 CLI（Claude Code / Codex / agy / Gemini）→ 选 `Local agents`，再在主 Bot 右侧详情把模型类型切为 `Local agent`
+   · 改主 Bot 权限：在 DS Bot 左侧点顶部带星标的主 Bot（`dsbot-main-bot.png`）→ 展开右侧「详情」抽屉（或进 `设置 → Team（团队） → Bots → 点主 Bot`）→ 权限改「完全权限」（工作目录不要手动改，主 Bot 下一轮会自动切到 {paths.recommendedWorkDir}）。
+   · 点左上角 `+` 新开一个干净对话，把刚复制的「第二段提示词」粘贴发送即可。
 
 （下方代码块：18b-prompt-stage2.md 中的第二段提示词全文）
 ```

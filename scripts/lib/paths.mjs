@@ -355,3 +355,148 @@ export function validateInstallDest(
     altCmd: buildAltCmd(),
   };
 }
+
+function joinPlatformPath(platform, ...parts) {
+  return platform === 'win32' ? path.win32.join(...parts) : path.join(...parts);
+}
+
+/**
+ * 统一收集 DeepSeek Harness 数据根目录候选（preflight / state-ctl / probe 共用）：
+ * 支持 DSH_HOME、~/.dsh、Windows %APPDATA% / %LOCALAPPDATA%
+ */
+export function getDshCandidateRoots({
+  platform = process.platform,
+  homeDir = os.homedir(),
+  env = process.env,
+} = {}) {
+  const roots = [];
+  const pushUnique = (p) => {
+    const clean = String(p || '').trim();
+    if (!clean) return;
+    if (!roots.includes(clean)) roots.push(clean);
+  };
+  if (env?.DSH_HOME) pushUnique(env.DSH_HOME);
+  if (homeDir) pushUnique(joinPlatformPath(platform, homeDir, '.dsh'));
+  if (platform === 'win32') {
+    if (env?.APPDATA) {
+      pushUnique(joinPlatformPath('win32', env.APPDATA, 'DeepSeek Harness'));
+      pushUnique(joinPlatformPath('win32', env.APPDATA, 'dsh'));
+    }
+    if (env?.LOCALAPPDATA) {
+      pushUnique(joinPlatformPath('win32', env.LOCALAPPDATA, 'DeepSeek Harness'));
+      pushUnique(joinPlatformPath('win32', env.LOCALAPPDATA, 'dsh'));
+    }
+  }
+  return roots;
+}
+
+/**
+ * 统一收集旧版独立 DS Bot 数据目录候选（仅用于存量迁移/兼容探测）
+ */
+export function getDsBotLegacyRoots({
+  platform = process.platform,
+  homeDir = os.homedir(),
+  env = process.env,
+} = {}) {
+  const roots = [];
+  const pushUnique = (p) => {
+    const clean = String(p || '').trim();
+    if (!clean) return;
+    if (!roots.includes(clean)) roots.push(clean);
+  };
+  if (env?.DS_BOT_HOME) pushUnique(env.DS_BOT_HOME);
+  if (homeDir) pushUnique(joinPlatformPath(platform, homeDir, '.ds-bot'));
+  if (platform === 'win32') {
+    if (env?.APPDATA) pushUnique(joinPlatformPath('win32', env.APPDATA, 'DS Bot'));
+    if (env?.LOCALAPPDATA) pushUnique(joinPlatformPath('win32', env.LOCALAPPDATA, 'DS Bot'));
+  }
+  return roots;
+}
+
+/**
+ * 扫描全部 DSH profile 下的指定包目录（优先 desktop → web → 其余 profile）
+ */
+export function findDshProfilePackageDirs({
+  packageName = 'dsbot-hive',
+  platform = process.platform,
+  homeDir = os.homedir(),
+  env = process.env,
+  fsMod = fs,
+  checkComplete = null,
+} = {}) {
+  const roots = getDshCandidateRoots({ platform, homeDir, env });
+  const found = [];
+  const seen = new Set();
+  const addIfMatch = (cand) => {
+    if (!cand || seen.has(cand)) return;
+    const ok = typeof checkComplete === 'function' ? checkComplete(cand) : fsMod.existsSync(cand);
+    if (ok) {
+      seen.add(cand);
+      found.push(cand);
+    }
+  };
+
+  for (const dshRoot of roots) {
+    const profilesDir = joinPlatformPath(platform, dshRoot, 'profiles');
+    // 优先明确探测 desktop 与 web
+    for (const preferred of ['desktop', 'web']) {
+      addIfMatch(joinPlatformPath(platform, profilesDir, preferred, 'node_modules', packageName));
+    }
+    if (!fsMod.existsSync(profilesDir)) continue;
+    let entries = [];
+    try {
+      entries = fsMod.readdirSync(profilesDir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const ent of entries) {
+      const name = typeof ent === 'string' ? ent : ent?.name;
+      const isDir = typeof ent === 'string' ? true : Boolean(ent?.isDirectory?.());
+      if (!name || !isDir) continue;
+      addIfMatch(joinPlatformPath(platform, profilesDir, name, 'node_modules', packageName));
+    }
+  }
+  return found;
+}
+
+/**
+ * 检测 dsbot-hive 是否同时存在「文件系统副本 (~/.agents/skills/dsbot-hive)」与「DSH 插件副本」
+ * 若并存，明确告知当前实际生效副本（文件系统 rank=500 覆盖插件 rank=600）与清理命令。
+ */
+export function detectDualSkillCopies({
+  platform = process.platform,
+  homeDir = os.homedir(),
+  env = process.env,
+  fsMod = fs,
+} = {}) {
+  const fsDir = joinPlatformPath(platform, homeDir, '.agents', 'skills', 'dsbot-hive');
+  const hasFsCopy = fsMod.existsSync(joinPlatformPath(platform, fsDir, 'SKILL.md'));
+  const pluginDirs = findDshProfilePackageDirs({
+    packageName: 'dsbot-hive',
+    platform,
+    homeDir,
+    env,
+    fsMod,
+    checkComplete: (dir) => fsMod.existsSync(joinPlatformPath(platform, dir, 'SKILL.md')),
+  });
+  const hasDualCopy = hasFsCopy && pluginDirs.length > 0;
+  const activeDir = hasFsCopy ? fsDir : pluginDirs[0] || '';
+  const activeSource = hasFsCopy ? 'filesystem' : pluginDirs.length > 0 ? 'dsh-plugin' : 'none';
+  const removeFsCmd =
+    platform === 'win32'
+      ? `Remove-Item -Recurse -Force "${fsDir}"`
+      : `rm -rf "${fsDir}"`;
+  const cleanupHint = hasDualCopy
+    ? `检测到双副本并存：当前生效的是文件系统副本 ${fsDir}（rank=500），会覆盖插件副本 ${pluginDirs[0]}（rank=600）。` +
+      `建议二选一保留：① 保留插件版 → 执行 ${removeFsCmd} 移除手动副本；② 保留文件系统版 → 在 DSH 插件页卸载 dsbot-hive 插件`
+    : '';
+  return {
+    hasDualCopy,
+    hasFsCopy,
+    fsDir,
+    pluginDirs,
+    activeDir,
+    activeSource,
+    cleanupHint,
+  };
+}

@@ -2,14 +2,14 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "2.0.0",
-  "generatedAt": "2026-12-15T11:16:25.811Z",
+  "generatedAt": "2026-12-15T12:57:04.159Z",
   "fileCount": 244,
-  "totalBytes": 2964409,
+  "totalBytes": 2977887,
   "files": [
     {
       "path": "bin/wb.mjs",
-      "sha256": "fcb4f30c41889557ef17efaa8e019b247e9efb21f31e43dbfe1a948a7f5607ae",
-      "bytes": 12536
+      "sha256": "386a5a087c113730c44b750c96e29b8fbb763e01c6646505214c71736138b9be",
+      "bytes": 15812
     },
     {
       "path": "public/app.css",
@@ -293,8 +293,8 @@
     },
     {
       "path": "src/adapters/kb/http.mjs",
-      "sha256": "61bdfb4d97df56fc848aac3b6784b98111e26ec806e6257ebde7eeb97a3e090a",
-      "bytes": 14193
+      "sha256": "34a3620cda8a155412ee99d0e84b55de18942221fbc750da9ea1f7bc163fb1e9",
+      "bytes": 14324
     },
     {
       "path": "src/adapters/kb/none.mjs",
@@ -338,8 +338,8 @@
     },
     {
       "path": "src/adapters/platforms/wechat_mp/index.mjs",
-      "sha256": "2573db6858d93efc337cd57fbd8fc5f414d8169050302b2951d91d458e16fa50",
-      "bytes": 17907
+      "sha256": "879e3ca58807fefb078ed4d455b7725abaf9f4e3ae0276fcc50ece7d13f3dbd5",
+      "bytes": 19624
     },
     {
       "path": "src/adapters/platforms/xiaohongshu/index.mjs",
@@ -453,8 +453,8 @@
     },
     {
       "path": "src/config.mjs",
-      "sha256": "ae58fb16efd3a0e38f6873095727654b3eeae9bfe93d1f7b0e3407e1f91537f9",
-      "bytes": 21377
+      "sha256": "2edaea8947f54061e017a5897d959347e2f3d6fc3f96a69e492fdbe09f6f703f",
+      "bytes": 21511
     },
     {
       "path": "src/db.mjs",
@@ -688,8 +688,8 @@
     },
     {
       "path": "test/helpers.mjs",
-      "sha256": "221380a6d8a8cfb40a6ebc9e69ece89d9c1ef3c7d1d1c7e5691628b091395fc5",
-      "bytes": 4834
+      "sha256": "d291564f9a475279466bee6278abe112438ffc2916779b5ed2134bbd9bfd5f9f",
+      "bytes": 4957
     },
     {
       "path": "test/helpers/frontend-sources.mjs",
@@ -1153,13 +1153,13 @@
     },
     {
       "path": "test/m96-wb2-batch2-publish-detect.test.mjs",
-      "sha256": "bb5aff4946ebae396b529696b48978cb1e8ecc9ced29d0335cf8376e9757710f",
-      "bytes": 50456
+      "sha256": "747086967883be92164b67dcce10c8584af79edf76e4f69f517b3f773b811a18",
+      "bytes": 50717
     },
     {
       "path": "test/m97-wb2-batch2-zero-user-and-adapters.test.mjs",
-      "sha256": "67b410ca659d0db982f44c7c356b3e147afa45131a55250b11af6e1adedf51de",
-      "bytes": 16261
+      "sha256": "065277128b412899376eb4366c279d5432b9a36ba74e7756a12b25b4e8212ea8",
+      "bytes": 24047
     },
     {
       "path": "test/m98-w225-mobile-deeplink.test.mjs",
@@ -1188,8 +1188,8 @@
     },
     {
       "path": "test/publish-detect-and-window.test.mjs",
-      "sha256": "8c82bb080309247dbec7505929036159fdc8faa1a994eca154eb52389f939357",
-      "bytes": 37697
+      "sha256": "5ddb987d661b40888ca0ce0c1097df366fadcfda18aa14794d6d6e343e9e83b8",
+      "bytes": 37747
     },
     {
       "path": "test/published-automation.test.mjs",

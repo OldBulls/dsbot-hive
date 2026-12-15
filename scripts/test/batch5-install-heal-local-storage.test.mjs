@@ -390,8 +390,10 @@ test('批 5 验收 ③ & ④ + P1-2/3/4/5/6：自启转义、真实 s3-deps 闸�
   assert.ok(macTmpl.includes('LimitLoadToSessionType') && macTmpl.includes('Aqua'));
   assert.ok(macTmpl.includes('test -f') && macTmpl.includes('SuccessfulExit'));
   assert.ok(linTmpl.includes('Environment="PATH={{DEP_PATH}}"') && linTmpl.includes('ExecCondition=/usr/bin/test -f'));
-  assert.ok(winCmdTmpl.includes('if not exist') && winCmdTmpl.includes('set "PATH={{DEP_PATH}};%PATH%"'));
-  assert.ok(winXmlTmpl.includes('start-workbench.cmd') && winXmlTmpl.includes('InteractiveToken') && !winXmlTmpl.includes('NT AUTHORITY\\SYSTEM'));
+  const winVbsTmpl = fs.readFileSync(path.join(HIVE_ROOT, 'templates/autostart/windows-start-workbench.vbs.tmpl'), 'utf8');
+  assert.ok(winCmdTmpl.includes('if not exist') && winCmdTmpl.includes('set "PATH={{DEP_PATH}};%PATH%"') && winCmdTmpl.includes('--no-warnings') && winCmdTmpl.includes('{{LOG_DIR}}'));
+  assert.ok(winVbsTmpl.includes('cmd.exe /d /c') && winVbsTmpl.includes(', 0, False'));
+  assert.ok(winXmlTmpl.includes('wscript.exe') && winXmlTmpl.includes('start-workbench.vbs') && winXmlTmpl.includes('InteractiveToken') && !winXmlTmpl.includes('NT AUTHORITY\\SYSTEM') && !winXmlTmpl.includes('<Command>cmd.exe</Command>'));
 
   assert.equal(escapeXml('A&B<C>'), 'A&amp;B&lt;C&gt;');
   assert.equal(quoteSystemd('/home/张三/ai-team'), '"/home/张三/ai-team"');

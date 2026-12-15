@@ -42,7 +42,7 @@
 |---|---|
 | [dsbot/env-and-secrets.md](dsbot/env-and-secrets.md) | 全 CLI 通用密钥文件与 DS Bot 运行时环境差异（为什么不能只靠 `$DSH_SECRET_*` / 主路径：全 CLI 通用密钥文件 / 定时任务的正确写法） |
 | [dsbot/permissions.md](dsbot/permissions.md) | DS Bot 权限档位：实际行为与坑（四档到底差在哪 / 最大的坑：完全权限不是「自动同意」 / 各操作在完全权限下的实际结果（实测）） |
-| [dsbot/sessions-and-schedules.md](dsbot/sessions-and-schedules.md) | 会话、换段与定时任务（`/new-part` 会让定时任务失效 / 切换运行引擎比换段更狠 / 群聊太长会卡死） |
+| [dsbot/sessions-and-schedules.md](dsbot/sessions-and-schedules.md) | 会话、换段与定时任务（`/new-part` 换段与定时任务核对口径（DS Bot `0.4.12+`） / 切换运行引擎比换段更狠 / 群聊太长会卡死） |
 | [knowledge-base/kb-pitfalls.md](knowledge-base/kb-pitfalls.md) | 知识库：常见踩坑与解法（长文被本地 CLI 截断 / token 文件权限必须 `0600` / 服务掉线时的兜底） |
 | [platforms/channels.md](platforms/channels.md) | 视频号：单条数据采集规范（最大的坑：首页总数 ≠ 单条作品数据 / 取单条数据的唯一正确方式 / 读不到时的三级兜底） |
 | [platforms/zhihu.md](platforms/zhihu.md) | 知乎：账号级折叠与养号止损（先分清两种折叠，别搞错方向 / 止损：这五类动作会二次扣分 / 14 天养号：每天 15–20 分钟，必须本人手机手工做） |

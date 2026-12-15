@@ -382,7 +382,8 @@ function printUsage() {
     [
       '用法（全 CLI 通用密钥文件工具，默认目录 ~/.dsbot-hive/secrets/）：',
       '  node scripts/secret.mjs get <NAME> [--no-newline]',
-      '  printf \'%s\' "$VAL" | node scripts/secret.mjs set <NAME>',
+      '  printf \'%s\' "$VAL" | node scripts/secret.mjs set <NAME> [--stdin]',
+      '  node scripts/secret.mjs set <NAME> --from-env [ENV_VAR]',
       '  node scripts/secret.mjs list [<NAME>...] [--json]',
       '  node scripts/secret.mjs path <NAME>',
       '  node scripts/secret.mjs run [--name <NAME>...] -- <cmd...>',
@@ -415,14 +416,56 @@ async function mainCli() {
 
   if (sub === 'set') {
     const rest = argv.slice(1);
-    if (rest.length === 0) throw new Error('用法：printf \'%s\' "$VAL" | node scripts/secret.mjs set <NAME>');
-    if (rest.length > 1) {
-      throw new Error('安全红线：禁止通过命令行参数传入密钥值，请通过标准输入管道或重定向传入（例如：printf \'%s\' "$VAL" | node scripts/secret.mjs set <NAME>）');
+    if (rest.length === 0) {
+      throw new Error('用法：printf \'%s\' "$VAL" | node scripts/secret.mjs set <NAME> [--stdin] 或 node scripts/secret.mjs set <NAME> --from-env [ENV_VAR]');
     }
-    const name = rest[0];
-    const stdinText = await readAllStdin();
-    const res = writeSecretFile(name, stdinText);
-    console.log(`已写入密钥 ${res.name}（路径：${res.filePath}，权限：${res.mode}）`);
+    let name = '';
+    let fromEnv = false;
+    let envVarName = '';
+    let explicitStdin = false;
+    for (let i = 0; i < rest.length; i += 1) {
+      const a = rest[i];
+      if (a === '--stdin') {
+        explicitStdin = true;
+      } else if (a === '--from-env') {
+        fromEnv = true;
+        const next = rest[i + 1];
+        if (next && !next.startsWith('--')) {
+          envVarName = rest[++i];
+        }
+      } else if (a.startsWith('--from-env=')) {
+        fromEnv = true;
+        envVarName = a.slice('--from-env='.length);
+      } else if (a.startsWith('--')) {
+        throw new Error(`未知参数：${a}`);
+      } else if (!name) {
+        name = a;
+      } else {
+        throw new Error('安全红线：禁止通过命令行参数传入密钥值，请通过标准输入管道（--stdin）或环境变量桥接（--from-env）传入');
+      }
+    }
+    if (!name) throw new Error('用法：node scripts/secret.mjs set <NAME> [--stdin | --from-env [ENV_VAR]]');
+    let valueToWrite = '';
+    if (fromEnv) {
+      const normName = normalizeSecretName(name);
+      const candidates = envVarName
+        ? [envVarName]
+        : [`DSH_SECRET_${normName}`, normName];
+      for (const k of candidates) {
+        const v = String(process.env[k] || '').trim();
+        if (v) {
+          valueToWrite = v;
+          break;
+        }
+      }
+      if (!valueToWrite) {
+        throw new Error(`环境变量 ${candidates.join(' / ')} 未设置或为空，无法写入通用密钥文件`);
+      }
+    } else {
+      valueToWrite = await readAllStdin();
+    }
+    const res = writeSecretFile(name, valueToWrite);
+    console.log(`已写入密钥 ${res.name}（路径：${res.filePath}，权限：${res.mode}${fromEnv ? '，来源：from-env' : explicitStdin ? '，来源：stdin' : ''}）`);
     return;
   }
 

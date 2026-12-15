@@ -517,10 +517,15 @@ CLI_LIST=(
   codebuddy codebuddy-code qodercli qoder qoderclicn qodercn qoder-cn qwen kimi glm-acp-agent mcode iflow
   claude codex agy gemini cursor-agent opencode copilot devin cline kilo kilocode goose grok kiro-cli droid auggie vibe-acp junie ollama
 )
+DSH_ROOT="${DSH_HOME:-$HOME/.dsh}"
 ENGINES_JS=""
 for candidate in \
+  "$DSH_ROOT/profiles/desktop/node_modules/ds-bot/src/host/local-agents/engines.js" \
+  "$DSH_ROOT/profiles/desktop/node_modules/ds-bot/src/local-agents/engines.js" \
+  "$DSH_ROOT/profiles/web/node_modules/ds-bot/src/host/local-agents/engines.js" \
+  "$DSH_ROOT/profiles/web/node_modules/ds-bot/src/local-agents/engines.js" \
+  "$HOME/.dsh/profiles/desktop/node_modules/ds-bot/src/host/local-agents/engines.js" \
   "$HOME/.dsh/profiles/web/node_modules/ds-bot/src/host/local-agents/engines.js" \
-  "$HOME/.dsh/profiles/web/node_modules/ds-bot/src/local-agents/engines.js" \
   "$HOME/.ds-bot/node_modules/ds-bot/src/host/local-agents/engines.js" \
   "$HOME/.ds-bot/node_modules/ds-bot/src/local-agents/engines.js"; do
   if [ -f "$candidate" ]; then

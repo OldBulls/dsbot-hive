@@ -487,8 +487,10 @@ test('W197-5 PublishDetectScheduler light/deep/short-circuit/breaker/lease/settl
     assert.equal(settle.published_count, 3);
     assert.equal(settle.overdue_count, 2);
     assert.ok(settle.file_path && fs.existsSync(settle.file_path));
-    const stMode = fs.statSync(settle.file_path).mode & 0o777;
-    assert.equal(stMode, 0o600, 'daily-settlement.json 权限必须为 0600');
+    if (process.platform !== 'win32') {
+      const stMode = fs.statSync(settle.file_path).mode & 0o777;
+      assert.equal(stMode, 0o600, 'daily-settlement.json 权限必须为 0600');
+    }
     const settleJson = JSON.parse(fs.readFileSync(settle.file_path, 'utf8'));
     assert.equal(settleJson.overdue_count, 2);
 

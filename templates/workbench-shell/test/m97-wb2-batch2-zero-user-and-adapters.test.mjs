@@ -1,32 +1,42 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { defaultConfig, loadConfig, resolveHomeDir, DEFAULT_BOT_NAMES } from '../src/config.mjs';
+import { openDb } from '../src/db.mjs';
 import { createApp } from '../src/server.mjs';
 import { randomToken, sha256Hex } from '../src/lib/hash.mjs';
+import { todayShanghai } from '../src/lib/time.mjs';
 import { resolveExecutable } from '../src/adapters/bin-resolver.mjs';
 import { createAdapters, probeCapabilities } from '../src/adapters/index.mjs';
+import { HttpKbAdapter } from '../src/adapters/kb/http.mjs';
+import { readWechatMpCredentials } from '../src/adapters/platforms/wechat_mp/index.mjs';
 import { loadPlatformsConfig } from '../src/lib/rules-loader.mjs';
 import { httpRequest, loginRole } from './helpers.mjs';
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 test('§1.4 bin-resolver 4-step resolution distinguishes config / path / not_reachable / not_installed', () => {
   const dirConfig = fs.mkdtempSync(path.join(os.tmpdir(), 'wb2-cfg-'));
   const dirPath = fs.mkdtempSync(path.join(os.tmpdir(), 'wb2-path-'));
   const dirCommon = fs.mkdtempSync(path.join(os.tmpdir(), 'wb2-common-'));
+  const dirEmpty = fs.mkdtempSync(path.join(os.tmpdir(), 'wb2-empty-'));
   try {
-    const binCfg = path.join(dirConfig, 'my-tool');
-    const binPath = path.join(dirPath, 'my-tool');
-    const binCommon = path.join(dirCommon, 'my-tool');
+    const ext = process.platform === 'win32' ? '.cmd' : '';
+    const binCfg = path.join(dirConfig, `my-tool${ext}`);
+    const binPath = path.join(dirPath, `my-tool${ext}`);
+    const binCommon = path.join(dirCommon, `my-tool${ext}`);
     for (const f of [binCfg, binPath, binCommon]) {
-      fs.writeFileSync(f, '#!/bin/sh\nexit 0\n', { mode: 0o755 });
-      fs.chmodSync(f, 0o755);
+      fs.writeFileSync(f, process.platform === 'win32' ? '@echo off\r\nexit /b 0\r\n' : '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+      if (process.platform !== 'win32') fs.chmodSync(f, 0o755);
     }
 
     // Step 1: configured absolute path wins
     const r1 = resolveExecutable('my-tool', binCfg, {
-      platform: 'darwin',
+      platform: process.platform,
       envPath: dirPath,
       commonDirs: [dirCommon],
     });
@@ -36,7 +46,7 @@ test('§1.4 bin-resolver 4-step resolution distinguishes config / path / not_rea
 
     // Step 2: PATH fallback
     const r2 = resolveExecutable('my-tool', '', {
-      platform: 'darwin',
+      platform: process.platform,
       envPath: dirPath,
       commonDirs: [dirCommon],
     });
@@ -46,8 +56,8 @@ test('§1.4 bin-resolver 4-step resolution distinguishes config / path / not_rea
 
     // Step 3: common dir -> not_reachable (NEVER auto-adopt)
     const r3 = resolveExecutable('my-tool', '', {
-      platform: 'darwin',
-      envPath: '/usr/bin:/bin',
+      platform: process.platform,
+      envPath: dirEmpty,
       commonDirs: [dirCommon],
     });
     assert.equal(r3.ok, false);
@@ -57,8 +67,8 @@ test('§1.4 bin-resolver 4-step resolution distinguishes config / path / not_rea
 
     // Step 4: nowhere -> not_installed
     const r4 = resolveExecutable('nonexistent-tool-xyz', '', {
-      platform: 'darwin',
-      envPath: '/usr/bin:/bin',
+      platform: process.platform,
+      envPath: dirEmpty,
       commonDirs: [dirCommon],
     });
     assert.equal(r4.ok, false);
@@ -68,6 +78,7 @@ test('§1.4 bin-resolver 4-step resolution distinguishes config / path / not_rea
     fs.rmSync(dirConfig, { recursive: true, force: true });
     fs.rmSync(dirPath, { recursive: true, force: true });
     fs.rmSync(dirCommon, { recursive: true, force: true });
+    fs.rmSync(dirEmpty, { recursive: true, force: true });
   }
 });
 
@@ -388,6 +399,151 @@ test('loadConfig falls back to DEFAULT_BOT_NAMES when config.json omits bot_name
     else process.env.WORKBENCH_HOME = prevWorkHome;
     if (prevUserDir === undefined) delete process.env.WB_USER_DIR;
     else process.env.WB_USER_DIR = prevUserDir;
+    fs.rmSync(tmpHome, { recursive: true, force: true });
+    fs.rmSync(tmpUser, { recursive: true, force: true });
+  }
+});
+
+test('W316: win32 skips POSIX 0600 checks in config/kb-http/wechat_mp while POSIX enforces 0600, and wechat_mp reads universal secret files', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb2-win32-perms-'));
+  const prevAppId = process.env.WECHAT_MP_APPID;
+  const prevAppSecret = process.env.WECHAT_MP_APPSECRET;
+  const prevDshAppId = process.env.DSH_SECRET_WECHAT_MP_APPID;
+  const prevDshAppSecret = process.env.DSH_SECRET_WECHAT_MP_APPSECRET;
+  delete process.env.WECHAT_MP_APPID;
+  delete process.env.WECHAT_MP_APPSECRET;
+  delete process.env.DSH_SECRET_WECHAT_MP_APPID;
+  delete process.env.DSH_SECRET_WECHAT_MP_APPSECRET;
+
+  try {
+    const cfgObj = defaultConfig({
+      admin_sha256: sha256Hex('wba_win32_test'),
+      readonly_sha256: sha256Hex('wbr_win32_test'),
+      bot_sha256: sha256Hex('wbb_win32_test'),
+    });
+    const cfgPath = path.join(tmpDir, 'config.json');
+    fs.writeFileSync(cfgPath, JSON.stringify(cfgObj, null, 2), { mode: 0o644 });
+    if (process.platform !== 'win32') fs.chmodSync(cfgPath, 0o644);
+
+    // 1. config.json: win32 放行 0644（模拟 Windows 0666），POSIX 严格拒绝
+    const winCfg = loadConfig(tmpDir, { platform: 'win32', userDir: path.join(tmpDir, 'no-user') });
+    assert.ok(winCfg.version === 1 || winCfg.version === 2);
+    if (process.platform !== 'win32') {
+      assert.throws(() => loadConfig(tmpDir, { platform: 'darwin', userDir: path.join(tmpDir, 'no-user') }), /CONFIG_PERMS_INVALID|0600/);
+    }
+
+    // 2. kb/http.mjs: win32 放行 0644 tokenFile，POSIX 严格拒绝
+    const kbTok = path.join(tmpDir, 'kb.token');
+    fs.writeFileSync(kbTok, 'ckb_win32_token_demo\n', { mode: 0o644 });
+    if (process.platform !== 'win32') fs.chmodSync(kbTok, 0o644);
+    const kbWin = new HttpKbAdapter({ kb: { base_url: 'http://127.0.0.1:19999', token_file: kbTok } }, null, { platform: 'win32' });
+    assert.equal(kbWin._readToken(), 'ckb_win32_token_demo');
+    if (process.platform !== 'win32') {
+      const kbPosix = new HttpKbAdapter({ kb: { base_url: 'http://127.0.0.1:19999', token_file: kbTok } }, null, { platform: 'darwin' });
+      assert.throws(() => kbPosix._readToken(), /0600/);
+    }
+
+    // 3. wechat_mp/index.mjs: win32 放行 0644 json，POSIX 拒绝；并支持读取全 CLI 通用密钥文件目录
+    const wxJson = path.join(tmpDir, 'wechat_mp.json');
+    fs.writeFileSync(wxJson, JSON.stringify({ appid: 'wx_demo_id', secret: 'wx_demo_sec' }), { mode: 0o644 });
+    if (process.platform !== 'win32') fs.chmodSync(wxJson, 0o644);
+    const emptySecDir = path.join(tmpDir, 'empty-secrets');
+    fs.mkdirSync(emptySecDir, { recursive: true });
+
+    const wxWin = readWechatMpCredentials(
+      { publish_detect: { wechat_secret_file: wxJson, secrets_dir: emptySecDir } },
+      { platform: 'win32' }
+    );
+    assert.equal(wxWin.appid, 'wx_demo_id');
+    assert.equal(wxWin.source, 'file');
+    if (process.platform !== 'win32') {
+      const wxPosix = readWechatMpCredentials(
+        { publish_detect: { wechat_secret_file: wxJson, secrets_dir: emptySecDir } },
+        { platform: 'darwin' }
+      );
+      assert.equal(wxPosix.error, 'wechat_secret_perms_invalid');
+    }
+
+    // 4. 通用密钥目录读取 WECHAT_MP_APPID + WECHAT_MP_APPSECRET
+    const hiveSecDir = path.join(tmpDir, 'hive-secrets');
+    fs.mkdirSync(hiveSecDir, { recursive: true, mode: 0o700 });
+    const fId = path.join(hiveSecDir, 'WECHAT_MP_APPID');
+    const fSec = path.join(hiveSecDir, 'WECHAT_MP_APPSECRET');
+    fs.writeFileSync(fId, 'wx_hive_id\n', { mode: 0o600 });
+    fs.writeFileSync(fSec, 'wx_hive_sec\n', { mode: 0o600 });
+    if (process.platform !== 'win32') {
+      fs.chmodSync(fId, 0o600);
+      fs.chmodSync(fSec, 0o600);
+    }
+    const wxHive = readWechatMpCredentials({ publish_detect: { secrets_dir: hiveSecDir } });
+    assert.equal(wxHive.appid, 'wx_hive_id');
+    assert.equal(wxHive.secret, 'wx_hive_sec');
+    assert.equal(wxHive.source, 'secret_file');
+  } finally {
+    if (prevAppId !== undefined) process.env.WECHAT_MP_APPID = prevAppId;
+    if (prevAppSecret !== undefined) process.env.WECHAT_MP_APPSECRET = prevAppSecret;
+    if (prevDshAppId !== undefined) process.env.DSH_SECRET_WECHAT_MP_APPID = prevDshAppId;
+    if (prevDshAppSecret !== undefined) process.env.DSH_SECRET_WECHAT_MP_APPSECRET = prevDshAppSecret;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('W316: bin/wb.mjs works queue --undispatched and works dispatch work cross-platform and idempotently', () => {
+  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'wb2-cli-works-'));
+  const tmpUser = fs.mkdtempSync(path.join(os.tmpdir(), 'wb2-cli-works-user-'));
+  try {
+    for (const sub of ['logs', 'exports', 'backups']) {
+      fs.mkdirSync(path.join(tmpHome, sub), { recursive: true, mode: 0o700 });
+    }
+    const cfgObj = defaultConfig({
+      admin_sha256: sha256Hex('wba_cli'),
+      readonly_sha256: sha256Hex('wbr_cli'),
+      bot_sha256: sha256Hex('wbb_cli'),
+    });
+    const cfgPath = path.join(tmpHome, 'config.json');
+    fs.writeFileSync(cfgPath, JSON.stringify(cfgObj, null, 2), { mode: 0o600 });
+    if (process.platform !== 'win32') fs.chmodSync(cfgPath, 0o600);
+
+    const db = openDb(path.join(tmpHome, 'workbench.sqlite'));
+    const today = todayShanghai();
+    const now = Date.now();
+    db.prepare(
+      `INSERT INTO works(id, ext_key, platform, line, title, status, plan_date, compliance_level, version, created_by, created_at, updated_at)
+       VALUES ('wk_cli_1', 'ext:cli1', 'douyin', 'C', '跨平台队列选题1', 'idea', ?, 'green', 1, 'test', ?, ?)`
+    ).run(today, now, now);
+    db.close();
+
+    const env = { ...process.env, WB_HOME: tmpHome, WB_USER_DIR: tmpUser };
+    const wbCli = path.join(REPO_ROOT, 'bin', 'wb.mjs');
+
+    const q1 = JSON.parse(
+      execFileSync(process.execPath, [wbCli, 'works', 'queue', '--undispatched', '--limit', '5'], { env, encoding: 'utf8' })
+    );
+    assert.equal(q1.total, 1);
+    assert.equal(q1.items[0].id, 'wk_cli_1');
+    assert.equal(q1.items[0].dispatched, false);
+
+    const d1 = JSON.parse(
+      execFileSync(process.execPath, [wbCli, 'works', 'dispatch', 'wk_cli_1', '--to', '视频剪辑'], { env, encoding: 'utf8' })
+    );
+    assert.equal(d1.ok, true);
+    assert.equal(d1.dispatched, true);
+    assert.equal(d1.already_dispatched, false);
+    assert.equal(d1.dispatched_to, '视频剪辑');
+
+    // 幂等重复派单不覆盖
+    const d2 = JSON.parse(
+      execFileSync(process.execPath, [wbCli, 'works', 'dispatch', 'wk_cli_1', '--to', '其他Bot'], { env, encoding: 'utf8' })
+    );
+    assert.equal(d2.ok, true);
+    assert.equal(d2.already_dispatched, true);
+    assert.equal(d2.dispatched_to, '视频剪辑');
+
+    const q2 = JSON.parse(
+      execFileSync(process.execPath, [wbCli, 'works', 'queue', '--undispatched'], { env, encoding: 'utf8' })
+    );
+    assert.equal(q2.total, 0);
+  } finally {
     fs.rmSync(tmpHome, { recursive: true, force: true });
     fs.rmSync(tmpUser, { recursive: true, force: true });
   }

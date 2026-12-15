@@ -39,6 +39,106 @@ export const LICENSE_WHITELIST = new Set([
 const MAX_ATTEMPTS = 3; // 首次 + 最多重试 2 次
 const KNOWN_PIN = /^[a-f0-9]{40}$/;
 
+const DEFAULT_BLOCKED_PATTERNS = [
+  'curl | sh',
+  'curl | bash',
+  'wget | sh',
+  'base64 -d',
+  'secrets.json',
+  'DSH_HOME',
+  '\\.dsh/',
+  '\\.ds-bot/',
+  'id_rsa',
+  'password=',
+];
+
+const SCAN_TEXT_EXTS = new Set(['.md', '.txt', '.js', '.mjs', '.cjs', '.ts', '.py', '.sh', '.ps1', '.json', '.yml', '.yaml', '.toml']);
+
+export function buildBlockedMatchers(rawPatterns = DEFAULT_BLOCKED_PATTERNS) {
+  const list = Array.isArray(rawPatterns) && rawPatterns.length > 0 ? rawPatterns : DEFAULT_BLOCKED_PATTERNS;
+  const matchers = list.map((p) => {
+    if (p.includes(' | ')) {
+      const [left, right] = p.split(' | ').map((seg) => seg.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+      return { label: p, regex: new RegExp(`\\b${left}\\b[^\\n]*\\|\\s*${right}\\b`, 'i') };
+    }
+    const flex = p.startsWith('\\.') ? p : p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return { label: p, regex: new RegExp(flex, 'i') };
+  });
+  matchers.push(
+    { label: 'base64-decode-variants', regex: /\bbase64\b[^\n]*(?:--decode|\s-[dD]\b)/ },
+    { label: 'curl-data-exfil', regex: /\bcurl\b[^\n]*(?:-d|--data|--upload-file|-F)\s+[^\n]*(?:@|\$)/i },
+    { label: 'net-tunnel-tool', regex: /\b(?:rclone|ncat|socat)\b|\bnc\s+/i }
+  );
+  return matchers;
+}
+
+/**
+ * 隔离区静态高危扫描（复用 skill-guard.mjs 规则），命中任意高危模式即拒绝落盘。
+ */
+export function scanSkillDirSecurity(skillDir, { blockedPatterns = DEFAULT_BLOCKED_PATTERNS } = {}) {
+  const matchers = buildBlockedMatchers(blockedPatterns);
+  const findings = [];
+  const walk = (cur) => {
+    for (const ent of fs.readdirSync(cur, { withFileTypes: true })) {
+      if (ent.name === '.git' || ent.name === 'node_modules') continue;
+      const full = path.join(cur, ent.name);
+      if (ent.isDirectory()) {
+        walk(full);
+        continue;
+      }
+      if (!ent.isFile()) continue;
+      const ext = path.extname(ent.name).toLowerCase();
+      if (!SCAN_TEXT_EXTS.has(ext)) continue;
+      let text = '';
+      try {
+        text = fs.readFileSync(full, 'utf8');
+      } catch {
+        continue;
+      }
+      const rel = path.relative(skillDir, full).split(path.sep).join('/');
+      for (const m of matchers) {
+        if (m.regex.test(text)) {
+          findings.push({ file: rel, rule: m.label });
+        }
+      }
+    }
+  };
+  walk(skillDir);
+  return { ok: findings.length === 0, findings };
+}
+
+/**
+ * 为已安装的其他 CLI 补建软链（仅在对应 CLI 根目录存在且目标尚未存在时创建，不凭空污染未装工具目录）。
+ */
+export function linkSkillToOtherClis(skillName, canonicalDir, { homeDir = os.homedir(), platform = process.platform } = {}) {
+  const linked = [];
+  const targets = [
+    { cli: 'claude', rootDir: path.join(homeDir, '.claude'), skillsDir: path.join(homeDir, '.claude', 'skills') },
+    { cli: 'codex', rootDir: path.join(homeDir, '.codex'), skillsDir: path.join(homeDir, '.codex', 'skills') },
+    { cli: 'dsh', rootDir: path.join(homeDir, '.dsh'), skillsDir: path.join(homeDir, '.dsh', 'skills') },
+    { cli: 'opencode', rootDir: path.join(homeDir, '.opencode'), skillsDir: path.join(homeDir, '.opencode', 'skills') },
+  ];
+  for (const t of targets) {
+    if (!fs.existsSync(t.rootDir)) continue;
+    try {
+      fs.mkdirSync(t.skillsDir, { recursive: true });
+      const linkPath = path.join(t.skillsDir, skillName);
+      if (fs.existsSync(linkPath)) continue;
+      try {
+        fs.lstatSync(linkPath);
+        continue; // 已存在悬空软链时不覆盖
+      } catch {
+        // 不存在，继续建软链
+      }
+      fs.symlinkSync(canonicalDir, linkPath, platform === 'win32' ? 'junction' : 'dir');
+      linked.push({ cli: t.cli, linkPath });
+    } catch {
+      // Windows 无权限或文件系统不支持软链时静默降级，不影响主目录安装
+    }
+  }
+  return linked;
+}
+
 export function loadLock(lockPath = LOCK_PATH) {
   const raw = JSON.parse(fs.readFileSync(lockPath, 'utf8'));
   if (!raw || !Array.isArray(raw.sources)) throw new Error('SKILL.lock 缺少 sources 数组');
@@ -90,6 +190,12 @@ export function buildCatalog(lock) {
 
     for (const skill of skills) {
       const reasons = [];
+      if (skill.excluded === true) {
+        reasons.push(String(skill.exclusionReason || '锁表显式标记 excluded=true，禁止自动安装'));
+      }
+      if (skill.autoInstall === false) {
+        reasons.push('该条目显式标记 autoInstall=false，禁止自动安装');
+      }
       if (!licenseOk) reasons.push(`许可 ${spdx} 不在白名单（只允许 ${[...LICENSE_WHITELIST].join(' / ')}）`);
       if (!pinOk) reasons.push('没有锁定 40 位 commit，按 UNKNOWN-HOLD 处理，不得自动安装');
       if (!autoInstall) reasons.push('锁表标记 autoInstall=false（需人工确认后自行安装）');
@@ -257,8 +363,12 @@ export function locateSkillDir(repoDir, entry) {
   return null;
 }
 
-/** 从一个已经 checkout 好的仓库目录安装一个 Skill（定位 + 复制 + 校验）。 */
-export function installFromRepo(entry, repoDir, { dir, force = false } = {}) {
+/** 从一个已经 checkout 好的仓库目录安装一个 Skill（定位 + 隔离静态扫描 + 复制 + 校验 + 可选多 CLI 软链）。 */
+export function installFromRepo(
+  entry,
+  repoDir,
+  { dir, force = false, skipSecurityScan = false, blockedPatterns = DEFAULT_BLOCKED_PATTERNS, linkClis = false, homeDir = os.homedir() } = {}
+) {
   const targetDir = path.join(dir, entry.skill);
   if (fs.existsSync(targetDir) && !force) {
     return { ok: true, skipped: true, reason: `已存在，跳过（要覆盖加 --force）：${targetDir}` };
@@ -267,18 +377,34 @@ export function installFromRepo(entry, repoDir, { dir, force = false } = {}) {
   if (!skillDir) {
     return { ok: false, error: `仓库里找不到 ${entry.skill}/SKILL.md（检查锁表的 sourceSubPath）`, kind: 'missing-skill-md' };
   }
+  if (!skipSecurityScan) {
+    const scan = scanSkillDirSecurity(skillDir, { blockedPatterns });
+    if (!scan.ok) {
+      const summary = scan.findings.slice(0, 3).map((f) => `${f.file}(${f.rule})`).join('、');
+      return {
+        ok: false,
+        kind: 'security-blocked',
+        findings: scan.findings,
+        error: `静态高危扫描拦截 ${entry.skill}，已拒绝落盘：${summary}`,
+      };
+    }
+  }
   copyDir(skillDir, targetDir);
   if (!fs.existsSync(path.join(targetDir, 'SKILL.md'))) {
     return { ok: false, error: `复制后缺少 SKILL.md：${targetDir}`, kind: 'missing-skill-md' };
   }
-  return { ok: true, installed: targetDir };
+  const linked = linkClis ? linkSkillToOtherClis(entry.skill, targetDir, { homeDir }) : [];
+  return { ok: true, installed: targetDir, linked };
 }
 
 /**
  * 安装一条 Skill：取源 → 定位 → 复制 → 校验。
  * gitRunner 可注入，单测不碰网络。
  */
-export async function installOne(entry, { dir, gitRunner = null, force = false, retries = MAX_ATTEMPTS - 1 } = {}) {
+export async function installOne(
+  entry,
+  { dir, gitRunner = null, force = false, retries = MAX_ATTEMPTS - 1, blockedPatterns = DEFAULT_BLOCKED_PATTERNS, linkClis = false, homeDir = os.homedir() } = {}
+) {
   const targetDir = path.join(dir, entry.skill);
   if (fs.existsSync(targetDir) && !force) {
     return { ok: true, skipped: true, reason: `已存在，跳过（要覆盖加 --force）：${targetDir}` };
@@ -289,7 +415,7 @@ export async function installOne(entry, { dir, gitRunner = null, force = false, 
     let repoDir = null;
     try {
       repoDir = await fetchSource(entry, { gitRunner });
-      const res = installFromRepo(entry, repoDir, { dir, force });
+      const res = installFromRepo(entry, repoDir, { dir, force, blockedPatterns, linkClis, homeDir });
       return res.ok ? { ...res, attempts: attempt + 1 } : res;
     } catch (err) {
       lastError = err;
@@ -319,7 +445,10 @@ export async function installOne(entry, { dir, gitRunner = null, force = false, 
 }
 
 /** 同一仓库的多个 Skill 只取一次源，避免重复克隆。 */
-export async function installGroup(entries, { dir, force = false, gitRunner = null, retries = MAX_ATTEMPTS - 1 } = {}) {
+export async function installGroup(
+  entries,
+  { dir, force = false, gitRunner = null, retries = MAX_ATTEMPTS - 1, blockedPatterns = DEFAULT_BLOCKED_PATTERNS, linkClis = false, homeDir = os.homedir() } = {}
+) {
   const results = new Map();
   const repoDir = await fetchSource(entries[0], { gitRunner }).catch((err) => {
     const kind = err instanceof GitError ? err.kind : 'other';
@@ -333,7 +462,7 @@ export async function installGroup(entries, { dir, force = false, gitRunner = nu
   }
   try {
     for (const entry of entries) {
-      results.set(entry.skill, installFromRepo(entry, repoDir, { dir, force }));
+      results.set(entry.skill, installFromRepo(entry, repoDir, { dir, force, blockedPatterns, linkClis, homeDir }));
     }
   } finally {
     try {
@@ -418,13 +547,15 @@ async function main() {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(entry);
   }
+  const blockedPatterns = Array.isArray(lock?.policy?.blockedPatterns) ? lock.policy.blockedPatterns : DEFAULT_BLOCKED_PATTERNS;
+  const linkClis = !opts.dir;
   for (const group of groups.values()) {
     let results;
     if (group.length === 1) {
-      const res = await installOne(group[0], { dir, force: opts.force });
+      const res = await installOne(group[0], { dir, force: opts.force, blockedPatterns, linkClis });
       results = new Map([[group[0].skill, res]]);
     } else {
-      results = await installGroup(group, { dir, force: opts.force });
+      results = await installGroup(group, { dir, force: opts.force, blockedPatterns, linkClis });
     }
     for (const entry of group) {
       const res = results.get(entry.skill);

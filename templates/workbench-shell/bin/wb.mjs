@@ -16,8 +16,9 @@ import { importQuestionPool } from '../src/importers/question-pool.mjs';
 import { importChapters } from '../src/importers/chapters.mjs';
 import { runImportTarget } from '../src/importers/run-import.mjs';
 import { autoPickInspirations } from '../src/api/kb.mjs';
+import { buildProductionQueue } from '../src/api/works.mjs';
 import { runComplianceCheck } from '../src/rules/engine.mjs';
-import { nowMs } from '../src/lib/time.mjs';
+import { nowMs, todayShanghai } from '../src/lib/time.mjs';
 import { ulid } from '../src/lib/ulid.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -63,18 +64,18 @@ function parseArgs(argv) {
 function writeConfigSecure(cfgPath, data) {
   const tmp = `${cfgPath}.tmp.${process.pid}`;
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2) + '\n', { mode: 0o600 });
-  fs.chmodSync(tmp, 0o600);
+  if (process.platform !== 'win32') fs.chmodSync(tmp, 0o600);
   fs.renameSync(tmp, cfgPath);
 }
 
 function cmdInit(flags) {
   const homeDir = resolveHomeDir();
   fs.mkdirSync(homeDir, { recursive: true, mode: 0o700 });
-  fs.chmodSync(homeDir, 0o700);
+  if (process.platform !== 'win32') fs.chmodSync(homeDir, 0o700);
   for (const sub of ['logs', 'exports', 'backups']) {
     const d = path.join(homeDir, sub);
     fs.mkdirSync(d, { recursive: true, mode: 0o700 });
-    fs.chmodSync(d, 0o700);
+    if (process.platform !== 'win32') fs.chmodSync(d, 0o700);
   }
 
   const cfgPath = path.join(homeDir, 'config.json');
@@ -293,6 +294,103 @@ async function cmdInspiration(sub, flags) {
   }
 }
 
+function cmdWorks(sub, arg, flags) {
+  const cfg = loadConfig();
+  const db = openDb(cfg.db_path);
+  try {
+    if (sub === 'queue') {
+      const undispatchedOnly = Boolean(flags.undispatched);
+      const todayStr =
+        typeof flags.today === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(flags.today.trim())
+          ? flags.today.trim()
+          : todayShanghai();
+      const q = buildProductionQueue(db, todayStr, { undispatchedOnly, cfg });
+      const limit = Number.parseInt(String(flags.limit || '0'), 10);
+      if (Number.isFinite(limit) && limit > 0 && q.items.length > limit) {
+        q.items = q.items.slice(0, limit);
+        q.returned = q.items.length;
+      } else {
+        q.returned = q.items.length;
+      }
+      console.log(JSON.stringify(q, null, 2));
+      return;
+    }
+    if (sub === 'dispatch') {
+      const workId = String(arg || flags.id || '').trim();
+      const to = String(flags.to || '').trim();
+      if (!workId || !to) {
+        console.error('Usage: node bin/wb.mjs works dispatch <workId> --to <BotName>');
+        process.exit(1);
+      }
+      const row = db.prepare('SELECT * FROM works WHERE id = ?').get(workId);
+      if (!row) {
+        console.error(JSON.stringify({ ok: false, error: 'NOT_FOUND', id: workId }));
+        process.exit(1);
+      }
+      if (row.status !== 'idea') {
+        console.error(JSON.stringify({ ok: false, error: 'WORK_NOT_IN_IDEA', id: workId, status: row.status }));
+        process.exit(1);
+      }
+      if (row.dispatched_at) {
+        console.log(
+          JSON.stringify(
+            {
+              ok: true,
+              id: row.id,
+              dispatched: true,
+              already_dispatched: true,
+              dispatched_at: Number(row.dispatched_at),
+              dispatched_to: row.dispatched_to || null,
+            },
+            null,
+            2
+          )
+        );
+        return;
+      }
+      const now = nowMs();
+      db.prepare(
+        `UPDATE works
+            SET dispatched_at = ?,
+                dispatched_to = ?,
+                version = version + 1,
+                updated_at = ?
+          WHERE id = ? AND status = 'idea' AND dispatched_at IS NULL`
+      ).run(now, to, now, row.id);
+      const audit = new AuditLogger(db);
+      audit.record({
+        traceId: ulid(),
+        actorRole: 'bot',
+        actorLabel: String(flags.by || 'chief'),
+        action: 'work_dispatch',
+        targetType: 'work',
+        targetId: row.id,
+        result: 'ok',
+        detail: { to, via: 'cli' },
+      });
+      console.log(
+        JSON.stringify(
+          {
+            ok: true,
+            id: row.id,
+            dispatched: true,
+            already_dispatched: false,
+            dispatched_at: now,
+            dispatched_to: to,
+          },
+          null,
+          2
+        )
+      );
+      return;
+    }
+    console.error('Usage: node bin/wb.mjs works <queue [--undispatched] [--limit N] | dispatch <workId> --to <BotName>>');
+    process.exit(1);
+  } finally {
+    db.close();
+  }
+}
+
 const SKILL_DIR_HINT =
   '（<技能目录> 为 ~/.agents/skills/dsbot-hive 或 DSH 插件的 profiles/<profile>/node_modules/dsbot-hive，以 preflight --stage 1 --json 的 skill.dir 为准）';
 
@@ -364,6 +462,9 @@ async function main() {
     case 'inspiration':
       await cmdInspiration(pos[1], flags);
       break;
+    case 'works':
+      cmdWorks(pos[1], pos[2], flags);
+      break;
     case 'install-launchd':
       cmdInstallLaunchd();
       break;
@@ -371,7 +472,7 @@ async function main() {
       cmdUninstallLaunchd();
       break;
     default:
-      console.log('Usage: node bin/wb.mjs <init|keys|import|ledger|check|outbox|inspiration|install-launchd|uninstall-launchd>');
+      console.log('Usage: node bin/wb.mjs <init|keys|import|ledger|check|outbox|inspiration|works|install-launchd|uninstall-launchd>');
       process.exit(cmd ? 1 : 0);
   }
 }

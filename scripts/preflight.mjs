@@ -18,7 +18,14 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { recommendWorkDir, validateInstallDest } from './lib/paths.mjs';
+import {
+  detectDualSkillCopies,
+  findDshProfilePackageDirs,
+  getDsBotLegacyRoots,
+  getDshCandidateRoots,
+  recommendWorkDir,
+  validateInstallDest,
+} from './lib/paths.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -305,22 +312,48 @@ function detectOsInfo({ platform = process.platform, arch = process.arch, runCmd
 function detectDshAndDsBot({ platform = process.platform, homeDir = os.homedir(), env = process.env, runCmd = defaultRunCmd, fsMod = fs } = {}) {
   const dshRun = runCmd('dsh', ['--version'], 3000, env);
   const dshVer = dshRun.ok ? parseSemver(dshRun.stdout)?.raw || dshRun.stdout.split(/\r?\n/)[0] : '';
+  const dshRoots = getDshCandidateRoots({ platform, homeDir, env });
+  const legacyRoots = getDsBotLegacyRoots({ platform, homeDir, env });
+
+  const joinP = (...parts) => (platform === 'win32' ? path.win32.join(...parts) : path.join(...parts));
   const hasDesktopApp =
     (platform === 'darwin' && fsMod.existsSync('/Applications/DeepSeek Harness.app')) ||
-    fsMod.existsSync(path.join(homeDir, '.dsh', 'profiles', 'desktop')) ||
-    fsMod.existsSync(path.join(homeDir, '.ds-bot'));
+    dshRoots.some(
+      (r) =>
+        fsMod.existsSync(joinP(r, 'profiles', 'desktop')) ||
+        (platform === 'win32' && fsMod.existsSync(r))
+    ) ||
+    legacyRoots.some((r) => fsMod.existsSync(r));
 
   const dsh = {
     installed: Boolean(dshVer || hasDesktopApp),
     version: dshVer,
     mode: hasDesktopApp ? 'desktop' : dshVer ? 'cli' : null,
+    roots: dshRoots.filter((r) => fsMod.existsSync(r)),
   };
 
-  const pkgCandidates = [
-    path.join(homeDir, '.dsh', 'profiles', 'desktop', 'node_modules', 'ds-bot', 'package.json'),
-    path.join(homeDir, '.dsh', 'profiles', 'web', 'node_modules', 'ds-bot', 'package.json'),
-    path.join(homeDir, '.ds-bot', 'node_modules', 'ds-bot', 'package.json'),
-  ];
+  const pkgCandidates = [];
+  const pushCand = (p) => {
+    if (p && !pkgCandidates.includes(p)) pkgCandidates.push(p);
+  };
+  for (const dir of findDshProfilePackageDirs({
+    packageName: 'ds-bot',
+    platform,
+    homeDir,
+    env,
+    fsMod,
+    checkComplete: (d) => fsMod.existsSync(joinP(d, 'package.json')),
+  })) {
+    pushCand(joinP(dir, 'package.json'));
+  }
+  for (const r of dshRoots) {
+    pushCand(joinP(r, 'profiles', 'desktop', 'node_modules', 'ds-bot', 'package.json'));
+    pushCand(joinP(r, 'profiles', 'web', 'node_modules', 'ds-bot', 'package.json'));
+  }
+  for (const r of legacyRoots) {
+    pushCand(joinP(r, 'node_modules', 'ds-bot', 'package.json'));
+  }
+
   let dsBot = { installed: false, version: '', match: false };
   for (const p of pkgCandidates) {
     if (fsMod.existsSync(p)) {
@@ -450,7 +483,18 @@ export async function runPreflight({
 
     const gitRes = runCmd('git', ['--version'], 3000, env);
     const gitVer = gitRes.ok ? parseSemver(gitRes.stdout)?.raw || gitRes.stdout : '';
+    const gitOk = Boolean(gitRes.ok && gitVer);
+    if (!gitOk) {
+      blocking.push({
+        code: 'E-GIT-MISSING',
+        msg: '未检测到可用 git（git --version 执行失败，Windows 常见于已删除目录的残留僵尸注册表）。请先安装或重装 Git（如 Windows 用 winget install --id Git.Git -e --location D:\\tools\\Git；macOS 用 xcode-select --install）并重开终端确认 git --version 输出版本号',
+      });
+    }
     const { dsh, dsBot } = detectDshAndDsBot({ platform, homeDir, env, runCmd, fsMod });
+    const skillCopies = detectDualSkillCopies({ platform, homeDir, env, fsMod });
+    if (skillCopies.hasDualCopy) {
+      warnings.push({ code: 'W-SKILL-DUAL', msg: skillCopies.cleanupHint });
+    }
 
     const envSet = MODEL_ENV_KEYS.filter((k) => String(env[k] ?? '').trim() !== '');
     const clis = MODEL_CLI_BINS.filter((bin) => Boolean(locateBin(bin, { platform, env, runCmd })));
@@ -458,7 +502,7 @@ export async function runPreflight({
     if (none) {
       warnings.push({
         code: 'E-MODEL-NONE',
-        msg: '没在环境变量和命令行里检测到模型来源；如果你已经（或准备）在 设置 → Models 里配，继续即可',
+        msg: '没在环境变量和命令行里检测到模型来源；如果你已经（或准备）在 设置 → Models → Providers（API Key）或 Local agents（会员 CLI）里配，继续即可',
       });
     }
 
@@ -470,9 +514,10 @@ export async function runPreflight({
       ok: blocking.length === 0,
       os: osRes.osInfo,
       node: { version: nodeVersion, ok: nodeOk },
-      git: { version: gitVer },
+      git: { version: gitVer, ok: gitOk },
       dsh,
       dsBot,
+      skillCopies,
       paths: { homeHasNonAscii, homeHasSpace },
       modelSources: { envSet, clis, none },
       blocking,
@@ -508,13 +553,22 @@ export async function runPreflight({
     const rec = recommendWorkDir({ platform, homeDir, availableDrives, checkWritable });
     if (rec.blocking) blocking.push(rec.blocking);
     for (const w of rec.warnings) warnings.push({ code: 'W-PATH', msg: w });
+    const skillCopies = detectDualSkillCopies({ platform, homeDir, env, fsMod });
+    if (skillCopies.hasDualCopy) {
+      warnings.push({ code: 'W-SKILL-DUAL', msg: skillCopies.cleanupHint });
+    }
 
     return {
       stage: 1,
       ok: blocking.length === 0,
       network: { npm: Boolean(netCheck.npm), github: Boolean(netCheck.github) },
       disk: { freeGB },
-      skill: { dir: SKILL_ROOT, version: String(manifest.skillVersion || '2.0.0') },
+      skill: {
+        dir: SKILL_ROOT,
+        version: String(manifest.skillVersion || '2.0.0'),
+        dualCopy: skillCopies.hasDualCopy,
+        activeDir: skillCopies.activeDir,
+      },
       paths: { recommendedWorkDir: rec.recommendedWorkDir, reason: rec.reason },
       blocking,
       warnings,

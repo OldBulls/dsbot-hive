@@ -7,6 +7,9 @@ import { loadWorkbenchConfig, REPO_ROOT } from './lib/rules-loader.mjs';
 export const DEFAULT_BOT_NAMES = Object.freeze([
   'shiyi',
   'chief',
+  'architect',
+  'developer',
+  'auditor',
   'social_ops',
   'qa_growth',
   'copywriter',
@@ -333,7 +336,10 @@ export function defaultConfig(keys = {}, { userDir = null } = {}) {
   };
 }
 
-export function loadConfig(homeDir = resolveHomeDir(), { allowMissingConfig = false, userDir = null } = {}) {
+export function loadConfig(
+  homeDir = resolveHomeDir(),
+  { allowMissingConfig = false, userDir = null, platform = process.platform } = {}
+) {
   const wb = loadWorkbenchConfig({ userDir });
   const cfgPath = path.join(homeDir, 'config.json');
   let raw;
@@ -348,14 +354,16 @@ export function loadConfig(homeDir = resolveHomeDir(), { allowMissingConfig = fa
     }
     raw = defaultConfig({ admin_sha256: '', readonly_sha256: '', bot_sha256: '' }, { userDir });
   } else {
-    const st = fs.statSync(cfgPath);
-    const mode = st.mode & 0o777;
-    if (mode !== 0o600) {
-      throw new WbError(
-        'CONFIG_PERMS_INVALID',
-        500,
-        `config.json permissions must be 0600 (got 0${mode.toString(8)})`
-      );
+    if (platform !== 'win32') {
+      const st = fs.statSync(cfgPath);
+      const mode = st.mode & 0o777;
+      if (mode !== 0o600) {
+        throw new WbError(
+          'CONFIG_PERMS_INVALID',
+          500,
+          `config.json permissions must be 0600 (got 0${mode.toString(8)})`
+        );
+      }
     }
     raw = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {

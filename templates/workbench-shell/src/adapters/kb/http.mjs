@@ -4,10 +4,11 @@ import { WbError } from '../../http/errors.mjs';
 import { nowMs } from '../../lib/time.mjs';
 
 export class HttpKbAdapter {
-  constructor(cfg = {}, logger = null) {
+  constructor(cfg = {}, logger = null, { platform = process.platform } = {}) {
     this.mode = 'http';
     this.cfg = cfg;
     this.logger = logger;
+    this._platform = platform;
     this._consecutiveFailures = 0;
     this._circuitOpenUntil = 0;
     this._healthCache = null;
@@ -42,14 +43,16 @@ export class HttpKbAdapter {
     if (!tokenFile || !fs.existsSync(tokenFile)) {
       throw new WbError('KB_TOKEN_MISSING', 503, 'Knowledge base client token file not found');
     }
-    const st = fs.statSync(tokenFile);
-    const mode = st.mode & 0o777;
-    if (mode !== 0o600) {
-      throw new WbError(
-        'KB_TOKEN_PERMS_INVALID',
-        503,
-        `Knowledge base token file permissions must be 0600 (got 0${mode.toString(8)})`
-      );
+    if (this._platform !== 'win32') {
+      const st = fs.statSync(tokenFile);
+      const mode = st.mode & 0o777;
+      if (mode !== 0o600) {
+        throw new WbError(
+          'KB_TOKEN_PERMS_INVALID',
+          503,
+          `Knowledge base token file permissions must be 0600 (got 0${mode.toString(8)})`
+        );
+      }
     }
     const tok = fs.readFileSync(tokenFile, 'utf8').trim();
     if (!tok) {

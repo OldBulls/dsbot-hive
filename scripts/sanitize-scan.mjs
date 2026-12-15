@@ -26,6 +26,7 @@ function b64(s) {
 const PUBLIC_ALLOWLIST = [
   b64('5b6u5L+h5YWs5LyX5Y+377ya56iL6Ie755qEQUnnrJTorrA='),
   b64('WFBBTl9NQ1BfVE9LRU4='),
+  b64('eHBhbl9tY3Bf'),
   b64('WFBBTiDkuKrkurrkuK3lv4M='),
   b64('WFBBTuS4quS6uuS4reW/gw=='),
   b64('WFBBTiBNQ1A='),

@@ -4,7 +4,7 @@
  *
  * 用法：
  *   node scripts/upgrade-workbench.mjs --target <学员工作台目录> --package <新版发布目录> [--dry-run]
- *   其它：--backup-dir <目录>  备份落地位置（默认 ~/.dsh/backups）
+ *   其它：--backup-dir <目录>  备份落地位置（默认 ~/.dsbot-hive/backups）
  *         --assume-pristine   目标目录里没有上一版清单时，仍按「未改过」覆盖（需学员明确同意）
  *         --skip-selftest     只升级不自检（不推荐，仅排障用）
  *         --json              额外输出一份机器可读的计划/结果
@@ -23,7 +23,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-const DEFAULT_BACKUP_ROOT = path.join(os.homedir(), '.dsh', 'backups');
+const DEFAULT_BACKUP_ROOT = path.join(os.homedir(), '.dsbot-hive', 'backups');
 const MANIFEST_NAME = 'core-manifest.json';
 const UPGRADE_DIR = '.upgrade';
 const INSTALLED_REL = path.join('.workbench', 'installed.json');

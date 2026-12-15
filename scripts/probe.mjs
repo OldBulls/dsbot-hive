@@ -103,11 +103,16 @@ function detectObsidianCli() {
 }
 
 function detectDsBotVersion() {
+  const dshRoot = process.env.DSH_HOME ? path.resolve(process.env.DSH_HOME) : path.join(HOME, '.dsh');
+  const dsBotLegacy = process.env.DS_BOT_HOME ? path.resolve(process.env.DS_BOT_HOME) : path.join(HOME, '.ds-bot');
   const pkgPaths = [
+    path.join(dshRoot, 'profiles', 'desktop', 'node_modules', 'ds-bot', 'package.json'),
+    path.join(dshRoot, 'profiles', 'web', 'node_modules', 'ds-bot', 'package.json'),
+    path.join(HOME, '.dsh', 'profiles', 'desktop', 'node_modules', 'ds-bot', 'package.json'),
     path.join(HOME, '.dsh', 'profiles', 'web', 'node_modules', 'ds-bot', 'package.json'),
-    path.join(HOME, '.ds-bot', 'node_modules', 'ds-bot', 'package.json'),
+    path.join(dsBotLegacy, 'node_modules', 'ds-bot', 'package.json'),
   ];
-  for (const p of pkgPaths) {
+  for (const p of [...new Set(pkgPaths)]) {
     if (fs.existsSync(p)) {
       try {
         const pkg = JSON.parse(fs.readFileSync(p, 'utf8'));

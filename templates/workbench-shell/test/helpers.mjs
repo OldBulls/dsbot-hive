@@ -32,6 +32,10 @@ export async function createTestEnv({
   });
   cfgObj.kb.base_url = kbBaseUrl;
   cfgObj.kb.token_file = tokenFile;
+  cfgObj.publish_detect = {
+    ...(cfgObj.publish_detect || {}),
+    secrets_dir: path.join(tmpDir, 'hive-secrets'),
+  };
   if (kbVaultDir !== undefined) {
     cfgObj.kb.vault_dir = kbVaultDir;
   }

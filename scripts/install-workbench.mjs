@@ -59,6 +59,9 @@ const SKIP_COPY_NAMES = new Set([
 export const DEFAULT_BOT_NAMES = Object.freeze([
   'shiyi',
   'chief',
+  'architect',
+  'developer',
+  'auditor',
   'social_ops',
   'qa_growth',
   'copywriter',
@@ -100,10 +103,13 @@ function readJsonSafe(file) {
   }
 }
 
-function writeJsonAtomic(file, obj) {
+function writeJsonAtomic(file, obj, mode = null) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const tmp = `${file}.tmp.${process.pid}.${Date.now()}`;
-  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(tmp, JSON.stringify(obj, null, 2) + '\n', mode ? { encoding: 'utf8', mode } : 'utf8');
+  if (mode && process.platform !== 'win32') {
+    try { fs.chmodSync(tmp, mode); } catch { /* ignore */ }
+  }
   fs.renameSync(tmp, file);
 }
 
@@ -303,8 +309,9 @@ export function renderAutostartFiles({
     };
   }
 
-  // Windows: .cmd wrapper + scheduled task XML
+  // Windows: .cmd wrapper + silent .vbs launcher + scheduled task XML
   const cmdTmpl = fs.readFileSync(path.join(AUTOSTART_TMPL_DIR, 'windows-start-workbench.cmd.tmpl'), 'utf8');
+  const vbsTmpl = fs.readFileSync(path.join(AUTOSTART_TMPL_DIR, 'windows-start-workbench.vbs.tmpl'), 'utf8');
   const xmlTmpl = fs.readFileSync(path.join(AUTOSTART_TMPL_DIR, 'windows-scheduled-task.xml.tmpl'), 'utf8');
   const cmdContent = replacePlaceholders(cmdTmpl, {
     WORKDIR: escapeCmdValue(resolvedDest),
@@ -312,6 +319,10 @@ export function renderAutostartFiles({
     DEP_PATH: escapeCmdValue(effectiveDepPath),
     PORT: String(port),
     ALLOWED_HOSTS: escapeCmdValue(allowedHosts),
+    LOG_DIR: escapeCmdValue(effectiveLogDir),
+  });
+  const vbsContent = replacePlaceholders(vbsTmpl, {
+    WORKDIR: resolvedDest,
   });
   const xmlContent = replacePlaceholders(xmlTmpl, {
     APP_ID: escapeXml(serviceId),
@@ -321,6 +332,7 @@ export function renderAutostartFiles({
     DEP_PATH: escapeXml(effectiveDepPath),
     PORT: escapeXml(String(port)),
     WINDOWS_USER: escapeXml(windowsUser),
+    LOG_DIR: escapeXml(effectiveLogDir),
   });
   return {
     platform: 'win32',
@@ -329,6 +341,7 @@ export function renderAutostartFiles({
     logDir: effectiveLogDir,
     files: [
       { kind: 'cmd', content: cmdContent },
+      { kind: 'vbs', content: vbsContent },
       { kind: 'xml', content: xmlContent },
     ],
   };
@@ -393,11 +406,15 @@ export function installAutostart({
   fs.mkdirSync(path.dirname(targetFile), { recursive: true });
 
   let wrapperPath = '';
+  let launcherPath = '';
   if (platform === 'win32') {
     wrapperPath = path.join(dir, 'start-workbench.cmd');
+    launcherPath = path.join(dir, 'start-workbench.vbs');
     const cmdObj = rendered.files.find((f) => f.kind === 'cmd');
+    const vbsObj = rendered.files.find((f) => f.kind === 'vbs');
     const xmlObj = rendered.files.find((f) => f.kind === 'xml');
     fs.writeFileSync(wrapperPath, cmdObj.content, 'utf8');
+    if (vbsObj) fs.writeFileSync(launcherPath, vbsObj.content, 'utf8');
     // UTF-16LE with BOM，确保 Windows schtasks /xml 正常识别编码
     fs.writeFileSync(targetFile, '\uFEFF' + xmlObj.content, 'utf16le');
   } else {
@@ -412,6 +429,7 @@ export function installAutostart({
     platform,
     filePath: targetFile,
     wrapperPath,
+    launcherPath,
     logDir: rendered.logDir,
     port: effectivePort,
     depPath,
@@ -582,9 +600,10 @@ async function startDetachedWorkbench(destDir, port, { depPath = '', homeDir = g
   const logFd = fs.openSync(logFile, 'a');
   let child;
   try {
-    child = spawn(process.execPath, [serverScript], {
+    child = spawn(process.execPath, ['--no-warnings', serverScript], {
       cwd: realDest,
       detached: true,
+      windowsHide: true,
       stdio: ['ignore', logFd, logFd],
       env: {
         ...process.env,
@@ -1299,11 +1318,14 @@ export function readWorkbenchStatus(
 
   const existingAuto = findExistingAutostartMeta(dir, { platform, homeDir, autostartDir });
   const autostartConfigured = Boolean(existingAuto);
+  const kbMode = String(cfg?.adapters?.kb?.mode || cfg?.kb?.mode || 'none');
+  const kbVaultDir = String(cfg?.adapters?.kb?.vaultDir || cfg?.kb?.vault_dir || '');
 
   const lines = [
     mediaProbeLine,
     `发布自动检测：可检测 ${enabledPlatforms.length} 个平台${enabledLabels.length ? `（${enabledLabels.join('、')}）` : ''}`,
     `开机自启：${autostartConfigured ? `已配置（${existingAuto.appId}）` : '未配置'}`,
+    `知识库绑定：${kbMode !== 'none' && kbVaultDir ? `${kbMode}（${kbVaultDir}）` : '未绑定（mode=none）'}`,
   ];
   return {
     ok: true,
@@ -1312,7 +1334,223 @@ export function readWorkbenchStatus(
     enabledPlatforms,
     autostartConfigured,
     autostart: existingAuto,
+    kb: { mode: kbMode, vaultDir: kbVaultDir },
     lines,
+  };
+}
+
+/**
+ * 独立启用已安装工作台的开机自启（支持 --enable-autostart --target <目录>）：
+ * 若已有手动 detached 进程占位，先平滑停止再交由系统自启拉起。
+ */
+export async function enableWorkbenchAutostart(
+  target,
+  {
+    port = null,
+    appId = '',
+    platform = process.platform,
+    homeDir = getHomeDir(),
+    autostartDir = process.env.WB_AUTOSTART_DIR || '',
+    loadService = true,
+  } = {}
+) {
+  if (!target || !String(target).trim()) {
+    throw new Error('缺少必需参数 --target <工作台目录>');
+  }
+  const rawDir = path.resolve(target);
+  const dir = fs.existsSync(rawDir) ? fs.realpathSync(rawDir) : rawDir;
+  if (!fs.existsSync(path.join(dir, 'src', 'server.mjs'))) {
+    throw new Error(`目标目录不是有效工作台（缺少 src/server.mjs）：${dir}`);
+  }
+  const pidFile = path.join(dir, '.workbench', 'server.pid');
+  const pidMeta = readJsonSafe(pidFile);
+  if (loadService && pidMeta?.pid && isPidRunningWorkbench(Number(pidMeta.pid), dir)) {
+    try {
+      process.kill(Number(pidMeta.pid), 'SIGTERM');
+      const runPort = Number(port || pidMeta.port || 8788);
+      const deadline = Date.now() + 3000;
+      while (Date.now() < deadline && !(await isPortFree(runPort))) {
+        await new Promise((r) => setTimeout(r, 150));
+      }
+    } catch {
+      // ignore
+    }
+  }
+  const autostart = installAutostart({
+    target: dir,
+    port,
+    appId,
+    platform,
+    homeDir,
+    autostartDir,
+    loadService,
+  });
+  return {
+    ok: true,
+    action: 'enable-autostart',
+    target: dir,
+    autostart,
+    status: readWorkbenchStatus(dir, { platform, homeDir, autostartDir }),
+  };
+}
+
+/**
+ * 关闭已安装工作台的开机自启（--disable-autostart --target <目录>），不删任何业务数据。
+ */
+export function disableWorkbenchAutostart(
+  target,
+  {
+    appId = '',
+    platform = process.platform,
+    homeDir = getHomeDir(),
+    autostartDir = process.env.WB_AUTOSTART_DIR || '',
+    unloadService = true,
+  } = {}
+) {
+  if (!target || !String(target).trim()) {
+    throw new Error('缺少必需参数 --target <工作台目录>');
+  }
+  const rawDir = path.resolve(target);
+  const dir = fs.existsSync(rawDir) ? fs.realpathSync(rawDir) : rawDir;
+  const existing = findExistingAutostartMeta(dir, { platform, homeDir, autostartDir });
+  const serviceId = appId || existing?.appId || defaultServiceName(platform);
+  if (unloadService) {
+    if (platform === 'darwin') {
+      runQuiet('launchctl', ['bootout', `gui/${resolveCurrentUid()}/${serviceId}`]);
+    } else if (platform === 'linux') {
+      runQuiet('systemctl', ['--user', 'disable', '--now', `${serviceId}.service`]);
+    } else if (platform === 'win32') {
+      runQuiet('schtasks', ['/end', '/tn', serviceId]);
+      runQuiet('schtasks', ['/delete', '/tn', serviceId, '/f']);
+    }
+  }
+  const filesToRemove = [
+    existing?.filePath,
+    existing?.wrapperPath,
+    existing?.launcherPath,
+    path.join(dir, '.workbench', 'autostart.json'),
+  ].filter(Boolean);
+  for (const f of filesToRemove) {
+    try {
+      if (fs.existsSync(f)) fs.unlinkSync(f);
+    } catch {
+      // ignore
+    }
+  }
+  const cfgPath = path.join(dir, 'user', 'workbench.json');
+  const current = readJsonSafe(cfgPath);
+  if (current && typeof current === 'object') {
+    const next = {
+      ...current,
+      adapters: {
+        ...(current.adapters || {}),
+        supervisor: { ...((current.adapters && current.adapters.supervisor) || {}), mode: 'none' },
+      },
+    };
+    writeJsonAtomic(cfgPath, next);
+  }
+  return {
+    ok: true,
+    action: 'disable-autostart',
+    target: dir,
+    appId: serviceId,
+    removed: filesToRemove.length,
+    status: readWorkbenchStatus(dir, { platform, homeDir, autostartDir }),
+  };
+}
+
+/**
+ * 把 Obsidian 知识库目录回绑到已安装工作台（--bind-kb-vault <路径> --target <目录>），
+ * 同步写入 user/workbench.json（adapters.kb + kb）与可选的 ~/.dsbot-hive/state.json（vaultPath）。
+ */
+export async function bindKbVault(
+  target,
+  vaultDir,
+  {
+    platform = process.platform,
+    homeDir = getHomeDir(),
+    autostartDir = process.env.WB_AUTOSTART_DIR || '',
+    stateFile = '',
+    restart = true,
+  } = {}
+) {
+  if (!target || !String(target).trim()) {
+    throw new Error('缺少必需参数 --target <工作台目录>');
+  }
+  if (!vaultDir || !String(vaultDir).trim()) {
+    throw new Error('缺少必需参数 --bind-kb-vault <知识库目录>');
+  }
+  const rawTarget = path.resolve(target);
+  const dir = fs.existsSync(rawTarget) ? fs.realpathSync(rawTarget) : rawTarget;
+  const resolvedVault = fs.existsSync(path.resolve(vaultDir))
+    ? fs.realpathSync(path.resolve(vaultDir))
+    : path.resolve(vaultDir);
+  if (!fs.existsSync(resolvedVault) || !fs.statSync(resolvedVault).isDirectory()) {
+    throw new Error(`知识库目录不存在或不是目录：${resolvedVault}`);
+  }
+  const cfgPath = path.join(dir, 'user', 'workbench.json');
+  const current = readJsonSafe(cfgPath);
+  if (!current || typeof current !== 'object') {
+    throw new Error(`未找到有效工作台配置：${cfgPath}`);
+  }
+  const next = {
+    ...current,
+    adapters: {
+      ...(current.adapters || {}),
+      kb: {
+        ...((current.adapters && current.adapters.kb) || {}),
+        mode: 'obsidian-local',
+        vaultDir: resolvedVault,
+      },
+    },
+    kb: {
+      ...(current.kb || {}),
+      mode: 'obsidian-local',
+      vault_dir: resolvedVault,
+    },
+  };
+  writeJsonAtomic(cfgPath, next);
+
+  // 同步回写 state.json.vaultPath（仅当 state.json 已存在时，保 0600 原子写）
+  const resolvedStateFile =
+    stateFile || process.env.DSBOT_HIVE_STATE_FILE || path.join(homeDir, '.dsbot-hive', 'state.json');
+  let stateUpdated = false;
+  const st = readJsonSafe(resolvedStateFile);
+  if (st && typeof st === 'object') {
+    st.vaultPath = resolvedVault;
+    if (!st.vaultName) st.vaultName = path.basename(resolvedVault).replace(/[^A-Za-z0-9_-]/g, '') || 'kb';
+    st.updatedAt = new Date().toISOString();
+    writeJsonAtomic(resolvedStateFile, st, 0o600);
+    stateUpdated = true;
+  }
+
+  let restarted = false;
+  if (restart) {
+    const pidFile = path.join(dir, '.workbench', 'server.pid');
+    const pidMeta = readJsonSafe(pidFile);
+    if (pidMeta?.pid && isPidRunningWorkbench(Number(pidMeta.pid), dir)) {
+      const runPort = Number(pidMeta.port || next?.listen?.port || 8788);
+      try {
+        process.kill(Number(pidMeta.pid), 'SIGTERM');
+      } catch { /* ignore */ }
+      const deadline = Date.now() + 3000;
+      while (Date.now() < deadline && !(await isPortFree(runPort))) {
+        await new Promise((r) => setTimeout(r, 150));
+      }
+      const res = await startDetachedWorkbench(dir, runPort, { homeDir });
+      restarted = res.ok;
+    }
+  }
+
+  return {
+    ok: true,
+    action: 'bind-kb-vault',
+    target: dir,
+    vaultDir: resolvedVault,
+    mode: 'obsidian-local',
+    stateUpdated,
+    restarted,
+    status: readWorkbenchStatus(dir, { platform, homeDir, autostartDir }),
   };
 }
 
@@ -1343,6 +1581,10 @@ function parseArgs(argv) {
     enableDeep: '',
     disableDetect: '',
     status: false,
+    enableAutostart: false,
+    disableAutostart: false,
+    bindKbVault: '',
+    stateFile: '',
     templateDir: process.env.WB_TEMPLATE_DIR || DEFAULT_TEMPLATE_DIR,
     originalArgs: [...argv],
   };
@@ -1356,6 +1598,10 @@ function parseArgs(argv) {
     else if (a === '--kb-vault') opts.kbVault = argv[++i] || '';
     else if (a === '--no-start') opts.noStart = true;
     else if (a === '--autostart') opts.autostart = true;
+    else if (a === '--enable-autostart') opts.enableAutostart = true;
+    else if (a === '--disable-autostart') opts.disableAutostart = true;
+    else if (a === '--bind-kb-vault') opts.bindKbVault = argv[++i] || '';
+    else if (a === '--state-file') opts.stateFile = argv[++i] || '';
     else if (a === '--service-name') opts.serviceName = argv[++i] || '';
     else if (a === '--autostart-dir') opts.autostartDir = argv[++i] || '';
     else if (a === '--no-load-autostart') opts.loadAutostart = false;
@@ -1390,6 +1636,34 @@ const isDirectCli = (() => {
 if (isDirectCli) {
   const opts = parseArgs(process.argv.slice(2));
   (async () => {
+    if (opts.enableAutostart) {
+      const res = await enableWorkbenchAutostart(opts.target || opts.dest, {
+        port: opts.port,
+        appId: opts.serviceName,
+        autostartDir: opts.autostartDir,
+        loadService: opts.loadAutostart,
+      });
+      console.log(opts.json ? JSON.stringify(res, null, 2) : res.status.lines.join('\n'));
+      return;
+    }
+    if (opts.disableAutostart) {
+      const res = disableWorkbenchAutostart(opts.target || opts.dest, {
+        appId: opts.serviceName,
+        autostartDir: opts.autostartDir,
+        unloadService: opts.loadAutostart,
+      });
+      console.log(opts.json ? JSON.stringify(res, null, 2) : res.status.lines.join('\n'));
+      return;
+    }
+    if (opts.bindKbVault) {
+      const res = await bindKbVault(opts.target || opts.dest, opts.bindKbVault, {
+        autostartDir: opts.autostartDir,
+        stateFile: opts.stateFile,
+        restart: opts.restart,
+      });
+      console.log(opts.json ? JSON.stringify(res, null, 2) : res.status.lines.join('\n'));
+      return;
+    }
     if (opts.status) {
       const res = readWorkbenchStatus(opts.target || opts.dest, { autostartDir: opts.autostartDir });
       console.log(opts.json ? JSON.stringify(res, null, 2) : res.lines.join('\n'));

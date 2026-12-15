@@ -33,19 +33,20 @@
 ### 任何 CLI 怎么读写
 
 ```bash
-# 1. 安全写入（只认标准输入 stdin，严禁通过命令行参数传密钥值）
-printf '%s' "$NEW_TOKEN" | node <技能目录>/scripts/secret.mjs set WORKBENCH_BOT_TOKEN
+# 1. 安全写入（支持 --stdin 管道，或用 --from-env 从 $DSH_SECRET_<NAME> 桥接落盘，绝不进 argv、绝不打印明文）
+printf '%s' "$NEW_TOKEN" | node <技能目录>/scripts/secret.mjs set WORKBENCH_BOT_TOKEN --stdin
+# 将 DS Bot 安全卡片（request_secret）注入的公众号凭据安全落盘，供独立后台工作台进程读取：
+node <技能目录>/scripts/secret.mjs set WECHAT_MP_APPID --from-env
+node <技能目录>/scripts/secret.mjs set WECHAT_MP_APPSECRET --from-env
 
 # 2. 查看状态（只列名称和已设/未设状态，绝不打印值）
 node <技能目录>/scripts/secret.mjs list
 
-# 3. 推荐：给子进程同时注入 <NAME> 与 DSH_SECRET_<NAME> 后执行（透传退出码）
-node <技能目录>/scripts/secret.mjs run -- bash -c 'curl -s -H "Authorization: Bearer $WORKBENCH_BOT_TOKEN" -H "X-Bot-Name: shiyi" http://127.0.0.1:8788/api/bot/health'
+# 3. 推荐：给子进程同时注入 <NAME> 与 DSH_SECRET_<NAME> 后执行（透传退出码，三系统通用）
+node <技能目录>/scripts/secret.mjs run -- node -e "fetch('http://127.0.0.1:8788/api/bot/health',{headers:{Authorization:'Bearer '+process.env.WORKBENCH_BOT_TOKEN,'X-Bot-Name':'chief'}}).then(r=>r.text()).then(console.log)"
 
 # 4. bash / zsh 直接读取（不落历史、不打印值）
-curl -s -H "Authorization: Bearer $(node <技能目录>/scripts/secret.mjs get WORKBENCH_BOT_TOKEN)" -H "X-Bot-Name: shiyi" http://127.0.0.1:8788/api/bot/health
-# 或直接读文件（确保权限 0600）：
-curl -s -H "Authorization: Bearer $(cat ~/.dsbot-hive/secrets/WORKBENCH_BOT_TOKEN)" -H "X-Bot-Name: shiyi" http://127.0.0.1:8788/api/bot/health
+curl -s -H "Authorization: Bearer $(node <技能目录>/scripts/secret.mjs get WORKBENCH_BOT_TOKEN)" -H "X-Bot-Name: chief" http://127.0.0.1:8788/api/bot/health
 ```
 
 ```powershell
@@ -81,7 +82,7 @@ $token = (Get-Content -Raw "$env:USERPROFILE\.dsbot-hive\secrets\WORKBENCH_BOT_T
 | `401 Missing Bearer token` | 环境变量未注入且未走通用密钥文件 | 跑 `node scripts/secret.mjs list` 核对；改用 `secret.mjs run` 或 `secret.mjs get` |
 | `拒绝读取权限过宽的密钥文件` | 密钥文件权限不是 `0600` | 按报错提示执行 `chmod 600 "<路径>"` |
 | `密钥路径必须是普通文件` / `非法类型` | 目标路径是符号链接或目录 | 删除符号链接/目录后用 `secret.mjs set <NAME>` 重新写入普通 `0600` 文件 |
-| `403 Unknown or disallowed X-Bot-Name` | 用了中文 Bot 名 | `X-Bot-Name` 必须传英文（如 `shiyi`、`growth`、`social_ops`） |
+| `403 Unknown or disallowed X-Bot-Name` | 用了中文 Bot 名 | `X-Bot-Name` 必须传英文（如 `chief`、`growth`、`social_ops`，见 `references/22` 对照表） |
 | `400 Idempotency-Key header is required` | Bot 写接口缺幂等键 | 补 `Idempotency-Key` 请求头 |
 | `428 PRECONDITION_REQUIRED` | 缺 `If-Match` 版本号 | 先查当前 `version` 再带 `If-Match` |
 | `401 Bearer token is not accepted on browser API routes` | 走错路由 | 浏览器路由不认 Bearer，Bot 调用改走 `/api/bot/*` |

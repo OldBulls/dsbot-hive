@@ -209,6 +209,18 @@ export function runSelfUpdate({
   branch = '',
 } = {}) {
   const dir = path.resolve(skillDir);
+  const realDir = fs.existsSync(dir) ? fs.realpathSync(dir) : dir;
+  const normalizedDir = dir.split(path.sep).join('/');
+  const normalizedReal = realDir.split(path.sep).join('/');
+  if (normalizedDir.includes('/node_modules/dsbot-hive') || normalizedReal.includes('/node_modules/dsbot-hive')) {
+    return {
+      ok: true,
+      pluginManaged: true,
+      mode: 'dsh-plugin',
+      skillDir: dir,
+      msg: '当前 dsbot-hive 通过 DeepSeek Harness 插件安装（位于 node_modules/dsbot-hive），严禁手动下载 ZIP 覆盖该目录；请打开 DeepSeek Harness → 插件 → 找到 dsbot-hive 点击「更新」（更新完成后完全退出并重新打开 DSH 生效）',
+    };
+  }
   if (!fs.existsSync(path.join(dir, '.git'))) {
     const ts = upgradeTimestamp();
     const bakDest = path.join(path.resolve(backupDir), `skill-${ts}`);

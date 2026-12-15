@@ -208,21 +208,27 @@ export const STEP_VERIFIERS = Object.freeze({
         return null;
       }
     })();
-    if (!Array.isArray(bots) || bots.length !== 11) {
-      return { ok: false, reason: `Bot 数量须为 11（当前 ${Array.isArray(bots) ? bots.length : 0}）` };
+    const isCore5 = ctx.rosterTier === 'core5' || ctx.rosterTier === 'core' || ctx.teamMode === 'core5';
+    const minCount = isCore5 ? 5 : 11;
+    if (!Array.isArray(bots) || bots.length < minCount) {
+      return { ok: false, reason: `Bot 数量须至少为 ${minCount}（当前 ${Array.isArray(bots) ? bots.length : 0}）` };
     }
-    const requiredNames = ctx.requiredBotNames || [
-      '📐系统架构',
-      '💻全栈研发',
-      '🚨对抗审计',
-      '📚知识管家',
-      '💡增长策划',
-      '📝爆款文案',
-      '🎨视觉设计',
-      '🎬视频剪辑',
-      '📡社媒运营',
-      '🎯知乎增长',
-    ];
+    const requiredNames =
+      ctx.requiredBotNames ||
+      (isCore5
+        ? ['📐系统架构', '💻全栈研发', '🚨对抗审计', '📚知识管家']
+        : [
+            '📐系统架构',
+            '💻全栈研发',
+            '🚨对抗审计',
+            '📚知识管家',
+            '💡增长策划',
+            '📝爆款文案',
+            '🎨视觉设计',
+            '🎬视频剪辑',
+            '📡社媒运营',
+            '🎯知乎增长',
+          ]);
     const existingNames = new Set(bots.map((b) => (typeof b === 'string' ? b : String(b?.name || ''))));
     const missing = requiredNames.filter((n) => !existingNames.has(n));
     return missing.length === 0

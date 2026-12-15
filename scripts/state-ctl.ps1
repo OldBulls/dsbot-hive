@@ -9,7 +9,7 @@ $OutputEncoding = [System.Text.Encoding]::UTF8
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $nodeCmd = Get-Command node.exe -ErrorAction SilentlyContinue
 if (-not $nodeCmd) {
-    Write-Error '{"ok":false,"error":"Node.js not found; install Node >= 20 or run dev-env-setup.ps1"}'
+    Write-Error '{"ok":false,"error":"Node.js not found; install Node >= 22.19 or run dev-env-setup.ps1"}'
     exit 127
 }
 & $nodeCmd.Source (Join-Path $scriptDir "state-ctl.mjs") @args

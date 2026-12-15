@@ -36,8 +36,8 @@
   </Settings>
   <Actions Context="Author">
     <Exec>
-      <Command>cmd.exe</Command>
-      <Arguments>/c "{{WORKDIR}}\start-workbench.cmd"</Arguments>
+      <Command>wscript.exe</Command>
+      <Arguments>//B //Nologo "{{WORKDIR}}\start-workbench.vbs"</Arguments>
       <WorkingDirectory>{{WORKDIR}}</WorkingDirectory>
     </Exec>
   </Actions>

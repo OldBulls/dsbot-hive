@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { nowMs } from '../../../lib/time.mjs';
 
@@ -31,7 +32,22 @@ export function splitWechatMultiTitles(raw) {
   return parts.length > 0 ? parts : [text];
 }
 
-export function readWechatMpCredentials(cfg) {
+function readSingleSecretFile(filePath, platform) {
+  if (!filePath || !fs.existsSync(filePath)) return { missing: true };
+  try {
+    const lst = fs.lstatSync(filePath);
+    if (!lst.isFile() || lst.isSymbolicLink()) return { error: 'wechat_secret_read_failed' };
+    if (platform !== 'win32' && (lst.mode & 0o077) !== 0) {
+      return { error: 'wechat_secret_perms_invalid' };
+    }
+    const val = fs.readFileSync(filePath, 'utf8').trim();
+    return val ? { value: val } : { missing: true };
+  } catch {
+    return { error: 'wechat_secret_read_failed' };
+  }
+}
+
+export function readWechatMpCredentials(cfg, { platform = process.platform, secretsDir = null } = {}) {
   const conn = readConnectorConfig(cfg);
   const secretNames =
     Array.isArray(conn.secretNames) && conn.secretNames.length >= 2
@@ -47,6 +63,25 @@ export function readWechatMpCredentials(cfg) {
     return { appid: envAppId, secret: envSecret, source: 'env' };
   }
 
+  // 全 CLI 通用密钥文件目录（仅在显式启用公众号检测或显式指定 secretsDir 时读取，避免零配置默认启动误启通道）
+  const explicitSecretsDir = String(
+    secretsDir || conn.secretsDir || cfg?.publish_detect?.secrets_dir || ''
+  ).trim();
+  const shouldReadUniversalSecrets = Boolean(conn.enabled || explicitSecretsDir);
+  const resolvedSecretsDir =
+    explicitSecretsDir ||
+    String(process.env.DSBOT_HIVE_SECRETS_DIR || '').trim() ||
+    path.join(os.homedir(), '.dsbot-hive', 'secrets');
+  if (shouldReadUniversalSecrets && resolvedSecretsDir && fs.existsSync(resolvedSecretsDir)) {
+    const fId = readSingleSecretFile(path.join(resolvedSecretsDir, secretNames[0]), platform);
+    const fSec = readSingleSecretFile(path.join(resolvedSecretsDir, secretNames[1]), platform);
+    if (fId.error) return { error: fId.error };
+    if (fSec.error) return { error: fSec.error };
+    if (fId.value && fSec.value) {
+      return { appid: fId.value, secret: fSec.value, source: 'secret_file' };
+    }
+  }
+
   const secretPath =
     String(cfg?.publish_detect?.wechat_secret_file || conn.secretFile || '').trim() ||
     (cfg?.home_dir ? path.join(cfg.home_dir, 'secrets', 'wechat_mp.json') : '');
@@ -55,7 +90,7 @@ export function readWechatMpCredentials(cfg) {
   }
   try {
     const st = fs.statSync(secretPath);
-    if ((st.mode & 0o777) !== 0o600) {
+    if (platform !== 'win32' && (st.mode & 0o777) !== 0o600) {
       return { error: 'wechat_secret_perms_invalid' };
     }
     const parsed = JSON.parse(fs.readFileSync(secretPath, 'utf8'));

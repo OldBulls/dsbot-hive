@@ -1,6 +1,7 @@
 @echo off
 setlocal
 if not exist "{{WORKDIR}}\src\server.mjs" exit /b 0
+if not exist "{{LOG_DIR}}" mkdir "{{LOG_DIR}}" >nul 2>&1
 set "PATH={{DEP_PATH}};%PATH%"
 set "HOST=127.0.0.1"
 set "PORT={{PORT}}"
@@ -10,4 +11,4 @@ set "WORKBENCH_ALLOWED_HOSTS={{ALLOWED_HOSTS}}"
 set "NO_PROXY=127.0.0.1,localhost"
 set "no_proxy=127.0.0.1,localhost"
 cd /d "{{WORKDIR}}"
-"{{NODE_BIN}}" "{{WORKDIR}}\src\server.mjs"
+"{{NODE_BIN}}" --no-warnings "{{WORKDIR}}\src\server.mjs" >> "{{LOG_DIR}}\stdout.log" 2>> "{{LOG_DIR}}\stderr.log"

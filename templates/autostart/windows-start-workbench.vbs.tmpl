@@ -1,0 +1,14 @@
+' 静默后台启动工作台（无 cmd.exe 黑框，且通过 cmd /d 禁用注册表 AutoRun 防「系统找不到指定的路径。」）
+Option Explicit
+Dim fso, shell, scriptDir, cmdPath
+Set fso = CreateObject("Scripting.FileSystemObject")
+Set shell = CreateObject("WScript.Shell")
+scriptDir = fso.GetParentFolderName(WScript.ScriptFullName)
+cmdPath = scriptDir & "\start-workbench.cmd"
+If Not fso.FileExists(scriptDir & "\src\server.mjs") Then
+  WScript.Quit 0
+End If
+If Not fso.FileExists(cmdPath) Then
+  WScript.Quit 0
+End If
+shell.Run "cmd.exe /d /c """ & cmdPath & """", 0, False

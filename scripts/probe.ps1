@@ -384,9 +384,14 @@ $cliNames = @(
     "codebuddy","codebuddy-code","qodercli","qoder","qoderclicn","qodercn","qoder-cn","qwen","kimi","glm-acp-agent","mcode","iflow",
     "claude","codex","agy","gemini","cursor-agent","opencode","copilot","devin","cline","kilo","kilocode","goose","grok","kiro-cli","droid","auggie","vibe-acp","junie","ollama"
 )
+$dshRoot = if ($env:DSH_HOME) { $env:DSH_HOME } else { "$userHome\.dsh" }
 $enginesJs = @(
+    "$dshRoot\profiles\desktop\node_modules\ds-bot\src\host\local-agents\engines.js",
+    "$dshRoot\profiles\desktop\node_modules\ds-bot\src\local-agents\engines.js",
+    "$dshRoot\profiles\web\node_modules\ds-bot\src\host\local-agents\engines.js",
+    "$dshRoot\profiles\web\node_modules\ds-bot\src\local-agents\engines.js",
+    "$userHome\.dsh\profiles\desktop\node_modules\ds-bot\src\host\local-agents\engines.js",
     "$userHome\.dsh\profiles\web\node_modules\ds-bot\src\host\local-agents\engines.js",
-    "$userHome\.dsh\profiles\web\node_modules\ds-bot\src\local-agents\engines.js",
     "$userHome\.ds-bot\node_modules\ds-bot\src\host\local-agents\engines.js",
     "$userHome\.ds-bot\node_modules\ds-bot\src\local-agents\engines.js"
 ) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1

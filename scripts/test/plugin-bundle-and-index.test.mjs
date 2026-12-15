@@ -159,6 +159,8 @@ function makeStubSkillDir(dir, { includeStateCtl = false } = {}) {
   fs.writeFileSync(path.join(dir, 'versions.manifest.json'), JSON.stringify({ skillVersion: '2.0.0' }), 'utf8');
   if (includeStateCtl) {
     fs.copyFileSync(path.join(REPO_ROOT, 'scripts', 'state-ctl.mjs'), path.join(dir, 'scripts', 'state-ctl.mjs'));
+    fs.mkdirSync(path.join(dir, 'scripts', 'lib'), { recursive: true });
+    fs.copyFileSync(path.join(REPO_ROOT, 'scripts', 'lib', 'paths.mjs'), path.join(dir, 'scripts', 'lib', 'paths.mjs'));
   }
 }
 
