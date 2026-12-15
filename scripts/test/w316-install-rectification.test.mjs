@@ -533,13 +533,16 @@ test('W316-8: bot-roster.json workbenchBotName 对齐与 docs/images/xpan-mcp/ 1
 });
 
 test('W316-9: 四语 README、18b、22、04g/04l 与真实菜单路径及官方下载入口文档契约防回归', () => {
-  // 1. 四语 README：仅 1 次 banner、无重复头、计数对齐 34、含官方 DSH 下载页 URL、无每周版本演进残留
+  // 1. 四语 README：仅 1 次 banner、无重复头、计数对齐真实 references/*.md 篇数、含官方 DSH 下载页 URL、无每周版本演进残留
+  const actualRefCount = fs
+    .readdirSync(path.join(REPO_ROOT, 'references'))
+    .filter((f) => f.endsWith('.md')).length;
   for (const file of ['README.md', 'README.en.md', 'README.ja.md', 'README.ko.md']) {
     const text = readRepo(file);
     const bannerMatches = text.match(/docs\/images\/banner(?:-intl)?\.svg/g) || [];
     assert.equal(bannerMatches.length, 1, `${file} 必须且只能出现 1 次顶部 Banner，实际 ${bannerMatches.length} 次`);
     assert.ok(text.trimStart().startsWith('<div align="center">'), `${file} 顶部不得出现残块，应以 Banner 开头`);
-    assert.match(text, /34/, `${file} references/ 分册数应更新为 34`);
+    assert.match(text, new RegExp(`\\b${actualRefCount}\\b|${actualRefCount}\\s*(?:篇|分冊|개|chapters)`), `${file} references/ 分册数应更新为 ${actualRefCount}`);
     assert.match(text, /https:\/\/www\.deepseek\.com\/harness\//, `${file} 应包含经核实的官方 DeepSeek Harness 下载页`);
     assert.match(text, /04l-xpan-mcp-key-guide\.md/, `${file} 应更新 XPAN MCP 图文引用至 04l`);
     assert.doesNotMatch(text, /04h-xpan-mcp-key-guide\.md/, `${file} 不得残留旧 04h-xpan-mcp-key-guide.md 链接`);

@@ -298,6 +298,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 | **实战经验库** | `references/17-playbook/`：六平台限流与折叠、知识库踩坑、DS Bot 权限与换段、内容生产闭环的真实经验；每周自动扫描沉淀，随发版更新，学员升级即继承 |
 | **增量升级** | 版本落后时按文件指纹只更新通用层，学员改过的文件与业务代码不动，失败自动回滚 |
 | **质量门禁** | 独立审计流程、发版前自检清单、UI 视觉验收规范 |
+| **自录克隆音色（可选）** | 自己录 10–15 秒参考音并在本机配置克隆音色用于口播配音，详见 [`references/23-voice-cloning-optional-guide.md`](references/23-voice-cloning-optional-guide.md)（可选进阶；不装不影响底座与日常使用） |
 
 <details>
 <summary><b>展开：几条踩坑换来的规矩</b></summary>
@@ -316,7 +317,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：路由表，按场景加载对应分册
-├── references/               # 34 篇分册（每篇 ≤150 行，防长文截断）
+├── references/               # 35 篇分册（每篇 ≤150 行，防长文截断）
 ├── templates/                # 工作台母版、知识库骨架、Bot 花名册、定时任务配方
 ├── scripts/                  # 环境探测、备份、巡检、发版门禁、生图能力探测
 ├── docs/images/              # README 配图

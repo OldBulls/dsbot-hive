@@ -174,7 +174,7 @@ function gitRun(skillDir, args, { allowFail = false, trim = true } = {}) {
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    return { ok: true, out: trim ? raw.trim() : raw.replace(/\r?\n$/, '') };
+    return { ok: true, out: trim ? raw.trim() : raw };
   } catch (err) {
     if (allowFail) {
       return {
@@ -187,17 +187,86 @@ function gitRun(skillDir, args, { allowFail = false, trim = true } = {}) {
   }
 }
 
-function parsePorcelain(porcelain) {
+/**
+ * 反转义 Git 在 core.quotePath=true 时输出的带引号路径（含 UTF-8 八进制转义 \345...）。
+ */
+function unescapeGitQuotedPath(quoted) {
+  const inner = quoted.slice(1, -1);
+  const bytes = [];
+  for (let i = 0; i < inner.length; i += 1) {
+    const ch = inner[i];
+    if (ch === '\\' && i + 1 < inner.length) {
+      const rest = inner.slice(i + 1);
+      const oct = /^([0-7]{3})/.exec(rest);
+      if (oct) {
+        bytes.push(Number.parseInt(oct[1], 8));
+        i += 3;
+        continue;
+      }
+      const next = inner[i + 1];
+      const map = { a: 7, b: 8, f: 12, n: 10, r: 13, t: 9, v: 11, '\\': 92, '"': 34 };
+      if (Object.prototype.hasOwnProperty.call(map, next)) {
+        bytes.push(map[next]);
+        i += 1;
+        continue;
+      }
+    }
+    const buf = Buffer.from(ch, 'utf8');
+    for (const b of buf) bytes.push(b);
+  }
+  return Buffer.from(bytes).toString('utf8');
+}
+
+/**
+ * 解析 `git status --porcelain -z -uall`（推荐，NUL 分隔零转义，完美支持中文/空格/重命名），
+ * 同时向后兼容普通换行分隔的 `git status --porcelain` 输出。
+ */
+export function parsePorcelain(porcelain) {
+  const raw = String(porcelain || '');
   const entries = [];
-  for (const rawLine of String(porcelain || '').split('\n')) {
+  if (raw.includes('\0')) {
+    const tokens = raw.split('\0');
+    for (let i = 0; i < tokens.length; i += 1) {
+      const rec = tokens[i];
+      if (!rec) continue;
+      const status = rec.slice(0, 2);
+      const rel = rec.slice(3);
+      // -z 模式下重命名(R)/复制(C)格式为 "XY newpath\0oldpath\0"，需消耗紧随的旧路径 token
+      if (status[0] === 'R' || status[0] === 'C' || status[1] === 'R' || status[1] === 'C') {
+        i += 1;
+      }
+      if (!rel) continue;
+      entries.push({ status, path: rel, untracked: status === '??' });
+    }
+    return entries;
+  }
+
+  for (const rawLine of raw.split(/\r?\n/)) {
     if (!rawLine) continue;
     const status = rawLine.slice(0, 2);
-    let rel = rawLine.slice(3).trim();
-    if (rel.includes(' -> ')) rel = rel.split(' -> ').pop().trim();
-    if (rel.startsWith('"') && rel.endsWith('"')) rel = rel.slice(1, -1);
+    let rel = rawLine.slice(3);
+    if (rel.includes(' -> ')) rel = rel.split(' -> ').pop();
+    if (rel.startsWith('"') && rel.endsWith('"')) {
+      rel = unescapeGitQuotedPath(rel);
+    }
+    if (!rel) continue;
     entries.push({ status, path: rel, untracked: status === '??' });
   }
   return entries;
+}
+
+function removeEmptyParentDirs(filePath, stopDir) {
+  let cur = path.dirname(path.resolve(filePath));
+  const stop = path.resolve(stopDir);
+  while (cur !== stop && cur.startsWith(stop + path.sep)) {
+    try {
+      if (fs.readdirSync(cur).length > 0) break;
+      fs.rmdirSync(cur);
+      cur = path.dirname(cur);
+    } catch {
+      break;
+    }
+  }
 }
 
 /**
@@ -240,7 +309,7 @@ export function runSelfUpdate({
   const curBranch = branch || gitRun(dir, ['rev-parse', '--abbrev-ref', 'HEAD']).out || 'main';
   gitRun(dir, ['fetch', remote]);
   const upstreamRef = `${remote}/${curBranch}`;
-  const porcelain = gitRun(dir, ['status', '--porcelain', '-uall'], { trim: false }).out;
+  const porcelain = gitRun(dir, ['-c', 'core.quotePath=false', 'status', '--porcelain', '-z', '-uall'], { trim: false }).out;
   const dirtyEntries = parsePorcelain(porcelain);
   const dirtyFiles = dirtyEntries.map((e) => e.path);
 
@@ -268,7 +337,14 @@ export function runSelfUpdate({
     throw new Error(`不允许的 --on-dirty 策略：${onDirty}（当前仅允许 ${allowedChoices.join(' / ')}）`);
   }
 
-  const doBackupReset = () => {
+  // 三出口（backup-reset / stash / merge-md）操作前统一先安全救援误写进技能目录 references/17-playbook/ 的个人经验
+  const rescuedPlaybooks = rescuePlaybooksFromSkill({
+    skillDir: dir,
+    dirtyPaths: dirtyEntries.map((e) => e.path),
+    localDir: playbookLocalDir,
+  });
+
+  const doBackupReset = (alreadyRescued = rescuedPlaybooks) => {
     const ts = `${upgradeTimestamp()}-${crypto.randomBytes(2).toString('hex')}`;
     const bakRoot = path.join(path.resolve(backupDir), `skill-${ts}`);
     const filesBak = path.join(bakRoot, 'files');
@@ -284,7 +360,7 @@ export function runSelfUpdate({
         backedUp.push({ path: entry.path, untracked: entry.untracked, sha256: sha256File(src) });
       }
     }
-    const diffPatch = gitRun(dir, ['diff', 'HEAD'], { allowFail: true }).out;
+    const diffPatch = gitRun(dir, ['-c', 'core.quotePath=false', 'diff', 'HEAD'], { allowFail: true }).out;
     fs.writeFileSync(path.join(bakRoot, 'local-changes.patch'), diffPatch + (diffPatch ? '\n' : ''), 'utf8');
     fs.writeFileSync(
       path.join(bakRoot, 'manifest.json'),
@@ -292,18 +368,14 @@ export function runSelfUpdate({
       'utf8'
     );
 
-    // 若老用户曾将个人经验误写进技能目录 references/17-playbook/，重置前先安全救援到 ~/.dsbot-hive/playbook-local/_rescued-from-skill/
-    const rescuedPlaybooks = rescuePlaybooksFromSkill({
-      skillDir: dir,
-      dirtyPaths: dirtyEntries.map((e) => e.path),
-      localDir: playbookLocalDir,
-    });
-
     gitRun(dir, ['reset', '--hard', upstreamRef]);
     for (const entry of dirtyEntries) {
       if (entry.untracked) {
         const p = path.join(dir, entry.path);
-        if (fs.existsSync(p)) fs.rmSync(p, { recursive: true, force: true });
+        if (fs.existsSync(p)) {
+          fs.rmSync(p, { recursive: true, force: true });
+          removeEmptyParentDirs(p, dir);
+        }
       }
     }
     const headAfter = gitRun(dir, ['rev-parse', '--short', 'HEAD']).out;
@@ -312,13 +384,13 @@ export function runSelfUpdate({
       mode: 'backup-reset',
       backupPath: bakRoot,
       backedUpFiles: backedUp.map((b) => b.path),
-      rescuedPlaybooks,
+      rescuedPlaybooks: alreadyRescued,
       headAfter,
     };
   };
 
   if (onDirty === 'backup-reset') {
-    return doBackupReset();
+    return doBackupReset(rescuedPlaybooks);
   }
 
   if (onDirty === 'stash') {
@@ -326,7 +398,7 @@ export function runSelfUpdate({
     gitRun(dir, ['stash', 'push', '-u', '-m', `dsbot-hive-update-${ts}`]);
     gitRun(dir, ['pull', '--ff-only', remote, curBranch]);
     const headAfter = gitRun(dir, ['rev-parse', '--short', 'HEAD']).out;
-    return { ok: true, mode: 'stash', stashedCount: dirtyFiles.length, dirtyFiles, headAfter };
+    return { ok: true, mode: 'stash', stashedCount: dirtyFiles.length, dirtyFiles, rescuedPlaybooks, headAfter };
   }
 
   // merge-md（仅全为 *.md 时进入；若冲突自动退回 backup-reset）
@@ -337,11 +409,11 @@ export function runSelfUpdate({
   if (!pop.ok) {
     // 发生三方合并冲突：先恢复合并冲突前的本地改动再走 backup-reset
     gitRun(dir, ['checkout', '--theirs', '.'], { allowFail: true });
-    const res = doBackupReset();
+    const res = doBackupReset(rescuedPlaybooks);
     return { ...res, mode: 'merge-md-fallback-backup-reset', mergeConflict: true };
   }
   const headAfter = gitRun(dir, ['rev-parse', '--short', 'HEAD']).out;
-  return { ok: true, mode: 'merge-md', mergedFiles: dirtyFiles, headAfter };
+  return { ok: true, mode: 'merge-md', mergedFiles: dirtyFiles, rescuedPlaybooks, headAfter };
 }
 
 function findPendingSwitchFiles(targetDir) {
@@ -911,7 +983,7 @@ export function checkUpdates({
 
   let dirtyFiles = [];
   if (fs.existsSync(path.join(skillDir, '.git'))) {
-    const por = gitRun(skillDir, ['status', '--porcelain', '-uall'], { allowFail: true, trim: false });
+    const por = gitRun(skillDir, ['-c', 'core.quotePath=false', 'status', '--porcelain', '-z', '-uall'], { allowFail: true, trim: false });
     if (por.ok) dirtyFiles = parsePorcelain(por.out).map((e) => e.path);
   }
 

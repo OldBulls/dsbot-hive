@@ -33,7 +33,7 @@
 
 | Skill / 工具 | 从哪拿 / 官方命令 | 主用 Bot 与授权说明 |
 |---|---|---|
-| `dbskill`（38 套方法论技能） | https://github.com/dontbesilent2025/dbskill ｜官方命令：`npx -y skills add dontbesilent2025/dbskill -g --all` | **主用**：💡增长策划、📝爆款文案、📚知识管家。**自定义条款（禁再分发/打包）**：**可明确授权后由主 Bot 协助从官方源安装**（`node <技能目录>/scripts/install-skills.mjs --install-restricted dbskill --user-authorized` 或指定 `dbs-content` 等单项；支持 `--use-official-cli`），仅限本机个人/自有业务使用 |
+| `dbskill`（锁表重点列 16 项 / 上游 39 套） | https://github.com/dontbesilent2025/dbskill ｜官方命令：`npx -y skills add dontbesilent2025/dbskill -g --all` | **主用**：💡增长策划、📝爆款文案、📚知识管家。**自定义条款（禁再分发/打包）**：**可明确授权后由主 Bot 协助从官方源安装**（`node <技能目录>/scripts/install-skills.mjs --install-restricted dbskill --user-authorized` 或指定 `dbs-content` 等单项；支持 `--use-official-cli`），仅限本机个人/自有业务使用 |
 | `lieflat-less-ai-tone` | https://github.com/larashero3-dotcom/lieflat-less-ai-tone ｜官方命令：`npx skills add larashero3-dotcom/lieflat-less-ai-tone` | **主用**：📝爆款文案。**CC BY-NC 4.0（非商用、须署名 `shiujan`）**：**可明确授权后由主 Bot 协助从官方源安装**（`node <技能目录>/scripts/install-skills.mjs --install-restricted lieflat-less-ai-tone --user-authorized`）；商用须向作者另购授权，禁打包进付费课程 |
 | `ego-browser`（ego-lite） | https://lite.ego.app/ 或 `winget install -e --id CitroLabs.EgoLite` | 首次运行完成引导后 `ego-browser --version` 有输出即通；阶段 7 自动扫码取 ID 依赖它（不走授权代装） |
 | `obsidian-clipper` | 浏览器扩展商店搜 Obsidian Web Clipper | 阶段 3 导入 `90_System/Templates/web-clipper-default.json` 即可用 |
@@ -53,8 +53,9 @@
 
 ### 权限人工点选清单（与阶段 5 / `14` / `18b` 口径一致）
 
-DS Bot 不允许任何 Bot 修改权限，新建 Bot 也不会继承主 Bot 权限。新 Bot 建完后须由用户手动点选——真实路径：**设置 → Team（团队） → Bots → 具体 Bot → 权限**（或打开该 Bot 对话页 → 右上角「**详情**」抽屉 → 权限）→ 全部选「**完全权限**」：
-`💻全栈研发`、`🚨对抗审计`、`📐系统架构`、`📚知识管家`、`💡增长策划`、`📝爆款文案`、`🎨视觉设计`、`🎬视频剪辑`、`📡社媒运营`、`🎯知乎增长`（含主助理共 11 位全「完全权限」，只读/只审边界靠指令约束）。
+DS Bot 不允许任何 Bot 修改权限，新建 Bot 也不会继承主 Bot 权限。新 Bot 建完后须由用户手动点选——真实路径：**设置 → Team（团队） → Bots → 具体 Bot → 权限**（或打开该 Bot 对话页 → 右上角「**详情**」抽屉 → 权限）→ 全部选「**完全权限**」（只读/只审边界靠各自指令约束）：
+- **`core5` 档（含主助理共 5 位全「完全权限」）**：主助理 + `📐系统架构`、`💻全栈研发`、`🚨对抗审计`、`📚知识管家`；
+- **`full11` 档（含主助理共 11 位全「完全权限」）**：在 `core5` 基础上再加 `💡增长策划`、`📝爆款文案`、`🎨视觉设计`、`🎬视频剪辑`、`📡社媒运营`、`🎯知乎增长`。
 
 ## 五、验收
 

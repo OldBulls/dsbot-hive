@@ -1189,18 +1189,34 @@ export function detectPluginCompatibility({
 
   const envProfile = String(activeProfile || env?.DSH_PROFILE || '').trim();
   let resolvedActiveProfile = envProfile;
-  if (!resolvedActiveProfile) {
-    if (discoveredProfiles.some((p) => p.prof === 'desktop')) resolvedActiveProfile = 'desktop';
-    else if (discoveredProfiles.some((p) => p.prof === 'web')) resolvedActiveProfile = 'web';
-    else if (discoveredProfiles.length > 0) resolvedActiveProfile = discoveredProfiles[0].prof;
-  }
-
   const checkedPlugins = [];
   const legacyDsBot = [];
   const incompatible = [];
   const blocking = [];
   const warnings = [];
   const seenKey = new Set();
+
+  if (envProfile && !discoveredProfiles.some((p) => p.prof === envProfile)) {
+    const foundNames = discoveredProfiles.map((p) => p.prof);
+    blocking.push({
+      code: 'E-DSH-PROFILE-NOT-FOUND',
+      profile: envProfile,
+      availableProfiles: foundNames,
+      msg:
+        foundNames.length > 0
+          ? `指定的 DSH_PROFILE="${envProfile}" 不存在（实际仅发现 profile：${foundNames.join('、')}），已作为阻断项拦截以避免错误变量掩盖真实激活 profile 的插件兼容性问题；请修正或取消 DSH_PROFILE。`
+          : `指定的 DSH_PROFILE="${envProfile}" 不存在（未在 DSH 目录中发现任何有效 profile），请确认 DeepSeek Harness 已安装或修正 DSH_PROFILE。`,
+    });
+    // 同时回退到真实存在的默认 profile 继续检查其插件兼容性，防止漏报真实不兼容插件
+    if (discoveredProfiles.some((p) => p.prof === 'desktop')) resolvedActiveProfile = 'desktop';
+    else if (discoveredProfiles.some((p) => p.prof === 'web')) resolvedActiveProfile = 'web';
+    else if (discoveredProfiles.length > 0) resolvedActiveProfile = discoveredProfiles[0].prof;
+    else resolvedActiveProfile = '';
+  } else if (!resolvedActiveProfile) {
+    if (discoveredProfiles.some((p) => p.prof === 'desktop')) resolvedActiveProfile = 'desktop';
+    else if (discoveredProfiles.some((p) => p.prof === 'web')) resolvedActiveProfile = 'web';
+    else if (discoveredProfiles.length > 0) resolvedActiveProfile = discoveredProfiles[0].prof;
+  }
 
   for (const { prof, profileDir, profPkg } of discoveredProfiles) {
     const isActiveProf = !resolvedActiveProfile || prof === resolvedActiveProfile;
@@ -1342,6 +1358,7 @@ export function detectPluginCompatibility({
   return {
     ok: blocking.length === 0,
     dshVersion: resolvedDshVersion,
+    requestedProfile: envProfile || null,
     activeProfile: resolvedActiveProfile,
     minDsBotVersion,
     checkedPlugins,

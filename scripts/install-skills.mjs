@@ -28,6 +28,182 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 const LOCK_PATH = path.join(REPO_ROOT, 'SKILL.lock');
 
+function getHomeDir(env = process.env) {
+  return String(env?.HOME || env?.USERPROFILE || '').trim() || os.homedir();
+}
+
+const SAFE_OFFICIAL_ARG_RE = /^[A-Za-z0-9@/._:+=-]{1,128}$/;
+
+function resolveRealPathSafe(targetPath) {
+  const abs = path.resolve(targetPath);
+  const missingTail = [];
+  let cur = abs;
+  while (!fs.existsSync(cur)) {
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    missingTail.unshift(path.basename(cur));
+    cur = parent;
+  }
+  let base = cur;
+  try {
+    base = fs.realpathSync(cur);
+  } catch {
+    base = cur;
+  }
+  return missingTail.length > 0 ? path.join(base, ...missingTail) : base;
+}
+
+function normalizePathForCompare(p, platform = process.platform) {
+  const norm = path.resolve(p);
+  return platform === 'win32' ? norm.toLowerCase() : norm;
+}
+
+function isSameOrSubPath(child, parent, platform = process.platform) {
+  const c = normalizePathForCompare(child, platform);
+  const p = normalizePathForCompare(parent, platform);
+  return c === p || c.startsWith(p + path.sep);
+}
+
+/**
+ * 受限技能安装目标目录护栏：
+ * 1) 严禁落在 dsbot-hive 仓库/分发目录（含任意含 sync.manifest.json 或同时含 SKILL.lock+SKILL.md 的目录或其子目录、node_modules/dsbot-hive）；
+ * 2) 仅允许落到约定的本机技能根目录（~/.agents/skills、~/.claude/skills、~/.codex/skills、~/.opencode/skills）。
+ */
+export function validateRestrictedTargetDir(
+  targetDir,
+  { homeDir = getHomeDir(), skillRepoRoot = REPO_ROOT, platform = process.platform } = {}
+) {
+  const absTarget = path.resolve(String(targetDir || ''));
+  const realTarget = resolveRealPathSafe(absTarget);
+  const realHome = resolveRealPathSafe(homeDir);
+  const realRepo = resolveRealPathSafe(skillRepoRoot);
+
+  const allowedDirs = [
+    path.join(realHome, '.agents', 'skills'),
+    path.join(realHome, '.claude', 'skills'),
+    path.join(realHome, '.codex', 'skills'),
+    path.join(realHome, '.opencode', 'skills'),
+  ];
+
+  // 规则 1：严禁落入 dsbot-hive 仓库或任何带锁表/清单的分发目录
+  if (isSameOrSubPath(realTarget, realRepo, platform)) {
+    return {
+      ok: false,
+      code: 'RESTRICTED_DIR_FORBIDDEN',
+      dir: absTarget,
+      allowedDirs,
+      message: `已拒绝：受限 Skill 严禁安装进 dsbot-hive 仓库/分发目录（${absTarget}）。请安装到本机技能目录（如 ${allowedDirs[0]}）。`,
+    };
+  }
+  const posixTarget = realTarget.split(path.sep).join('/');
+  if (posixTarget.includes('/node_modules/dsbot-hive')) {
+    return {
+      ok: false,
+      code: 'RESTRICTED_DIR_FORBIDDEN',
+      dir: absTarget,
+      allowedDirs,
+      message: `已拒绝：受限 Skill 严禁写入 DSH 插件包目录（${absTarget}）。请安装到本机技能目录（如 ${allowedDirs[0]}）。`,
+    };
+  }
+  let walk = realTarget;
+  while (true) {
+    if (
+      fs.existsSync(path.join(walk, 'sync.manifest.json')) ||
+      (fs.existsSync(path.join(walk, 'SKILL.lock')) && fs.existsSync(path.join(walk, 'SKILL.md')))
+    ) {
+      return {
+        ok: false,
+        code: 'RESTRICTED_DIR_FORBIDDEN',
+        dir: absTarget,
+        allowedDirs,
+        message: `已拒绝：目标路径位于含 SKILL.lock/sync.manifest.json 的分发目录内（${walk}），禁止写入受限 Skill。请安装到本机技能目录（如 ${allowedDirs[0]}）。`,
+      };
+    }
+    const parent = path.dirname(walk);
+    if (parent === walk) break;
+    walk = parent;
+  }
+
+  // 规则 2：必须严格为约定的本机技能根目录之一
+  const isAllowed = allowedDirs.some(
+    (allowed) => normalizePathForCompare(realTarget, platform) === normalizePathForCompare(allowed, platform)
+  );
+  if (!isAllowed) {
+    return {
+      ok: false,
+      code: 'RESTRICTED_DIR_FORBIDDEN',
+      dir: absTarget,
+      allowedDirs,
+      message:
+        `已拒绝：--install-restricted 的目标目录（${absTarget}）不在约定的本机技能目录白名单内，防止误写进项目或分发仓库。` +
+        `仅允许：${allowedDirs.join(' / ')}。`,
+    };
+  }
+
+  return { ok: true, dir: absTarget, realDir: realTarget, allowedDirs };
+}
+
+/**
+ * 严格白名单校验锁表 officialCommandArgs：仅允许安全 ASCII 参数 token 且固定为 skills add 命令形态，防 shell 注入。
+ */
+export function validateOfficialCommandArgs(args) {
+  if (!Array.isArray(args) || args.length < 3) {
+    return { ok: false, error: 'officialCommandArgs 缺失或长度不足' };
+  }
+  const normalized = [];
+  for (const raw of args) {
+    const token = String(raw);
+    if (!SAFE_OFFICIAL_ARG_RE.test(token)) {
+      return {
+        ok: false,
+        error: `包含不允许的字符或元字符：${JSON.stringify(token)}（仅允许 [A-Za-z0-9@/._:+=-]）`,
+      };
+    }
+    normalized.push(token);
+  }
+  const isNpxYSkillsAdd = normalized[0] === '-y' && normalized[1] === 'skills' && normalized[2] === 'add' && normalized.length >= 4;
+  const isNpxSkillsAdd = normalized[0] === 'skills' && normalized[1] === 'add' && normalized.length >= 3;
+  if (!isNpxYSkillsAdd && !isNpxSkillsAdd) {
+    return {
+      ok: false,
+      error: `命令形态不在白名单内（仅允许 [-y] skills add <repo> ...，实际首段：${normalized.slice(0, 3).join(' ')}）`,
+    };
+  }
+  return { ok: true, args: normalized };
+}
+
+/**
+ * 构造跨平台官方 CLI spawn 参数：
+ * - Windows（Node >= 18.20）：禁止直接无 shell spawn('npx.cmd')（会抛 EINVAL），改经 cmd.exe /d /s /c npx <白名单参数>；
+ * - macOS / Linux：直接 spawn('npx', <白名单参数>)，不经过 shell。
+ */
+export function buildOfficialCliInvocation(args, { platform = process.platform, env = process.env } = {}) {
+  const checked = validateOfficialCommandArgs(args);
+  if (!checked.ok) {
+    return { ok: false, error: checked.error };
+  }
+  const safeArgs = checked.args;
+  if (platform === 'win32') {
+    const comspec = String(env?.ComSpec || env?.COMSPEC || 'cmd.exe').trim() || 'cmd.exe';
+    return {
+      ok: true,
+      platform,
+      bin: comspec,
+      spawnArgs: ['/d', '/s', '/c', 'npx', ...safeArgs],
+      originalArgs: safeArgs,
+      spawnOptions: { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
+    };
+  }
+  return {
+    ok: true,
+    platform,
+    bin: 'npx',
+    spawnArgs: safeArgs,
+    originalArgs: safeArgs,
+    spawnOptions: { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true },
+  };
+}
+
 export const LICENSE_WHITELIST = new Set([
   'MIT',
   'Apache-2.0',
@@ -298,6 +474,15 @@ export function buildRestrictedSummary(lock) {
     }
     bySource.get(e.sourceId).skills.push(e.skill);
   }
+  for (const item of bySource.values()) {
+    item.listedSkillCount = item.skills.length;
+    const m = /[（(]\s*(\d+)\s*套\s*[）)]/.exec(item.displayName);
+    item.upstreamTotalSkills = m ? Number(m[1]) : item.skills.length;
+    item.scopeNote =
+      item.upstreamTotalSkills > item.listedSkillCount && item.officialCommand.includes('--all')
+        ? `锁表列 ${item.listedSkillCount} 项 / 上游合集共 ${item.upstreamTotalSkills} 套；官方命令 -g --all 会全装，也可按单项名指定安装`
+        : `锁表列 ${item.listedSkillCount} 项`;
+  }
   return [...bySource.values()];
 }
 
@@ -332,12 +517,18 @@ export function formatList(entries) {
     );
     for (const [sourceId, info] of grouped.entries()) {
       const m = info.meta;
-      lines.push(`  - ${sourceId}（${info.entry.sourceDisplayName} · 许可：${info.entry.license} · ${info.skills.length} 项）`);
+      const upMatch = /[（(]\s*(\d+)\s*套\s*[）)]/.exec(info.entry.sourceDisplayName);
+      const upTotal = upMatch ? Number(upMatch[1]) : info.skills.length;
+      const countLabel =
+        upTotal > info.skills.length && m.officialCommand && m.officialCommand.includes('--all')
+          ? `锁表列 ${info.skills.length} 项 / 上游 ${upTotal} 套，官方命令 -g --all 会全装`
+          : `${info.skills.length} 项`;
+      lines.push(`  - ${sourceId}（${info.entry.sourceDisplayName} · 许可：${info.entry.license} · ${countLabel}）`);
       lines.push(`    · 许可摘要：${m.licenseSummary}`);
       lines.push(`    · 官方来源：${info.entry.repo}（锁定 ${info.entry.commit.slice(0, 7)}）`);
       if (m.officialCommand) lines.push(`    · 官方命令：${m.officialCommand}`);
       if (m.recommendedBots.length > 0) lines.push(`    · 主用 Bot：${m.recommendedBots.join('、')}`);
-      lines.push(`    · 包含条目：${info.skills.join('、')}`);
+      lines.push(`    · 包含条目（锁表重点登记 ${info.skills.length} 项）：${info.skills.join('、')}`);
       lines.push(
         `    · 明确授权后安装：node scripts/install-skills.mjs --install-restricted ${sourceId} --user-authorized`
       );
@@ -354,7 +545,7 @@ export function formatList(entries) {
   }
   lines.push('');
   lines.push(
-    `合计 ${entries.length} 条：可自动安装 A 类 ${ok.length}，受限可授权安装 ${restricted.length}，付费排除/仅自行安装 ${excluded.length}。`
+    `合计 ${entries.length} 条（按锁表登记条目计）：可自动安装 A 类 ${ok.length}，受限可授权安装 ${restricted.length}，付费排除/仅自行安装 ${excluded.length}。`
   );
   return lines.join('\n');
 }
@@ -679,9 +870,22 @@ export async function installGroup(
 }
 
 /**
- * 执行锁表白名单登记的官方非交互安装器命令（不使用 shell，只认 officialCommandArgs）。
+ * 执行锁表白名单登记的官方非交互安装器命令：
+ * - 先对 officialCommandArgs 做严格字符与命令形态白名单校验；
+ * - Windows（Node >= 18.20）改走 cmd.exe /d /s /c npx <白名单参数>，避免直接无 shell spawn('npx.cmd') 抛 EINVAL；
+ * - macOS / Linux 直接 spawn('npx', <白名单参数>)，不经过 shell。
  */
-export function runOfficialCli(sourceMeta, { runner = null, cwd = null, timeoutMs = 180000 } = {}) {
+export function runOfficialCli(
+  sourceMeta,
+  {
+    runner = null,
+    spawnFn = spawn,
+    platform = process.platform,
+    env = process.env,
+    cwd = null,
+    timeoutMs = 180000,
+  } = {}
+) {
   const args = Array.isArray(sourceMeta?.officialCommandArgs) ? sourceMeta.officialCommandArgs.map(String) : [];
   if (sourceMeta?.officialCommandNonInteractive !== true || args.length === 0) {
     return Promise.resolve({
@@ -690,15 +894,32 @@ export function runOfficialCli(sourceMeta, { runner = null, cwd = null, timeoutM
       err: `该来源未提供可安全非交互执行的官方命令，请手动运行：${sourceMeta?.officialCommand || sourceMeta?.officialInstallUrl || ''}`,
     });
   }
-  const bin = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-  if (runner) return Promise.resolve(runner(bin, args, { cwd, sourceMeta }));
+  const inv = buildOfficialCliInvocation(args, { platform, env });
+  if (!inv.ok) {
+    return Promise.resolve({
+      code: 2,
+      out: '',
+      err: `官方命令参数未通过安全白名单校验：${inv.error}`,
+    });
+  }
+  if (runner) {
+    return Promise.resolve(
+      runner(inv.bin, inv.spawnArgs, {
+        cwd,
+        sourceMeta,
+        platform: inv.platform,
+        originalArgs: inv.originalArgs,
+        spawnOptions: inv.spawnOptions,
+      })
+    );
+  }
   return new Promise((resolve) => {
-    const child = spawn(bin, args, { cwd: cwd || undefined, stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const child = spawnFn(inv.bin, inv.spawnArgs, { ...inv.spawnOptions, cwd: cwd || undefined });
     let out = '';
     let err = '';
     const timer = setTimeout(() => child.kill('SIGKILL'), timeoutMs);
-    child.stdout.on('data', (c) => (out += c.toString('utf8')));
-    child.stderr.on('data', (c) => (err += c.toString('utf8')));
+    child.stdout?.on('data', (c) => (out += c.toString('utf8')));
+    child.stderr?.on('data', (c) => (err += c.toString('utf8')));
     child.once('error', (e) => {
       clearTimeout(timer);
       resolve({ code: -1, out, err: String(e?.message || e) });
@@ -712,6 +933,7 @@ export function runOfficialCli(sourceMeta, { runner = null, cwd = null, timeoutM
 
 /**
  * 用户明确授权后的受限 Skill 安装通道：
+ * - 严格校检目标目录必须是约定的本机技能目录且绝不落在 dsbot-hive 仓库/分发目录内；
  * - 未传 userAuthorized=true 一律拒绝并退出非 0，绝不联网也不写盘；
  * - 仅放行 SKILL.lock 中显式开启 install.userAuthorized.enabled 的受限来源；
  * - 付费排除项（如 obsidian-headless）与未知项一律拒绝；
@@ -721,19 +943,35 @@ export async function executeRestrictedInstall({
   lock,
   targets = [],
   userAuthorized = false,
-  dir = path.join(os.homedir(), '.agents', 'skills'),
+  homeDir = getHomeDir(),
+  dir = '',
   dryRun = false,
   force = false,
   useOfficialCli = false,
   gitRunner = null,
   officialRunner = null,
+  officialSpawnFn = spawn,
+  platform = process.platform,
+  env = process.env,
   blockedPatterns = null,
   linkClis = false,
-  homeDir = os.homedir(),
 } = {}) {
+  const effectiveHome = homeDir || getHomeDir(env);
+  const absDir = path.resolve(dir || path.join(effectiveHome, '.agents', 'skills'));
+  const dirCheck = validateRestrictedTargetDir(absDir, { homeDir: effectiveHome, skillRepoRoot: REPO_ROOT, platform });
+  if (!dirCheck.ok) {
+    return {
+      ok: false,
+      exitCode: 2,
+      code: dirCheck.code,
+      dir: absDir,
+      allowedDirs: dirCheck.allowedDirs,
+      message: dirCheck.message,
+    };
+  }
+
   const catalog = buildCatalog(lock);
   const plan = planRestrictedInstall(catalog, targets);
-  const absDir = path.resolve(dir);
 
   if (plan.forbidden.length > 0) {
     const msg = plan.forbidden
@@ -853,7 +1091,12 @@ export async function executeRestrictedInstall({
     const cliResults = [];
     let failed = 0;
     for (const s of plan.sources) {
-      const res = await runOfficialCli(s, { runner: officialRunner });
+      const res = await runOfficialCli(s, {
+        runner: officialRunner,
+        spawnFn: officialSpawnFn,
+        platform,
+        env,
+      });
       const ok = res.code === 0;
       if (!ok) failed += 1;
       cliResults.push({
@@ -1075,11 +1318,13 @@ async function main() {
     if (opts.all || opts.only.length > 0) {
       throw new Error('--install-restricted 不能与 --all 或 --only 同时使用');
     }
-    const dir = path.resolve(opts.dir || path.join(os.homedir(), '.agents', 'skills'));
+    const homeDir = getHomeDir();
+    const dir = path.resolve(opts.dir || path.join(homeDir, '.agents', 'skills'));
     const result = await executeRestrictedInstall({
       lock,
       targets: opts.installRestricted,
       userAuthorized: opts.userAuthorized,
+      homeDir,
       dir,
       dryRun: opts.dryRun,
       force: opts.force,
@@ -1095,7 +1340,7 @@ async function main() {
   }
 
   const plan = planInstall(catalog, { only: opts.only, all: opts.all });
-  const dir = path.resolve(opts.dir || path.join(os.homedir(), '.agents', 'skills'));
+  const dir = path.resolve(opts.dir || path.join(getHomeDir(), '.agents', 'skills'));
 
   if (plan.missing.length > 0) console.log(`锁表里没有这些 Skill，已忽略：${plan.missing.join('、')}`);
   if (plan.rejected.length > 0) {

@@ -284,6 +284,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 | **Automation** | Windowless boot autostart, stage-7 schedules, local state backup & health checks; when content platforms are enabled, optional daily 09:30 topic selection → 09:45 dispatch |
 | **Experience library** | `references/17-playbook/`: real lessons on platform throttling and collapse, knowledge-base pitfalls, DS Bot permissions and session resets, content production loop; scanned weekly and shipped with every release |
 | **Quality gates** | Independent audit flow, pre-release checklist, UI visual acceptance rules |
+| **Voice cloning (optional)** | Record 10–15 s of clean reference speech and configure a local cloned voice for narration — see [`references/23-voice-cloning-optional-guide.md`](references/23-voice-cloning-optional-guide.md) (optional; skipping it does not affect the base stack) |
 
 <details>
 <summary><b>Lessons paid for in pain</b></summary>
@@ -302,7 +303,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 ```
 dsbot-hive/
 ├── SKILL.md                  # entry: routing table, loads references per scenario
-├── references/               # 34 chapters (each ≤150 lines, prevents truncation)
+├── references/               # 35 chapters (each ≤150 lines, prevents truncation)
 ├── templates/                # workbench templates, vault skeleton, bot roster, schedules
 ├── scripts/                  # env probe, backup, health check, release gate, image-gen probe
 ├── docs/images/              # README images

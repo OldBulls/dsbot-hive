@@ -10,7 +10,8 @@
  *
  * 用法：
  *   node scripts/upgrade-audit.mjs [--json] [--skill-dir <技能目录>] [--target <工作台目录>]
- *        [--state-file <state.json 路径>] [--vault <知识库目录>] [--probe-health] [--help|-h]
+ *        [--state-file <state.json 路径>] [--vault <知识库目录>] [--private-vault <私密库目录>]
+ *        [--probe-health] [--help|-h]
  */
 import fs from 'node:fs';
 import http from 'node:http';
@@ -132,6 +133,7 @@ export async function runUpgradeAudit({
   target = '',
   stateFile = '',
   vaultDir = '',
+  privateVaultDir = '',
   playbookLocalDir = '',
   homeDir = getHomeDir(),
   platform = process.platform,
@@ -385,6 +387,19 @@ export async function runUpgradeAudit({
   // 4. 知识库 7+1 骨架、私密库、模板与工作台绑定核对
   const missingVaultDirs = [];
   const missingVaultFiles = [];
+  const noPrivateVault = state?.noPrivateVault === true;
+  const explicitPrivateVault =
+    String(privateVaultDir || '').trim() ||
+    String(state?.privateVaultPath || '').trim() ||
+    String(wbUserCfg?.adapters?.kb?.privateVaultDir || '').trim();
+  const privateVaultIsDefaultConvention = !explicitPrivateVault;
+  const resolvedPrivateVault = noPrivateVault
+    ? ''
+    : explicitPrivateVault
+      ? path.resolve(explicitPrivateVault)
+      : resolvedVault
+        ? `${resolvedVault}_Private`
+        : '';
   let privateVaultExists = false;
   if (resolvedVault && fsMod.existsSync(resolvedVault)) {
     for (const d of REQUIRED_VAULT_DIRS) {
@@ -393,7 +408,7 @@ export async function runUpgradeAudit({
     for (const f of REQUIRED_VAULT_FILES) {
       if (!fsMod.existsSync(path.join(resolvedVault, ...f.split('/')))) missingVaultFiles.push(f);
     }
-    privateVaultExists = fsMod.existsSync(`${resolvedVault}_Private`);
+    privateVaultExists = noPrivateVault ? true : Boolean(resolvedPrivateVault && fsMod.existsSync(resolvedPrivateVault));
   }
   const kbMode = String(wbUserCfg?.adapters?.kb?.mode || 'none');
   const kbVaultBoundInWb = Boolean(resolvedWb && wbUserCfg && kbMode !== 'none' && String(wbUserCfg?.adapters?.kb?.vaultDir || '').trim());
@@ -405,21 +420,28 @@ export async function runUpgradeAudit({
   let kbAutoFixable = false;
   const plannedVault = resolvedVault || path.join(workDir, 'kb');
   const bindFlag = resolvedWb && fsMod.existsSync(resolvedWb) ? ` --bind-workbench ${quoteArg(resolvedWb)}` : '';
+  const privateFlag = !noPrivateVault && explicitPrivateVault ? ` --private-vault ${quoteArg(resolvedPrivateVault)}` : '';
 
   if (!resolvedVault || !fsMod.existsSync(resolvedVault)) {
     kbStatus = 'missing';
     kbAutoFixable = true;
     kbDetail = '未检测到 Obsidian 知识库目录（可能被旧版本引导漏建）';
-    kbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'init-kb-vault.mjs'))} --vault ${quoteArg(plannedVault)}${bindFlag}`;
+    kbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'init-kb-vault.mjs'))} --vault ${quoteArg(plannedVault)}${privateFlag}${bindFlag}`;
   } else if (missingVaultDirs.length > 0 || missingVaultFiles.length > 0 || !privateVaultExists) {
     kbStatus = 'missing';
     kbAutoFixable = true;
     const parts = [];
     if (missingVaultDirs.length > 0) parts.push(`缺核心目录 ${missingVaultDirs.join('、')}`);
     if (missingVaultFiles.length > 0) parts.push(`缺模板/配置 ${missingVaultFiles.join('、')}`);
-    if (!privateVaultExists) parts.push(`缺独立私密库 ${resolvedVault}_Private`);
+    if (!privateVaultExists) {
+      parts.push(
+        privateVaultIsDefaultConvention
+          ? `缺独立私密库（按默认约定检查 ${resolvedPrivateVault}；若位于自定义路径，可传 --private-vault <目录> 或在 state.json 登记 privateVaultPath）`
+          : `缺已登记的独立私密库 ${resolvedPrivateVault}`
+      );
+    }
     kbDetail = `知识库（${resolvedVault}）骨架或模板不完整：${parts.join('；')}（init-kb-vault 非破坏性补齐，绝不覆盖已有笔记）`;
-    kbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'init-kb-vault.mjs'))} --vault ${quoteArg(resolvedVault)}${bindFlag}`;
+    kbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'init-kb-vault.mjs'))} --vault ${quoteArg(resolvedVault)}${privateFlag}${bindFlag}`;
   } else if (resolvedWb && wbUserCfg && !kbVaultBoundInWb) {
     kbStatus = 'misconfigured';
     kbAutoFixable = true;
@@ -429,10 +451,15 @@ export async function runUpgradeAudit({
     kbStatus = 'misconfigured';
     kbAutoFixable = true;
     kbDetail = `知识库已就绪，但 state.json 未登记 vaultPath`;
-    kbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'init-kb-vault.mjs'))} --vault ${quoteArg(resolvedVault)}${bindFlag}`;
+    kbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'init-kb-vault.mjs'))} --vault ${quoteArg(resolvedVault)}${privateFlag}${bindFlag}`;
   } else {
     kbStatus = 'ok';
-    kbDetail = `知识库 7+1 骨架、私密库与全部预设模板完整（${resolvedVault}），工作台已绑定（mode=${kbMode}）`;
+    const privDesc = noPrivateVault
+      ? '（已声明跳过独立私密库）'
+      : privateVaultIsDefaultConvention
+        ? `（私密库默认路径：${resolvedPrivateVault}）`
+        : `（自定义私密库：${resolvedPrivateVault}）`;
+    kbDetail = `知识库 7+1 骨架与全部预设模板完整（${resolvedVault}）${privDesc}，工作台已绑定（mode=${kbMode}）`;
   }
   checks.push({
     id: 'knowledgeBase',
@@ -443,6 +470,9 @@ export async function runUpgradeAudit({
     fix: kbFix,
     evidence: {
       vaultDir: resolvedVault || null,
+      privateVaultDir: resolvedPrivateVault || null,
+      privateVaultIsDefaultConvention,
+      privateVaultSkipped: noPrivateVault,
       missingVaultDirs,
       missingVaultFiles,
       privateVaultExists,
@@ -490,90 +520,7 @@ export async function runUpgradeAudit({
     },
   });
 
-  // 6. state.json 阶段 s0–s7 真实完成度与「标记完成但实盘缺失」检测
-  const { completed, skipped } = normalizeCompletedSteps(state || {});
-  const allStages = ['s0-probe', 's1-install', 's2-workbench', 's3-deps', 's4-xpan', 's5-team', 's6-verify', 's7-first-run'];
-  const stageMatrix = {};
-  for (const st of allStages) {
-    stageMatrix[st] = completed.has(st) ? 'completed' : skipped.has(st) ? 'skipped' : 'pending';
-  }
-
-  const falseCompletions = [];
-  if (completed.has('s2-workbench') && wbStatus !== 'ok' && wbDecision.kind !== 'incremental-v2') {
-    falseCompletions.push({
-      step: 's2-workbench',
-      reason: `state.json 标记 s2-workbench 已完成，但实盘核对为 ${wbStatus}（${wbDetail}）`,
-      fix: wbFix,
-    });
-  }
-  if (completed.has('s3-deps')) {
-    if (skillsStatus === 'missing') {
-      falseCompletions.push({
-        step: 's3-deps',
-        reason: `state.json 标记 s3-deps 已完成，但实盘缺少 A 类依赖技能：${missingClassA.join('、')}`,
-        fix: skillsFix,
-      });
-    }
-    if (kbStatus === 'missing' || kbStatus === 'misconfigured') {
-      falseCompletions.push({
-        step: 's3-deps',
-        reason: `state.json 标记 s3-deps 已完成，但知识库实盘为 ${kbStatus}（${kbDetail}）`,
-        fix: kbFix,
-      });
-    }
-    if (resolvedWb && wbUserCfg && !String(wbUserCfg.depsRefreshedAt || '').trim()) {
-      falseCompletions.push({
-        step: 's3-deps',
-        reason: 'state.json 标记 s3-deps 已完成，但 user/workbench.json 缺少 depsRefreshedAt',
-        fix: `node ${quoteArg(path.join(absSkill, 'scripts', 'install-workbench.mjs'))} --refresh-deps --target ${quoteArg(resolvedWb)}`,
-      });
-    }
-  }
-
-  const pendingStages = allStages
-    .filter((st) => stageMatrix[st] === 'pending')
-    .map((st) => ({ step: st, ...STAGE_GUIDE_MAP[st] }));
-
-  let stageStatus = 'ok';
-  let stageDetail = 'state.json 阶段 s0–s7 均已完成/合法跳过，且与实盘产物一致';
-  let stageFix = '';
-  if (stateCorrupt) {
-    stageStatus = 'misconfigured';
-    stageDetail = `${resolvedStateFile} 存在但 JSON 损坏，无法读取安装阶段`;
-    stageFix = '请先从 ~/.dsbot-hive/backups/ 恢复 state.json，或运行 state-ctl.mjs init 重新初始化后逐项核对。';
-  } else if (!stateExists) {
-    stageStatus = 'needsGuide';
-    stageDetail = '未检测到 ~/.dsbot-hive/state.json（可能为早期手动安装或尚未完成初始化）';
-    stageFix = '主 Bot 原地运行 state-ctl.mjs init 后按本报告补齐缺失项并依次推进对应阶段。';
-  } else if (falseCompletions.length > 0) {
-    stageStatus = 'misconfigured';
-    stageDetail = `发现 ${falseCompletions.length} 处「state.json 标记完成但实际产物缺失」：${falseCompletions.map((x) => x.step).join('、')}`;
-    stageFix = falseCompletions.map((x) => `[${x.step}] ${x.fix}`).join('；');
-  } else if (pendingStages.length > 0) {
-    stageStatus = 'needsGuide';
-    stageDetail = `安装阶段尚未全部完成，剩余 ${pendingStages.length} 步待补引导：${pendingStages.map((p) => `${p.step}（${p.title}）`).join('、')}`;
-    stageFix = `按未完成阶段逐项引导补齐：${pendingStages.map((p) => `${p.step} → 读 ${p.doc}`).join('；')}`;
-  }
-  checks.push({
-    id: 'stateStages',
-    title: '安装状态机 s0–s7 与实盘一致性',
-    status: stageStatus,
-    autoFixable: false,
-    detail: stageDetail,
-    fix: stageFix,
-    evidence: {
-      stateFile: resolvedStateFile,
-      stateExists,
-      stateCorrupt,
-      installedSkillVersion: installedSkillVersion || null,
-      legacySteps,
-      stageMatrix,
-      falseCompletions,
-      pendingStages,
-    },
-  });
-
-  // 7. 运行时、宿主版本与插件兼容性（复用 paths.mjs 唯一真源）
+  // 预计算运行时、宿主版本与插件兼容性（供 s1-install 假完成校验与第 7 项共用，复用 paths.mjs 唯一真源）
   const { major: nMaj, minor: nMin } = parseNodeMajorMinor(nodeVersion);
   const nodeOk = nMaj > 22 || (nMaj === 22 && nMin >= 19);
   const dshVersion = detectDshHostVersion({
@@ -608,7 +555,8 @@ export async function runUpgradeAudit({
     rtFixes.push('请先升级本机 Node.js 至 >= 22.19');
   }
   if (!pluginCompatibility.ok) {
-    rtIssues.push(`插件兼容阻断 ${pluginCompatibility.blocking.length} 项（DSH=${pluginCompatibility.dshVersion || 'unknown'}）`);
+    const blockSummary = pluginCompatibility.blocking.map((b) => `[${b.code}] ${b.msg}`).join('；');
+    rtIssues.push(`插件/Profile 兼容阻断 ${pluginCompatibility.blocking.length} 项：${blockSummary}`);
     rtFixes.push(pluginCompatibility.upgradeOrderHint);
   }
   if (dsBotRuntime.status !== 'active_ready') {
@@ -620,6 +568,152 @@ export async function runUpgradeAudit({
   if (rtIssues.length > 0) {
     rtStatus = dsBotRuntime.status === 'not_installed' && nodeOk && pluginCompatibility.ok ? 'missing' : 'misconfigured';
   }
+
+  // 6. state.json 阶段 s0–s7 真实完成度与「标记完成但实盘/证据缺失」检测
+  const { completed, skipped } = normalizeCompletedSteps(state || {});
+  const allStages = ['s0-probe', 's1-install', 's2-workbench', 's3-deps', 's4-xpan', 's5-team', 's6-verify', 's7-first-run'];
+  const stageMatrix = {};
+  for (const st of allStages) {
+    stageMatrix[st] = completed.has(st) ? 'completed' : skipped.has(st) ? 'skipped' : 'pending';
+  }
+
+  const isSha256Hex = (v) => typeof v === 'string' && /^[0-9a-f]{64}$/i.test(v.trim());
+  const ic = state?.installedComponents && typeof state.installedComponents === 'object' ? state.installedComponents : {};
+
+  const falseCompletions = [];
+  if (completed.has('s1-install')) {
+    if (skillStatus !== 'ok') {
+      falseCompletions.push({
+        step: 's1-install',
+        reason: `state.json 标记 s1-install 已完成，但技能目录实盘为 ${skillStatus}（${skillDetail}）`,
+        fix: skillFix,
+      });
+    }
+    if (rtStatus !== 'ok') {
+      falseCompletions.push({
+        step: 's1-install',
+        reason: `state.json 标记 s1-install 已完成，但运行时/DSH 兼容/ds-bot 状态异常（${rtIssues.join('；')}）`,
+        fix: rtFixes.join(' '),
+      });
+    }
+  }
+  if (completed.has('s2-workbench') && wbStatus !== 'ok' && wbDecision.kind !== 'incremental-v2') {
+    falseCompletions.push({
+      step: 's2-workbench',
+      reason: `state.json 标记 s2-workbench 已完成，但实盘核对为 ${wbStatus}（${wbDetail}）`,
+      fix: wbFix,
+    });
+  }
+  if (completed.has('s3-deps')) {
+    if (skillsStatus === 'missing') {
+      falseCompletions.push({
+        step: 's3-deps',
+        reason: `state.json 标记 s3-deps 已完成，但实盘缺少 A 类依赖技能：${missingClassA.join('、')}`,
+        fix: skillsFix,
+      });
+    }
+    if (kbStatus === 'missing' || kbStatus === 'misconfigured') {
+      falseCompletions.push({
+        step: 's3-deps',
+        reason: `state.json 标记 s3-deps 已完成，但知识库实盘为 ${kbStatus}（${kbDetail}）`,
+        fix: kbFix,
+      });
+    }
+    if (resolvedWb && wbUserCfg && !String(wbUserCfg.depsRefreshedAt || '').trim()) {
+      falseCompletions.push({
+        step: 's3-deps',
+        reason: 'state.json 标记 s3-deps 已完成，但 user/workbench.json 缺少 depsRefreshedAt',
+        fix: `node ${quoteArg(path.join(absSkill, 'scripts', 'install-workbench.mjs'))} --refresh-deps --target ${quoteArg(resolvedWb)}`,
+      });
+    }
+  }
+  if (completed.has('s4-xpan')) {
+    const hasS4Evidence = isSha256Hex(ic.s4EvidenceSha256) || Number.isInteger(ic.xpanFoldersCount);
+    if (!hasS4Evidence) {
+      falseCompletions.push({
+        step: 's4-xpan',
+        reason: 'state.json 标记 s4-xpan 已完成，但 installedComponents 缺少 s4EvidenceSha256 或 xpanFoldersCount 客观连通证据',
+        fix: `请用 state-ctl.mjs verify-and-advance --step s4-xpan --evidence <回执文件> 复验；非会员请运行 state-ctl.mjs skip --step s4-xpan`,
+      });
+    }
+  }
+  if (completed.has('s5-team')) {
+    const validTeamMode = state?.teamMode === 'core5' || state?.teamMode === 'full11';
+    const hasRosterHash = isSha256Hex(ic.botRosterEvidenceSha256);
+    if (!validTeamMode || !hasRosterHash) {
+      falseCompletions.push({
+        step: 's5-team',
+        reason: `state.json 标记 s5-team 已完成，但缺少有效客观记录（teamMode=${state?.teamMode || '空'}，botRosterEvidenceSha256=${hasRosterHash ? '已记录' : '缺失'}）`,
+        fix: `请由主 Bot 调 list_bots 保存脱敏回执后运行 state-ctl.mjs verify-and-advance --step s5-team --evidence <回执文件> --roster-tier core5|full11`,
+      });
+    }
+  }
+  if (completed.has('s6-verify')) {
+    const hasS6Hash = isSha256Hex(ic.s6VerifySha256);
+    const wbReadyForS6 = wbStatus === 'ok' || wbDecision.kind === 'incremental-v2';
+    if (!hasS6Hash || !wbReadyForS6) {
+      falseCompletions.push({
+        step: 's6-verify',
+        reason: `state.json 标记 s6-verify 已完成，但缺少验收报告摘要或工作台未就绪（s6VerifySha256=${hasS6Hash ? '已记录' : '缺失'}，工作台=${wbStatus}）`,
+        fix: `请按阶段 6 核对 14 项验收清单并运行 state-ctl.mjs verify-and-advance --step s6-verify --evidence <三栏验收报告>`,
+      });
+    }
+  }
+  if (completed.has('s7-first-run')) {
+    const hasS7Evidence = isSha256Hex(ic.s7FirstRunSha256) || Boolean(String(ic.s7GroupName || '').trim());
+    if (!hasS7Evidence) {
+      falseCompletions.push({
+        step: 's7-first-run',
+        reason: 'state.json 标记 s7-first-run 已完成，但 installedComponents 缺少 s7FirstRunSha256 回执摘要或 s7GroupName 首群记录',
+        fix: `请完成阶段 7 首次实战建群并运行 state-ctl.mjs verify-and-advance --step s7-first-run --evidence <回执文件>（或 --group-name <项目群名>）`,
+      });
+    }
+  }
+
+  const pendingStages = allStages
+    .filter((st) => stageMatrix[st] === 'pending')
+    .map((st) => ({ step: st, ...STAGE_GUIDE_MAP[st] }));
+
+  let stageStatus = 'ok';
+  let stageDetail = 'state.json 阶段 s0–s7 均已完成/合法跳过，且与实盘产物一致';
+  let stageFix = '';
+  if (stateCorrupt) {
+    stageStatus = 'misconfigured';
+    stageDetail = `${resolvedStateFile} 存在但 JSON 损坏，无法读取安装阶段`;
+    stageFix = '请先从 ~/.dsbot-hive/backups/ 恢复 state.json，或运行 state-ctl.mjs init 重新初始化后逐项核对。';
+  } else if (!stateExists) {
+    stageStatus = 'needsGuide';
+    stageDetail = '未检测到 ~/.dsbot-hive/state.json（可能为早期手动安装或尚未完成初始化）';
+    stageFix = '主 Bot 原地运行 state-ctl.mjs init 后按本报告补齐缺失项并依次推进对应阶段。';
+  } else if (falseCompletions.length > 0) {
+    stageStatus = 'misconfigured';
+    stageDetail = `发现 ${falseCompletions.length} 处「state.json 标记完成但实际产物或客观证据缺失」：${falseCompletions.map((x) => x.step).join('、')}`;
+    stageFix = falseCompletions.map((x) => `[${x.step}] ${x.fix}`).join('；');
+  } else if (pendingStages.length > 0) {
+    stageStatus = 'needsGuide';
+    stageDetail = `安装阶段尚未全部完成，剩余 ${pendingStages.length} 步待补引导：${pendingStages.map((p) => `${p.step}（${p.title}）`).join('、')}`;
+    stageFix = `按未完成阶段逐项引导补齐：${pendingStages.map((p) => `${p.step} → 读 ${p.doc}`).join('；')}`;
+  }
+  checks.push({
+    id: 'stateStages',
+    title: '安装状态机 s0–s7 与实盘一致性',
+    status: stageStatus,
+    autoFixable: false,
+    detail: stageDetail,
+    fix: stageFix,
+    evidence: {
+      stateFile: resolvedStateFile,
+      stateExists,
+      stateCorrupt,
+      installedSkillVersion: installedSkillVersion || null,
+      legacySteps,
+      stageMatrix,
+      falseCompletions,
+      pendingStages,
+    },
+  });
+
+  // 7. 运行时、宿主版本与插件兼容性（沿用上方唯一真源计算结果）
   checks.push({
     id: 'runtimeAndCompat',
     title: '运行时、DSH 宿主与插件兼容性',
@@ -637,6 +731,8 @@ export async function runUpgradeAudit({
       dsBotStatus: dsBotRuntime.status,
       dsBotVersion: dsBotRuntime.installedVersion || null,
       authStatus: dsBotRuntime.authStatus || 'unverified',
+      requestedProfile: pluginCompatibility.requestedProfile || null,
+      activeProfile: pluginCompatibility.activeProfile || null,
       pluginCompatOk: pluginCompatibility.ok,
       pluginCompatBlocking: pluginCompatibility.blocking,
       pluginCompatWarnings: pluginCompatibility.warnings || [],
@@ -741,7 +837,7 @@ export async function runUpgradeAudit({
   }
 
   return {
-    ok: summary.missing === 0 && summary.misconfigured === 0,
+    ok: summary.missing === 0 && summary.misconfigured === 0 && summary.needsGuide === 0,
     readOnly: true,
     auditKind: 'upgrade-audit',
     isExistingInstall,
@@ -761,6 +857,7 @@ function parseCliArgs(argv) {
     target: '',
     stateFile: '',
     vaultDir: '',
+    privateVaultDir: '',
     playbookLocalDir: '',
     probeHealth: false,
     json: false,
@@ -773,6 +870,7 @@ function parseCliArgs(argv) {
     else if (a === '--target') opts.target = argv[++i] || '';
     else if (a === '--state-file') opts.stateFile = argv[++i] || '';
     else if (a === '--vault') opts.vaultDir = argv[++i] || '';
+    else if (a === '--private-vault') opts.privateVaultDir = argv[++i] || '';
     else if (a === '--playbook-dir') opts.playbookLocalDir = argv[++i] || '';
     else if (a === '--probe-health') opts.probeHealth = true;
     else if (a === '--help' || a === '-h') opts.help = true;
@@ -784,7 +882,7 @@ function parseCliArgs(argv) {
 const HELP_TEXT = [
   '用法：',
   '  node scripts/upgrade-audit.mjs [--json] [--skill-dir <技能目录>] [--target <工作台目录>]',
-  '       [--state-file <state.json 路径>] [--vault <知识库目录>] [--probe-health]',
+  '       [--state-file <state.json 路径>] [--vault <知识库目录>] [--private-vault <私密库目录>] [--probe-health]',
   '',
   '说明：',
   '  - 100% 只读体检，绝不修改任何文件或重启服务；',

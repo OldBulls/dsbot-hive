@@ -139,6 +139,13 @@ export async function initKbVault({
       const st = JSON.parse(fs.readFileSync(resolvedStateFile, 'utf8'));
       if (st && typeof st === 'object') {
         st.vaultPath = resolvedVault;
+        if (noPrivate) {
+          st.noPrivateVault = true;
+          delete st.privateVaultPath;
+        } else if (resolvedPrivate) {
+          st.privateVaultPath = resolvedPrivate;
+          delete st.noPrivateVault;
+        }
         const baseName = path.basename(resolvedVault).replace(/[^A-Za-z0-9_-]/g, '');
         if (!st.vaultName) st.vaultName = /^[A-Za-z][A-Za-z0-9_-]{1,31}$/.test(baseName) ? baseName : 'KnowledgeBase';
         st.updatedAt = new Date().toISOString();

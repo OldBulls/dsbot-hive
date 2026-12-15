@@ -11,9 +11,10 @@ import { fileURLToPath } from 'node:url';
 
 import { MANAGED_INDEX_MARKER, mergePlaybooks } from '../playbook-merge.mjs';
 import { runUpgradeAudit } from '../upgrade-audit.mjs';
-import { runSelfUpdate } from '../update.mjs';
+import { parsePorcelain, runSelfUpdate } from '../update.mjs';
 import { initKbVault } from '../init-kb-vault.mjs';
 import { buildCatalog, loadLock } from '../install-skills.mjs';
+import { detectPluginCompatibility } from '../lib/paths.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
@@ -306,6 +307,7 @@ test('W322-3: upgrade-audit 只读体检准确检出老版本缺项/误装/假�
     await initKbVault({ vaultDir, bindWorkbenchDir: wbDir, stateFile, homeDir: fakeHome, restart: false, skillRoot: REPO_ROOT });
     mergePlaybooks({ skillDir: REPO_ROOT, localDir: playbookDir, backupDir: path.join(fakeHome, '.dsbot-hive', 'backups') });
 
+    const validSha = 'a'.repeat(64);
     writeFile(
       stateFile,
       JSON.stringify({
@@ -317,6 +319,11 @@ test('W322-3: upgrade-audit 只读体检准确检出老版本缺项/误装/假�
         workbenchDir: wbDir,
         vaultPath: vaultDir,
         teamMode: 'core5',
+        installedComponents: {
+          botRosterEvidenceSha256: validSha,
+          s6VerifySha256: validSha,
+          s7FirstRunSha256: validSha,
+        },
         completedSteps: ['s0-probe', 's1-install', 's2-workbench', 's3-deps', 's5-team', 's6-verify', 's7-first-run'],
         skippedSteps: ['s4-xpan'],
       })
@@ -393,5 +400,326 @@ test('W322-4: 文档契约（20 / 08 接入 playbook-merge 与 upgrade-audit；1
     const doc = readRepo(rel);
     assert.match(doc, /~\/\.dsbot-hive\/playbook-local\//, `${rel} 必须写明个人经验目录 ~/.dsbot-hive/playbook-local/`);
     assert.match(doc, /playbook-merge\.mjs/, `${rel} 必须指向 scripts/playbook-merge.mjs 整合机制`);
+  }
+});
+
+test('W331-1 (P1-1): update.mjs 中文路径含空格在 core.quotePath=true 下 backup-reset / stash / merge-md 三出口全部成功救援与备份', () => {
+  // 1. parsePorcelain 单测：-z 格式（含中文、空格、重命名 R）与带引号八进制转义格式均准确解码
+  const zOut = '?? references/17-playbook/平台 限流复盘.md\0R  references/17-playbook/新 名字.md\0references/17-playbook/旧 名字.md\0';
+  assert.deepEqual(
+    parsePorcelain(zOut).map((e) => ({ status: e.status, path: e.path })),
+    [
+      { status: '??', path: 'references/17-playbook/平台 限流复盘.md' },
+      { status: 'R ', path: 'references/17-playbook/新 名字.md' },
+    ]
+  );
+  // UTF-8 八进制转义：\345\271\263\345\217\260 = "平台"
+  const quotedOut = '?? "references/17-playbook/\\345\\271\\263\\345\\217\\260 \\351\\231\\220\\346\\265\\201.md"\n';
+  assert.equal(parsePorcelain(quotedOut)[0].path, 'references/17-playbook/平台 限流.md');
+
+  // 2. 真实临时 git 仓库复现：开启 core.quotePath=true，逐一测 backup-reset / stash / merge-md（无冲突 + 冲突回退）
+  const makeGitFixture = (tmpRoot, label) => {
+    const dir = path.join(tmpRoot, label);
+    const bareRemote = path.join(dir, 'remote.git');
+    const seedDir = path.join(dir, 'seed');
+    const localSkill = path.join(dir, 'local-skill');
+    execFileSync('git', ['init', '--bare', '-b', 'main', bareRemote], { stdio: 'ignore' });
+    execFileSync('git', ['clone', bareRemote, seedDir], { stdio: 'ignore' });
+    execFileSync('git', ['-C', seedDir, 'config', 'user.email', 'test@example.com']);
+    execFileSync('git', ['-C', seedDir, 'config', 'user.name', 'Tester']);
+    writeFile(path.join(seedDir, 'versions.manifest.json'), JSON.stringify({ skillVersion: '2.0.0' }));
+    writeFile(path.join(seedDir, 'references', '17-playbook', 'README.md'), '# 经验库 v2.0.0\n');
+    writeFile(path.join(seedDir, 'references', '17-playbook', '平台 规则.md'), '# 官方中文规则 v2.0.0\n初始行\n');
+    execFileSync('git', ['-C', seedDir, 'add', '-A']);
+    execFileSync('git', ['-C', seedDir, 'commit', '-m', 'init v2.0.0'], { stdio: 'ignore' });
+    execFileSync('git', ['-C', seedDir, 'push', '-u', 'origin', 'main'], { stdio: 'ignore' });
+
+    execFileSync('git', ['clone', bareRemote, localSkill], { stdio: 'ignore' });
+    execFileSync('git', ['-C', localSkill, 'config', 'user.email', 'test@example.com']);
+    execFileSync('git', ['-C', localSkill, 'config', 'user.name', 'Tester']);
+    // 显式开启 core.quotePath=true 复现默认 Git 中文转义行为
+    execFileSync('git', ['-C', localSkill, 'config', 'core.quotePath', 'true']);
+
+    // 上游更新 README（不冲突）或同时改中文规则（可选冲突）
+    return { bareRemote, seedDir, localSkill, backupDir: path.join(dir, 'backups'), playbookLocalDir: path.join(dir, 'playbook-local') };
+  };
+
+  const tmp = makeTemp('w331-p1-1-');
+  try {
+    // 2a. backup-reset：未跟踪中文含空格文件 + 中文子目录 + 修改已跟踪中文文件
+    {
+      const fx = makeGitFixture(tmp, 'backup-reset');
+      writeFile(path.join(fx.seedDir, 'versions.manifest.json'), JSON.stringify({ skillVersion: '2.0.1' }));
+      execFileSync('git', ['-C', fx.seedDir, 'add', '-A']);
+      execFileSync('git', ['-C', fx.seedDir, 'commit', '-m', 'v2.0.1'], { stdio: 'ignore' });
+      execFileSync('git', ['-C', fx.seedDir, 'push', 'origin', 'main'], { stdio: 'ignore' });
+
+      const newCnContent = '# 我的中文经验（含空格）\n绝不能丢失\n';
+      const modCnContent = '# 官方中文规则 v2.0.0\n+ 我的本地补充\n';
+      writeFile(path.join(fx.localSkill, 'references', '17-playbook', '个人 笔记', '平台 限流复盘.md'), newCnContent);
+      writeFile(path.join(fx.localSkill, 'references', '17-playbook', '平台 规则.md'), modCnContent);
+
+      const res = runSelfUpdate({
+        skillDir: fx.localSkill,
+        onDirty: 'backup-reset',
+        backupDir: fx.backupDir,
+        playbookLocalDir: fx.playbookLocalDir,
+      });
+      assert.equal(res.ok, true);
+      assert.equal(res.mode, 'backup-reset');
+      assert.equal(res.backedUpFiles.length, 2, `两份中文路径改动均应备份，实际：${JSON.stringify(res.backedUpFiles)}`);
+      assert.equal(res.rescuedPlaybooks.length, 2, '两份中文路径改动均应救援到 playbook-local');
+      assert.equal(
+        fs.readFileSync(path.join(fx.playbookLocalDir, '_rescued-from-skill', '个人 笔记', '平台 限流复盘.md'), 'utf8'),
+        newCnContent
+      );
+      assert.equal(
+        fs.readFileSync(path.join(fx.playbookLocalDir, '_rescued-from-skill', '平台 规则.md'), 'utf8'),
+        modCnContent
+      );
+      assert.equal(
+        fs.readFileSync(path.join(res.backupPath, 'files', 'references', '17-playbook', '个人 笔记', '平台 限流复盘.md'), 'utf8'),
+        newCnContent
+      );
+      assert.equal(
+        fs.existsSync(path.join(fx.localSkill, 'references', '17-playbook', '个人 笔记')),
+        false,
+        'reset 后未跟踪中文子目录应清理干净'
+      );
+    }
+
+    // 2b. stash 分支：stash 前同样必须先救援中文经验文件
+    {
+      const fx = makeGitFixture(tmp, 'stash');
+      writeFile(path.join(fx.seedDir, 'versions.manifest.json'), JSON.stringify({ skillVersion: '2.0.1' }));
+      execFileSync('git', ['-C', fx.seedDir, 'add', '-A']);
+      execFileSync('git', ['-C', fx.seedDir, 'commit', '-m', 'v2.0.1'], { stdio: 'ignore' });
+      execFileSync('git', ['-C', fx.seedDir, 'push', 'origin', 'main'], { stdio: 'ignore' });
+
+      const stashNote = '# stash 模式中文经验\n操作前先救援\n';
+      writeFile(path.join(fx.localSkill, 'references', '17-playbook', '小红书 笔记复盘.md'), stashNote);
+
+      const res = runSelfUpdate({
+        skillDir: fx.localSkill,
+        onDirty: 'stash',
+        backupDir: fx.backupDir,
+        playbookLocalDir: fx.playbookLocalDir,
+      });
+      assert.equal(res.ok, true);
+      assert.equal(res.mode, 'stash');
+      assert.equal(res.rescuedPlaybooks.length, 1, 'stash 分支操作前必须先救援 17-playbook 个人经验');
+      assert.equal(
+        fs.readFileSync(path.join(fx.playbookLocalDir, '_rescued-from-skill', '小红书 笔记复盘.md'), 'utf8'),
+        stashNote
+      );
+    }
+
+    // 2c. merge-md 分支（无冲突 & 冲突回退）：操作前先救援且冲突回退时不重复拷贝
+    {
+      const fx = makeGitFixture(tmp, 'merge-md-clean');
+      writeFile(path.join(fx.seedDir, 'references', '17-playbook', 'README.md'), '# 经验库 v2.0.1\n上游新段落\n');
+      execFileSync('git', ['-C', fx.seedDir, 'add', '-A']);
+      execFileSync('git', ['-C', fx.seedDir, 'commit', '-m', 'v2.0.1 readme'], { stdio: 'ignore' });
+      execFileSync('git', ['-C', fx.seedDir, 'push', 'origin', 'main'], { stdio: 'ignore' });
+
+      const mergeNote = '# merge-md 中文个人经验\n无冲突也要先救援\n';
+      writeFile(path.join(fx.localSkill, 'references', '17-playbook', '抖音 复盘记录.md'), mergeNote);
+
+      const res = runSelfUpdate({
+        skillDir: fx.localSkill,
+        onDirty: 'merge-md',
+        backupDir: fx.backupDir,
+        playbookLocalDir: fx.playbookLocalDir,
+      });
+      assert.equal(res.ok, true);
+      assert.equal(res.mode, 'merge-md');
+      assert.equal(res.rescuedPlaybooks.length, 1);
+      assert.equal(
+        fs.readFileSync(path.join(fx.playbookLocalDir, '_rescued-from-skill', '抖音 复盘记录.md'), 'utf8'),
+        mergeNote
+      );
+    }
+    {
+      const fx = makeGitFixture(tmp, 'merge-md-conflict');
+      writeFile(path.join(fx.seedDir, 'references', '17-playbook', '平台 规则.md'), '# 官方中文规则 v2.0.1\n上游冲突修改\n');
+      execFileSync('git', ['-C', fx.seedDir, 'add', '-A']);
+      execFileSync('git', ['-C', fx.seedDir, 'commit', '-m', 'v2.0.1 conflict'], { stdio: 'ignore' });
+      execFileSync('git', ['-C', fx.seedDir, 'push', 'origin', 'main'], { stdio: 'ignore' });
+
+      const localConflict = '# 官方中文规则 v2.0.0\n本地冲突修改\n';
+      writeFile(path.join(fx.localSkill, 'references', '17-playbook', '平台 规则.md'), localConflict);
+
+      const res = runSelfUpdate({
+        skillDir: fx.localSkill,
+        onDirty: 'merge-md',
+        backupDir: fx.backupDir,
+        playbookLocalDir: fx.playbookLocalDir,
+      });
+      assert.equal(res.ok, true);
+      assert.equal(res.mode, 'merge-md-fallback-backup-reset');
+      assert.equal(res.mergeConflict, true);
+      assert.equal(res.rescuedPlaybooks.length, 1, '冲突回退不应重复救援生成两份');
+      assert.equal(
+        fs.readFileSync(path.join(fx.playbookLocalDir, '_rescued-from-skill', '平台 规则.md'), 'utf8'),
+        localConflict
+      );
+    }
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('W331-2 (P2-1 / P2-2 / P2-3): upgrade-audit 补齐 s1/s4-s7 假完成与 needsGuide 语义、自定义私密库路径、DSH_PROFILE 不存在强阻断', async () => {
+  const tmp = makeTemp('w331-p2-audit-');
+  try {
+    const fakeHome = path.join(tmp, 'home');
+    const fakeDsh = path.join(tmp, 'dsh');
+    const workDir = path.join(tmp, 'ai-team');
+    const wbDir = path.join(workDir, 'workbench');
+    const vaultDir = path.join(workDir, 'kb');
+    const customPrivateVault = path.join(tmp, 'my-secret-vault');
+    const stateFile = path.join(fakeHome, '.dsbot-hive', 'state.json');
+    const playbookDir = path.join(fakeHome, '.dsbot-hive', 'playbook-local');
+    const skillsDir = path.join(fakeHome, '.agents', 'skills');
+
+    // 准备全部 A 类技能、2.0 工作台、playbook-merge 与自定义路径私密库
+    const catalog = buildCatalog(loadLock(path.join(REPO_ROOT, 'SKILL.lock')));
+    for (const e of catalog.filter((x) => x.installable)) {
+      writeFile(path.join(skillsDir, e.skill, 'SKILL.md'), `# ${e.skill}\n`);
+    }
+    writeFile(path.join(wbDir, '.workbench', 'installed.json'), JSON.stringify({ schema: 2, workbenchVersion: '2.0.0' }));
+    writeFile(
+      path.join(wbDir, 'user', 'workbench.json'),
+      JSON.stringify({ schema: 2, listen: { host: '127.0.0.1', port: 8799 }, adapters: { kb: { mode: 'none', vaultDir: '' } }, depsRefreshedAt: '2026-12-15T00:00:00Z' })
+    );
+    writeFile(stateFile, JSON.stringify({ skillVersion: '2.0.0', deploymentMode: 'desktop', os: process.platform, tier: 'tier1', workDir, workbenchDir: wbDir, vaultPath: '', completedSteps: [] }));
+    await initKbVault({
+      vaultDir,
+      privateVaultDir: customPrivateVault,
+      bindWorkbenchDir: wbDir,
+      stateFile,
+      homeDir: fakeHome,
+      restart: false,
+      skillRoot: REPO_ROOT,
+    });
+    mergePlaybooks({ skillDir: REPO_ROOT, localDir: playbookDir, backupDir: path.join(fakeHome, '.dsbot-hive', 'backups') });
+
+    // 验证 initKbVault 已把自定义 privateVaultPath 持久化到 state.json
+    const stAfterInit = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
+    assert.equal(stAfterInit.privateVaultPath, customPrivateVault);
+    assert.equal(fs.existsSync(`${vaultDir}_Private`), false, '未创建默认 _Private，只有自定义私密库');
+
+    // DSH 仅存在 web profile（且里面故意放一个旧版 ds-bot@0.3.10 用于测 P2-3）
+    const webProf = path.join(fakeDsh, 'profiles', 'web');
+    writeFile(path.join(fakeDsh, 'dsh-runtimes', 'dsh-primary-runtime', 'runtime.json'), JSON.stringify({ desktopVersion: '0.3.0-rc.2' }));
+    writeFile(
+      path.join(webProf, 'package.json'),
+      JSON.stringify({ dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', 'ds-bot'] } }, dependencies: { 'ds-bot': '0.3.10' } })
+    );
+    writeFile(path.join(webProf, 'node_modules', 'ds-bot', 'package.json'), JSON.stringify({ name: 'ds-bot', version: '0.3.10' }));
+
+    // 1. P2-3：DSH_PROFILE 指向不存在的 desktop → 必须直接阻断 E-DSH-PROFILE-NOT-FOUND，且回退检查真实存在的 web 旧插件也阻断
+    const badProfCompat = detectPluginCompatibility({
+      platform: process.platform,
+      homeDir: fakeHome,
+      env: { DSH_HOME: fakeDsh, DSH_PROFILE: 'nonexistent-prof' },
+    });
+    assert.equal(badProfCompat.ok, false, 'DSH_PROFILE 指向不存在的 profile 绝不可返回 ok: true');
+    assert.ok(
+      badProfCompat.blocking.some((b) => b.code === 'E-DSH-PROFILE-NOT-FOUND'),
+      `必须给出 E-DSH-PROFILE-NOT-FOUND 阻断码，实际：${JSON.stringify(badProfCompat.blocking)}`
+    );
+    assert.ok(
+      badProfCompat.blocking.some((b) => b.code === 'E-DSBOT-LEGACY-MIX' && b.profile === 'web'),
+      '回退核查真实存在的 web profile 时旧版 ds-bot 也必须作为阻断项暴露，而非全部降级成 warning'
+    );
+
+    // 修正 web profile 为兼容 0.4.13 + 运行态正常
+    writeFile(
+      path.join(webProf, 'package.json'),
+      JSON.stringify({ dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', 'ds-bot'] } }, dependencies: { 'ds-bot': '0.4.13' } })
+    );
+    writeFile(path.join(webProf, 'node_modules', 'ds-bot', 'package.json'), JSON.stringify({ name: 'ds-bot', version: '0.4.13' }));
+    writeFile(path.join(fakeDsh, 'bot', 'state.lock'), JSON.stringify({ pid: process.pid, token: 'tok', since: Date.now() }));
+    writeFile(path.join(fakeDsh, 'bot', 'state.json'), JSON.stringify({ lastSeenVersion: '0.4.13', mainBotIds: ['chief'] }));
+
+    // 即使真实 web 正常，DSH_PROFILE 指向不存在的 profile 仍须阻断 E-DSH-PROFILE-NOT-FOUND
+    const badProfOnly = detectPluginCompatibility({
+      platform: process.platform,
+      homeDir: fakeHome,
+      env: { DSH_HOME: fakeDsh, DSH_PROFILE: 'ghost-profile' },
+    });
+    assert.equal(badProfOnly.ok, false);
+    assert.equal(badProfOnly.blocking[0].code, 'E-DSH-PROFILE-NOT-FOUND');
+
+    // 2. P2-1：手工伪造 s1/s4/s5/s6/s7 完成但无客观证据（同时 s1 因 ghost-profile 阻断异常）→ 全部进入 falseCompletions
+    writeFile(
+      stateFile,
+      JSON.stringify({
+        skillVersion: '2.0.0',
+        deploymentMode: 'desktop',
+        os: process.platform,
+        tier: 'tier1',
+        workDir,
+        workbenchDir: wbDir,
+        vaultPath: vaultDir,
+        privateVaultPath: customPrivateVault,
+        teamMode: 'core5',
+        installedComponents: {},
+        completedSteps: ['s0-probe', 's1-install', 's2-workbench', 's3-deps', 's4-xpan', 's5-team', 's6-verify', 's7-first-run'],
+      })
+    );
+    const fakeAudit = await runUpgradeAudit({
+      skillDir: REPO_ROOT,
+      homeDir: fakeHome,
+      env: { DSH_HOME: fakeDsh, DSH_PROFILE: 'ghost-profile' },
+      stateFile,
+      playbookLocalDir: playbookDir,
+      isPidAlive: (pid) => pid === process.pid,
+    });
+    assert.equal(fakeAudit.ok, false);
+    // P2-2：自定义私密库必须判定 ok，不误报缺 <vault>_Private
+    const kbCheck = fakeAudit.checks.find((c) => c.id === 'knowledgeBase');
+    assert.equal(kbCheck.status, 'ok', `自定义私密库不应误报缺失：${kbCheck.detail}`);
+    assert.equal(kbCheck.evidence.privateVaultDir, customPrivateVault);
+    assert.equal(kbCheck.evidence.privateVaultIsDefaultConvention, false);
+
+    // P2-1：s1-install / s4-xpan / s5-team / s6-verify / s7-first-run 均应被检出假完成
+    const fcSteps = fakeAudit.checks.find((c) => c.id === 'stateStages').evidence.falseCompletions.map((f) => f.step);
+    for (const st of ['s1-install', 's4-xpan', 's5-team', 's6-verify', 's7-first-run']) {
+      assert.ok(fcSteps.includes(st), `必须检出 ${st} 假完成，实际：${JSON.stringify(fcSteps)}`);
+    }
+
+    // 3. P2-1：当 missing=0、misconfigured=0 但仍有未完成阶段（needsGuide=1）时，audit.ok 必须为 false
+    writeFile(
+      stateFile,
+      JSON.stringify({
+        skillVersion: '2.0.0',
+        deploymentMode: 'desktop',
+        os: process.platform,
+        tier: 'tier1',
+        workDir,
+        workbenchDir: wbDir,
+        vaultPath: vaultDir,
+        privateVaultPath: customPrivateVault,
+        teamMode: 'core5',
+        completedSteps: ['s0-probe', 's1-install', 's2-workbench', 's3-deps'],
+        skippedSteps: ['s4-xpan'],
+      })
+    );
+    const guideAudit = await runUpgradeAudit({
+      skillDir: REPO_ROOT,
+      homeDir: fakeHome,
+      env: { DSH_HOME: fakeDsh },
+      stateFile,
+      playbookLocalDir: playbookDir,
+      isPidAlive: (pid) => pid === process.pid,
+    });
+    assert.equal(guideAudit.summary.missing, 0);
+    assert.equal(guideAudit.summary.misconfigured, 0);
+    assert.equal(guideAudit.summary.needsGuide, 1);
+    assert.equal(guideAudit.ok, false, '存在 needsGuide（待补引导阶段）时 audit.ok 必须为 false');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
   }
 });

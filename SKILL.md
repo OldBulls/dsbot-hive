@@ -47,6 +47,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 | 手机远程 / 工作台 | `references/04d-mobile-remote-access.md`；`references/06-workbench-extension-slot.md` | 官方 DS Bot 手机 App（Phone link）、2.0 工作台母版与只读契约 |
 | 定时任务 / 开箱 | `references/22-scheduled-task-templates.md`；`references/12-quickstart-playbook-and-prompts.md` | 阶段 7 四套跨平台定时任务模板、开箱提示词 |
 | 创作专项规范 | `references/04j-platform-visual-specs.md`；`13-image-generation-capability.md`；`04k-zhihu-anti-ai-rules.md`；`21-inspiration-pool-gates.md` | 生图能力探测与平台视觉规格、知乎防折叠、灵感池防污染与准入门禁 |
+| 自录音色（可选） | `references/23-voice-cloning-optional-guide.md` | 自己录参考音并配置本地克隆音色（可选进阶；不装不影响底座与日常使用） |
 | 前端与项目前检 | `references/10-frontend-html-mobile-rules.md`；`11-mobile-foldable-and-pwa-guide.md`；`04f-github-and-workspace-permissions.md` | H5/PWA 布局红线、五形态审图、Git/GitHub 与工作目录规范 |
 | 报错自愈 / 升级 | `references/19-self-heal.md`；`15-script-troubleshooting.md`；`20-update-prompt.md`；`08-incremental-upgrade.md`；`07-error-codes-and-evolution.md` | 5 类高频自愈、六类脚本排障、1.x→2.0 与 2.0.x 增量升级 |
 | 实战经验库 | `references/17-playbook/README.md` | 平台/知识库/DS Bot 运行时差异与通用密钥文件（`dsbot/env-and-secrets.md`、`sessions-and-schedules.md`） |

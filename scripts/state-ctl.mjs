@@ -180,6 +180,8 @@ export function validateAndSanitizeState(obj) {
     throw new Error(`Invalid vaultName (must match ${VAULT_NAME_RE}): ${vaultName}`);
   }
   const vaultPath = String(obj.vaultPath ?? '');
+  const privateVaultPath = String(obj.privateVaultPath ?? '').trim();
+  const noPrivateVault = obj.noPrivateVault === true;
   const workDir = String(obj.workDir ?? '');
   const assistantName = String(obj.assistantName ?? '').trim().slice(0, 32);
   const rawTeamMode = String(obj.teamMode ?? '').trim();
@@ -228,6 +230,8 @@ export function validateAndSanitizeState(obj) {
     tier,
     vaultName,
     vaultPath,
+    ...(privateVaultPath ? { privateVaultPath } : {}),
+    ...(noPrivateVault ? { noPrivateVault: true } : {}),
     ...(workDir ? { workDir } : {}),
     ...(assistantName ? { assistantName } : {}),
     ...(teamMode ? { teamMode } : {}),
@@ -681,7 +685,11 @@ export function verifyStepObjective(step, state, opts = {}) {
         return { ok: true, detail: 'XPAN MCP 连通证据校验通过', patchComponents: { s4EvidenceSha256: sha256File(opts.evidence) } };
       }
       if (opts['folders-count'] !== undefined && /^\d+$/.test(String(opts['folders-count']))) {
-        return { ok: true, detail: `XPAN MCP 连通通过（授权文件夹 ${opts['folders-count']} 个）` };
+        return {
+          ok: true,
+          detail: `XPAN MCP 连通通过（授权文件夹 ${opts['folders-count']} 个）`,
+          patchComponents: { xpanFoldersCount: Number(opts['folders-count']) },
+        };
       }
       return { ok: false, detail: 's4-xpan 须提供 --evidence <回执文件> 或 --folders-count <数量>；非会员请运行 state-ctl.mjs skip --step s4-xpan' };
     }
@@ -753,7 +761,12 @@ export function verifyStepObjective(step, state, opts = {}) {
         return { ok: true, detail: '阶段 7 首次实战回执校验通过', patchComponents: { s7FirstRunSha256: sha256File(opts.evidence) } };
       }
       if (opts['group-name'] && String(opts['group-name']).trim()) {
-        return { ok: true, detail: `阶段 7 首次实战群已建（${opts['group-name']}）` };
+        const gName = String(opts['group-name']).trim();
+        return {
+          ok: true,
+          detail: `阶段 7 首次实战群已建（${gName}）`,
+          patchComponents: { s7GroupName: gName },
+        };
       }
       return { ok: false, detail: 's7-first-run 须提供 --evidence <回执文件> 或 --group-name <项目群名>' };
     }

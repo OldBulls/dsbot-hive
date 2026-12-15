@@ -280,6 +280,7 @@ Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-p
 | **자동화** | 창 없는 부팅 자동 시작, 7단계 스케줄, 로컬 상태 백업과 상태 점검; 콘텐츠 플랫폼 활성화 시 09:30 토픽 선정 → 09:45 배차 지원 |
 | **실전 경험 라이브러리** | `references/17-playbook/`: 플랫폼 제한·접힘, 지식 베이스 함정, DS Bot 권한과 세션 리셋, 콘텐츠 제작 루프의 실제 경험. 매주 자동 스캔하고 릴리스마다 갱신 |
 | **품질 게이트** | 독립 감사 흐름, 릴리스 전 체크리스트, UI 시각 검수 규칙 |
+| **직접 녹음 음성 클로닝(선택)** | 10~15초 참고 음성을 녹음해 로컬 클론 음성을 내레이션에 연결하는 방법은 [`references/23-voice-cloning-optional-guide.md`](references/23-voice-cloning-optional-guide.md) 참고(선택 사항, 미설치해도 기본 환경에 영향 없음) |
 
 <details>
 <summary><b>시행착오로 얻은 규칙</b></summary>
@@ -298,7 +299,7 @@ Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-p
 ```
 dsbot-hive/
 ├── SKILL.md                  # 진입점: 라우팅 표, 상황별 분책 로드
-├── references/               # 34개 분책(각 150줄 이하, 장문 절단 방지)
+├── references/               # 35개 분책(각 150줄 이하, 장문 절단 방지)
 ├── templates/                # 워크벤치 템플릿, Vault 골격, Bot 명부, 스케줄 레시피
 ├── scripts/                  # 환경 탐지, 백업, 상태 점검, 릴리스 게이트
 ├── docs/images/              # README 이미지
