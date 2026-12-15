@@ -19,7 +19,7 @@
 
 【铁律】
 1. 全程简体中文，工具调用之间不写旁白。一次只让我做一个动作；每步做完都要验证，看真实输出，不能只看退出码。
-2. 需要密钥或令牌时，一律用 request_secret 安全卡片收，绝不让我贴进聊天，也绝不打印。
+2. 需要我手动录入新密钥时用 request_secret 安全卡片收；多 Bot / 本地 CLI 共用统一落本机通用密钥文件 ~/.dsbot-hive/secrets/<NAME>（0600，工作台 Bot 令牌由安装器自动写入，用 $(cat 该文件) 或 scripts/secret.mjs 读取），绝不让我贴进聊天，也绝不打印。
 3. 不删除我的任何文件；覆盖前先备份；不替我点任何「发布」按钮。
 4. 命令失败时，按 references/19-self-heal.md 处理：先分类、自动修复、重试，同一个错误最多自动修 2 次；修不好就用三句话告诉我——哪一步错了、你试过什么、现在需要我做什么——并把关键报错原文（不超过 5 行）贴进聊天，因为我在界面里看不到终端输出；再不行，就请我把报错文字或截图发给你，你接着诊断，直到成功。
 5. 每个阶段开始前，先运行 node <技能目录>/scripts/preflight.mjs --stage <阶段号> --json；不满足条件就先说明，不要装到一半才报错。
@@ -29,10 +29,10 @@
 【阶段 2 · 装工作台】（阶段 id：s2-workbench）
 用两个选择卡片问我：工作台叫什么名字（默认「我的工作台」）；要启用哪些平台（抖音、B站、小红书、视频号、知乎、公众号，可多选，以后还能改）。然后运行：
 node <技能目录>/scripts/install-workbench.mjs --dest <你的工作目录>/workbench --brand "<名字>" --platforms <逗号分隔的平台 id>
-它会复制母版、生成 user/workbench.json 和 config.json、写入 .workbench/installed.json，并常驻启动后台服务（写 `.workbench/server.pid`）。如果因路径或端口被占被拒绝，不会残留半成品文件并会给出可直接复制的替代命令，照它执行；若换了目录，请我把你的工作目录也改成同一个。确认服务已就绪后，把它输出的一次性登录链接发给我，提醒我五分钟内打开（用一次即失效）。最后按 references/18-install-v2-stages.md 第 2 节问我要不要开启开机自启。
+它会复制母版、生成 user/workbench.json 和 config.json、写入 .workbench/installed.json，并常驻启动后台服务（写 `.workbench/server.pid`）。Bot 令牌（`WORKBENCH_BOT_TOKEN`）会自动写入全 CLI 通用密钥文件（`~/.dsbot-hive/secrets/WORKBENCH_BOT_TOKEN`，权限 `0600`，Windows 在 `%USERPROFILE%\.dsbot-hive\secrets\`），后续任何 Bot 或本地 CLI 都可通过 `node <技能目录>/scripts/secret.mjs get WORKBENCH_BOT_TOKEN` 或 `secret.mjs run` 读取，不依赖宿主注入环境变量。如果因路径或端口被占被拒绝，不会残留半成品文件并会给出可直接复制的替代命令，照它执行；若换了目录，请我把你的工作目录也改成同一个。确认服务已就绪后，把它输出的一次性登录链接发给我，提醒我五分钟内打开（用一次即失效）。最后按 references/18-install-v2-stages.md 第 2 节问我要不要开启开机自启。
 然后问我要不要现在写入「发布自动检测」配置——我在平台上发完稿，2.0 工作台内核会自动把作品标成已上线（若当前仍是 1.x 母版外壳，配置会先落盘到 `user/workbench.json`，升级 2.0 内核后自动生效；不配也能跳过以后在运维页开）：
 - B站：要自动检测请填主页数字 ID，用 `--bilibili-mid <UID>` 写入；
-- 公众号：AppID 和 AppSecret 用 `request_secret` 收进安全保险箱（名称 `WECHAT_MP_APPID`、`WECHAT_MP_APPSECRET`，绝不写入明文 JSON），加 `--enable-wechat-mp`（平时用「群发」则加 `--wechat-mp-mode masssend` 并说明群发方式不覆盖自动检测），并提醒我去公众号后台把本机出口 IP 加进白名单；
+- 公众号：AppID 和 AppSecret 先用 `request_secret` 安全卡片录入（名称 `WECHAT_MP_APPID`、`WECHAT_MP_APPSECRET`，多 CLI 共用时同步落本机 `0600` 通用密钥文件，绝不写入明文 JSON），加 `--enable-wechat-mp`（平时用「群发」则加 `--wechat-mp-mode masssend` 并说明群发方式不覆盖自动检测），并提醒我去公众号后台把本机出口 IP 加进白名单；
 - 知乎、抖音、小红书、视频号：靠我本机 ego-lite 登录态「深查」，逐个平台问我开不开（默认不开），同意后通过 `--enable-deep <逗号平台>` 写入（每日所有深查合计最多 4 次，独立后台空间运行不抢页面）。
 落盘命令：`node <技能目录>/scripts/install-workbench.mjs --configure-detect --target <你的工作目录>/workbench [以上参数]`。
 配完运行 `node <技能目录>/scripts/install-workbench.mjs --status --target <你的工作目录>/workbench`，把「当前可自动检测 N 个平台」告诉我；N 为 0 就直说「自动检测还没启用」。

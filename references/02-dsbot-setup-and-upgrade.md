@@ -107,13 +107,10 @@
 
 ## 五、密钥安全边界（写死）
 
-1. 密钥**只能**由用户在**主 Bot 私聊的安全卡片**里录入（Agent 看不到明文）。
-2. Skill 与脚本**严禁**从本地 Agent 命令行的 shell 读取密钥变量：
-   - Bash：`$DSH_SECRET_*` ❌
-   - PowerShell：`$env:DSH_SECRET_*` ❌
-   - 原因：本地 Agent CLI 的 shell 会静默剥离这些变量，读到的永远是空，然后你会误判成「密钥没配」。
-3. 敏感执行统一走：**原生模型 Bot + 宿主注入的环境**，或三平台的 `--password-command` 凭据包装脚本（见 `04c`）。
-4. 任何时候都不打印、不写日志、不写笔记、不回显密钥。
+1. **录入方式**：用户手动提供的新密钥/密码优先在**主 Bot 私聊的安全卡片**（`request_secret`）里录入，绝不贴进聊天记录。
+2. **多 Bot / 多 CLI 共用落点（2.0 主路径）**：不要裸依赖宿主注入的 `$DSH_SECRET_*` / `$env:DSH_SECRET_*`（本地 Agent CLI 的 shell 常收不到这些变量而误判为空）；需要多 Bot 或本地 CLI 共用时，统一落盘到本机通用密钥文件 `~/.dsbot-hive/secrets/<NAME>`（Windows 为 `%USERPROFILE%\.dsbot-hive\secrets\<NAME>`，POSIX 目录 `0700`、文件 `0600`），用 `$(cat 该文件)` 或 `node scripts/secret.mjs get/run` 读取（详见 `references/17-playbook/dsbot/env-and-secrets.md`）。工作台 Bot 令牌（`WORKBENCH_BOT_TOKEN`）由安装器自动写入。
+3. 备份口令等场景也可使用三平台的 `--password-command` 凭据包装脚本（见 `04c`）。
+4. 任何时候都不打印、不写日志、不写笔记、不进命令行参数、不回显密钥明文。
 
 ## 六、出问题时的只读诊断 → 确认 → 备份 → 修复
 
@@ -147,4 +144,4 @@
 - [ ] `state.json` 记录了 `deploymentMode` / `os` / `installPath` / `version`
 - [ ] 数据目录确定且可读写，不在同步盘里
 - [ ] 至少配好一个可用模型，并验证一次真实回复
-- [ ] 用户知道「密钥走安全卡片」，且已口头听过禁止自动执行清单
+- [ ] 用户知道「新密钥走安全卡片录入、多 CLI 共用落本机 0600 通用密钥文件、绝不贴进聊天」，且已口头听过禁止自动执行清单
