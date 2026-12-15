@@ -67,7 +67,8 @@
 3. **发布自动检测与监控（默认跳过，我说要开才开）**：依赖与账号就绪后问我要不要按平台开启自动上线检测；要开再调 `install-workbench.mjs --configure-detect --target "<总工作目录>/workbench" ...`（公众号 AppID/AppSecret 用 `request_secret` 录入后，以 `node <技能目录>/scripts/secret.mjs set WECHAT_MP_APPID --from-env` 与 `WECHAT_MP_APPSECRET` 落入 `0600` 通用密钥文件供独立工作台进程读取）。
 4. **建首个项目群**：问我最想先自动化哪件事，按 `18` 第 7 节映射拉对应 Bot 建项目群，设 ASCII 项目工作区 `<总工作目录>/projects/<项目名>`，群公告套 `templates/group-charter-template.md`。
 5. **最后创建日常定时任务**：前面 1–4 步全部配好后，才按 `references/22-scheduled-task-templates.md` 逐项征得我同意创建日常定时任务（`target="this_session"` + `schedule_list` 验真；先问模板 C 周日 20:00 经验扫描，再按是否启用内容平台建模板 A/B；模板 D 跳过）。
-6. 推进完成状态机：
+6. 初始化本地经验总索引并推进完成状态机：
+   `node <技能目录>/scripts/playbook-merge.mjs --json`（把官方实战经验镜像到 `~/.dsbot-hive/playbook-local/_official/` 并建好总索引，个人区留空即可，不要求我现在填内容）
    `node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s7-first-run --group-name "<项目群名>"`
-   提醒我个人经验写进 `~/.dsbot-hive/playbook-local/` 或知识库、别改技能目录文件，并用 10 行以内总结交付清单与下一步怎么开口用。
+   提醒我以后个人踩坑经验统一写进 `~/.dsbot-hive/playbook-local/` 或个人知识库、绝不写进已安装技能目录（日后升级会自动整合官方经验、绝不覆盖个人经验），并用 10 行以内总结交付清单与下一步怎么开口用。
 ```

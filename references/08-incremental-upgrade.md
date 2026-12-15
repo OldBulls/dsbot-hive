@@ -125,11 +125,10 @@ node scripts/upgrade-workbench.mjs --target <工作台> --package <新版>      
 
 **验收**：升级后让他打开工作台看一眼——他自己的业务页面照常、新组件能用；`.upgrade/conflicts/` 里有东西就必须逐条说明，不许"跳过了"却不解释。
 
-## 九、收尾（必须做）
+## 九、收尾：经验整合与老版本升级体检（必须做）
 
-1. 更新后的差异清单标绿（哪几项做了、哪几项故意跳过及原因）。
-2. 教一次回滚：出事怎么退回去，命令留一份给学员。
-3. 记录到 `CHANGELOG.md` 不写；只写进 `state.json` 与本流程报告——`CHANGELOG.md` 由发版方维护。
+1. **官方与个人经验整合**：运行 `node <技能目录>/scripts/playbook-merge.mjs --json`（先备份，官方写受管 `_official/` 与整合索引，绝不覆盖 `~/.dsbot-hive/playbook-local/` 个人经验；详见 `references/20-update-prompt.md` 第 5 步）。
+2. **老版本升级体检（补装 + 补引导）**：每次升级后必跑 `node <技能目录>/scripts/upgrade-audit.mjs --json`（详见 `20-update-prompt.md` 第 6 步），自动补齐缺装 A 类技能/KB 骨架/绑定并分步补引导缺失项，收尾写明「升级体检完成」并留回滚命令；`CHANGELOG.md` 由发版方维护，学员不写。
 
 ## 十、验收清单
 
@@ -140,4 +139,4 @@ node scripts/upgrade-workbench.mjs --target <工作台> --package <新版>      
 - [ ] P3：只装了差异清单内的条目，每条过隔离扫描，版本号实测
 - [ ] P4：未删除/覆盖任何学员自有 Bot，角色 Bot 分组按 `bot-roster.json` 1→2→3 对齐，团队记忆只追加
 - [ ] P5：新增模块已讲清用法或明确说明可跳过
-- [ ] 全流程无一条高危命令在未确认情况下自动执行
+- [ ] 收尾：已跑 `playbook-merge.mjs`（个人经验零覆盖）与 `upgrade-audit.mjs` 完成补装/补引导，无未确认高危命令

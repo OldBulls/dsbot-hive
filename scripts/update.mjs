@@ -25,6 +25,7 @@ import { installWorkbench, SKILL_ROOT } from './install-workbench.mjs';
 import { upgrade as upgradeIncremental, timestamp as upgradeTimestamp } from './upgrade-workbench.mjs';
 import { migrateV1AutomationToWorks } from './migrations/v1-automation-to-works.mjs';
 import { detectPluginCompatibility } from './lib/paths.mjs';
+import { rescuePlaybooksFromSkill } from './playbook-merge.mjs';
 
 const DEFAULT_BACKUP_ROOT = path.join(os.homedir(), '.dsbot-hive', 'backups');
 const DEFAULT_HIVE_STATE_FILE = path.join(os.homedir(), '.dsbot-hive', 'state.json');
@@ -206,6 +207,7 @@ export function runSelfUpdate({
   skillDir = SKILL_ROOT,
   onDirty = '',
   backupDir = DEFAULT_BACKUP_ROOT,
+  playbookLocalDir = path.join(process.env.HOME || process.env.USERPROFILE || os.homedir(), '.dsbot-hive', 'playbook-local'),
   remote = 'origin',
   branch = '',
 } = {}) {
@@ -238,7 +240,7 @@ export function runSelfUpdate({
   const curBranch = branch || gitRun(dir, ['rev-parse', '--abbrev-ref', 'HEAD']).out || 'main';
   gitRun(dir, ['fetch', remote]);
   const upstreamRef = `${remote}/${curBranch}`;
-  const porcelain = gitRun(dir, ['status', '--porcelain'], { trim: false }).out;
+  const porcelain = gitRun(dir, ['status', '--porcelain', '-uall'], { trim: false }).out;
   const dirtyEntries = parsePorcelain(porcelain);
   const dirtyFiles = dirtyEntries.map((e) => e.path);
 
@@ -290,6 +292,13 @@ export function runSelfUpdate({
       'utf8'
     );
 
+    // 若老用户曾将个人经验误写进技能目录 references/17-playbook/，重置前先安全救援到 ~/.dsbot-hive/playbook-local/_rescued-from-skill/
+    const rescuedPlaybooks = rescuePlaybooksFromSkill({
+      skillDir: dir,
+      dirtyPaths: dirtyEntries.map((e) => e.path),
+      localDir: playbookLocalDir,
+    });
+
     gitRun(dir, ['reset', '--hard', upstreamRef]);
     for (const entry of dirtyEntries) {
       if (entry.untracked) {
@@ -298,7 +307,14 @@ export function runSelfUpdate({
       }
     }
     const headAfter = gitRun(dir, ['rev-parse', '--short', 'HEAD']).out;
-    return { ok: true, mode: 'backup-reset', backupPath: bakRoot, backedUpFiles: backedUp.map((b) => b.path), headAfter };
+    return {
+      ok: true,
+      mode: 'backup-reset',
+      backupPath: bakRoot,
+      backedUpFiles: backedUp.map((b) => b.path),
+      rescuedPlaybooks,
+      headAfter,
+    };
   };
 
   if (onDirty === 'backup-reset') {
@@ -895,7 +911,7 @@ export function checkUpdates({
 
   let dirtyFiles = [];
   if (fs.existsSync(path.join(skillDir, '.git'))) {
-    const por = gitRun(skillDir, ['status', '--porcelain'], { allowFail: true, trim: false });
+    const por = gitRun(skillDir, ['status', '--porcelain', '-uall'], { allowFail: true, trim: false });
     if (por.ok) dirtyFiles = parsePorcelain(por.out).map((e) => e.path);
   }
 

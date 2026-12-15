@@ -52,7 +52,7 @@
 
 **你的任务**：按顺序把底座装好，过程中只在「需要用户决定」的地方停一下。
 
-**第零步（先分叉）**：先看 `~/.dsbot-hive/state.json` 和 `<工作台目录>/.workbench/installed.json` —— **已有就说明装过，别从零重装**：改走增量升级 `node scripts/update.mjs check --json`（见 `references/20-update-prompt.md` / `references/08-incremental-upgrade.md`）；都没有才按下面 1–7 首次安装。
+**第零步（先分叉）**：先看 `~/.dsbot-hive/state.json` 和 `<工作台目录>/.workbench/installed.json` —— **已有就说明装过，别从零重装**：改走增量升级 `node scripts/update.mjs check --json`（见 `references/20-update-prompt.md` / `references/08-incremental-upgrade.md`，升级时会自动通过 `playbook-merge.mjs` 安全整合官方与个人经验绝不覆盖，并通过 `upgrade-audit.mjs` 做老版本补装与补引导体检）；都没有才按下面 1–7 首次安装。
 
 **执行顺序（与 2.0 唯一主线 `references/18-install-v2-stages.md` 一致）**
 

@@ -7,9 +7,13 @@
 ```text
 帮我升级 dsbot-hive 技能和本地工作台，按 references/20-update-prompt.md 执行：
 
-1. 先更新技能本身：运行 node <技能目录>/scripts/update.mjs self。
+1. 先保护可能误放在技能目录里的个人经验，再更新技能本身：
+   - **升级前先防丢个人经验**：若以前曾把个人踩坑文档误写进 `<技能目录>/references/17-playbook/`：
+     · 文件系统（git）模式：`update.mjs self --on-dirty backup-reset` 会在重置前自动把 `references/17-playbook/` 中的本地新增/改动救援复制到 `~/.dsbot-hive/playbook-local/_rescued-from-skill/`；
+     · DSH 插件模式（无 git）：**点击更新插件前，主 Bot 必须先检查 `<技能目录>/references/17-playbook/` 是否有用户自建文档，若有先复制到 `~/.dsbot-hive/playbook-local/` 再让用户更新**。
+   - 运行 `node <技能目录>/scripts/update.mjs self`。
    - 如果输出提示 pluginManaged: true（说明当前是经 DeepSeek Harness 插件安装的 dsbot-hive），不要手动复制 ZIP 覆盖 node_modules：请切回 DSH 原生界面（左下角 ⚙ → 经典 Agent 模式 → 左侧「插件」→ 已安装插件 → dsbot-hive）更新；更新完先跑 `preflight.mjs --check-dsbot-runtime --json` 动态检测，若返回 `restart_required` 或插件未刷到新版，再完全退出（Windows 需右键右下角系统托盘图标点「退出 DeepSeek Harness」，切勿只点 ×）并重开 DeepSeek Harness 后复测。
-   - 如果提示文件系统技能目录有本地改动，不要卡死：把三条出口（① backup-reset 备份到 ~/.dsbot-hive/backups/skill-<时间>/ 后重置［推荐］；② stash 暂存后拉取；③ 仅改动 .md 时的 merge-md 三方合并）用选择卡发给我，等我选完再继续。
+   - 如果提示文件系统技能目录有本地改动，不要卡死：把三条出口（① backup-reset 备份到 ~/.dsbot-hive/backups/skill-<时间>/ 并救援 17-playbook 改动后重置［推荐］；② stash 暂存后拉取；③ 仅改动 .md 时的 merge-md 三方合并）用选择卡发给我，等我选完再继续。
    - 更新完后重新起子进程跑下一步，确保用新版脚本判定。
 2. 跑只读检查：node <技能目录>/scripts/update.mjs check --json。
    - **先看 `pluginCompatibility` 字段**：若 `ok: false`（检测到旧版 `ds-bot < 0.4.12` 或不兼容的第三方插件与新 DSH 混搭），**立刻停下并按升级顺序铁律处理**：先把 DeepSeek Harness 升到最新并重启 → 紧接着把 `ds-bot` 升到兼容最新版（当前 `0.4.13`，至少 `>= 0.4.12`）→ 其他第三方插件（`dshmarket`、`dsh-growth-workbench` 等）升到兼容版本或卸载 → 核对版本与运行态后再继续。
@@ -22,7 +26,14 @@
    - 读取新版 `<技能目录>/templates/bot-roster.json` 的 `sections` 布局，调用 `list_bots` 按 `name` / `roleLabel` 匹配我现有的角色 Bot（**严禁改名、严禁新建、严禁删除、严禁改指令、严禁碰我自建的专属 Bot；主助理跳过不设分组**）。
    - 严格按 `1️⃣人知识库`（📚知识管家）→ `2️⃣内容小组`（💡增长策划、📝爆款文案、🎨视觉设计、🎬视频剪辑、📡社媒运营、🎯知乎增长）→ `3️⃣研发小组`（📐系统架构、💻全栈研发、🚨对抗审计）的 **1→2→3 顺序**与组内顺序，逐个调用 `update_bot(bot="<现有 Bot 名>", section="<准确分组名>")`（含 keycap 数字 emoji 且无空格；`core5` 档仅有第 1、3 组，不为未安装的内容角色建空分组）；找不到的角色直接跳过并在回报里列出。
    - 完成后再用 `list_bots` 核对全部角色 Bot 的 `section` 与顺序：若侧栏分组顺序还不是 1→2→3，提示我在 DS Bot 侧栏分组菜单点「上移分组 / 下移分组」（`Move section up/down`）或拖动分组调整为 1→2→3；若留有旧的自建空分组，提示我可自行在分组菜单点「解散分组」或改名（**严禁由 Bot 强删**）。
-5. 升级完成后验证：确认工作台首页与 /api/health 返回 200、旧账号仍可登录、Bot 分组核对无误、单测全绿，并把报告路径与回滚命令告诉我。
+5. 安全整合官方经验与个人经验（绝不覆盖/删除用户已沉淀经验）：
+   - 先跑只读预演 `node <技能目录>/scripts/playbook-merge.mjs --dry-run --json`；若有官方新增/更新，先一句话告诉我本次会同步哪些官方经验，再运行 `node <技能目录>/scripts/playbook-merge.mjs --json`（自动备份 `~/.dsbot-hive/playbook-local/` 到 `~/.dsbot-hive/backups/playbook-<时间>/`，官方经验刷新至受管 `_official/` 并更新整合索引 `INDEX.md`，绝不改写或删除我根目录下的个人经验）。
+   - 若结果中的 `topicOverlaps` 提示官方新经验与我的个人笔记属**同一主题**，由你做非破坏性语义整合：**完整保留我的原文，不删除不覆盖**，仅将官方补充作为单独小节或链接追加并标注来源与版本；若有冲突保留双方并在回报里点出让我拍板。
+   - 汇报：「官方新增 X 条 / 更新 Y 条已安全并入，你原有的 Z 篇个人经验完整保留」。
+6. 老版本升级后「补装 + 补引导」体检（1.x→2.0 与 2.0.x 增量两条路径都必须执行）：
+   - 运行只读体检 `node <技能目录>/scripts/upgrade-audit.mjs --json`（如工作台在自定义路径附 `--target <工作台目录>`），逐项核对真实落盘（技能完整性、A 类依赖技能与历史误装排除项、工作台代数与健康、知识库 7+1 骨架/私密库/模板与工作台绑定、经验整合、s0–s7 真实产物一致性、运行态与插件兼容）。
+   - **不得只贴报告不处理**：① 能自动补的立刻补齐（缺 A 类技能跑 `install-skills.mjs --only ...`；缺知识库骨架/模板跑 `init-kb-vault.mjs --vault ... --bind-workbench ...` 非破坏性补齐；工作台未绑定跑 `install-workbench.mjs --bind-kb-vault`；经验未整合跑 `playbook-merge.mjs`；Bot 缺失或分组未对齐按第 4 步 `update_bot` 补齐）；② 需我配合/确认的项（Bot 权限、模型、扫码登录、手机远程、平台检测、定时任务、历史误装排除技能移除、旧版引导缺陷等）逐项分步引导补齐，只补缺的、绝不重做已正确的部分。
+   - 结束后确认工作台首页与 `/api/health` 返回 200、旧账号仍可登录、单测全绿，汇报补装项数、补引导项数、报告路径与回滚命令，最后一行明确写：**`升级体检完成`**。
 ```
 
 ## 二、命令行速查
@@ -36,6 +47,12 @@ node <技能目录>/scripts/update.mjs check [--target <工作台目录>] [--jso
 
 # 3. 执行升级（支持 --dry-run 预演）
 node <技能目录>/scripts/update.mjs apply --target <工作台目录> [--yes] [--dry-run]
+
+# 4. 安全整合官方经验与个人经验（--dry-run 预演 / 默认落盘并先备份）
+node <技能目录>/scripts/playbook-merge.mjs [--dry-run] [--json]
+
+# 5. 老版本升级后「补装 + 补引导」只读体检
+node <技能目录>/scripts/upgrade-audit.mjs [--target <工作台目录>] [--json]
 ```
 
 ## 三、两条升级路径一览

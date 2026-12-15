@@ -1,7 +1,7 @@
 # 18 · 2.0 安装引导（唯一主线 · 阶段 0–7 路由表与细则）
 
 > **唯一安装顺序**：先宿主（DeepSeek Harness 桌面版 + Node ≥ 22.19 + 可用 Git）→ 装 `dsbot-hive`（文件系统或 DSH 插件二选一）→ 装 `ds-bot` 插件 → 进 DS Bot 主 Bot → 阶段 0–7（**依赖/技能/Obsidian 骨架与工作台回绑先全部装齐，账号扫码登录、手机远程、发布自动检测与所有 Bot 定时任务全部放到最后阶段 7**）。
-> 所有阶段先跑 `node <技能目录>/scripts/preflight.mjs --stage <N> --json`，结束必跑带完整参数的 `state-ctl.mjs verify-and-advance --step <id>`。全程单机闭环，绝不把 NAS 或外置盘作前提。
+> 所有阶段先跑 `node <技能目录>/scripts/preflight.mjs --stage <N> --json`，结束必跑带完整参数的 `state-ctl.mjs verify-and-advance --step <id>`。全程单机闭环，绝不把 NAS 或外置盘作前提；老版本用户升级走 `references/20-update-prompt.md`（含 `playbook-merge.mjs` 经验整合与 `upgrade-audit.mjs` 补装补引导体检）。
 
 ## 阶段路由表与前置链
 
@@ -88,4 +88,4 @@
    - **知乎 / 抖音 / 小红书 / 视频号**：`ego-lite` 登录后直接复用浏览器登录态（开启深查时用 `--enable-deep zhihu,douyin,xiaohongshu,channels` 写入 `publishDetect.connectors.<平台>`），同时将读到的账号昵称与主页 URL 记入 `<总工作目录>/workbench/user/workbench.json` 的 `platforms.overrides.<平台>`（如 `{ accountName, homeUrl, accountId }`）。
 3. **发布自动检测与监控（默认跳过，用户说要开才开）**：依赖与账号都已就绪后，按用户意愿逐平台用 `install-workbench.mjs --configure-detect --target "<总工作目录>/workbench"`（支持 `--bilibili-mid <UID>`、`--enable-deep <逗号平台>`、`--enable-wechat-mp`）开启；公众号 AppID/AppSecret 用 `request_secret` 录入后通过 `node <技能目录>/scripts/secret.mjs set WECHAT_MP_APPID --from-env`（与 `WECHAT_MP_APPSECRET`）落入 `0600` 通用密钥文件供独立工作台进程读取。
 4. **建首个项目群**：按目标拉对应 Bot（自媒体：增长/文案/视觉/剪辑/社媒；知乎：知乎/文案/视觉/增长；公众号：文案/视觉/增长/社媒；知识库：知识管家；写代码：架构/研发/审计；设计：视觉/研发/文案），设 ASCII 项目工作区 `<总工作目录>/projects/<项目名>`，群公告套 `templates/group-charter-template.md`。
-5. **最后创建日常定时任务（`references/22-scheduled-task-templates.md`）**：前面全部就绪后再按 `22` 建任务（统一 `schedule_create` + `target="this_session"` + `schedule_list` 验真；先问模板 C 周日 20:00 经验扫描，再按是否启用内容平台建模板 A/B，**未启用内容平台时不建内容定时任务**；模板 D 仅作者侧跳过）。最后跑 `state-ctl.mjs verify-and-advance --step s7-first-run --group-name "<项目群名>"`。
+5. **最后创建日常定时任务并初始化本地经验索引（`references/22-scheduled-task-templates.md`）**：前面全部就绪后再按 `22` 建任务（统一 `schedule_create` + `target="this_session"` + `schedule_list` 验真；先问模板 C 周日 20:00 经验扫描，再按是否启用内容平台建模板 A/B，**未启用内容平台时不建内容定时任务**；模板 D 仅作者侧跳过）；运行一次 `node <技能目录>/scripts/playbook-merge.mjs --json` 初始化 `~/.dsbot-hive/playbook-local/_official/` 与总索引（个人区留空即可）；最后跑 `state-ctl.mjs verify-and-advance --step s7-first-run --group-name "<项目群名>"`。
