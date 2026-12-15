@@ -127,8 +127,12 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
    https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
    ```
 3. **dsbot-hive 個人 AI チーム基盤** を選んで **インストール**（確認ダイアログでリポジトリとコミットを確認）し、完了後に **DeepSeek Harness を完全に終了して開き直す**。
+4. **CLI での同等コマンド**（固定 40 桁 SHA は `docs/plugin-index/index.json` を参照）：
+   ```bash
+   dsh plugin --profile <your-profile> add git+https://github.com/OldBulls/dsbot-hive.git#<commit-sha>
+   ```
 
-> ⚠️ **方法 1 と方法 2 はどちらか一方を選択**：`~/.agents/skills/dsbot-hive` にも手動コピーがあると、DSH ではファイルシステム版（`rank=500`）がプラグイン同梱版（`rank=600`）より優先され、プラグイン更新が反映されなくなります。
+> ⚠️ **方法 1 と方法 2 はどちらか一方を選択**：プラグイン導入後、2.0 二段階プロンプトの `<スキルディレクトリ>` は `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`（DSH が自動で Base directory として公開）になります。`~/.agents/skills/dsbot-hive` へ重ねて `git clone` しないでください（ファイルシステム版 `rank=500` がプラグイン版 `rank=600` を上書きし、更新が反映されなくなります）。
 
 **方法 3：git を使わない（ZIP を展開）**
 

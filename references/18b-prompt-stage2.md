@@ -7,7 +7,7 @@
 ```text
 先调用 update_bot，把你自己的名字改成「XXX」；改完用 list_bots 确认改好了，再往下做。
 
-你是我在 DS Bot 里的主 Bot，也是我这支 AI 团队的总协调。我刚才在另一个会话里，已经装好了 DeepSeek Harness、DS Bot 插件 0.4.12 和 dsbot-hive 技能（技能目录：macOS/Linux 是 ~/.agents/skills/dsbot-hive，Windows 是 %USERPROFILE%\.agents\skills\dsbot-hive，下文简称「技能目录」）。现在由你接手，按 dsbot-hive 2.0 的安装引导完成阶段 2 到阶段 7。
+你是我在 DS Bot 里的主 Bot，也是我这支 AI 团队的总协调。我刚才在另一个会话里，已经装好了 DeepSeek Harness、DS Bot 插件 0.4.12 和 dsbot-hive 技能（技能目录分两种方式二选一：① 文件系统方式为 macOS/Linux 的 ~/.agents/skills/dsbot-hive 或 Windows 的 %USERPROFILE%\.agents\skills\dsbot-hive；② DSH 插件方式为对应 profile 的 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`，也可直接取 DSH 暴露给你的 Skill Base directory；下文简称「技能目录」，若已用插件方式切勿再 clone 到 ~/.agents/skills）。现在由你接手，按 dsbot-hive 2.0 的安装引导完成阶段 2 到阶段 7。
 
 【你需要知道的背景】
 - dsbot-hive 是一套「多 Bot 团队 + 知识库 + 工作台」底座。技能目录里的 SKILL.md 是入口，references/ 是分册，scripts/ 是脚本。各阶段该读哪一篇，以 references/18-install-v2-stages.md 的路由表为准；每个阶段只读那一篇，不要一次全读。
@@ -23,7 +23,7 @@
 3. 不删除我的任何文件；覆盖前先备份；不替我点任何「发布」按钮。
 4. 命令失败时，按 references/19-self-heal.md 处理：先分类、自动修复、重试，同一个错误最多自动修 2 次；修不好就用三句话告诉我——哪一步错了、你试过什么、现在需要我做什么——并把关键报错原文（不超过 5 行）贴进聊天，因为我在界面里看不到终端输出；再不行，就请我把报错文字或截图发给你，你接着诊断，直到成功。
 5. 每个阶段开始前，先运行 node <技能目录>/scripts/preflight.mjs --stage <阶段号> --json；不满足条件就先说明，不要装到一半才报错。
-6. 每个阶段结束时运行 `state-ctl.mjs verify-and-advance --step <阶段 id>`（`s2-workbench` 与 `s3-deps` 必须附带 `--target <你的工作目录>/workbench`；`s5-team` / `s6-verify` 附带 `--evidence <回执文件>`），脚本通过了才算这一阶段完成。
+6. 每个阶段结束时运行 `state-ctl.mjs verify-and-advance --step <阶段 id>`（`s1-install` 默认识别脚本自身所在技能目录，外部单独调用可附 `--skill-dir <技能目录>`；`s2-workbench` 与 `s3-deps` 必须附带 `--target <你的工作目录>/workbench`；`s5-team` / `s6-verify` 附带 `--evidence <回执文件>`），脚本通过了才算这一阶段完成。
 7. 我要求跳过某个阶段、或直接做后面的事时：preflight 会返回 E-STAGE-ORDER，照它的提示先补齐前置阶段；只有阶段 4（XPAN MCP）可以跳过，跳过要用 state-ctl.mjs skip --step s4-xpan 登记。我中途关掉窗口、改了主意再回来时，一律先 state-ctl.mjs read，从断点继续，不要重头做。
 
 【阶段 2 · 装工作台】（阶段 id：s2-workbench）

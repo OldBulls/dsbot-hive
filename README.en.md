@@ -132,8 +132,12 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
    https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
    ```
 3. Find **dsbot-hive Personal AI Team Base** → click **Install** (verify the repository and pinned commit in the confirmation dialog), then **fully quit and reopen DeepSeek Harness**.
+4. **CLI equivalent** (see `docs/plugin-index/index.json` for the pinned 40-char commit SHA):
+   ```bash
+   dsh plugin --profile <your-profile> add git+https://github.com/OldBulls/dsbot-hive.git#<commit-sha>
+   ```
 
-> ⚠️ **Pick either Option 1 or Option 2 — do not install both**: a filesystem copy under `~/.agents/skills/dsbot-hive` (`rank=500`) takes precedence over the plugin-bundled skill (`rank=600`) in DSH and would shadow future plugin upgrades.
+> ⚠️ **Pick either Option 1 or Option 2 — do not install both**: after installing via plugin, the `<skill-dir>` used by the 2.0 two-stage prompts is your profile's `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive` (exposed automatically as the skill Base directory) — **do not** also `git clone` into `~/.agents/skills/dsbot-hive`, because a filesystem copy (`rank=500`) outranks the plugin-bundled skill (`rank=600`) in DSH and shadows future plugin upgrades.
 
 **Option 3: no git (ZIP to skills directory)**
 

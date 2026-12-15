@@ -62,7 +62,7 @@
 | # | 检查项 | 证据 |
 |---|---|---|
 | 1 | DS Bot 版本 ≥ `0.4.12` | 设置 → 关于或 `preflight --stage 0 --json` |
-| 2 | 技能目录存在且 `SKILL.md` 可读 | `preflight --stage 1 --json` 或 `ls ~/.agents/skills/dsbot-hive/SKILL.md` |
+| 2 | 技能目录存在且 `SKILL.md` 可读（文件系统或 DSH 插件目录二选一） | `node <技能目录>/scripts/preflight.mjs --stage 1 --json`（输出实际 `skill.dir`；DSH 插件方式在 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive` 或 DSH Skill Base directory，外部单独跑 `state-ctl` 可传 `--skill-dir <技能目录>`） |
 | 3 | `state.json` 记录 `s0`–`s5` 已完成（`s4` 完成或跳过） | `state-ctl.mjs read` |
 | 4 | 工作台 `GET /api/health` 返回 200，`installed.json.schema === 2` | 接口输出与文件 |
 | 5 | 浏览器打开工作台，导航全中文无英文枚举 | 截图核验 |

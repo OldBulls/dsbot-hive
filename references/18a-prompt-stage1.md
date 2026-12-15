@@ -27,15 +27,17 @@
 任何一项系统门槛不满足，立刻停下说明原因和办法，不要装到一半才报错。
 
 【阶段 1 · 安装】
-1. 安装 dsbot-hive 技能：
-   - macOS / Linux：git clone https://github.com/OldBulls/dsbot-hive.git ~/.agents/skills/dsbot-hive
-   - Windows：git clone https://github.com/OldBulls/dsbot-hive.git "$env:USERPROFILE\.agents\skills\dsbot-hive"
-   - 目录已经存在就改用 git -C <该目录> pull --ff-only，不要删掉重装；没有 git 就让我下载 ZIP 解压到同一位置。
+1. 确认或安装 dsbot-hive 技能（方式一文件系统与方式二 DSH 插件**二选一，严禁并存**）：
+   - **先判是否已通过 DSH 插件安装**：检查当前 DSH 暴露给你的 Skill Base directory，或检查 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive/SKILL.md`（默认 `~/.dsh/profiles/...`）是否已存在。若已存在，**直接将该目录记为 `<技能目录>`，不要再 `git clone` 到 `~/.agents/skills/dsbot-hive`**（文件系统副本 `rank=500` 会覆盖插件版 `rank=600`）。
+   - **未通过插件安装（走文件系统）**：
+     - macOS / Linux：git clone https://github.com/OldBulls/dsbot-hive.git ~/.agents/skills/dsbot-hive
+     - Windows：git clone https://github.com/OldBulls/dsbot-hive.git "$env:USERPROFILE\.agents\skills\dsbot-hive"
+     - 目录已存在则改用 git -C <该目录> pull --ff-only，不要删掉重装；没有 git 就让我下载 ZIP 解压到同一位置；并将该位置记为 `<技能目录>`。
    - 装好后先登记阶段 0 并跑阶段 1 预检：
      node <技能目录>/scripts/state-ctl.mjs init
      node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s0-probe
      node <技能目录>/scripts/preflight.mjs --stage 1 --json
-     把结论用一句话告诉我；记下输出里的 paths.recommendedWorkDir（推荐工作目录），交接卡片要原样用它，不要自己改成 ~/ai-team 之类的路径。
+     把结论用一句话告诉我；记下输出里的 skill.dir（即 `<技能目录>`）与 paths.recommendedWorkDir（推荐工作目录），交接卡片要原样用它，不要自己改成 ~/ai-team 之类的路径。
 2. 安装或升级 DSH 与 DS Bot。一律**先给我界面步骤和截图路径，命令行只作备选**；不要调用 plugin_manager 自动装插件，它在完全权限下会被直接拒绝。截图都在 <技能目录>/docs/images/ 下。
    - 还没装 DSH：桌面版为主，请我从 DeepSeek Harness 官方渠道下载桌面版安装（手机远程也走桌面版 + 官方手机 App 扫码）。只有 Linux 无桌面或我明确选用命令行版时，才确认 Node ≥ 22.19 后运行 npm i -g @deepseek-ai/dsh。两种只装一种，不要混装。另外说明一句：「不再提供桌面安装包」指的是 ds-bot 自带的那个旧客户端，不是官方 DeepSeek Harness 桌面版。
    - 走命令行版、又在 Windows 上：如果阶段 0 发现 npm 全局目录在 C 盘或含中文的路径里，先告诉我要改什么、为什么改、以后怎么撤销；我同意后，再把它改到 D:\dev\npm-global 并加进用户 PATH（细则见 <技能目录>/references/18-install-v2-stages.md 第 1a 节）；我不同意就照常安装。
@@ -49,7 +51,7 @@
    - 桌面版装完或更新完插件后，同样需要**完全退出并重新打开 DeepSeek Harness**。
    - 手机端远程：若阶段 0 我说需要，直接按 <技能目录>/references/04d-mobile-remote-access.md 用官方 DS Bot 手机 App 扫码配对。
 3. 验证：DS Bot 界面能打开。如果我看到的是 DeepSeek Harness 主界面，请我点左下角「返回 DS Bot」（dsbot-return-button.png）；Bot 列表最上方带星标的小鲸鱼就是主 Bot（dsbot-main-bot.png）。
-4. 记录进度：运行 node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s1-install。
+4. 记录进度：运行 node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s1-install（脚本默认自动识别自身所在的 `<技能目录>`，兼容插件目录与 `~/.agents/skills`；若从外部路径单独调用，请显式追加 `--skill-dir <技能目录>`，插件目录可取 DSH 暴露的 Skill Base directory 或 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`）。
 
 【收尾】
 先问我：「主 Bot 想叫什么名字？不改也行。」
@@ -65,6 +67,7 @@
 ```text
 ✅ 第一段完成
 DSH {版本}　DS Bot {版本}　dsbot-hive {版本}　模型来源：{API Key / 会员 CLI 名称}
+技能目录：{skill.dir（文件系统目录或 DSH 插件目录，第二段提示词原样使用）}
 
 接下来请你在 DS Bot 界面里亲手做 3 件事（这些设置我没法替你改）：
 

@@ -360,7 +360,15 @@ function parseArgs(argv) {
   return opts;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename)) {
+const isDirectCli = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(__filename);
+  } catch {
+    return path.resolve(process.argv[1]) === path.resolve(__filename);
+  }
+})();
+if (isDirectCli) {
   const opts = parseArgs(process.argv.slice(2));
   if (opts.help) {
     console.log('用法：node scripts/uninstall-workbench.mjs --target <工作台目录> --yes [--service-name <id>] [--state-file <路径>] [--json]');

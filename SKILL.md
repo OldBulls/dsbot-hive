@@ -84,7 +84,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 - 细而不啰嗦：每步只给 1–3 行短指令，**一次只让用户做一个动作**，做完立刻验真；界面路径优先给中文（首次英文配中文对照）。
 - **任何模型/Agent 严格遵守一轮一步**：每次只读路由表里当前步骤那 **1 篇** `references/`，只执行 1 个脚本或只问 1 个问题，严禁凭记忆编造命令或连跳多步。
 - **无命令权限/沙箱拦截降级**：若当前 Agent 不能直接运行终端命令，立刻把精确单行命令发给用户复制执行，用户贴回真实输出后再继续，绝不卡死也不假装成功。
-- **自装闭环与收尾**：确保 `dsbot-hive` 自身已安装到 `~/.agents/skills/dsbot-hive/`（多 CLI 共享，方便日后 1.0→2.0 增量升级），装完必须按 `references/04b-obsidian-dirs-and-clipper.md` 讲清主库 7 大目录与独立私密库用法。
+- **自装闭环与收尾**：确保 `dsbot-hive` 自身已落盘到 `~/.agents/skills/dsbot-hive/` 或已通过 DeepSeek Harness 插件索引安装（两种方式二选一勿重复，否则文件系统副本 `rank=500` 会覆盖插件版 `rank=600`），装完必须按 `references/04b-obsidian-dirs-and-clipper.md` 讲清主库 7 大目录与独立私密库用法。
 
 ---
 

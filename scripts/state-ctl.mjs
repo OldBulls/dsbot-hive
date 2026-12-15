@@ -339,7 +339,121 @@ function readJsonSafe(filePath) {
   }
 }
 
-function verifyStepObjective(step, state, opts) {
+function isCompleteSkillDir(dir) {
+  if (!dir) return false;
+  return (
+    fs.existsSync(path.join(dir, 'SKILL.md')) &&
+    fs.existsSync(path.join(dir, 'scripts', 'preflight.mjs'))
+  );
+}
+
+function findDshPluginSkillDirs(homeDir, env = process.env) {
+  const roots = [];
+  if (env.DSH_HOME) roots.push(path.resolve(env.DSH_HOME));
+  const defaultDsh = path.join(homeDir, '.dsh');
+  if (!roots.includes(defaultDsh)) roots.push(defaultDsh);
+
+  const found = [];
+  for (const dshRoot of roots) {
+    const profilesDir = path.join(dshRoot, 'profiles');
+    if (!fs.existsSync(profilesDir)) continue;
+    let entries;
+    try {
+      entries = fs.readdirSync(profilesDir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const ent of entries) {
+      if (!ent.isDirectory()) continue;
+      const cand = path.join(profilesDir, ent.name, 'node_modules', 'dsbot-hive');
+      if (isCompleteSkillDir(cand)) found.push(cand);
+    }
+  }
+  return found;
+}
+
+/**
+ * 统一解析 dsbot-hive 技能目录（兼容文件系统安装与 DSH 插件安装）：
+ * 1. 显式 --skill-dir：严格校验该路径，不隐式回落
+ * 2. 未指定时：优先使用当前正在执行的脚本自身所在技能根（SKILL_ROOT），
+ *    再回落探测 DSH profile 的 node_modules/dsbot-hive 与 ~/.agents/skills/dsbot-hive
+ */
+export function resolveSkillDir({
+  explicitSkillDir = '',
+  homeDir = getHomeDir(),
+  env = process.env,
+  scriptSkillRoot = SKILL_ROOT,
+} = {}) {
+  if (explicitSkillDir) {
+    const resolved = path.resolve(explicitSkillDir);
+    return {
+      ok: isCompleteSkillDir(resolved),
+      dir: resolved,
+      source: 'flag',
+      checked: [resolved],
+      shadowWarning: '',
+    };
+  }
+
+  const checked = [];
+  const fsDefaultDir = path.join(homeDir, '.agents', 'skills', 'dsbot-hive');
+  const selfDir = scriptSkillRoot ? path.resolve(scriptSkillRoot) : '';
+
+  if (selfDir) {
+    checked.push(selfDir);
+    if (isCompleteSkillDir(selfDir)) {
+      const normalizedSelf = selfDir.split(path.sep).join('/');
+      const isSelfPlugin = normalizedSelf.includes('/node_modules/dsbot-hive');
+      const shadowWarning =
+        isSelfPlugin &&
+        path.resolve(fsDefaultDir) !== selfDir &&
+        fs.existsSync(path.join(fsDefaultDir, 'SKILL.md'))
+          ? `检测到同时存在文件系统副本 ${fsDefaultDir}（rank=500），其优先级高于插件目录（rank=600），建议按二选一移除其一`
+          : '';
+      return {
+        ok: true,
+        dir: selfDir,
+        source: isSelfPlugin ? 'self-plugin' : 'self',
+        checked,
+        shadowWarning,
+      };
+    }
+  }
+
+  for (const pluginDir of findDshPluginSkillDirs(homeDir, env)) {
+    checked.push(pluginDir);
+    return {
+      ok: true,
+      dir: pluginDir,
+      source: 'dsh-plugin',
+      checked,
+      shadowWarning: fs.existsSync(path.join(fsDefaultDir, 'SKILL.md'))
+        ? `检测到同时存在文件系统副本 ${fsDefaultDir}（rank=500），其优先级高于插件目录（rank=600），建议按二选一移除其一`
+        : '',
+    };
+  }
+
+  checked.push(fsDefaultDir);
+  if (isCompleteSkillDir(fsDefaultDir)) {
+    return {
+      ok: true,
+      dir: fsDefaultDir,
+      source: 'filesystem',
+      checked,
+      shadowWarning: '',
+    };
+  }
+
+  return {
+    ok: false,
+    dir: selfDir || fsDefaultDir,
+    source: 'none',
+    checked,
+    shadowWarning: '',
+  };
+}
+
+export function verifyStepObjective(step, state, opts = {}) {
   const HOME = getHomeDir();
   const EXPECTED_HOME_HASH = getExpectedHomeHash(HOME);
 
@@ -422,14 +536,21 @@ function verifyStepObjective(step, state, opts) {
     }
 
     case 's1-install': {
-      const skillDir = opts['skill-dir'] || path.join(HOME, '.agents', 'skills', 'dsbot-hive');
-      const hasSkill =
-        fs.existsSync(path.join(skillDir, 'SKILL.md')) &&
-        fs.existsSync(path.join(skillDir, 'scripts', 'preflight.mjs'));
-      if (!hasSkill) {
-        return { ok: false, detail: `未检测到完整技能目录（缺少 SKILL.md 或 scripts/preflight.mjs）：${skillDir}` };
+      const skillRes = resolveSkillDir({
+        explicitSkillDir: opts['skill-dir'] || '',
+        homeDir: HOME,
+        env: process.env,
+        scriptSkillRoot: opts._scriptSkillRoot !== undefined ? opts._scriptSkillRoot : SKILL_ROOT,
+      });
+      if (!skillRes.ok) {
+        return {
+          ok: false,
+          detail: `未检测到完整技能目录（缺少 SKILL.md 或 scripts/preflight.mjs；已检查：${skillRes.checked.join('、')}；可用 --skill-dir <目录> 指定）`,
+        };
       }
+      const dshHome = process.env.DSH_HOME ? path.resolve(process.env.DSH_HOME) : '';
       const hasHost =
+        (dshHome && fs.existsSync(dshHome)) ||
         fs.existsSync(path.join(HOME, '.dsh')) ||
         fs.existsSync(path.join(HOME, '.ds-bot')) ||
         (process.platform === 'darwin' && fs.existsSync('/Applications/DeepSeek Harness.app')) ||
@@ -437,7 +558,11 @@ function verifyStepObjective(step, state, opts) {
       if (!hasHost) {
         return { ok: false, detail: '未检测到 DeepSeek Harness 宿主目录或可执行文件' };
       }
-      return { ok: true, detail: '技能目录与 DeepSeek Harness 宿主校验通过' };
+      const note = skillRes.shadowWarning ? `（提示：${skillRes.shadowWarning}）` : '';
+      return {
+        ok: true,
+        detail: `技能目录（${skillRes.dir}，来源=${skillRes.source}）与 DeepSeek Harness 宿主校验通过${note}`,
+      };
     }
 
     case 's2-workbench': {
@@ -595,11 +720,20 @@ function verifyStepObjective(step, state, opts) {
     }
 
     case 'skills-installed': {
-      const target = path.join(HOME, '.agents', 'skills', 'dsbot-hive', 'SKILL.md');
-      if (!fs.existsSync(target)) {
-        return { ok: false, detail: '未检测到 ~/.agents/skills/dsbot-hive/SKILL.md' };
+      const skillRes = resolveSkillDir({
+        explicitSkillDir: opts['skill-dir'] || '',
+        homeDir: HOME,
+        env: process.env,
+        scriptSkillRoot: opts._scriptSkillRoot !== undefined ? opts._scriptSkillRoot : SKILL_ROOT,
+      });
+      if (!skillRes.ok) {
+        return {
+          ok: false,
+          detail: `未检测到完整 dsbot-hive 技能目录（已检查：${skillRes.checked.join('、')}；可用 --skill-dir <目录> 指定）`,
+        };
       }
-      return { ok: true, detail: 'dsbot-hive Skill 已物理落盘' };
+      const note = skillRes.shadowWarning ? `（提示：${skillRes.shadowWarning}）` : '';
+      return { ok: true, detail: `dsbot-hive Skill 已就绪（${skillRes.dir}，来源=${skillRes.source}）${note}` };
     }
 
     case 'bot-roster': {
@@ -637,9 +771,15 @@ function runCli() {
   const opts = {};
   for (let i = 1; i < args.length; i++) {
     if (args[i].startsWith('--')) {
-      const key = args[i].slice(2);
-      const val = args[i + 1] && !args[i + 1].startsWith('--') ? args[++i] : 'true';
-      opts[key] = val;
+      const raw = args[i].slice(2);
+      const eqIdx = raw.indexOf('=');
+      if (eqIdx > 0) {
+        opts[raw.slice(0, eqIdx)] = raw.slice(eqIdx + 1);
+      } else {
+        const key = raw;
+        const val = args[i + 1] && !args[i + 1].startsWith('--') ? args[++i] : 'true';
+        opts[key] = val;
+      }
     }
   }
 
@@ -830,7 +970,7 @@ function runCli() {
       console.log(JSON.stringify({ ok: true, action: 'migrate', from: prevVer, to: targetVer, addedV2Steps, state: saved }, null, 2));
     } else {
       console.log(
-        'Usage: state-ctl.mjs <read|init|verify-and-advance|skip|migrate|record-env-change|record-error|set-workbench|clear-workbench> [--state-file <path>] [--step <step>]'
+        'Usage: state-ctl.mjs <read|init|verify-and-advance|skip|migrate|record-env-change|record-error|set-workbench|clear-workbench> [--state-file <path>] [--step <step>] [--skill-dir <path>]'
       );
       process.exit(cmd === '-h' || cmd === '--help' ? 0 : 2);
     }
@@ -840,7 +980,15 @@ function runCli() {
   }
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
-if (isMain) {
+function isDirectCliEntry(filePath) {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(filePath);
+  } catch {
+    return path.resolve(process.argv[1]) === path.resolve(filePath);
+  }
+}
+
+if (isDirectCliEntry(__filename)) {
   runCli();
 }

@@ -455,7 +455,16 @@ function parseArgs(argv) {
   return opts;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isDirectCli = (() => {
+  if (!process.argv[1]) return false;
+  const selfFile = fileURLToPath(import.meta.url);
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(selfFile);
+  } catch {
+    return path.resolve(process.argv[1]) === path.resolve(selfFile);
+  }
+})();
+if (isDirectCli) {
   try {
     const opts = parseArgs(process.argv.slice(2));
     if (!opts.dbPath) {

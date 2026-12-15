@@ -127,8 +127,12 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
    https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
    ```
 3. **dsbot-hive 개인 AI 팀 기반**을 찾아 **설치** 클릭(확인 창에서 저장소와 커밋 SHA 확인) 후, **DeepSeek Harness를 완전히 종료했다가 다시 열기**.
+4. **CLI 동등 명령**(고정 40자리 SHA는 `docs/plugin-index/index.json` 참고):
+   ```bash
+   dsh plugin --profile <your-profile> add git+https://github.com/OldBulls/dsbot-hive.git#<commit-sha>
+   ```
 
-> ⚠️ **방법 1과 방법 2 중 하나만 선택하세요**: `~/.agents/skills/dsbot-hive`에 수동 복사본이 함께 있으면 DSH에서 파일시스템 버전(`rank=500`)이 플러그인 내장 버전(`rank=600`)보다 우선 적용되어 향후 플러그인 업데이트가 가려집니다.
+> ⚠️ **방법 1과 방법 2 중 하나만 선택하세요**: 플러그인으로 설치하면 2.0 2단계 프롬프트의 `<스킬 디렉터리>`는 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`(DSH가 자동으로 Base directory로 노출)입니다. `~/.agents/skills/dsbot-hive`에 중복으로 `git clone`하지 마세요(파일시스템 버전 `rank=500`이 플러그인 내장 버전 `rank=600`을 덮어써 업데이트가 가려집니다).
 
 **방법 3: git 없이(ZIP 압축 해제)**
 

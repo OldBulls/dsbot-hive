@@ -638,7 +638,14 @@ function parseCliArgs(argv) {
   return opts;
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(__filename);
+  } catch {
+    return path.resolve(process.argv[1]) === path.resolve(__filename);
+  }
+})();
 if (isMain) {
   (async () => {
     const opts = parseCliArgs(process.argv.slice(2));

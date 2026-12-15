@@ -130,8 +130,12 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
    https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
    ```
 3. 找到 **dsbot-hive 个人 AI 团队底座**，点击 **安装**（核对确认框中的来源仓库与提交 SHA），装完**完全退出并重开 DeepSeek Harness** 生效。
+4. **命令行等价安装**（锁定提交 SHA 可在 `docs/plugin-index/index.json` 查看）：
+   ```bash
+   dsh plugin --profile <你的 profile> add git+https://github.com/OldBulls/dsbot-hive.git#<commit-sha>
+   ```
 
-> ⚠️ **方式一与方式二请二选一**：若同时在 `~/.agents/skills/dsbot-hive` 放了副本又装了插件，DSH 会优先加载 `~/.agents/skills/` 里的文件系统版本（`rank=500` 高于插件内置 `rank=600`），会导致后续通过插件升级后仍读到旧版。
+> ⚠️ **方式一与方式二请二选一**：装插件后，走 2.0 两段式提示词时 `<技能目录>` 即对应 profile 的 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`（DSH 自动暴露为 Skill Base directory），**不要**再 `git clone` 到 `~/.agents/skills/dsbot-hive`——若两处同时存在，文件系统版本（`rank=500`）会覆盖插件内置版本（`rank=600`），导致后续通过插件升级后仍读到旧版。
 
 **方式三：不装 git（ZIP 手动放进技能目录）**
 

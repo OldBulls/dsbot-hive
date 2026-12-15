@@ -357,7 +357,84 @@ export function buildIndexObject({ repoRoot = REPO_ROOT, commit, publishTimestam
   return indexDoc;
 }
 
-export function checkExistingIndex({ repoRoot = REPO_ROOT, outDir = DEFAULT_OUT_DIR, indexUrl = DEFAULT_INDEX_URL } = {}) {
+function isGitRepo(dir) {
+  if (!dir || !fs.existsSync(dir)) return false;
+  try {
+    return runGit(['rev-parse', '--is-inside-work-tree'], dir) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function resolveGitRepoForIndexCheck(repoRoot, explicitGitDir = '') {
+  if (explicitGitDir) {
+    const resolved = path.resolve(explicitGitDir);
+    if (!isGitRepo(resolved)) {
+      throw new Error(`--git-dir 不是有效的 git 仓库：${resolved}`);
+    }
+    return { gitCwd: resolved, skipReason: '' };
+  }
+
+  // 若在私有源仓（含 sync.manifest.json），优先查 build.local.json 指向的公开仓
+  if (fs.existsSync(path.join(repoRoot, 'sync.manifest.json'))) {
+    const localCfg = readJsonOptional(path.join(repoRoot, 'build.local.json'));
+    const pubDir = localCfg?.PUBLIC_REPO_DIR ? path.resolve(localCfg.PUBLIC_REPO_DIR) : '';
+    if (pubDir && isGitRepo(pubDir)) {
+      return { gitCwd: pubDir, skipReason: '' };
+    }
+    return { gitCwd: '', skipReason: 'private-source-repo' };
+  }
+
+  if (isGitRepo(repoRoot)) {
+    return { gitCwd: repoRoot, skipReason: '' };
+  }
+  return { gitCwd: '', skipReason: 'not-a-git-repo' };
+}
+
+function verifyGitCommitForVersion({ gitCwd, commit, expectedName, expectedVersion }) {
+  try {
+    execFileSync('git', ['cat-file', '-e', `${commit}^{commit}`], {
+      cwd: gitCwd,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+  } catch {
+    throw new Error(`索引 source.commit (${commit}) 在 git 仓库（${gitCwd}）中不是有效的 commit 对象`);
+  }
+
+  let rawPkg;
+  try {
+    rawPkg = runGit(['show', `${commit}:package.json`], gitCwd);
+  } catch {
+    throw new Error(`索引 source.commit (${commit}) 对应的树中缺少 package.json`);
+  }
+
+  let commitPkg;
+  try {
+    commitPkg = JSON.parse(rawPkg);
+  } catch (err) {
+    throw new Error(`索引 source.commit (${commit}) 的 package.json 解析失败：${err.message}`);
+  }
+  if (commitPkg.name !== expectedName) {
+    throw new Error(`commit ${commit} 的 package.json name (${commitPkg.name}) 与索引插件名 (${expectedName}) 不一致`);
+  }
+  if (commitPkg.version !== expectedVersion) {
+    throw new Error(`commit ${commit} 的 package.json version (${commitPkg.version}) 与索引 version (${expectedVersion}) 不一致`);
+  }
+  if (commitPkg.private === true) {
+    throw new Error(`commit ${commit} 的 package.json 不得设置 private: true`);
+  }
+  if (!commitPkg?.dsh?.bundle?.patch) {
+    throw new Error(`commit ${commit} 的 package.json 缺少 dsh.bundle.patch 声明`);
+  }
+}
+
+export function checkExistingIndex({
+  repoRoot = REPO_ROOT,
+  outDir = DEFAULT_OUT_DIR,
+  indexUrl = DEFAULT_INDEX_URL,
+  checkGit = true,
+  gitRepoDir = '',
+} = {}) {
   const pkg = readJson(path.join(repoRoot, 'package.json'));
   const manifest = readJsonOptional(path.join(repoRoot, 'versions.manifest.json'));
   const indexPath = path.join(outDir, 'index.json');
@@ -379,6 +456,27 @@ export function checkExistingIndex({ repoRoot = REPO_ROOT, outDir = DEFAULT_OUT_
     const iconFile = path.resolve(outDir, entry.icon);
     if (!fs.existsSync(iconFile)) throw new Error(`索引引用的相对图标文件不存在：${iconFile}`);
   }
+
+  let gitVerified = false;
+  let gitSkipReason = '';
+  const gitVersions = entry.versions.filter((v) => v.source?.type === 'git');
+  if (checkGit && gitVersions.length > 0) {
+    const { gitCwd, skipReason } = resolveGitRepoForIndexCheck(repoRoot, gitRepoDir);
+    if (gitCwd) {
+      for (const verEntry of gitVersions) {
+        verifyGitCommitForVersion({
+          gitCwd,
+          commit: verEntry.source.commit,
+          expectedName: pkg.name,
+          expectedVersion: verEntry.version,
+        });
+      }
+      gitVerified = true;
+    } else {
+      gitSkipReason = skipReason || 'skipped';
+    }
+  }
+
   return {
     ok: true,
     indexPath,
@@ -387,6 +485,8 @@ export function checkExistingIndex({ repoRoot = REPO_ROOT, outDir = DEFAULT_OUT_
     commit: latest.source?.commit || '',
     publishTimestamp: latest.publishTimestamp,
     icon: entry.icon || '',
+    gitVerified,
+    ...(gitSkipReason ? { gitSkipReason } : {}),
   };
 }
 
@@ -397,10 +497,13 @@ function parseCliArgs(argv) {
     timestamp: null,
     outDir: DEFAULT_OUT_DIR,
     indexUrl: DEFAULT_INDEX_URL,
+    gitRepoDir: '',
+    noGitCheck: false,
   };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--check') opts.check = true;
+    else if (a === '--no-git-check') opts.noGitCheck = true;
     else if (a === '--commit' && argv[i + 1]) {
       opts.commit = String(argv[++i]).trim().toLowerCase();
     } else if (a === '--timestamp' && argv[i + 1]) {
@@ -409,6 +512,8 @@ function parseCliArgs(argv) {
       opts.outDir = path.resolve(argv[++i]);
     } else if (a === '--index-url' && argv[i + 1]) {
       opts.indexUrl = String(argv[++i]).trim();
+    } else if (a === '--git-dir' && argv[i + 1]) {
+      opts.gitRepoDir = path.resolve(argv[++i]);
     }
   }
   return opts;
@@ -417,7 +522,13 @@ function parseCliArgs(argv) {
 function main() {
   const opts = parseCliArgs(process.argv.slice(2));
   if (opts.check) {
-    const res = checkExistingIndex({ repoRoot: REPO_ROOT, outDir: opts.outDir, indexUrl: opts.indexUrl });
+    const res = checkExistingIndex({
+      repoRoot: REPO_ROOT,
+      outDir: opts.outDir,
+      indexUrl: opts.indexUrl,
+      checkGit: !opts.noGitCheck,
+      gitRepoDir: opts.gitRepoDir,
+    });
     console.log(JSON.stringify(res, null, 2));
     return;
   }
@@ -463,10 +574,24 @@ function main() {
   const indexPath = path.join(opts.outDir, 'index.json');
   fs.writeFileSync(indexPath, JSON.stringify(indexDoc, null, 2) + '\n', 'utf8');
 
-  const verified = checkExistingIndex({ repoRoot: REPO_ROOT, outDir: opts.outDir, indexUrl: opts.indexUrl });
+  const verified = checkExistingIndex({
+    repoRoot: REPO_ROOT,
+    outDir: opts.outDir,
+    indexUrl: opts.indexUrl,
+    checkGit: !opts.noGitCheck,
+    gitRepoDir: opts.gitRepoDir,
+  });
   console.log(JSON.stringify({ generated: true, ...verified }, null, 2));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+const isDirectCli = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(__filename);
+  } catch {
+    return path.resolve(process.argv[1]) === path.resolve(__filename);
+  }
+})();
+if (isDirectCli) {
   main();
 }

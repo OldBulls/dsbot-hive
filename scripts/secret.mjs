@@ -488,7 +488,14 @@ async function mainCli() {
   throw new Error(`未知子命令：${sub}`);
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
+const isMain = (() => {
+  if (!process.argv[1]) return false;
+  try {
+    return fs.realpathSync(process.argv[1]) === fs.realpathSync(__filename);
+  } catch {
+    return path.resolve(process.argv[1]) === path.resolve(__filename);
+  }
+})();
 if (isMain) {
   mainCli().catch((err) => {
     console.error(err?.message || '密钥命令执行失败');
