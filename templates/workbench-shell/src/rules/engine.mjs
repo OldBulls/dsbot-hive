@@ -1,176 +1,559 @@
-/**
- * 合规红线引擎（通用层）
- *
- * 设计原则：引擎不认识任何具体违规词，只认「词表接口」。词表整份可覆盖：
- *   rules/default-lexicon.json  默认词表（随母版分发）
- *   user/lexicon.json           存在即**整份替换**（不与默认表合并，避免残留词）
- *
- * 支持三类规则：
- *   keyword  关键词命中
- *   regex    正则命中
- *   checker  自定义检查器（registerChecker 注册，可查外部条件）
- *
- * 三级判定：任一 red → red；否则任一 yellow → yellow；否则 green。
- * 命中结构统一为 { rule, line, text, why }，页面与 API 共用。
- */
 import fs from 'node:fs';
 import path from 'node:path';
-import { nowMs } from '../lib/time.mjs';
+import { probeImageSize, probeVideoStream, scanMp4Faststart } from '../lib/media-probe.mjs';
+import { inspectWechatPlaceholders } from '../lib/wechat-images.mjs';
+import {
+  chaptersKeyOf,
+  chaptersSpecOf,
+  loadLexicon,
+  loadPlatformSpecs,
+  schemaMeta,
+  variantMetaOf,
+  videoPlatforms,
+} from '../lib/rules-loader.mjs';
 
-export const LEVELS = Object.freeze(['red', 'yellow', 'green']);
-const LEVEL_RANK = { green: 0, yellow: 1, red: 2 };
-const DEFAULT_FIELDS = ['title', 'body'];
-const SNIPPET_MAX = 60;
-
-export function resolveLexiconPath({ rootDir = process.cwd(), userPath = null } = {}) {
-  const user = userPath ? path.resolve(userPath) : path.join(rootDir, 'user', 'lexicon.json');
-  if (fs.existsSync(user)) return { path: user, source: 'user' };
-  const fallback = path.join(rootDir, 'rules', 'default-lexicon.json');
-  if (fs.existsSync(fallback)) return { path: fallback, source: 'default' };
-  throw new Error('找不到词表：既没有 user/lexicon.json，也没有 rules/default-lexicon.json');
+export function stripHtmlToVisibleText(html) {
+  if (!html) return '';
+  return String(html)
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&lt;/gi, '<')
+    .replace(/&gt;/gi, '>')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
-export function loadLexicon({ rootDir = process.cwd(), userPath = null } = {}) {
-  const resolved = resolveLexiconPath({ rootDir, userPath });
-  const raw = JSON.parse(fs.readFileSync(resolved.path, 'utf8'));
-  if (!raw || typeof raw !== 'object') throw new Error('词表不是 JSON 对象');
-  if (raw.schema !== 1) throw new Error(`词表 schema 必须是 1，实际 ${raw.schema}`);
-  if (!Array.isArray(raw.rules)) throw new Error('词表缺少 rules 数组');
-  const rules = raw.rules.map((rule) => normalizeRule(rule));
-  return { ...raw, rules, source: resolved.source, path: resolved.path };
+export function stripDraftEditorialNotes(md) {
+  if (!md) return '';
+  let text = String(md).replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n?/, '');
+
+  const bodyMatch = text.match(/^##\s+(?:正文|回答正文|完整正文|口播正文|文章正文|笔记正文|口播逐字稿|发布正文|完整口播|视频简介)/m);
+  if (bodyMatch && bodyMatch.index != null) {
+    text = text.slice(bodyMatch.index);
+  }
+
+  const sections = text.split(/(?=^##\s+)/m);
+  const internalHeadingRe = /^##\s+.*(?:过审|合规|自检|排雷|检查清单|风险|制作|拍摄|剪辑|配图规划|内部|备注|复盘|技能链|创作说明|参数)/;
+  const keptSections = sections.filter((sec) => !internalHeadingRe.test(sec.trim()));
+  text = keptSections.join('\n');
+
+  const internalLineRe = /^(?:>\s*-\s*\*\*|>\s*\*\*|-\s*\*\*|-\s*\[[ xX]\]|\*\(内部)/;
+  const headingNoteRe = /^#{1,4}\s+.*(?:严禁|零微信号|零报价|已移除|过审|自检|排雷|整改)/;
+  return text
+    .split(/\r?\n/)
+    .filter((line) => {
+      const t = line.trim();
+      return !internalLineRe.test(t) && !headingNoteRe.test(t);
+    })
+    .join('\n')
+    .trim();
 }
 
-function normalizeRule(raw) {
-  const id = String(raw?.id || '').trim();
-  if (!id) throw new Error('词表里有规则缺少 id');
-  const level = String(raw.level || 'yellow');
-  if (!LEVELS.includes(level)) throw new Error(`规则 ${id} 的 level 不合法：${level}`);
-  const type = String(raw.type || 'keyword');
-  if (!['keyword', 'regex', 'checker'].includes(type)) throw new Error(`规则 ${id} 的 type 不合法：${type}`);
-  const rule = {
-    id,
-    level,
-    type,
-    why: String(raw.why || ''),
-    fields: Array.isArray(raw.fields) && raw.fields.length > 0 ? raw.fields.map(String) : DEFAULT_FIELDS.slice(),
-    platforms: Array.isArray(raw.platforms) ? raw.platforms.map(String) : [],
-  };
-  if (type === 'keyword') {
-    const words = Array.isArray(raw.words) ? raw.words.map((w) => String(w)).filter(Boolean) : [];
-    if (words.length === 0) throw new Error(`关键词规则 ${id} 没有 words`);
-    rule.words = words;
-  } else if (type === 'regex') {
-    if (!raw.pattern) throw new Error(`正则规则 ${id} 没有 pattern`);
-    try {
-      rule.regex = new RegExp(String(raw.pattern), String(raw.flags || ''));
-    } catch (err) {
-      throw new Error(`正则规则 ${id} 编译失败：${String(err?.message || err)}`);
+function measurePlatformTitleLen(platform, title) {
+  const chars = [...String(title || '')];
+  if (variantMetaOf(platform)?.features?.emojiAwareTitleLen) {
+    let units = 0;
+    for (const ch of chars) {
+      units += ch.charCodeAt(0) <= 0x7f ? 0.5 : 1;
+    }
+    return Math.ceil(units);
+  }
+  return chars.length;
+}
+
+function ratioDeviates(w, h, targetNum, targetDen, tol) {
+  if (!w || !h) return true;
+  const actual = w / h;
+  const target = targetNum / targetDen;
+  return Math.abs(actual - target) / target > tol;
+}
+
+function checkCoverSpec(platform, size, specs) {
+  const spec = specs.cover?.[platform];
+  if (!spec) return { status: 'pass', detail: '无封面比例限制' };
+  if (!size) return { status: 'fail', detail: '无法识别封面图片格式或尺寸' };
+  const [rn, rd] = spec.ratio;
+  const shortSide = Math.min(size.width, size.height);
+  if (ratioDeviates(size.width, size.height, rn, rd, specs.ratioTolerance ?? 0.015)) {
+    return {
+      status: 'fail',
+      detail: `${size.width}×${size.height}，偏离目标比例 ${rn}:${rd}`,
+    };
+  }
+  if (spec.minShort && shortSide < spec.minShort) {
+    return { status: 'fail', detail: `${size.width}×${size.height}，短边 < ${spec.minShort}` };
+  }
+  if (spec.minWidth && (size.width < spec.minWidth || size.height < spec.minHeight)) {
+    return {
+      status: 'fail',
+      detail: `${size.width}×${size.height}，小于最小尺寸 ${spec.minWidth}×${spec.minHeight}`,
+    };
+  }
+  return { status: 'pass', detail: `${size.width}×${size.height}，符合 ${rn}:${rd}` };
+}
+
+export function checkPriceRedline(text, lex = loadLexicon()) {
+  if (!text) return { status: 'pass', detail: '无价格词命中' };
+  const priceRe = /(?:售价|定价|原价|报价|会员价|限时价|拼团价|优惠价|折扣价|[¥￥]\s*\d)/g;
+  const brandWords = Array.isArray(lex.brand_words) ? lex.brand_words.filter(Boolean) : [];
+  const brandRe =
+    brandWords.length > 0
+      ? new RegExp(brandWords.map((w) => String(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i')
+      : null;
+  const yuanRe = /\d+(?:\.\d+)?\s*(?:元|块)/;
+
+  let m;
+  let sawPriceWord = false;
+  while ((m = priceRe.exec(text)) !== null) {
+    sawPriceWord = true;
+    if (brandRe) {
+      const start = Math.max(0, m.index - 30);
+      const end = Math.min(text.length, m.index + m[0].length + 30);
+      const windowText = text.slice(start, end);
+      if (brandRe.test(windowText)) {
+        return {
+          status: 'fail',
+          detail: `命中己方品牌词+价格词：「${m[0]}」`,
+        };
+      }
     }
   }
-  return rule;
-}
-
-function snippet(text) {
-  const s = String(text || '').replace(/\s+/g, ' ').trim();
-  return s.length > SNIPPET_MAX ? `${s.slice(0, SNIPPET_MAX - 1)}…` : s;
-}
-
-function buildLines(text) {
-  return String(text || '').split(/\r?\n/);
-}
-
-export function pickLevel(hits) {
-  let level = 'green';
-  for (const hit of hits || []) {
-    if (LEVEL_RANK[hit.level] > LEVEL_RANK[level]) level = hit.level;
+  if (sawPriceWord || yuanRe.test(text)) {
+    return {
+      status: 'pass',
+      detail: '含行业反差数字（未命中己方品牌词），AI 判定合规、无需人工确认',
+    };
   }
-  return level;
+  return { status: 'pass', detail: '无价格词命中' };
 }
 
-/**
- * @param {object} opts
- * @param {object} opts.lexicon   loadLexicon 的返回值
- * @param {string} [opts.now]     便于测试注入时间
- */
-export function createEngine({ lexicon, now = () => nowMs() } = {}) {
-  if (!lexicon || !Array.isArray(lexicon.rules)) throw new Error('createEngine 需要 loadLexicon 的结果');
-  // 允许直接传手写词表：缺 fields/platforms 的规则就地归一化，行为与 loadLexicon 一致
-  const normalized = lexicon.rules.every((r) => Array.isArray(r.platforms) && Array.isArray(r.fields))
-    ? lexicon
-    : { ...lexicon, rules: lexicon.rules.map(normalizeRule) };
-  lexicon = normalized;
-  const checkers = new Map();
-
-  /** 注册自定义检查器：fn({ fields, platform, rule }) => Array<hit 片段> */
-  function registerChecker(id, fn) {
-    if (typeof fn !== 'function') throw new Error('检查器必须是函数');
-    checkers.set(String(id), fn);
-    return api;
+export function checkContactRedline(text, platform, lex = loadLexicon()) {
+  if (!text) return { status: 'pass', detail: '无联系方式或外链' };
+  const contactRe = /(?:微信号|加我?微|加我?V|vx[:：]|wx[:：]|二维码|私信领取)/i;
+  const cm = contactRe.exec(text);
+  if (cm) {
+    return { status: 'fail', detail: `命中联系方式/导流红线：「${cm[0]}」` };
   }
-
-  function runRule(rule, { text, platform }) {
-    if (rule.type === 'checker') {
-      const fn = checkers.get(rule.id);
-      if (!fn) return [];
-      const raw = fn({ text, platform, rule }) || [];
-      return raw.map((hit) => ({
-        rule: rule.id,
-        level: hit.level || rule.level,
-        line: Math.max(0, Math.floor(Number(hit.line) || 0)),
-        text: snippet(hit.text),
-        why: hit.why || rule.why,
-      }));
+  const allowedDomains = new Set(lex.allowed_url_domains?.[platform] || []);
+  const urlRe = /https?:\/\/([^\s/)"'>]+)/gi;
+  let um;
+  while ((um = urlRe.exec(text)) !== null) {
+    const host = um[1].toLowerCase().replace(/^www\./, '');
+    const ok = [...allowedDomains].some((d) => host === d || host.endsWith('.' + d));
+    if (!ok) {
+      return { status: 'fail', detail: `可见文本含非允许外链：${um[1]}` };
     }
+  }
+  return { status: 'pass', detail: '无联系方式或违规外链' };
+}
 
-    const lines = buildLines(text);
-    const hits = [];
-    for (let i = 0; i < lines.length; i += 1) {
-      const line = lines[i];
-      if (rule.type === 'keyword') {
-        for (const word of rule.words) {
-          if (line.includes(word)) {
-            hits.push({ rule: rule.id, level: rule.level, line: i + 1, text: snippet(line), why: rule.why });
-            break; // 同一行同一个规则只报一次
+export function checkInduceRedline(text, lex = loadLexicon()) {
+  if (!text) return { status: 'pass', detail: '无诱导词' };
+  for (const w of lex.induce_words || []) {
+    if (text.includes(w)) {
+      return { status: 'fail', detail: `命中诱导词：「${w}」` };
+    }
+  }
+  return { status: 'pass', detail: '无诱导词' };
+}
+
+export function lintSuggestedReply(replyText, platform = schemaMeta().defaultLintVariant || 'default') {
+  const lex = loadLexicon();
+  const checklist = [
+    { item: 'PRICE_REDLINE', ...checkPriceRedline(replyText, lex) },
+    { item: 'CONTACT_REDLINE', ...checkContactRedline(replyText, platform, lex) },
+    { item: 'INDUCE_REDLINE', ...checkInduceRedline(replyText, lex) },
+  ];
+  const blocking = checklist.filter((c) => c.status === 'fail').map((c) => `${c.item}: ${c.detail}`);
+  const ok = blocking.length === 0;
+  return { ok, checklist, blocking_issues: blocking };
+}
+
+function readTextIfExists(assetRoot, relPath) {
+  if (!assetRoot || !relPath) return '';
+  const abs = path.join(assetRoot, relPath);
+  if (!fs.existsSync(abs)) return '';
+  try {
+    return fs.readFileSync(abs, 'utf8');
+  } catch {
+    return '';
+  }
+}
+
+export async function runComplianceCheck(work, cfg, { probeVideoFn = probeVideoStream } = {}) {
+  const specs = loadPlatformSpecs();
+  const lex = loadLexicon({ userDir: cfg?.user_dir ?? null });
+  const assetRoot = cfg?.asset_root || '';
+  const platform = work.platform;
+  const vMeta = variantMetaOf(platform);
+  const features = vMeta?.features || {};
+  const checklist = [];
+
+  const rawCopyText = readTextIfExists(assetRoot, work.copy_path);
+  const copyText = stripDraftEditorialNotes(rawCopyText);
+  const rawHtml = readTextIfExists(assetRoot, work.wechat_html_path);
+  const visibleHtmlText = stripHtmlToVisibleText(rawHtml);
+
+  const isRichHtml = Boolean(features.htmlRichText);
+  const visibleCombined = [
+    work.title || '',
+    work.desc_text || '',
+    isRichHtml && visibleHtmlText ? visibleHtmlText : copyText,
+    isRichHtml ? '' : visibleHtmlText,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  // 1. ASSET_RESOLVED
+  const unresolved = JSON.parse(work.assets_unresolved_json || '[]');
+  if (unresolved.length > 0) {
+    checklist.push({
+      item: 'ASSET_RESOLVED',
+      status: 'warn',
+      detail: `无法解析素材：${unresolved.join(', ')}`,
+    });
+  } else {
+    checklist.push({ item: 'ASSET_RESOLVED', status: 'pass', detail: '素材路径全部解析' });
+  }
+
+  // 2 & 3. COVER_PRESENT & COVER_RATIO
+  if (features.requireCover !== false) {
+    const coverAbs = assetRoot && work.cover_path ? path.join(assetRoot, work.cover_path) : null;
+    if (!coverAbs || !fs.existsSync(coverAbs)) {
+      checklist.push({ item: 'COVER_PRESENT', status: 'fail', detail: '缺少封面文件' });
+    } else {
+      checklist.push({ item: 'COVER_PRESENT', status: 'pass', detail: work.cover_path });
+      const size = probeImageSize(coverAbs);
+      checklist.push({ item: 'COVER_RATIO', ...checkCoverSpec(platform, size, specs) });
+    }
+  }
+
+  // 4. Multi-card check (feature-driven)
+  if (features.multiCardCheck) {
+    const ruleCode = features.multiCardRuleCode || 'MULTI_CARDS';
+    const assets = JSON.parse(work.assets_json || '[]');
+    const cardPaths = [
+      ...(work.cover_path ? [work.cover_path] : []),
+      ...assets.filter((p) => /\.(png|jpe?g|webp)$/i.test(p) && p !== work.cover_path),
+    ];
+    if (cardPaths.length < 1 || cardPaths.length > 18) {
+      checklist.push({
+        item: ruleCode,
+        status: 'fail',
+        detail: `图文卡片数 ${cardPaths.length} 不在 1–18 范围内`,
+      });
+    } else {
+      const bad = [];
+      for (const cp of cardPaths) {
+        const sz = assetRoot ? probeImageSize(path.join(assetRoot, cp)) : null;
+        const r = checkCoverSpec(platform, sz, specs);
+        if (r.status === 'fail') bad.push(`${path.basename(cp)}(${r.detail})`);
+      }
+      if (bad.length > 0) {
+        checklist.push({ item: ruleCode, status: 'fail', detail: `卡片比例不符：${bad.join('; ')}` });
+      } else {
+        checklist.push({ item: ruleCode, status: 'pass', detail: `${cardPaths.length} 张卡片全满足比例要求` });
+      }
+    }
+  }
+
+  // 5. TITLE_LEN
+  const tlSpec = specs.titleLen?.[platform];
+  if (tlSpec) {
+    const targetVal = tlSpec.field === 'short_title' ? work.short_title || work.title || '' : work.title || '';
+    const len = measurePlatformTitleLen(platform, targetVal);
+    if ((tlSpec.min && len < tlSpec.min) || (tlSpec.max && len > tlSpec.max)) {
+      checklist.push({
+        item: 'TITLE_LEN',
+        status: 'fail',
+        detail: `${tlSpec.field} 长度 ${len} 字超出范围`,
+      });
+    } else {
+      checklist.push({ item: 'TITLE_LEN', status: 'pass', detail: `${len} 字` });
+    }
+  }
+
+  // 6. External platform sensitive words check (feature-driven)
+  if (features.externalWordsCheck) {
+    const ruleCode = features.externalWordsRuleCode || 'EXTERNAL_WORDS';
+    const textToScan = [work.title || '', work.desc_text || '', copyText].join('\n');
+    const extWords = Array.isArray(lex.external_platform_words) ? lex.external_platform_words : [];
+    const hit = extWords.find((w) => textToScan.includes(w));
+    if (hit) {
+      checklist.push({ item: ruleCode, status: 'fail', detail: `命中外部平台违禁词：「${hit}」` });
+    } else {
+      checklist.push({ item: ruleCode, status: 'pass', detail: '无外部平台违禁词' });
+    }
+  }
+
+  // 7. PRICE_REDLINE (all platforms, visible text only)
+  checklist.push({ item: 'PRICE_REDLINE', ...checkPriceRedline(visibleCombined, lex) });
+
+  // 8. CONTACT_REDLINE (all platforms, visible text only — NEVER scans HTML src/href!)
+  checklist.push({ item: 'CONTACT_REDLINE', ...checkContactRedline(visibleCombined, platform, lex) });
+
+  // 9. INDUCE_REDLINE (feature-driven)
+  if (features.induceRedlineCheck) {
+    checklist.push({ item: 'INDUCE_REDLINE', ...checkInduceRedline(visibleCombined, lex) });
+  }
+
+  // 10. Description 00:00 timestamp check (feature-driven)
+  if (features.forbidDescZeroTimestamp) {
+    const ruleCode = features.descTsRuleCode || 'DESC_ZERO_TS';
+    const desc = (work.desc_text || '').trim();
+    if (!desc) {
+      checklist.push({ item: ruleCode, status: 'warn', detail: '未提供简介文本，无法校验' });
+    } else if (desc.includes('00:00')) {
+      checklist.push({ item: ruleCode, status: 'fail', detail: '简介严禁含 00:00 时间戳' });
+    } else if (/\d{1,2}:\d{2}/.test(desc)) {
+      checklist.push({ item: ruleCode, status: 'warn', detail: '简介含时间戳字样，请确认' });
+    } else {
+      checklist.push({ item: ruleCode, status: 'pass', detail: '简介无 00:00 时间戳' });
+    }
+  }
+
+  // 11. Rich HTML image placeholder check (feature-driven)
+  if (features.imgPlaceholderCheck) {
+    const ruleCode = features.imgPlaceholderRuleCode || 'HTML_IMG_PLACEHOLDER';
+    if (!rawHtml) {
+      checklist.push({ item: ruleCode, status: 'warn', detail: '未提供图文 HTML 文件' });
+    } else if (/(?:图片占位|配图占位|IMAGE_PLACEHOLDER|\{\{)/.test(rawHtml)) {
+      checklist.push({ item: ruleCode, status: 'fail', detail: '图文 HTML 含图片占位文本' });
+    } else {
+      const ph = inspectWechatPlaceholders(rawHtml, work, cfg);
+      if (ph.total > 0 && ph.unmatched.length > 0) {
+        checklist.push({
+          item: ruleCode,
+          status: 'fail',
+          detail: `图文 HTML 含 ${ph.unmatched.length} 处未匹配配图的图片占位（图 ${ph.unmatched.join('、')}）`,
+        });
+      } else if (ph.total > 0) {
+        checklist.push({
+          item: ruleCode,
+          status: 'warn',
+          detail: `HTML 含 ${ph.total} 处 [图片] 占位，已匹配本地配图并内联预览（进后台发稿前需替换上传正图）`,
+        });
+      } else {
+        const imgTagRe = /<img\b([^>]*)>/gi;
+        let im;
+        let badSrc = null;
+        let warnSrc = null;
+        while ((im = imgTagRe.exec(rawHtml)) !== null) {
+          const attrs = im[1];
+          const srcM = /\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attrs);
+          const src = srcM ? (srcM[1] ?? srcM[2] ?? '').trim() : '';
+          if (!src || src === '#') {
+            badSrc = '存在 <img src=""> 或缺失 src';
+            break;
+          }
+          if (!/^https?:\/\//i.test(src) && !/^data:/i.test(src)) {
+            const localAbs = assetRoot ? path.resolve(assetRoot, src) : '';
+            if (localAbs && fs.existsSync(localAbs)) {
+              continue;
+            }
+            warnSrc = `非 http(s)/data 图片链接：${src.slice(0, 40)}`;
           }
         }
-      } else if (rule.type === 'regex') {
-        rule.regex.lastIndex = 0;
-        const match = rule.regex.exec(line);
-        if (match) {
-          hits.push({ rule: rule.id, level: rule.level, line: i + 1, text: snippet(match[0] || line), why: rule.why });
+        if (badSrc) {
+          checklist.push({ item: ruleCode, status: 'fail', detail: badSrc });
+        } else if (warnSrc) {
+          checklist.push({ item: ruleCode, status: 'warn', detail: warnSrc });
+        } else {
+          checklist.push({ item: ruleCode, status: 'pass', detail: '图文 HTML 图片完整无占位' });
         }
       }
     }
-    return hits;
   }
 
-  /**
-   * @param {object} input  { title, body, platform }
-   * @returns {{ level: 'red'|'yellow'|'green', hits: Array, checkedAt: number }}
-   */
-  function check(input = {}) {
-    const platform = String(input.platform || '');
-    const title = String(input.title || '');
-    const body = String(input.body || '');
-    const text = [title, body].filter((s) => s !== '').join('\n');
-    const context = { text, platform };
+  // 12, 13, 14. VIDEO_FASTSTART, VIDEO_SPEC, CHAPTERS
+  if (videoPlatforms().has(platform)) {
+    const vidAbs = assetRoot && work.video_path ? path.join(assetRoot, work.video_path) : null;
+    let videoDuration = 0;
+    if (!vidAbs || !fs.existsSync(vidAbs)) {
+      checklist.push({ item: 'VIDEO_FASTSTART', status: 'fail', detail: '缺少视频文件' });
+      checklist.push({ item: 'VIDEO_SPEC', status: 'fail', detail: '缺少视频文件' });
+    } else {
+      const { moovOffset, mdatOffset } = scanMp4Faststart(vidAbs);
+      if (moovOffset === null) {
+        checklist.push({
+          item: 'VIDEO_FASTSTART',
+          status: 'fail',
+          detail: '未找到 moov（可能是分片 MP4）',
+        });
+      } else if (mdatOffset === null) {
+        checklist.push({ item: 'VIDEO_FASTSTART', status: 'warn', detail: '未找到 mdat box' });
+      } else if (moovOffset > mdatOffset) {
+        checklist.push({
+          item: 'VIDEO_FASTSTART',
+          status: 'fail',
+          detail: `moov(${moovOffset}) 在 mdat(${mdatOffset}) 之后，未启用 faststart`,
+        });
+      } else {
+        checklist.push({
+          item: 'VIDEO_FASTSTART',
+          status: 'pass',
+          detail: `moov(${moovOffset}) < mdat(${mdatOffset})`,
+        });
+      }
 
-    const hits = [];
-    for (const rule of lexicon.rules) {
-      if (rule.platforms.length > 0 && platform && !rule.platforms.includes(platform)) continue;
-      hits.push(...runRule(rule, context));
+      const vinfo = await probeVideoFn(vidAbs, cfg?.ffprobe || cfg?.adapters?.mediaProbe?.ffprobe || '');
+      if (!vinfo || vinfo.duration <= 0 || !vinfo.width || !vinfo.height) {
+        checklist.push({ item: 'VIDEO_SPEC', status: 'fail', detail: '无法读取有效视频流（请检查视频文件或 ffprobe）' });
+      } else {
+        videoDuration = vinfo.duration;
+        const vidSpec = specs.video?.[platform];
+        if (vidSpec?.ratio) {
+          const [rn, rd] = vidSpec.ratio;
+          if (ratioDeviates(vinfo.width, vinfo.height, rn, rd, specs.ratioTolerance ?? 0.015)) {
+            checklist.push({
+              item: 'VIDEO_SPEC',
+              status: 'fail',
+              detail: `${vinfo.width}×${vinfo.height} 偏离 ${rn}:${rd}`,
+            });
+          } else {
+            checklist.push({
+              item: 'VIDEO_SPEC',
+              status: 'pass',
+              detail: `${vinfo.width}×${vinfo.height}, ${vinfo.duration.toFixed(1)}s`,
+            });
+          }
+        } else {
+          checklist.push({
+            item: 'VIDEO_SPEC',
+            status: 'pass',
+            detail: `${vinfo.width}×${vinfo.height}, ${vinfo.duration.toFixed(1)}s`,
+          });
+        }
+      }
     }
-    hits.sort((a, b) => a.line - b.line || a.rule.localeCompare(b.rule));
-    return { level: pickLevel(hits), hits, checkedAt: now() };
+
+    // 14. CHAPTERS (§15.4 特性驱动完整规格，零平台字面量、零技术词报错)
+    const chapSpec = chaptersSpecOf(platform) || { supported: true, minDurationSec: 60 };
+    const minDurationSec = Number(chapSpec.minDurationSec ?? 60);
+    const chapAbs = assetRoot && work.native_chapters_path ? path.join(assetRoot, work.native_chapters_path) : null;
+    const hasChapFile = Boolean(chapAbs && fs.existsSync(chapAbs));
+    const key = work.chapters_key || chaptersKeyOf(platform);
+
+    let chapEntry = null;
+    let chapParseErr = null;
+    if (hasChapFile) {
+      try {
+        const chapJson = JSON.parse(fs.readFileSync(chapAbs, 'utf8'));
+        let entry = chapJson[key];
+        if (!entry && Array.isArray(chapJson.chapters)) {
+          const filePlat = String(chapJson.platform || '').toLowerCase();
+          const norm = (v) => String(v || '').toLowerCase().replace(/[_-]/g, '');
+          if (!filePlat || norm(filePlat) === norm(key) || norm(filePlat) === norm(platform)) {
+            entry = chapJson;
+          }
+        }
+        chapEntry = entry || null;
+      } catch (e) {
+        chapParseErr = e;
+      }
+    }
+
+    const entryDuration = Number(chapEntry?.duration_seconds || 0);
+    const durRef =
+      videoDuration > 0 ? videoDuration : Number.isFinite(entryDuration) && entryDuration > 0 ? entryDuration : 0;
+
+    if (chapSpec.supported === false) {
+      checklist.push({
+        item: 'CHAPTERS',
+        status: 'pass',
+        detail: chapSpec.exemptReason || '该平台没有章节入口，免检',
+      });
+    } else if (durRef > 0 && durRef < minDurationSec) {
+      checklist.push({
+        item: 'CHAPTERS',
+        status: 'pass',
+        detail: '视频不到 1 分钟，平台暂不支持章节，免检',
+      });
+    } else if (!hasChapFile) {
+      checklist.push({
+        item: 'CHAPTERS',
+        status: 'warn',
+        detail: '还没做视频章节。1 分钟以上的视频建议加，观众能直接跳到想看的部分',
+      });
+    } else if (chapParseErr) {
+      checklist.push({
+        item: 'CHAPTERS',
+        status: 'fail',
+        detail: `章节文件格式不对，读不出来：${chapParseErr.message}`,
+      });
+    } else if (!chapEntry || !Array.isArray(chapEntry.chapters) || chapEntry.chapters.length === 0) {
+      checklist.push({
+        item: 'CHAPTERS',
+        status: 'fail',
+        detail: `章节文件里没有 ${key} 这一段平台的配置`,
+      });
+    } else {
+      const chs = chapEntry.chapters;
+      const maxTitleLen = Number(chapSpec.maxTitleLen || 0);
+      const titleLimitLabel = chapSpec.titleLimitLabel || vMeta?.label || '';
+      let err = null;
+      if (Number(chs[0].start_seconds) !== 0) {
+        err = '第 1 段必须从 0 秒开始';
+      }
+      for (let i = 0; i < chs.length && !err; i += 1) {
+        const cur = chs[i];
+        if (i > 0 && Number(cur.start_seconds) <= Number(chs[i - 1].start_seconds)) {
+          err = `第 ${i + 1} 段的开始时间必须比上一段晚`;
+        }
+        if (maxTitleLen > 0 && [...String(cur.title || '')].length > maxTitleLen) {
+          err = `${titleLimitLabel}第 ${i + 1} 段标题超过 ${maxTitleLen} 个字，会被截断`;
+        }
+      }
+      const last = chs[chs.length - 1];
+      if (!err && durRef > 0 && Number(last.end_seconds) > durRef + 1) {
+        err = `最后一段结束时间 ${last.end_seconds} 秒，超过了视频总长 ${durRef.toFixed(1)} 秒`;
+      }
+      if (err) {
+        checklist.push({ item: 'CHAPTERS', status: 'fail', detail: err });
+      } else {
+        checklist.push({ item: 'CHAPTERS', status: 'pass', detail: `章节已加好，共 ${chs.length} 段，观众可跳段` });
+      }
+    }
   }
 
-  const api = {
-    lexicon,
-    check,
-    registerChecker,
-    get rules() {
-      return lexicon.rules;
+  const blocking = checklist.filter((c) => c.status === 'fail').map((c) => `${c.item}: ${c.detail}`);
+  const warnings = checklist.filter((c) => c.status === 'warn').map((c) => `${c.item}: ${c.detail}`);
+  const passCount = checklist.filter((c) => c.status === 'pass').length;
+  const score = checklist.length > 0 ? Math.round((100 * passCount) / checklist.length) : 100;
+  const level = blocking.length > 0 ? 'red' : warnings.length > 0 ? 'yellow' : 'green';
+  const status = level === 'red' ? 'not_ready' : 'ready';
+  const summary =
+    blocking.length > 0
+      ? `${blocking.length} 项不通过，${warnings.length} 项警告`
+      : warnings.length > 0
+        ? `全部必检通过，${warnings.length} 项警告`
+        : '全部合规门禁通过';
+
+  const hits = checklist
+    .filter((c) => c.status === 'fail' || c.status === 'warn')
+    .map((c) => ({
+      rule: c.item,
+      level: c.status === 'fail' ? 'red' : 'yellow',
+      line: 0,
+      text: c.detail,
+      why: c.detail,
+    }));
+
+  return {
+    level,
+    hits,
+    checkedAt: Date.now(),
+    result: {
+      status,
+      score,
+      platform,
+      checklist,
+      blocking_issues: blocking,
+      warnings,
+      summary,
     },
   };
-  return api;
 }

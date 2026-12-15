@@ -1,12 +1,12 @@
 {
-  "name": "个人与团队协作工作台",
-  "short_name": "协作工作台",
-  "description": "4 个固定通用底座 + 热插拔业务空间的本地协作工作台",
+  "name": "内容增长工作台",
+  "short_name": "我的工作台",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f6f7f9",
-  "theme_color": "#14161a",
+  "background_color": "#faf7f2",
+  "theme_color": "#faf7f2",
+  "lang": "zh-CN",
   "icons": [
     {
       "src": "/icons/icon-192.png",

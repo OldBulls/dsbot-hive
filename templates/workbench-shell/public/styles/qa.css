@@ -1,0 +1,5 @@
+/* 通用工作台 · styles/qa.css（变量定义在 tokens.css，本文件禁止声明根变量块） */
+.qa-compact-tw th,
+.qa-compact-tw td {
+  border-bottom-color: var(--line2);
+}

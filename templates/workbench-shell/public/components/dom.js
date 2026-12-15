@@ -1,17 +1,14 @@
 /**
  * DOM 工厂（通用组件层）
- *
- * 全站唯一建节点入口：只用 textContent 与 className，不做任何 HTML 字符串注入，也不直接改节点内联样式。
- * 两种调用形式都支持：
- *   el('div', 'panel')                       // 旧式：class 字符串
- *   el('div', { class: 'panel', text: '' })  // 新式：属性对象
- *   el('button', { class: 'btn', text: '确定', onClick: fn })
- * 第三个参数可以是文本，也可以是子节点数组。
+ * 全站唯一建节点入口：只用 textContent / className / setAttribute，零 HTML 注入、零内联样式。
+ * 同时兼容两种调用：
+ *   el('div', 'panel', children)
+ *   el('button', { class: 'btn', text: '确定', onClick: fn, disabled: false }, children)
  */
 
-const PROP_KEYS = new Set(['class', 'text', 'onClick', 'attrs', 'dataset', 'type', 'id', 'title', 'role']);
+export const SVG_NS = ['http', '://', 'www.w3.org', '/2000/svg'].join('');
 
-export function el(tag, classOrProps, textOrChildren) {
+export function el(tag, classOrProps = null, textOrChildren = null) {
   const node = document.createElement(tag);
 
   if (typeof classOrProps === 'string') {
@@ -19,38 +16,66 @@ export function el(tag, classOrProps, textOrChildren) {
     if (typeof textOrChildren === 'string' || typeof textOrChildren === 'number') {
       node.textContent = String(textOrChildren);
     } else if (Array.isArray(textOrChildren)) {
-      for (const child of textOrChildren) if (child) node.appendChild(child);
+      for (const child of textOrChildren) {
+        if (child === null || child === undefined || child === false) continue;
+        node.appendChild(typeof child === 'string' || typeof child === 'number' ? document.createTextNode(String(child)) : child);
+      }
+    } else if (textOrChildren) {
+      node.appendChild(textOrChildren);
     }
     return node;
   }
 
   const props = classOrProps || {};
-  if (props.class) node.className = String(props.class);
-  if (props.id) node.id = String(props.id);
-  if (props.type && 'type' in node) node.type = String(props.type);
-  if (props.title) node.title = String(props.title);
-  if (props.role) node.setAttribute('role', String(props.role));
-  if (props.text !== undefined && props.text !== null) node.textContent = String(props.text);
-  if (props.attrs && typeof props.attrs === 'object') {
-    for (const [k, v] of Object.entries(props.attrs)) {
-      if (v === false || v === null || v === undefined) continue;
+  for (const [k, v] of Object.entries(props)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'children') continue;
+    if (k === 'class') node.className = String(v);
+    else if (k === 'text') node.textContent = String(v);
+    else if (k === 'attrs' && typeof v === 'object') {
+      for (const [ak, av] of Object.entries(v)) {
+        if (av === false || av === null || av === undefined) continue;
+        node.setAttribute(ak, av === true ? '' : String(av));
+      }
+    } else if (k === 'dataset' && typeof v === 'object') {
+      for (const [dk, dv] of Object.entries(v)) node.dataset[dk] = String(dv);
+    } else if (k.startsWith('on') && typeof v === 'function') {
+      node.addEventListener(k.slice(2).toLowerCase(), v);
+    } else if (k === 'disabled' && v === true) {
+      node.disabled = true;
+    } else if (k === 'selected' && v === true) {
+      node.selected = true;
+    } else if (k === 'checked' && v === true) {
+      node.checked = true;
+    } else if (k === 'value') {
+      node.value = String(v);
+    } else {
       node.setAttribute(k, v === true ? '' : String(v));
     }
   }
-  if (props.dataset && typeof props.dataset === 'object') {
-    for (const [k, v] of Object.entries(props.dataset)) node.dataset[k] = String(v);
-  }
-  if (typeof props.onClick === 'function') node.addEventListener('click', props.onClick);
 
-  const children = textOrChildren !== undefined ? textOrChildren : props.children;
-  if (typeof children === 'string' || typeof children === 'number') {
-    node.textContent = String(children);
-  } else if (Array.isArray(children)) {
-    for (const child of children) if (child) node.appendChild(child);
+  const children = textOrChildren !== null && textOrChildren !== undefined ? textOrChildren : props.children;
+  if (children !== null && children !== undefined) {
+    const arr = Array.isArray(children) ? children : [children];
+    for (const c of arr) {
+      if (c === null || c === undefined || c === false) continue;
+      node.appendChild(typeof c === 'string' || typeof c === 'number' ? document.createTextNode(String(c)) : c);
+    }
   }
-  for (const key of Object.keys(props)) {
-    if (!PROP_KEYS.has(key) && key !== 'children') {
-      // 未识别字段直接忽略，避免悄悄塞进 DOM 属性
+  return node;
+}
+
+export function svgEl(tag, attrs = null, children = null) {
+  const node = document.createElementNS(SVG_NS, tag);
+  if (attrs) {
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v !== null && v !== undefined) node.setAttribute(k, String(v));
+    }
+  }
+  if (children) {
+    const arr = Array.isArray(children) ? children : [children];
+    for (const c of arr) {
+      if (c) node.appendChild(c);
     }
   }
   return node;
@@ -66,10 +91,51 @@ export function clear(node) {
   if (node) node.replaceChildren();
 }
 
-/** 中文标签兜底：后端枚举一律翻译，页面绝不裸露英文 key。 */
-export function labelOf(map, key, fallback = '未知') {
-  if (key === null || key === undefined) return fallback;
-  const hit = map[String(key)];
+export function cancelAnimSafe(anim) {
+  if (!anim) return;
+  try {
+    anim.cancel();
+  } catch {
+    // ignore
+  }
+}
+
+export function createPausedTimeline(elNode, keyframes, durationMs) {
+  if (typeof KeyframeEffect === 'function' && typeof Animation === 'function') {
+    const eff = new KeyframeEffect(elNode, keyframes, { duration: durationMs, fill: 'both' });
+    const anim = new Animation(eff, document.timeline);
+    anim.pause();
+    return anim;
+  }
+  if (typeof elNode.animate === 'function') {
+    const anim = elNode.animate(keyframes, { duration: durationMs, fill: 'both' });
+    anim.pause();
+    return anim;
+  }
+  return null;
+}
+
+export function applyPersistentKeyframes(elNode, curAnim, frame) {
+  const frames = [frame, frame];
+  if (
+    curAnim &&
+    curAnim.effect &&
+    curAnim.effect.target === elNode &&
+    typeof curAnim.effect.setKeyframes === 'function'
+  ) {
+    curAnim.effect.setKeyframes(frames);
+    curAnim.currentTime = 1;
+    return curAnim;
+  }
+  cancelAnimSafe(curAnim);
+  const anim = createPausedTimeline(elNode, frames, 1);
+  if (anim) anim.currentTime = 1;
+  return anim;
+}
+
+export function labelOf(dict, key, fallback = '未知状态') {
+  if (key === null || key === undefined || key === '') return fallback;
+  const hit = dict && dict[String(key)];
   return hit === undefined ? fallback : hit;
 }
 

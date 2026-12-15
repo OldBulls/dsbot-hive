@@ -1,0 +1,30 @@
+{
+  "cover": {
+    "zhihu_article": { "ratio": [16, 9], "minShort": 675 },
+    "xhs_note": { "ratio": [3, 4], "minShort": 1080 },
+    "xhs_video": { "ratio": [3, 4], "minShort": 1080 },
+    "douyin": { "ratio": [9, 16], "minShort": 1080 },
+    "bilibili": { "ratio": [16, 9], "minShort": 720 },
+    "channels": { "ratio": [6, 7], "minWidth": 1080, "minHeight": 1260 },
+    "wechat_mp": { "ratio": [2.35, 1], "minWidth": 900, "minHeight": 383 }
+  },
+  "video": {
+    "douyin": { "ratio": [9, 16] },
+    "xhs_video": { "ratio": [9, 16] },
+    "channels": { "ratio": [9, 16] },
+    "bilibili": { "ratio": [16, 9] }
+  },
+  "titleLen": {
+    "xhs_note": { "max": 20, "field": "title" },
+    "xhs_video": { "max": 20, "field": "title" },
+    "channels": { "min": 6, "max": 16, "field": "short_title" },
+    "bilibili": { "max": 80, "field": "title" }
+  },
+  "chapters": {
+    "douyin": { "supported": true, "minDurationSec": 60, "maxTitleLen": 12, "titleLimitLabel": "抖音" },
+    "bilibili": { "supported": true, "minDurationSec": 60 },
+    "xhs_video": { "supported": true, "minDurationSec": 60 },
+    "channels": { "supported": false, "exemptReason": "视频号没有章节入口，免检" }
+  },
+  "ratioTolerance": 0.015
+}

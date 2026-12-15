@@ -1,0 +1,548 @@
+/* 通用工作台 · styles/works.css（变量定义在 tokens.css，本文件禁止声明根变量块） */
+.comp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--t2);
+}
+
+.comp-legend .cl-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+.comp-legend b {
+  color: var(--t1);
+  font-weight: 600;
+}
+
+/* ============ Poster Wall (Maitian Archive Style) ============ */
+/* 海报墙瀑布流：三列最短列分配（W169），列高均衡、顺序语义不变、无多余外框 */
+.wall {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  align-items: start;
+}
+
+.wall-col {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.wall .poster {
+  width: 100%;
+  margin: 0;
+}
+
+.wall.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 1400px) {
+  /* 大屏保持 3 列：每列约 410px，海报标题与比例均衡 */
+  .wall {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.poster {
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  border: 1px solid var(--line2);
+  border-radius: var(--r-card);
+  box-shadow: var(--sh-sm);
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 200ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .poster:hover {
+    border-color: var(--cta-border);
+    box-shadow: var(--sh-sm);
+    transform: translateY(-4px);
+  }
+}
+
+.poster-media {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  background: var(--bg);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-bottom: 1px solid var(--line);
+}
+
+.poster-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+/* 封面比例桶：容器比例跟着真实图片走，图片含在框内，四角完整、零裁切、零拉伸 */
+.poster-media.ar-9x16 { aspect-ratio: 9 / 16; }
+.poster-media.ar-2x3 { aspect-ratio: 2 / 3; }
+.poster-media.ar-3x4 { aspect-ratio: 3 / 4; }
+.poster-media.ar-4x5 { aspect-ratio: 4 / 5; }
+.poster-media.ar-6x7 { aspect-ratio: 6 / 7; }
+.poster-media.ar-1x1 { aspect-ratio: 1 / 1; }
+.poster-media.ar-5x4 { aspect-ratio: 5 / 4; }
+.poster-media.ar-4x3 { aspect-ratio: 4 / 3; }
+.poster-media.ar-3x2 { aspect-ratio: 3 / 2; }
+.poster-media.ar-16x9 { aspect-ratio: 16 / 9; }
+.poster-media.ar-2x1 { aspect-ratio: 2 / 1; }
+.poster-media.ar-235x1 { aspect-ratio: 2.35 / 1; }
+
+.poster-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 18px;
+  text-align: center;
+  background: linear-gradient(145deg, var(--card-soft), var(--surface-tint));
+}
+
+.poster-tx {
+  padding: 14px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: 1;
+}
+
+.poster-ep {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+  color: var(--t3);
+}
+
+.poster h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 600;
+  line-height: 1.38;
+  color: var(--t1);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.poster-mt {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+/* ============ Work Detail (.ephero split) ============ */
+.ephero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+/* Portrait cover anti-crop fix for 9:16 slot2 & 3:4 XHS posters */
+.poster-img {
+  object-position: top center;
+}
+
+.poster-media.portrait {
+  background: linear-gradient(145deg, var(--card-soft), var(--surface-tint));
+}
+
+.poster-media.portrait .poster-img {
+  object-fit: contain;
+  object-position: center;
+}
+
+.triage-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.triage-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--r-pill);
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--t2);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.triage-tab.on {
+  background: var(--t1);
+  color: var(--on-t1);
+  border-color: var(--t1);
+  box-shadow: var(--sh-ink-soft);
+}
+
+.triage-tab .cnt {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+/* P1-1：筛选胶囊激活态统一深墨实心 + 白字 + 反白计数，砖红只留给主操作按钮 */
+.triage-tab {
+  background: var(--card);
+  border: 1px solid var(--line2);
+  color: var(--t2);
+  border-radius: var(--r-pill);
+}
+
+.triage-tab.on {
+  background: var(--t1);
+  color: var(--on-t1);
+  border-color: var(--t1);
+  box-shadow: var(--sh-ink-soft);
+}
+
+.triage-tab .cnt {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--r-pill);
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--fill-btn);
+  color: var(--t2);
+  opacity: 1;
+}
+
+.triage-tab.on .cnt {
+  background: var(--card);
+  color: var(--t1);
+  opacity: 1;
+}
+
+.triage-tab .cnt.is-hot {
+  background: var(--crit);
+  color: var(--on-cta);
+  opacity: 1;
+}
+
+.triage-tab.on .cnt.is-hot {
+  background: var(--card);
+  color: var(--crit);
+  opacity: 1;
+}
+
+/* Single-item Poster Wall Showcase (never leaves 3/4 blank screen) */
+.wall.is-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.poster-single {
+  flex-direction: row;
+  align-items: stretch;
+}
+
+.poster-single .poster-media {
+  width: 260px;
+  flex: none;
+  aspect-ratio: 4 / 3;
+}
+
+.poster-single .poster-tx {
+  padding: 20px 24px;
+  justify-content: center;
+}
+
+/* =========================================================================
+ * 12.mp4 UX Polish: Work Detail Bottom Sheet, Compact Rule Legend,
+ * Text-Card Poster Fallback, and 7-Column Calendar Grid
+ * ========================================================================= */
+.work-detail-sheet {
+  width: min(960px, calc(100vw - 32px));
+  max-width: 960px;
+  max-height: 88dvh;
+  margin: auto;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--card);
+  color: var(--t1);
+  box-shadow: var(--sh-dialog);
+  overflow: hidden;
+}
+
+.work-detail-sheet[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.work-detail-sheet::backdrop {
+  background: var(--scrim);
+  backdrop-filter: blur(4px);
+}
+
+.work-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px 12px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+  flex: none;
+}
+
+.work-sheet-title-wrap {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.work-sheet-title {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.38;
+  font-weight: 700;
+  color: var(--t1);
+}
+
+.work-sheet-close {
+  flex: none;
+}
+
+.work-sheet-body {
+  padding: 16px 20px 24px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  flex: 1 1 auto;
+}
+
+.work-sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+/* Text-only poster cards (no cover image): compact editorial metadata card, never repeating title */
+.poster-media.is-text-card {
+  aspect-ratio: auto;
+  min-height: 72px;
+  align-items: stretch;
+  background-color: var(--card-soft);
+  background-image: repeating-linear-gradient(135deg, var(--fill-row-hover) 0 1px, transparent 1px 9px);
+  border-bottom: 1px solid var(--line);
+}
+
+.poster-media.is-text-card .poster-fallback {
+  height: auto;
+  min-height: 72px;
+  flex: 1 1 auto;
+  align-self: stretch;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 8px;
+  padding: 14px 16px 12px;
+  background: none;
+}
+
+.poster-fallback-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.poster-fallback-stage {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--t3);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.poster-fallback-head .chip-tint-line {
+  background: var(--card);
+  color: var(--t2);
+  border: 1px solid var(--line);
+  box-shadow: none;
+}
+
+.poster-fallback-summary {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--t2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.triage-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.triage-tab .cnt {
+  flex: none;
+}
+
+.triage-tab .help-btn {
+  margin-left: 0;
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+  flex: none;
+}
+
+/* 详情弹窗「更多操作」折叠区 */
+.work-more-actions {
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--card-soft);
+  padding: 0 12px;
+}
+
+.work-more-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+  cursor: pointer;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--t2);
+  list-style: none;
+}
+
+.work-more-summary::-webkit-details-marker {
+  display: none;
+}
+
+.work-more-actions[open] .work-more-summary {
+  color: var(--t1);
+  border-bottom: 1px solid var(--line);
+}
+
+.work-more-hint {
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--t3);
+}
+
+.work-more-body {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 0 12px;
+}
+
+/* ============ W142: 「内容与把关」问号移至头部右侧 + 移动端筛选胶囊 3×2 两行收口 ============ */
+.works-head-actions {
+  align-items: center;
+  gap: 8px;
+}
+
+.works-head-controls {
+  align-items: center;
+  gap: 8px;
+}
+
+.help-btn.works-help-btn {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  margin: 0;
+  border-radius: 50%;
+  border: 1px solid var(--line2);
+  background: var(--card);
+  color: var(--t2);
+  font-size: 13px;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .help-btn.works-help-btn:hover {
+    background: var(--card-soft);
+    border-color: var(--t3);
+    color: var(--t1);
+  }
+}
+
+/* W171: 桌面端页头右侧三控件统一 36px（与下方 .triage-tab 对齐；移动端 ≤679px 不动） */
+@media (min-width: 768px) {
+  .works-head-controls .seg button {
+    min-height: 30px;
+  }
+
+  .works-head-controls .btn-coral {
+    height: 36px;
+    min-height: 36px;
+  }
+
+  .help-btn.works-help-btn {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
+
+/* ============ W143/W146: 作品墙布局包裹层（无外框，底部分页沿用全站统一 .ui-pager 白卡） ============ */
+/* 作品墙：只做布局包裹，不加描边/底色/圆角。
+   参考问答题池（.tw 只是 overflow-x:auto，视觉边框来自表格行线）与选题弹药库（.insp-list-panel 透明无框），
+   全站列表靠卡片与分页自身统一的 var(--line2) + var(--r-card) + var(--sh-sm) 描边区分，容器层不画框。 */
+.works-board {
+  padding: 0;
+  min-width: 0;
+}
+
+/* ============ W167: 极端竖版封面高度上限（PC） ============
+   作品墙是瀑布流，封面容器按真实图片比例走（.poster-media.ar-* 比例桶）。
+   实测 1440 下 20 张卡里封面高度中位数 231px，但极端竖图（比例 1.78，接近 9:16）
+   会拉到 731px，比相邻列高出 200px 以上，把整列节奏拉垮。
+   这里只给极端长图设高度上限：横图与方图（比例 ≤1.35，占绝大多数）完全不受影响，
+   超出的竖图按 cover 居中裁切顶部/底部留白，不裁主体。移动端卡宽小、最长仅 313px，不设上限。 */
+@media (min-width: 768px) {
+  .poster-media {
+    max-height: 520px;
+  }
+
+  .poster-media > .poster-img,
+  .poster-media.portrait > .poster-img {
+    object-fit: cover;
+    object-position: center;
+  }
+}

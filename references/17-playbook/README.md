@@ -40,13 +40,13 @@
 <!-- PLAYBOOK-INDEX:START -->
 | 文件 | 内容 |
 |---|---|
-| [platforms/zhihu.md](platforms/zhihu.md) | 知乎账号级折叠识别、五类二次扣分动作、14 天养号、发稿节奏、验收闸门 |
-| [platforms/channels.md](platforms/channels.md) | 视频号单条数据采集：首页总数≠单条、必须进详情页读六项、三级兜底 |
-| [dsbot/permissions.md](dsbot/permissions.md) | 权限四档实际行为、完全权限不是自动同意、宿主级动作被拒、create_bot 改不了权限 |
-| [dsbot/env-and-secrets.md](dsbot/env-and-secrets.md) | 全 CLI 通用密钥文件（`~/.dsbot-hive/secrets/`）与 `scripts/secret.mjs`，消除 `$DSH_SECRET_*` 宿主注入差异 |
-| [dsbot/sessions-and-schedules.md](dsbot/sessions-and-schedules.md) | /new-part 让定时任务失效、切引擎更狠、群聊过长卡死 |
-| [knowledge-base/kb-pitfalls.md](knowledge-base/kb-pitfalls.md) | 知识库踩坑：长文截断、token 0600、掉线兜底、多版本归档、冷热分层 |
-| [workbench/content-production-loop.md](workbench/content-production-loop.md) | 内容生产闭环：写稿→出图→合规→待发，封面不能漏 |
+| [dsbot/env-and-secrets.md](dsbot/env-and-secrets.md) | 全 CLI 通用密钥文件与 DS Bot 运行时环境差异（为什么不能只靠 `$DSH_SECRET_*` / 主路径：全 CLI 通用密钥文件 / 定时任务的正确写法） |
+| [dsbot/permissions.md](dsbot/permissions.md) | DS Bot 权限档位：实际行为与坑（四档到底差在哪 / 最大的坑：完全权限不是「自动同意」 / 各操作在完全权限下的实际结果（实测）） |
+| [dsbot/sessions-and-schedules.md](dsbot/sessions-and-schedules.md) | 会话、换段与定时任务（`/new-part` 会让定时任务失效 / 切换运行引擎比换段更狠 / 群聊太长会卡死） |
+| [knowledge-base/kb-pitfalls.md](knowledge-base/kb-pitfalls.md) | 知识库：常见踩坑与解法（长文被本地 CLI 截断 / token 文件权限必须 `0600` / 服务掉线时的兜底） |
+| [platforms/channels.md](platforms/channels.md) | 视频号：单条数据采集规范（最大的坑：首页总数 ≠ 单条作品数据 / 取单条数据的唯一正确方式 / 读不到时的三级兜底） |
+| [platforms/zhihu.md](platforms/zhihu.md) | 知乎：账号级折叠与养号止损（先分清两种折叠，别搞错方向 / 止损：这五类动作会二次扣分 / 14 天养号：每天 15–20 分钟，必须本人手机手工做） |
+| [workbench/content-production-loop.md](workbench/content-production-loop.md) | 内容生产闭环：写稿 → 出图 → 合规 → 待发（闭环五步，缺一不可 / 为什么不能漏 / 硬规则） |
 | [workbench/inspiration-pool-pollution.md](workbench/inspiration-pool-pollution.md) | 灵感池被内部文档灌满（2026-12） |
-| [UPDATE-PROCESS.md](UPDATE-PROCESS.md) | 三层沉淀机制：当场留痕、每周扫描、发版固化 |
+| [UPDATE-PROCESS.md](UPDATE-PROCESS.md) | 经验库更新流程（自动化机制）：三层机制、第一层：当场留痕、第二层：每周扫描 |
 <!-- PLAYBOOK-INDEX:END -->

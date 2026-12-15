@@ -1,9 +1,11 @@
 /**
- * 空态 / 错误态 / 骨架屏（通用组件）
- *
- * 三态统一形态：一句话结论 + 一句说明 + 可选动作，避免每个页面各写一套。
+ * 空态 / 错误态 / 骨架屏（通用组件层）
  */
 import { el } from './dom.js';
+
+export function makeEmpty(title, subtitle) {
+  return el('div', { class: 'empty' }, [el('strong', { text: title }), el('div', { class: 'muted', text: subtitle })]);
+}
 
 export function renderEmpty({ title = '暂无数据', desc = '', actionLabel = '', onAction = null } = {}) {
   const box = el('div', { class: 'state-box', role: 'status' }, [
@@ -31,7 +33,6 @@ export function renderError({ title = '加载失败', desc = '请稍后重试', 
   return box;
 }
 
-/** 骨架屏：lines 为行数，第一行自动加粗成标题。 */
 export function renderSkeleton(lines = 3) {
   const box = el('div', { class: 'skeleton', attrs: { 'aria-hidden': 'true' } });
   const count = Math.max(1, Math.floor(Number(lines) || 3));

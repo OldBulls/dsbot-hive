@@ -1,4 +1,4 @@
-const CACHE_NAME = 'workbench-shell-icons-v1';
+const CACHE_NAME = 'wb-icons-v1';
 const STATIC_ICONS = [
   '/icons/favicon.svg',
   '/icons/icon-192.png',

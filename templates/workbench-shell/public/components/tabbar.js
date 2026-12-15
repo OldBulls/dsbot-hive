@@ -1,26 +1,20 @@
 /**
- * 顶部 Tabbar（通用组件）
- *
- * 六个入口只是「默认配置」：label + route + icon + 可选徽标，调用方随便增删改名。
- * 内置能力：
- * - 激活态胶囊（深色药丸，随选中项移动，纯 class 切换，零内联样式）；
- * - 横向滚动 + scroll-snap 吸附，选中项自动居中跟随，两侧渐隐提示可滚动；
- * - 手机端整体降为一条可横滑胶囊条（38px 命中高度）；
- * - 徽标计数为 0 时自动隐藏，徽标绝对定位在右上角，绝不与文字粘连。
+ * 顶部 Tabbar 与导航胶囊滚动进度控制（通用组件层）
+ * - 兼容母版 createTabBar / DEFAULT_TABS（零平台字面量，支持 setProgress(x)）
+ * - 融合实例三段式弹性胶囊（ScrollTimeline 优先，不支持时自动降级 rAF）
  */
-import { el } from './dom.js';
+import { el, SVG_NS, cancelAnimSafe, createPausedTimeline } from './dom.js';
 
-/** 内容型工作台的默认六入口（可整体替换）。 */
 export const DEFAULT_TABS = Object.freeze([
-  { id: 'today', label: '今日作战台', route: '#/today', icon: 'sun' },
+  { id: 'overview', label: '今日作战台', route: '#/overview', icon: 'sun' },
   { id: 'works', label: '内容与把关', route: '#/works', icon: 'layers' },
   { id: 'calendar', label: '发稿排期', route: '#/calendar', icon: 'calendar' },
-  { id: 'ideas', label: '选题弹药库', route: '#/ideas', icon: 'list' },
-  { id: 'zhihu', label: '知乎与线索', route: '#/zhihu', icon: 'chat' },
+  { id: 'inspirations', label: '选题弹药库', route: '#/inspirations', icon: 'list' },
+  { id: 'qa', label: '问答与线索', route: '#/qa', icon: 'chat' },
   { id: 'ops', label: '通道与运维', route: '#/ops', icon: 'wrench' },
 ]);
 
-const ICON_PATHS = {
+const TABBAR_ICON_PATHS = {
   sun: ['M12 4.5v2.2M12 17.3v2.2M4.5 12h2.2M17.3 12h2.2M6.7 6.7l1.6 1.6M15.7 15.7l1.6 1.6M17.3 6.7l-1.6 1.6M8.3 15.7l-1.6 1.6'],
   layers: ['M12 4l8 4.2-8 4.2-8-4.2L12 4z', 'M4 12.4l8 4.2 8-4.2', 'M4 16.4l8 4.2 8-4.2'],
   calendar: ['M5 6.5h14v13H5z', 'M8 4.2v3.2M16 4.2v3.2', 'M5 10.6h14'],
@@ -30,10 +24,8 @@ const ICON_PATHS = {
   dot: ['M12 13a1 1 0 100-2 1 1 0 000 2z'],
 };
 
-const SVG_NS = ['http', '://', 'www.w3.org', '/2000/svg'].join('');
-
-function renderIcon(name) {
-  const paths = ICON_PATHS[name] || ICON_PATHS.dot;
+function renderTabbarIcon(name) {
+  const paths = TABBAR_ICON_PATHS[name] || TABBAR_ICON_PATHS.dot;
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
@@ -70,18 +62,12 @@ function normalizeTabs(tabs) {
   return out;
 }
 
-/**
- * @param {object} opts
- * @param {Array} [opts.tabs]      tab 定义数组（默认 DEFAULT_TABS 六入口）
- * @param {string} [opts.active]   初始选中 id
- * @param {(tab:object)=>void} [opts.onSelect]
- * @param {string} [opts.ariaLabel]
- */
 export function createTabBar({ tabs = DEFAULT_TABS, active = '', onSelect = null, ariaLabel = '主导航' } = {}) {
   let model = normalizeTabs(tabs);
   let activeId = model.some((t) => t.id === active) ? active : model[0]?.id || '';
   const badgeNodes = new Map();
   const tabNodes = new Map();
+  let progressVal = 0;
 
   const wrap = el('div', { class: 'tabbar-wrap' });
   const nav = el('nav', { class: 'tabbar', attrs: { role: 'tablist', 'aria-label': ariaLabel } });
@@ -101,7 +87,6 @@ export function createTabBar({ tabs = DEFAULT_TABS, active = '', onSelect = null
       updateEdges();
       return;
     }
-    // 居中，同时保留 16px 安全边距，最右一项也不会被裁掉
     const target = node.offsetLeft + node.offsetWidth / 2 - nav.clientWidth / 2;
     const minVisible = node.offsetLeft + node.offsetWidth - nav.clientWidth + 16;
     const maxVisible = node.offsetLeft - 16;
@@ -115,6 +100,8 @@ export function createTabBar({ tabs = DEFAULT_TABS, active = '', onSelect = null
   const setActive = (id, { notify = false, smooth = true } = {}) => {
     if (!tabNodes.has(id)) return;
     activeId = id;
+    const idx = model.findIndex((t) => t.id === id);
+    if (idx >= 0) progressVal = idx;
     for (const [tabId, node] of tabNodes) {
       const on = tabId === id;
       node.classList.toggle('is-active', on);
@@ -126,6 +113,16 @@ export function createTabBar({ tabs = DEFAULT_TABS, active = '', onSelect = null
       const tab = model.find((t) => t.id === id);
       if (tab) onSelect(tab);
     }
+  };
+
+  const setProgress = (x) => {
+    const maxIdx = Math.max(0, model.length - 1);
+    progressVal = Math.max(0, Math.min(maxIdx, Number(x) || 0));
+    const nearest = model[Math.round(progressVal)];
+    if (nearest && nearest.id !== activeId) {
+      setActive(nearest.id, { notify: false, smooth: false });
+    }
+    updateStickyIndicator(progressVal, { syncNavScroll: true });
   };
 
   const setBadge = (id, count) => {
@@ -146,7 +143,7 @@ export function createTabBar({ tabs = DEFAULT_TABS, active = '', onSelect = null
       const btn = el('button', { class: 'tabbar-tab', type: 'button', attrs: { role: 'tab' } });
       btn.dataset.route = tab.route;
       btn.dataset.tabId = tab.id;
-      btn.appendChild(el('span', { class: 'tabbar-icon' }, [renderIcon(tab.icon)]));
+      btn.appendChild(el('span', { class: 'tabbar-icon' }, [renderTabbarIcon(tab.icon)]));
       btn.appendChild(el('span', { class: 'tabbar-label', text: tab.label }));
       const badge = el('span', { class: 'tabbar-badge', attrs: { 'aria-hidden': 'true' } });
       if (tab.badge > 0) {
@@ -196,12 +193,364 @@ export function createTabBar({ tabs = DEFAULT_TABS, active = '', onSelect = null
     get active() {
       return activeId;
     },
+    get progress() {
+      return progressVal;
+    },
     get tabs() {
       return model.map((t) => ({ ...t }));
     },
     setActive,
+    setProgress,
     setTabs,
     setBadge,
     centerActive,
   };
+}
+
+// =========================================================================
+// 导航栏三段式弹性进度胶囊（ScrollTimeline 增强 + rAF 降级）
+// =========================================================================
+
+export const NAV_CAP_D = 36;
+export const NAV_CAP_R = 18;
+export const NAV_BODY_BASE_W = 64;
+export const NAV_FOLLOW_DURATION_MS = 270;
+
+export const navIndicatorState = {
+  routes: ['overview', 'works', 'calendar', 'inspirations', 'ops'],
+  active: false,
+  indicatorAnims: [],
+  tabAnims: [],
+  navTargetScrolls: [],
+  navCenters: [],
+  navEdges: [],
+  usesScrollTimeline: false,
+  navScrollRaf: 0,
+  navScrollTarget: null,
+  lastSnappedNavIdx: -1,
+  lastProgress: 0,
+};
+
+export function setNavIndicatorRoutes(routes) {
+  if (Array.isArray(routes) && routes.length > 0) {
+    navIndicatorState.routes = routes.slice();
+  }
+}
+
+export function setNavIndicatorActive(isActive) {
+  navIndicatorState.active = Boolean(isActive);
+}
+
+export function clampNum(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+export function createScrollBoundAnim(elNode, keyframes, scrollTimeline, durationMs = 4000) {
+  if (scrollTimeline && typeof KeyframeEffect === 'function' && typeof Animation === 'function') {
+    const eff = new KeyframeEffect(elNode, keyframes, { duration: 1000, fill: 'both' });
+    const anim = new Animation(eff, scrollTimeline);
+    anim.play();
+    return anim;
+  }
+  return createPausedTimeline(elNode, keyframes, durationMs);
+}
+
+export function getNavPureLabel(link) {
+  if (!link) return '';
+  if (link.dataset.label) return link.dataset.label;
+  const clone = link.cloneNode(true);
+  clone.querySelectorAll('.nav-badge-count, .nav-lbl-on').forEach((n) => n.remove());
+  const label = (clone.textContent || '').trim();
+  link.dataset.label = label;
+  return label;
+}
+
+export function syncNavScrollFade() {
+  const nav = document.getElementById('main-nav');
+  const wrap = document.getElementById('main-nav-wrap');
+  if (!nav || !wrap) return;
+  const maxScroll = Math.max(0, nav.scrollWidth - nav.clientWidth);
+  wrap.classList.toggle('has-left', nav.scrollLeft > 4);
+  wrap.classList.toggle('has-right', maxScroll > 4 && nav.scrollLeft < maxScroll - 4);
+}
+
+export function calcNavTargetScrollLeft(nav, idx, routeList = navIndicatorState.routes) {
+  if (!nav) return 0;
+  const maxScroll = Math.max(0, nav.scrollWidth - nav.clientWidth);
+  if (maxScroll <= 2) return 0;
+  const link = nav.querySelector(`a[data-route="${routeList[idx]}"]`);
+  if (!link) return Math.max(0, Math.min(maxScroll, (idx / Math.max(1, routeList.length - 1)) * maxScroll));
+  const centerTarget = link.offsetLeft + link.offsetWidth / 2 - nav.clientWidth / 2;
+  const minVisible = Math.max(0, link.offsetLeft + link.offsetWidth - nav.clientWidth + 24);
+  const maxVisible = Math.max(0, Math.min(maxScroll, link.offsetLeft - 24));
+  const lo = Math.min(minVisible, maxVisible);
+  const hi = Math.max(minVisible, maxVisible);
+  return Math.max(0, Math.min(maxScroll, Math.max(lo, Math.min(hi, centerTarget))));
+}
+
+export function ensureNavIndicatorParts(indicator) {
+  let capLeft = indicator.querySelector('.nav-cap-left');
+  let capBody = indicator.querySelector('.nav-cap-body');
+  let capRight = indicator.querySelector('.nav-cap-right');
+  if (!capLeft || !capBody || !capRight) {
+    capLeft = el('span', { class: 'nav-cap-left' });
+    capBody = el('span', { class: 'nav-cap-body' });
+    capRight = el('span', { class: 'nav-cap-right' });
+    indicator.replaceChildren(capLeft, capBody, capRight);
+  }
+  return { capLeft, capBody, capRight };
+}
+
+export function ensureNavDualLabels(nav, routes = navIndicatorState.routes) {
+  if (!nav) return;
+  for (const r of routes) {
+    const link = nav.querySelector(`a[data-route="${r}"]`);
+    if (!link) continue;
+    const label = getNavPureLabel(link);
+    const existingBadge = link.querySelector('.nav-badge-count');
+    let baseSpan = link.querySelector('.nav-lbl-base');
+    let onSpan = link.querySelector('.nav-lbl-on');
+    if (baseSpan && onSpan) {
+      if (baseSpan.textContent !== label) baseSpan.textContent = label;
+      if (onSpan.textContent !== label) onSpan.textContent = label;
+      continue;
+    }
+    baseSpan = el('span', { class: 'nav-lbl-base', text: label });
+    onSpan = el('span', { class: 'nav-lbl-on', 'aria-hidden': 'true', text: label });
+    const children = [baseSpan, onSpan];
+    if (existingBadge) children.push(existingBadge);
+    link.replaceChildren(...children);
+  }
+}
+
+export function cancelNavScrollAnim() {
+  if (navIndicatorState.navScrollRaf) {
+    cancelAnimationFrame(navIndicatorState.navScrollRaf);
+    navIndicatorState.navScrollRaf = 0;
+  }
+  navIndicatorState.navScrollTarget = null;
+}
+
+export function animateNavScrollTo(nav, targetSL, durationMs = NAV_FOLLOW_DURATION_MS) {
+  const maxScroll = Math.max(0, nav.scrollWidth - nav.clientWidth);
+  const clampedTarget = clampNum(targetSL, 0, maxScroll);
+  if (
+    navIndicatorState.navScrollRaf &&
+    navIndicatorState.navScrollTarget !== null &&
+    Math.abs(navIndicatorState.navScrollTarget - clampedTarget) <= 1
+  ) {
+    return;
+  }
+  cancelNavScrollAnim();
+  const startLeft = nav.scrollLeft;
+  const dist = clampedTarget - startLeft;
+  if (Math.abs(dist) <= 1.5 || durationMs <= 0) {
+    nav.scrollLeft = clampedTarget;
+    syncNavScrollFade();
+    return;
+  }
+  const startTs = performance.now();
+  navIndicatorState.navScrollTarget = clampedTarget;
+
+  const step = (now) => {
+    if (!navIndicatorState.active || navIndicatorState.navScrollTarget !== clampedTarget) {
+      navIndicatorState.navScrollRaf = 0;
+      return;
+    }
+    const rawT = clampNum((now - startTs) / durationMs, 0, 1);
+    const eased = 1 - Math.pow(1 - rawT, 3);
+    nav.scrollLeft = startLeft + dist * eased;
+    if (rawT < 1) {
+      navIndicatorState.navScrollRaf = requestAnimationFrame(step);
+      return;
+    }
+    navIndicatorState.navScrollRaf = 0;
+    navIndicatorState.navScrollTarget = null;
+    nav.scrollLeft = clampedTarget;
+    syncNavScrollFade();
+  };
+
+  navIndicatorState.navScrollRaf = requestAnimationFrame(step);
+}
+
+export function clearNavTimelines() {
+  cancelNavScrollAnim();
+  for (const a of navIndicatorState.indicatorAnims) cancelAnimSafe(a);
+  navIndicatorState.indicatorAnims = [];
+  for (const a of navIndicatorState.tabAnims) cancelAnimSafe(a);
+  navIndicatorState.tabAnims = [];
+  navIndicatorState.navTargetScrolls = [];
+  navIndicatorState.navCenters = [];
+  navIndicatorState.navEdges = [];
+  navIndicatorState.usesScrollTimeline = false;
+  navIndicatorState.lastSnappedNavIdx = -1;
+}
+
+export function centerNavTabIfNeeded(idx, { smooth = true, force = false } = {}) {
+  const nav = document.getElementById('main-nav');
+  if (!nav || !navIndicatorState.active) return;
+  if (nav.scrollWidth <= nav.clientWidth + 2) return;
+  const edge = navIndicatorState.navEdges[idx];
+  const targetSL = navIndicatorState.navTargetScrolls[idx];
+  if (!edge || typeof targetSL !== 'number') return;
+
+  if (!force) {
+    const pad = 24;
+    const visLeft = nav.scrollLeft + pad;
+    const visRight = nav.scrollLeft + nav.clientWidth - pad;
+    if (edge.left >= visLeft && edge.right <= visRight) {
+      return;
+    }
+  }
+  if (smooth) {
+    animateNavScrollTo(nav, targetSL, NAV_FOLLOW_DURATION_MS);
+  } else {
+    cancelNavScrollAnim();
+    nav.scrollLeft = targetSL;
+    syncNavScrollFade();
+  }
+}
+
+export function rebuildNavTimelines(routes = navIndicatorState.routes) {
+  const nav = document.getElementById('main-nav');
+  const indicator = document.getElementById('nav-indicator');
+  const viewRoot = document.getElementById('view-root');
+  if (!nav || !indicator || !viewRoot || !navIndicatorState.active) return false;
+
+  setNavIndicatorRoutes(routes);
+  ensureNavDualLabels(nav, routes);
+  const { capLeft, capBody, capRight } = ensureNavIndicatorParts(indicator);
+
+  const links = routes.map((r) => nav.querySelector(`a[data-route="${r}"]`));
+  if (links.some((l) => !l || l.offsetWidth <= 0)) return false;
+
+  clearNavTimelines();
+
+  const centers = links.map((l) => l.offsetLeft + l.offsetWidth / 2);
+  const edges = links.map((l) => ({
+    left: l.offsetLeft,
+    right: l.offsetLeft + l.offsetWidth,
+    width: Math.max(1, l.offsetWidth),
+  }));
+  const maxIdx = Math.max(1, routes.length - 1);
+  const navTimelineMs = maxIdx * 1000;
+
+  const capPoints = [];
+  const leftFrames = [];
+  const bodyFrames = [];
+  const rightFrames = [];
+  const pushBarFrame = (offset, leftPx, rightPx) => {
+    const w = Math.max(NAV_CAP_D, rightPx - leftPx);
+    const bodyW = Math.max(0, w - NAV_CAP_D);
+    const bodyScaleX = bodyW / NAV_BODY_BASE_W;
+    const normOffset = Number(offset.toFixed(6));
+    capPoints.push({ offset: normOffset, left: leftPx, right: leftPx + w });
+    leftFrames.push({
+      offset: normOffset,
+      transform: `translate3d(${leftPx.toFixed(2)}px, 0, 0)`,
+      easing: 'linear',
+    });
+    bodyFrames.push({
+      offset: normOffset,
+      transform: `translate3d(${(leftPx + NAV_CAP_R).toFixed(2)}px, 0, 0) scaleX(${bodyScaleX.toFixed(5)})`,
+      easing: 'linear',
+    });
+    rightFrames.push({
+      offset: normOffset,
+      transform: `translate3d(${(leftPx + w - NAV_CAP_D).toFixed(2)}px, 0, 0)`,
+      easing: 'linear',
+    });
+  };
+
+  for (let k = 0; k < routes.length - 1; k += 1) {
+    const l0 = edges[k].left;
+    const r0 = edges[k].right;
+    const l1 = edges[k + 1].left;
+    const r1 = edges[k + 1].right;
+    const dL = l1 - l0;
+    const dR = r1 - r0;
+    pushBarFrame(k / maxIdx, l0, r0);
+    pushBarFrame((k + 0.2) / maxIdx, l0 + 0.12 * dL, r0 + 0.3 * dR);
+    pushBarFrame((k + 0.5) / maxIdx, l0 + 0.37 * dL, r0 + 0.63 * dR);
+    pushBarFrame((k + 0.8) / maxIdx, l0 + 0.7 * dL, r0 + 0.88 * dR);
+  }
+  pushBarFrame(1, edges[routes.length - 1].left, edges[routes.length - 1].right);
+
+  let scrollTimeline = null;
+  if (typeof ScrollTimeline === 'function') {
+    try {
+      scrollTimeline = new ScrollTimeline({ source: viewRoot, axis: 'inline' });
+    } catch {
+      scrollTimeline = null;
+    }
+  }
+  navIndicatorState.usesScrollTimeline = Boolean(scrollTimeline);
+
+  const aLeft = createScrollBoundAnim(capLeft, leftFrames, scrollTimeline, navTimelineMs);
+  const aBody = createScrollBoundAnim(capBody, bodyFrames, scrollTimeline, navTimelineMs);
+  const aRight = createScrollBoundAnim(capRight, rightFrames, scrollTimeline, navTimelineMs);
+  navIndicatorState.indicatorAnims = [aLeft, aBody, aRight].filter(Boolean);
+
+  const dualAnims = [];
+  for (let idx = 0; idx < links.length; idx += 1) {
+    const link = links[idx];
+    const baseSpan = link.querySelector('.nav-lbl-base');
+    const onSpan = link.querySelector('.nav-lbl-on');
+    if (!baseSpan || !onSpan) continue;
+    const e = edges[idx];
+    const baseFrames = [];
+    const onFrames = [];
+    for (const pt of capPoints) {
+      const overlapPx = Math.max(0, Math.min(pt.right, e.right) - Math.max(pt.left, e.left));
+      const ratio = clampNum(overlapPx / e.width, 0, 1);
+      const onOp = ratio >= 0.84 ? 1 : ratio <= 0.52 ? 0 : Number(((ratio - 0.52) / 0.32).toFixed(3));
+      const baseOp = Number((1 - onOp).toFixed(3));
+      baseFrames.push({ offset: pt.offset, opacity: baseOp, easing: 'linear' });
+      onFrames.push({ offset: pt.offset, opacity: onOp, easing: 'linear' });
+    }
+    const aBase = createScrollBoundAnim(baseSpan, baseFrames, scrollTimeline, navTimelineMs);
+    const aOn = createScrollBoundAnim(onSpan, onFrames, scrollTimeline, navTimelineMs);
+    if (aBase) dualAnims.push(aBase);
+    if (aOn) dualAnims.push(aOn);
+  }
+  navIndicatorState.tabAnims = dualAnims;
+
+  navIndicatorState.navCenters = centers;
+  navIndicatorState.navEdges = edges;
+  navIndicatorState.navTargetScrolls = links.map((_, idx) => calcNavTargetScrollLeft(nav, idx, routes));
+  return navIndicatorState.indicatorAnims.length === 3;
+}
+
+export function updateStickyIndicator(progress, { syncNavScroll = true } = {}) {
+  const nav = document.getElementById('main-nav');
+  if (!nav || !navIndicatorState.active) return;
+
+  if (navIndicatorState.indicatorAnims.length < 3 && !rebuildNavTimelines()) return;
+
+  const maxIdx = Math.max(0, navIndicatorState.routes.length - 1);
+  const p = clampNum(Number(progress || 0), 0, maxIdx);
+  navIndicatorState.lastProgress = p;
+
+  if (navIndicatorState.usesScrollTimeline) {
+    return;
+  }
+
+  const timeMs = p * 1000;
+  for (let k = 0; k < navIndicatorState.indicatorAnims.length; k += 1) {
+    const ia = navIndicatorState.indicatorAnims[k];
+    if (ia) ia.currentTime = timeMs;
+  }
+  for (let k = 0; k < navIndicatorState.tabAnims.length; k += 1) {
+    const ta = navIndicatorState.tabAnims[k];
+    if (ta) ta.currentTime = timeMs;
+  }
+
+  if (syncNavScroll && navIndicatorState.navTargetScrolls.length === navIndicatorState.routes.length) {
+    const i0 = Math.floor(p);
+    const i1 = Math.min(maxIdx, i0 + 1);
+    const t = p - i0;
+    const s0 = navIndicatorState.navTargetScrolls[i0];
+    const s1 = navIndicatorState.navTargetScrolls[i1];
+    nav.scrollLeft = s0 + (s1 - s0) * t;
+  }
 }

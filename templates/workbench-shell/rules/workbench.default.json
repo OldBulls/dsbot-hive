@@ -1,0 +1,115 @@
+{
+  "schema": 2,
+  "brand": {
+    "name": "我的工作台",
+    "subtitle": "内容增长驾驶舱",
+    "icon": "/icons/favicon.svg",
+    "iconText": "工",
+    "greetingName": "",
+    "themeColor": "#14161a"
+  },
+  "listen": {
+    "host": "127.0.0.1",
+    "port": 8788
+  },
+  "pages": [
+    { "route": "overview", "label": "总览", "enabled": true, "locked": true },
+    { "route": "works", "label": "内容与把关", "enabled": true },
+    { "route": "calendar", "label": "发稿排期", "enabled": true },
+    { "route": "inspirations", "label": "选题弹药库", "enabled": true },
+    { "route": "qa", "label": "问答与线索", "enabled": false },
+    { "route": "kb", "label": "知识库", "enabled": true },
+    { "route": "team", "label": "团队与定时", "enabled": true },
+    { "route": "ops", "label": "通道与运维", "enabled": true, "locked": true }
+  ],
+  "routeAliases": {
+    "zhihu": "qa",
+    "system": "ops"
+  },
+  "platforms": {
+    "use": ["douyin", "bilibili", "xiaohongshu", "channels", "zhihu", "wechat_mp"],
+    "overrides": {}
+  },
+  "labels": "user/labels.json",
+  "lexicon": "user/lexicon.json",
+  "keywords": {
+    "deepWatch": []
+  },
+  "projectScope": ["default"],
+  "retroFilePrefix": "复盘",
+  "adapters": {
+    "kb": {
+      "mode": "obsidian-local",
+      "vaultDir": "",
+      "http": {
+        "baseUrl": "",
+        "tokenFile": "",
+        "timeoutMs": 5000
+      }
+    },
+    "session": {
+      "mode": "manual"
+    },
+    "mediaProbe": {
+      "ffprobe": ""
+    },
+    "videoAi": {
+      "mode": "none"
+    },
+    "supervisor": {
+      "mode": "auto",
+      "serviceName": ""
+    }
+  },
+  "importers": {
+    "ledger": "",
+    "questionPool": "",
+    "chaptersDir": ""
+  },
+  "publishDetect": {
+    "enabled": true,
+    "tickIntervalSec": 30,
+    "lightSlots": [
+      "12:00", "12:30", "13:00", "13:30", "14:00", "14:30",
+      "15:00", "15:30", "16:00", "16:30", "17:00", "17:30",
+      "18:00", "18:30", "19:00", "19:30", "20:00", "20:30",
+      "21:00", "21:30", "22:00", "22:30", "23:00", "23:30",
+      "23:45"
+    ],
+    "deep": {
+      "enabled": false,
+      "maxDailyRuns": 4,
+      "reserveNightSlot": {
+        "count": 1,
+        "hour": "22:00"
+      },
+      "slots": ["14:30", "18:30", "21:30", "23:40"],
+      "egoBrowserBin": ""
+    },
+    "match": {
+      "l4Fallback": false
+    },
+    "settlementTime": "00:05",
+    "editWindowDays": 3,
+    "breakerHours": 24,
+    "connectors": {
+      "bilibili": { "mid": "" },
+      "wechat_mp": {
+        "publishMode": "freepublish",
+        "secretFile": "",
+        "secretNames": ["WECHAT_MP_APPID", "WECHAT_MP_APPSECRET"]
+      },
+      "douyin": { "deepEnabled": false },
+      "xiaohongshu": { "deepEnabled": false },
+      "channels": { "deepEnabled": false },
+      "zhihu": { "deepEnabled": false }
+    }
+  },
+  "dispatch": {
+    "enabled": true,
+    "scheduleTime": "09:45",
+    "maxPerRun": 10,
+    "assignees": {},
+    "fallbackAssignee": ""
+  }
+}

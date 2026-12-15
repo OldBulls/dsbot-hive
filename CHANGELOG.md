@@ -29,7 +29,10 @@
 - **2.0 安装引导、自愈与无外置存储单机闭环**：新增 `references/18-install-v2-stages.md`、`18a-prompt-stage1.md`、`18b-prompt-stage2.md`、`19-self-heal.md`、`20-update-prompt.md` 与 `scripts/preflight.mjs`、`scripts/install-workbench.mjs`、`scripts/uninstall-workbench.mjs`、`scripts/update.mjs`、`scripts/lib/heal.mjs`、`scripts/lib/paths.mjs`；全流程默认单机落盘与本机自动备份，绝不把 NAS/外置盘作为前提。
 - **全 CLI 通用密钥文件**：新增 `scripts/secret.mjs` 与 `references/17-playbook/dsbot/env-and-secrets.md`，统一以 `~/.dsbot-hive/secrets/<NAME>`（POSIX `0700/0600` + `O_NOFOLLOW`、Windows `icacls` 收紧）消除不同 Bot/CLI 间 `$DSH_SECRET_*` 注入差异；工作台安装器自动落盘 `WORKBENCH_BOT_TOKEN` 且默认 `--json`/文本零明文输出。
 - **灵感池防污染与选题准入门禁**：新增 `references/21-inspiration-pool-gates.md` 与 `templates/inspiration-gates.example.json`，固化源头 SQL + 消费端统一函数双层过滤、变现锚点词表、周排期优先与平台冻结窗规范。
-- **批 6 建队口径与定时任务模板**：新增 `references/22-scheduled-task-templates.md`（含 `target=this_session` 与 `schedule_list` 验真铁律及 09:30 转选题 / 09:45 自动派单 / 周日 20:00 经验扫描 / 周日 20:30 同步周检 4 套可复制模板）；`18` 第 7 节、`18b`、`SKILL.md` 路由表同步接入；`14` 与 `16` 统一区分「本机技能（`~/.agents/skills/` 全局自动发现）」与「DS Bot 共享能力（`attach_capability`）」并对齐 10 个新 Bot「完全权限」人工点选清单。
+- **批 6 建队口径、定时任务模板与 2.0 工作台母版切入**：
+  - 公开仓 `templates/workbench-shell` 正式升级为 **2.0.0**（由 `sync.manifest.json` 启用 `sources.workbench` 白名单投影构建，含拆页前端、2.0 迁移链 `0001–0005`、通用 `bin/wb.mjs`、`/api/works/production-queue`、`/api/works/:id/dispatch` 与重生成的 `core-manifest.json`；离线静态演示 `templates/workbench-demo` 保持 `1.3.7`，批 7 同步）；
+  - 新增 `references/22-scheduled-task-templates.md`（符合 DSH RFC 5545 两行 `DTSTART;TZID=Asia/Shanghai:...` + `RRULE:...` 契约，含 `target="this_session"` / `delegate_work` 归属建法 / `schedule_list` 验真铁律及 09:30 转选题 / 09:45 自动派单 / 周日 20:00 经验扫描 / 周日 20:30 同步周检 4 套可复制模板）；
+  - `18` 第 7 节、`18b`、`SKILL.md` 路由表同步接入；`14` 与 `16` 统一区分「本机技能（`~/.agents/skills/` 全局自动发现）」与「DS Bot 共享能力（`attach_capability`）」并对齐 10 个新 Bot「完全权限」人工点选清单。
 
 ### 变更（删除已退役的网页版宿主说明 + 插件更新需重启 + 重录工作台 GIF）
 

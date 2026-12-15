@@ -1,44 +1,174 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#14161a" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="apple-mobile-web-app-title" content="协作工作台" />
-    <title>个人与团队协作工作台</title>
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
-    <link rel="stylesheet" href="/tokens.css" />
-    <link rel="stylesheet" href="/app.css" />
-  </head>
-  <body>
-    <div class="bgfx" aria-hidden="true"></div>
-    <div class="shell">
-      <header class="topbar">
-        <div class="brand">
-          <img class="brand-icon" src="/icons/favicon.svg" alt="工作台标识" width="30" height="30" />
-          <div class="brand-text">
-            <strong class="brand-title">协作工作台</strong>
-            <span class="brand-sub">通用底座与业务空间</span>
-          </div>
-        </div>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#faf7f2" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="我的工作台" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>内容增长工作台</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icons/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/tokens.css" />
+  <link rel="stylesheet" href="/app.css" />
+  <link rel="stylesheet" href="/styles/overview.css" />
+  <link rel="stylesheet" href="/styles/works.css" />
+  <link rel="stylesheet" href="/styles/calendar.css" />
+  <link rel="stylesheet" href="/styles/inspirations.css" />
+  <link rel="stylesheet" href="/styles/qa.css" />
+  <link rel="stylesheet" href="/styles/ops.css" />
+  <link rel="stylesheet" href="/mobile.css" />
+</head>
+<body>
+  <div class="bgfx" aria-hidden="true"></div>
+  <div id="app" class="shell">
+    <header id="topbar" class="top hidden">
+      <a href="#/overview" class="logo">
+        <span id="brand-icon-text" class="logo-dot" aria-hidden="true">工</span>
+        <span id="brand-name">我的<i>工作台</i></span>
+      </a>
+      <div id="m-greet-wrap" class="m-greet-wrap">
+        <span id="m-greet-title" class="m-greet-title">你好</span>
+        <span id="m-greet-date" class="m-greet-date"></span>
+      </div>
+      <span class="tag">六平台增长驾驶舱</span>
 
-        <div class="nav-wrap" id="nav-host"></div>
+      <div id="main-nav-wrap" class="nav-wrap">
+        <nav id="main-nav" class="nav" aria-label="主导航">
+          <span id="nav-indicator" class="nav-indicator" aria-hidden="true"><span class="nav-cap-left"></span><span class="nav-cap-body"></span><span class="nav-cap-right"></span></span>
+          <a href="#/overview" data-route="overview">今日作战台</a>
+          <a href="#/works" data-route="works">内容与把关</a>
+          <a href="#/calendar" data-route="calendar">发稿排期</a>
+          <a href="#/inspirations" data-route="inspirations">选题弹药库</a>
+          <a href="#/qa" data-route="qa">问答与线索</a>
+          <a href="#/ops" data-route="ops">通道与运维</a>
+        </nav>
+      </div>
 
-        <div class="status-group" aria-live="polite">
-          <span class="status-pill ok" id="sync-indicator">自动同步正常</span>
-        </div>
-      </header>
+      <div class="lights">
+        <button id="light-global" class="light lamp-green light-btn" type="button">一切正常</button>
+        <span id="light-role" class="light">管理员</span>
+      </div>
 
-      <main class="view-stage" id="view-stage" tabindex="-1">
-        <div class="view-root" id="view-root"></div>
-      </main>
+      <div class="clock" aria-label="当前时间">
+        <small id="clock-date"></small>
+        <span id="clock-time"></span>
+      </div>
+
+      <button id="btn-logout" class="btn btn-sm" type="button">退出</button>
+      <div class="m-top-actions">
+        <button id="m-btn-refresh" class="m-icon-btn" type="button" aria-label="刷新台账与题池" title="刷新台账与题池">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+        </button>
+        <button id="m-btn-account" class="m-icon-btn" type="button" aria-label="账号与退出" title="账号与退出">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5.5 19.5a6.5 6.5 0 0 1 13 0"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <section id="fault-banner" class="fault-banner hidden" aria-live="polite"></section>
+
+    <main id="view-root" class="view-root"></main>
+
+    <nav id="mobile-tabbar" class="m-tabbar hidden" aria-label="移动端主导航">
+      <button class="m-tab-item on" type="button" data-tab="overview">
+        <span class="m-tab-ico">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>
+        </span>
+        <span class="m-tab-lbl">作战台</span>
+      </button>
+      <button class="m-tab-item" type="button" data-tab="works">
+        <span class="m-tab-ico">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>
+          <span class="m-tab-badge hidden" data-badge="works"></span>
+        </span>
+        <span class="m-tab-lbl">作品</span>
+      </button>
+      <button class="m-tab-item" type="button" data-tab="calendar">
+        <span class="m-tab-ico">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>
+        </span>
+        <span class="m-tab-lbl">排期</span>
+      </button>
+      <button class="m-tab-item" type="button" data-tab="inspirations">
+        <span class="m-tab-ico">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l2.2 5.4L20 10.5l-4.5 3.7L16.9 20 12 16.9 7.1 20l1.4-5.8L4 10.5l5.8-2.1z"/></svg>
+          <span class="m-tab-badge hidden" data-badge="topics"></span>
+        </span>
+        <span class="m-tab-lbl">选题</span>
+      </button>
+      <button class="m-tab-item" type="button" data-tab="ops">
+        <span class="m-tab-ico">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-2.9 8.5-7 10-4.1-1.5-7-5.4-7-10V6l7-3z"/></svg>
+          <span class="m-tab-badge hidden" data-badge="ops"></span>
+        </span>
+        <span class="m-tab-lbl">运维</span>
+      </button>
+    </nav>
+  </div>
+
+  <dialog id="dlg-confirm" class="wb-dialog" aria-labelledby="dlg-confirm-title">
+    <div class="dlg-head">
+      <h3 id="dlg-confirm-title">确认操作</h3>
     </div>
+    <div id="dlg-confirm-body" class="dlg-body"></div>
+    <div class="dlg-foot">
+      <button id="dlg-confirm-cancel" class="btn btn-sm" type="button">取消</button>
+      <button id="dlg-confirm-ok" class="btn btn-sm pri" type="button">确认执行</button>
+    </div>
+  </dialog>
 
-    <div class="toast-host" id="toast-host" aria-live="polite"></div>
-    <script type="module" src="/shell.js"></script>
-  </body>
+  <dialog id="dlg-qr" class="wb-dialog" aria-labelledby="dlg-qr-title">
+    <div class="dlg-head">
+      <h3 id="dlg-qr-title">重新扫码登录</h3>
+    </div>
+    <div id="dlg-qr-body" class="dlg-body"></div>
+    <div id="dlg-qr-foot" class="dlg-foot"></div>
+  </dialog>
+
+  <dialog id="dlg-faults" class="wb-dialog dlg-faults" aria-labelledby="dlg-faults-title">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="dlg-head">
+      <h3 id="dlg-faults-title">当前待关注事项</h3>
+      <span id="dlg-faults-checked" class="dlg-faults-checked"></span>
+    </div>
+    <div id="dlg-faults-body" class="dlg-body"></div>
+    <div id="dlg-faults-foot" class="dlg-foot"></div>
+  </dialog>
+
+  <dialog id="dlg-model-picker" class="wb-dialog model-sheet" aria-labelledby="dlg-model-title">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="dlg-head model-sheet-head">
+      <h3 id="dlg-model-title">选择深度看片模型</h3>
+      <button id="dlg-model-close" class="btn btn-sm" type="button">关闭</button>
+    </div>
+    <div id="dlg-model-body" class="dlg-body model-sheet-body"></div>
+  </dialog>
+
+  <dialog id="dlg-account" class="wb-dialog m-account-dialog" aria-labelledby="dlg-account-title">
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="dlg-head">
+      <h3 id="dlg-account-title">当前账号</h3>
+    </div>
+    <div class="dlg-body m-account-body">
+      <div class="m-account-row">
+        <span id="brand-account-avatar" class="m-account-avatar" aria-hidden="true">管</span>
+        <div class="m-account-meta">
+          <strong id="brand-account-name">工作台账号</strong>
+          <span id="dlg-account-role" class="muted">管理员</span>
+        </div>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button id="dlg-account-close" class="btn btn-sm" type="button">关闭</button>
+      <button id="dlg-account-logout" class="btn btn-sm btn-coral" type="button">退出登录</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast hidden" popover="manual" role="status" aria-live="polite"></div>
+  <script type="module" src="/shell.js"></script>
+</body>
 </html>

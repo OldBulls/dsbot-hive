@@ -77,11 +77,15 @@ function createV2TemplateFixture(rootDir, version = '2.0.0') {
     fs.copyFileSync(src, dest);
   }
 
-  // 若通过 WB_V2_INSTANCE_DIR 指定了 2.0 代码库则直接复用真实 0003–0005；否则使用与 2.0 规范等价的内嵌 SQL
-  const hasExternalMigs = Boolean(OPTIONAL_V2_DIR && fs.existsSync(path.join(OPTIONAL_V2_DIR, 'src/migrations/0003_content_core.sql')));
-  if (hasExternalMigs) {
+  // 优先复用真实 2.0 迁移（templates/workbench-shell 切 2.0 后自带 0003–0005，其次 WB_V2_INSTANCE_DIR）；否则使用等价内嵌 SQL
+  const realMigsSource = fs.existsSync(path.join(V1_SHELL_DIR, 'src/migrations/0003_content_core.sql'))
+    ? V1_SHELL_DIR
+    : OPTIONAL_V2_DIR && fs.existsSync(path.join(OPTIONAL_V2_DIR, 'src/migrations/0003_content_core.sql'))
+      ? OPTIONAL_V2_DIR
+      : '';
+  if (realMigsSource) {
     for (const f of ['0003_content_core.sql', '0004_kb_bridge.sql', '0005_leads_qa.sql']) {
-      fs.copyFileSync(path.join(OPTIONAL_V2_DIR, 'src/migrations', f), path.join(rootDir, 'src/migrations', f));
+      fs.copyFileSync(path.join(realMigsSource, 'src/migrations', f), path.join(rootDir, 'src/migrations', f));
     }
   } else {
     writeFile(
@@ -142,6 +146,24 @@ function createV2TemplateFixture(rootDir, version = '2.0.0') {
  */
 async function createV1FixtureWorkbench(dir, { seedKind = 'normal' } = {}) {
   fs.cpSync(V1_SHELL_DIR, dir, { recursive: true });
+  // 1.3.7 工作台仅包含 0001_base / 0002_automation 两份迁移且无 .workbench/installed.json
+  const migDir = path.join(dir, 'src', 'migrations');
+  if (fs.existsSync(migDir)) {
+    for (const f of fs.readdirSync(migDir)) {
+      if (f !== '0001_base.sql' && f !== '0002_automation.sql') {
+        fs.rmSync(path.join(migDir, f), { force: true });
+      }
+    }
+  }
+  fs.rmSync(path.join(dir, '.workbench', 'installed.json'), { force: true });
+  for (const verFile of ['package.json', 'core-manifest.json']) {
+    const vf = path.join(dir, verFile);
+    if (fs.existsSync(vf)) {
+      const obj = JSON.parse(fs.readFileSync(vf, 'utf8'));
+      obj.version = '1.3.7';
+      fs.writeFileSync(vf, JSON.stringify(obj, null, 2) + '\n', 'utf8');
+    }
+  }
   const now = Date.now();
   const dbPath = path.join(dir, 'workbench.sqlite');
   const dbMod = await import(pathToFileURL(path.join(dir, 'src/db.mjs')).href);

@@ -47,7 +47,7 @@ const FORBIDDEN_LITERALS = [
   { id: 'private-pms', text: b64('Q2hlbmdaaGVuUE1T') },
   { id: 'nas-brand-zh', text: b64('5oeS54yr') },
   { id: 'nas-brand-en', text: b64('bGF6eWNhdA==') },
-  { id: 'private-brand-1', text: b64('WFBBTg==') },
+  { id: 'private-brand-1', text: b64('WFBBTg=='), wordBoundary: true },
   { id: 'private-repo-1', text: b64('cGFuX2h1Yg==') },
   { id: 'private-repo-2', text: b64('cGFuLWh1Yg==') },
   // 内部系统代码标识：库表前缀、包名、接口路由、升级脚本路径，防止内部调研稿被带出
@@ -81,6 +81,7 @@ const SAFE_SHARED_WORKDIR_RE = new RegExp(
 
 const ABS_USER_PATH_RE = /(?:\/Users\/|\/home\/|[A-Za-z]:\\Users\\)([A-Za-z0-9._-]{2,32})(?=[/\\\s"'`]|$)/g;
 const IPV4_RE = /\b(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})\b/g;
+const PRODUCT_VERSION_PREFIX_RE = /(?:Chrome|Chromium|Firefox|Safari|ArkWeb|Edg|Opera|WebKit|HuaweiBrowser|Version)\/$/i;
 
 function isPrivateOrDocIpv4(a, b, c, d) {
   if ([a, b, c, d].some((n) => n < 0 || n > 255)) return true;
@@ -153,7 +154,12 @@ function scanRepo(rootDir) {
           const lower = stripped.toLowerCase();
 
           for (const item of FORBIDDEN_LITERALS) {
-            if (lower.includes(item.text.toLowerCase())) {
+            if (item.wordBoundary) {
+              const escaped = item.text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              if (new RegExp(`(?<![A-Za-z])${escaped}(?![A-Za-z])`, 'i').test(stripped)) {
+                findings.push({ file: rel, line: i + 1, rule: item.id, detail: 'matched forbidden literal' });
+              }
+            } else if (lower.includes(item.text.toLowerCase())) {
               findings.push({ file: rel, line: i + 1, rule: item.id, detail: 'matched forbidden literal' });
             }
           }
@@ -170,6 +176,13 @@ function scanRepo(rootDir) {
 
           IPV4_RE.lastIndex = 0;
           while ((m = IPV4_RE.exec(stripped)) !== null) {
+            const beforeChar = m.index > 0 ? stripped[m.index - 1] : '';
+            const afterChar = stripped[m.index + m[0].length] || '';
+            // 排除 SVG 路径连续小数坐标（如 .002.016.01.02.07 或含前导零 5.243.002.03）与浏览器 UA 版本号（如 Chrome/126.0.0.0）
+            if (beforeChar === '.' || afterChar === '.') continue;
+            if (/^0\d/.test(m[1]) || /^0\d/.test(m[2]) || /^0\d/.test(m[3]) || /^0\d/.test(m[4])) continue;
+            const prefixWindow = stripped.slice(Math.max(0, m.index - 24), m.index);
+            if (PRODUCT_VERSION_PREFIX_RE.test(prefixWindow)) continue;
             const [a, b, c, d] = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
             if (!isPrivateOrDocIpv4(a, b, c, d)) {
               findings.push({ file: rel, line: i + 1, rule: 'public-ipv4', detail: 'non-RFC1918 IPv4 detected' });

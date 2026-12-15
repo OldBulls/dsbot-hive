@@ -1,7 +1,81 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="14" fill="#14161a"/>
-  <rect x="12" y="12" width="17" height="17" rx="4" fill="#0071e3"/>
-  <rect x="35" y="12" width="17" height="17" rx="4" fill="#30d158"/>
-  <rect x="12" y="35" width="17" height="17" rx="4" fill="#f59e0b"/>
-  <rect x="35" y="35" width="17" height="17" rx="4" fill="#ef4444"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <defs>
+    <!-- 曜石黑基底渐变（Apple 深色陶瓷质感） -->
+    <linearGradient id="bg-base" x1="48" y1="24" x2="464" y2="488" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1E2330"/>
+      <stop offset="48%" stop-color="#13161F"/>
+      <stop offset="100%" stop-color="#0A0C12"/>
+    </linearGradient>
+    <!-- 右上克制电光蓝紫氛围微光 -->
+    <radialGradient id="glow-indigo" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(420 96) rotate(135) scale(360 300)">
+      <stop offset="0%" stop-color="#5868FF" stop-opacity="0.32"/>
+      <stop offset="50%" stop-color="#4B5BFF" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#4B5BFF" stop-opacity="0"/>
+    </radialGradient>
+    <!-- 左下微弱珊瑚暖光呼应 -->
+    <radialGradient id="glow-coral" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(92 426) rotate(-42) scale(290 250)">
+      <stop offset="0%" stop-color="#E85353" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#E85353" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#E85353" stop-opacity="0"/>
+    </radialGradient>
+    <!-- 顶部极细环境光泽 -->
+    <linearGradient id="top-sheen" x1="256" y1="0" x2="256" y2="210" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.085"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <!-- 副翼：暖银磨砂质感（左上→右下） -->
+    <linearGradient id="arm-back" x1="142" y1="142" x2="370" y2="370" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DCE3F0" stop-opacity="0.88"/>
+      <stop offset="50%" stop-color="#8B96AD" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#CFD7E6" stop-opacity="0.86"/>
+    </linearGradient>
+    <!-- 主增长翼：纯白到冷银高亮质感（左下→右上上扬折线） -->
+    <linearGradient id="arm-front" x1="138" y1="372" x2="366" y2="144" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#DFE6F2"/>
+      <stop offset="46%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#FFFFFF"/>
+    </linearGradient>
+    <!-- 珊瑚红丝绒哑光渐变（与工作台 CTA #E85353 同源） -->
+    <linearGradient id="coral-orb" x1="336" y1="112" x2="394" y2="176" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF6B63"/>
+      <stop offset="55%" stop-color="#E85353"/>
+      <stop offset="100%" stop-color="#D13832"/>
+    </linearGradient>
+    <!-- 珊瑚红克制光晕 -->
+    <radialGradient id="coral-halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FF5E57" stop-opacity="0.46"/>
+      <stop offset="58%" stop-color="#E85353" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#E85353" stop-opacity="0"/>
+    </radialGradient>
+    <!-- 主臂自然深邃投影，塑造双层立体穿插 -->
+    <filter id="front-shadow" x="48" y="48" width="416" height="416" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="10" stdDeviation="13" flood-color="#05070C" flood-opacity="0.65"/>
+    </filter>
+    <!-- 珊瑚红点微浮投影 -->
+    <filter id="orb-shadow" x="280" y="60" width="180" height="180" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+      <feDropShadow dx="0" dy="8" stdDeviation="11" flood-color="#E85353" flood-opacity="0.42"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#bg-base)"/>
+  <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#glow-indigo)"/>
+  <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#glow-coral)"/>
+  <rect x="0" y="0" width="512" height="512" rx="116" fill="url(#top-sheen)"/>
+  <rect x="2" y="2" width="508" height="508" rx="114" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="4"/>
+
+  <g>
+    <!-- 副层斜翼（左上到右下：构成完整对称 X 骨架） -->
+    <line x1="150" y1="150" x2="362" y2="362" stroke="url(#arm-back)" stroke-width="54" stroke-linecap="round"/>
+
+    <!-- 主层增长斜翼（左下沿 45° 上扬穿过中心，留出优雅负空间指向右上能量点） -->
+    <g filter="url(#front-shadow)">
+      <line x1="150" y1="362" x2="294" y2="218" stroke="url(#arm-front)" stroke-width="56" stroke-linecap="round"/>
+    </g>
+
+    <!-- 点睛珊瑚红能量节点（精准落在 X 右上顶点 (360, 152)，与主翼共线留白，构成极简旗舰 X 轮廓） -->
+    <circle cx="360" cy="152" r="76" fill="url(#coral-halo)"/>
+    <g filter="url(#orb-shadow)">
+      <circle cx="360" cy="152" r="34" fill="url(#coral-orb)"/>
+    </g>
+  </g>
 </svg>

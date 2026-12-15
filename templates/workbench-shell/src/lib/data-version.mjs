@@ -15,10 +15,41 @@ import { nowMs } from './time.mjs';
 
 const DEFAULT_PUBLIC_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'public');
 export const DEFAULT_ASSET_FILES = ['index.html', 'tokens.css', 'app.css', 'shell.js'];
+const ASSET_EXTENSIONS = new Set(['.js', '.css', '.html', '.webmanifest']);
+const ASSET_EXCLUDE_FILES = new Set(['sw.js']);
 
-export function computeAssetVersion(publicDir = DEFAULT_PUBLIC_DIR, assetFiles = DEFAULT_ASSET_FILES) {
+/**
+ * 递归扫描 public 目录下的全部前端静态资产（js / css / html / webmanifest，排除 sw.js），
+ * 按 POSIX 相对路径字典序稳定返回，避免拆页/新增组件后遗漏资产指纹。
+ */
+export function scanAssetFiles(publicDir = DEFAULT_PUBLIC_DIR) {
+  const out = [];
+  if (!fs.existsSync(publicDir)) return out;
+  const walk = (dir) => {
+    for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (ent.name.startsWith('.')) continue;
+      const full = path.join(dir, ent.name);
+      if (ent.isDirectory()) {
+        walk(full);
+        continue;
+      }
+      if (!ent.isFile()) continue;
+      const ext = path.extname(ent.name).toLowerCase();
+      if (!ASSET_EXTENSIONS.has(ext)) continue;
+      const rel = path.relative(publicDir, full).split(path.sep).join('/');
+      if (ASSET_EXCLUDE_FILES.has(rel)) continue;
+      out.push(rel);
+    }
+  };
+  walk(publicDir);
+  out.sort();
+  return out;
+}
+
+export function computeAssetVersion(publicDir = DEFAULT_PUBLIC_DIR, assetFiles = null) {
+  const files = Array.isArray(assetFiles) ? assetFiles : scanAssetFiles(publicDir);
   const hash = crypto.createHash('sha256');
-  for (const rel of assetFiles) {
+  for (const rel of files) {
     const full = path.join(publicDir, rel);
     hash.update(rel);
     hash.update('\0');
@@ -35,7 +66,7 @@ export function computeAssetVersion(publicDir = DEFAULT_PUBLIC_DIR, assetFiles =
 export const DEFAULT_DOMAINS = ['overview'];
 
 export class DataVersionTracker {
-  constructor({ domains = DEFAULT_DOMAINS, publicDir = DEFAULT_PUBLIC_DIR, assetFiles = DEFAULT_ASSET_FILES } = {}) {
+  constructor({ domains = DEFAULT_DOMAINS, publicDir = DEFAULT_PUBLIC_DIR, assetFiles = null } = {}) {
     this._version = 1;
     this._updatedAt = nowMs();
     this._domains = Object.fromEntries(domains.map((d) => [d, 1]));

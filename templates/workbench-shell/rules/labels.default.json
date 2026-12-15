@@ -1,0 +1,72 @@
+{
+  "platforms": {
+    "douyin": "抖音",
+    "bilibili": "B站",
+    "xiaohongshu": "小红书",
+    "xhs_note": "小红书图文",
+    "xhs_video": "小红书视频",
+    "youtube": "YouTube",
+    "podcast": "播客",
+    "web_media": "全网音视频",
+    "zhihu": "知乎",
+    "zhihu_article": "知乎文章",
+    "zhihu_answer": "知乎回答",
+    "channels": "视频号",
+    "wechat_mp": "公众号"
+  },
+  "sources": {
+    "web": "网页剪藏",
+    "wechat": "微信文章",
+    "manual_note": "手动沉淀",
+    "bilibili": "B站收藏",
+    "xiaohongshu": "小红书收藏",
+    "douyin": "抖音收藏",
+    "youtube": "YouTube",
+    "podcast": "播客",
+    "web_media": "全网音视频",
+    "obsidian": "本地笔记",
+    "kb": "知识库",
+    "wiki": "知识卡片"
+  },
+  "lines": {
+    "B": "B端方案",
+    "C": "C端资料",
+    "agent": "智能体工作流",
+    "cobuild": "渠道合作",
+    "side": "副业分销",
+    "unknown": "未分类"
+  },
+  "actions": {
+    "zhihu_status": "更新问答状态",
+    "publish_detect_http_fallback": "官方接口降级浏览器检测",
+    "undo_by_user": "撤销自动确认上线",
+    "edit_window_remote_missing": "编辑窗口期内远端列表未见作品"
+  },
+  "rules": {
+    "XHS_EXTERNAL_WORDS": "外部平台敏感词检查",
+    "BILI_DESC_TS": "简介零 00:00 检查",
+    "WECHAT_IMG_PLACEHOLDER": "图文图片占位检查",
+    "XHS_CARDS": "多图卡片比例检查"
+  },
+  "publishDetectStatus": {
+    "ok": "正常",
+    "ok_no_items": "正常（暂无新稿）",
+    "degraded": "降级",
+    "no_mid": "未填写账号 ID，暂未启用",
+    "no_credentials": "未配置凭证，暂未启用",
+    "publish_flow_unsupported": "群发方式不覆盖自动检测",
+    "ego_not_installed": "未安装 ego-lite",
+    "ego_not_reachable": "已安装但工作台进程看不到，请重新探测依赖",
+    "ego_not_running": "ego-lite 未启动",
+    "deep_quota_exhausted": "深查配额已用完或已为末班保留",
+    "breaker_open": "触发风控或掉登，已暂停 24 小时",
+    "login_lost": "平台掉登，请在 ego-lite 重新登录",
+    "risk_blocked": "触发平台风控，已暂停 24 小时",
+    "selector_stale": "平台后台结构变化，待更新规则",
+    "slot_missed": "通道未检出（机器休眠或服务未运行）",
+    "unmatched_remote": "远端有稿但没匹配上",
+    "overdue": "确认未发（逾期）",
+    "disabled": "未启用",
+    "unsupported_os": "当前系统暂不支持自动检测"
+  }
+}
