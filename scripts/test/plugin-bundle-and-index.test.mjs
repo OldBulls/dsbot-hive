@@ -253,6 +253,7 @@ test('state-ctl: 插件目录模式（无 ~/.agents/skills）与 --skill-dir 在
 
     const stateCtlPath = path.join(symlinkPluginDir, 'scripts', 'state-ctl.mjs');
     const cliEnv = { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, DSH_HOME: fakeDsh };
+    delete cliEnv.DSH_PROFILE;
     execFileSync(process.execPath, [stateCtlPath, 'init'], { env: cliEnv, encoding: 'utf8' });
     execFileSync(process.execPath, [stateCtlPath, 'verify-and-advance', '--step', 's0-probe'], {
       env: cliEnv,
@@ -319,11 +320,15 @@ test('state-ctl: 插件目录模式（无 ~/.agents/skills）与 --skill-dir 在
     assert.ok(Array.isArray(secretOut.items));
 
     // 7. 兼容 1.x 的 skills-installed 步骤同口径支持插件目录
+    const prevDshProfile = process.env.DSH_PROFILE;
     process.env.HOME = fakeHome;
     process.env.DSH_HOME = fakeDsh;
+    delete process.env.DSH_PROFILE;
     const legacyCheck = verifyStepObjective('skills-installed', {}, { _scriptSkillRoot: path.join(tmpRoot, 'not-a-skill') });
     assert.equal(legacyCheck.ok, true);
     assert.ok(legacyCheck.detail.includes(pluginDir));
+    if (prevDshProfile === undefined) delete process.env.DSH_PROFILE;
+    else process.env.DSH_PROFILE = prevDshProfile;
   } finally {
     if (prevHome === undefined) delete process.env.HOME;
     else process.env.HOME = prevHome;

@@ -120,9 +120,9 @@ export async function renderCalendar(root) {
     const isEarlyPublished = isPub && Boolean(w.plan_date) && w.plan_date > todayStr;
     const isRedEligible = CAL_RED_ELIGIBLE.has(w.status) && !w.review_archived;
     const isUrgentRed = isRedEligible && w.compliance_level === 'red' && daysLeft >= 0 && daysLeft <= 2;
-    const overdueDays = overdueDaysOfWork(w, todayStr);
+    const overdueDays = w.review_archived ? 0 : overdueDaysOfWork(w, todayStr);
     const isOverdue = overdueDays > 0;
-    const canReschedule = isAdmin && !isPub;
+    const canReschedule = isAdmin && !isPub && !w.review_archived;
     const dispTitle = cleanTitle(w.title);
     const isEditableRed = isPub && !w.review_archived && w.compliance_level === 'red' && w.edit_window_state === 'editable';
     const compLabel = isEditableRed

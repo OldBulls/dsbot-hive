@@ -181,10 +181,11 @@ export function handleOverview(ctx, req, res) {
     const archived = Number(w.review_archived || 0) === 1;
     const activeRed = isActiveRedWork(w);
     if (card) {
-      card.total += 1;
+      const isUnpubArchived = archived && w.status !== 'published' && w.status !== 'restricted';
+      if (!isUnpubArchived) card.total += 1;
       if (w.status === 'published') card.published += 1;
-      if (w.status === 'awaiting_publish') card.awaiting_publish += 1;
-      if (w.status === 'drafting' || w.status === 'idea' || w.status === 'ready') card.drafting += 1;
+      if (w.status === 'awaiting_publish' && !archived) card.awaiting_publish += 1;
+      if ((w.status === 'drafting' || w.status === 'idea' || w.status === 'ready') && !archived) card.drafting += 1;
       if (activeRed) card.fail_count += 1;
     }
     if (w.status === 'awaiting_publish' && !archived) awaitingPublish += 1;

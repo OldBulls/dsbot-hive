@@ -36,7 +36,7 @@ export function stripDraftEditorialNotes(md) {
   }
 
   const sections = text.split(/(?=^##\s+)/m);
-  const internalHeadingRe = /^##\s+.*(?:过审|合规|自检|排雷|检查清单|风险|制作|拍摄|剪辑|配图规划|内部|备注|复盘|技能链|创作说明|参数)/;
+  const internalHeadingRe = /^##\s+.*(?:过审|合规|自检|排雷|检查清单|风险|制作|拍摄|剪辑|配图规划|(?:封面|视觉(?:封面|分镜|配图|设计|制作)?|配图|分镜)\s*Brief|内部|备注|复盘|技能链|创作说明|参数)/i;
   const keptSections = sections.filter((sec) => !internalHeadingRe.test(sec.trim()));
   text = keptSections.join('\n');
 
@@ -130,11 +130,58 @@ export function checkPriceRedline(text, lex = loadLexicon()) {
   return { status: 'pass', detail: '无价格词命中' };
 }
 
+const CONTACT_CLAUSE_BREAK_RE = /[，,。；;！？!?\n\r|｜（）()【】[\]]|(?:但是|不过|而是|改为|换成|只需|直接|可以|但)/g;
+const CONTACT_IMMEDIATE_NEG_RE = /(?:无|零|免|不带|不含|不放|勿放|禁放|严禁|禁止|没有|不要|不能|不得|不可|切勿|避免|去除|删除|去掉|杜绝)\s*$/;
+const CONTACT_CLAUSE_NEG_RE = /(严禁|禁止|不要|不能|不得|不可|切勿|请勿|勿在|勿放|勿留|不许|不准|不放|不带|不含|不留|没有|避免|去除|删除|去掉|杜绝|禁用)/g;
+const CONTACT_STRONG_PROHIBIT_RE = /^(?:严禁|禁止|切勿|请勿|杜绝|禁用|不许|不准)$/;
+const CONTACT_POSITIVE_ACTION_RE = /(?:扫码|扫一扫|扫|识别|领取|点击|联系|咨询|进群|错过|犹豫)/;
+const CONTACT_PRESENTATION_HINT_RE = /(?:出现|放|带|含|留|贴|画|加|写|印|露|展示|显示|植入|引导|使用|夹带|附带|任何|相关|一切|有)/;
+const CONTACT_LOCATION_ONLY_RE = /^(?:在|于|从|把)?[\u4e00-\u9fa5A-Za-z0-9_、\s]{0,12}$/;
+
+function isNegatedContactMention(text, matchStart, prevMatchEnd) {
+  const windowStart = Math.max(prevMatchEnd, matchStart - 24);
+  let clause = text.slice(windowStart, matchStart);
+
+  // 截断到最后一个分句标点或转折/导流切换词之后，防止跨句/转折误豁免
+  let lastBreakEnd = 0;
+  CONTACT_CLAUSE_BREAK_RE.lastIndex = 0;
+  let bm;
+  while ((bm = CONTACT_CLAUSE_BREAK_RE.exec(clause)) !== null) {
+    lastBreakEnd = bm.index + bm[0].length;
+  }
+  clause = clause.slice(lastBreakEnd);
+  if (!clause.trim()) return false;
+
+  // 1) 紧邻否定词（如 无二维码 / 零二维码 / 严禁加我微 / 免二维码）
+  if (CONTACT_IMMEDIATE_NEG_RE.test(clause)) {
+    return true;
+  }
+
+  // 2) 同一短句内的多字否定指令（如「禁止在封面出现二维码」「画面里不要出现二维码」）
+  CONTACT_CLAUSE_NEG_RE.lastIndex = 0;
+  let lastNeg = null;
+  let nm;
+  while ((nm = CONTACT_CLAUSE_NEG_RE.exec(clause)) !== null) {
+    lastNeg = { word: nm[1], end: nm.index + nm[0].length };
+  }
+  if (!lastNeg) return false;
+  const between = clause.slice(lastNeg.end);
+  if (between.length > 16) return false;
+  if (CONTACT_POSITIVE_ACTION_RE.test(between)) return false;
+  if (CONTACT_PRESENTATION_HINT_RE.test(between)) return true;
+  if (CONTACT_STRONG_PROHIBIT_RE.test(lastNeg.word) && CONTACT_LOCATION_ONLY_RE.test(between)) return true;
+  return false;
+}
+
 export function checkContactRedline(text, platform, lex = loadLexicon()) {
   if (!text) return { status: 'pass', detail: '无联系方式或外链' };
-  const contactRe = /(?:微信号|加我?微|加我?V|vx[:：]|wx[:：]|二维码|私信领取)/i;
-  const cm = contactRe.exec(text);
-  if (cm) {
+  const contactRe = /(?:微信号|加我?微|加我?V|vx[:：]|wx[:：]|二维码|私信领取)/gi;
+  let prevMatchEnd = 0;
+  let cm;
+  while ((cm = contactRe.exec(text)) !== null) {
+    const negated = isNegatedContactMention(text, cm.index, prevMatchEnd);
+    prevMatchEnd = cm.index + cm[0].length;
+    if (negated) continue;
     return { status: 'fail', detail: `命中联系方式/导流红线：「${cm[0]}」` };
   }
   const allowedDomains = new Set(lex.allowed_url_domains?.[platform] || []);

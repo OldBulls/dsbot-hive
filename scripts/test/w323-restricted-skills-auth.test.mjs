@@ -570,3 +570,78 @@ test('W331-3 (P1-2 / P2-4 / P2-5 / P2-6): win32 官方 CLI 形态与注入白名
   assert.match(s16, /full11.*11 位/);
   assert.ok(s16.split(/\r?\n/).length <= 150);
 });
+
+test('W340-2 (A3 / A4): validateRestrictedTargetDir 支持合法 symlink 技能根并拒恶意 symlink，ComSpec 严校验防任意二进制注入', () => {
+  // 1. A3：symlink 技能根允许，指向仓库/分发仓的 symlink 与相对路径拒绝
+  const tmp = makeTemp('w340-symlink-guard-');
+  try {
+    const fakeHome = path.join(tmp, 'home');
+    const dotfilesRealSkills = path.join(tmp, 'dotfiles-skills');
+    fs.mkdirSync(path.join(fakeHome, '.agents'), { recursive: true });
+    fs.mkdirSync(dotfilesRealSkills, { recursive: true });
+    const symlinkSkills = path.join(fakeHome, '.agents', 'skills');
+    fs.symlinkSync(dotfilesRealSkills, symlinkSkills, 'dir');
+
+    const okLink = validateRestrictedTargetDir(symlinkSkills, { homeDir: fakeHome, skillRepoRoot: REPO_ROOT });
+    assert.equal(okLink.ok, true, `dotfiles 符号链接管理的 ~/.agents/skills 应允许：${okLink.message || ''}`);
+
+    // 指向仓库目录的符号链接必须拒绝
+    fs.mkdirSync(path.join(fakeHome, '.claude'), { recursive: true });
+    const evilRepoLink = path.join(fakeHome, '.claude', 'skills');
+    fs.symlinkSync(REPO_ROOT, evilRepoLink, 'dir');
+    const badRepoLink = validateRestrictedTargetDir(evilRepoLink, { homeDir: fakeHome, skillRepoRoot: REPO_ROOT });
+    assert.equal(badRepoLink.ok, false, '指向 dsbot-hive 仓库的符号链接必须拒绝');
+    assert.equal(badRepoLink.code, 'RESTRICTED_DIR_FORBIDDEN');
+
+    // 指向假分发仓的符号链接必须拒绝
+    const fakeDist = path.join(tmp, 'fake-dist');
+    writeFile(path.join(fakeDist, 'SKILL.lock'), '{}');
+    writeFile(path.join(fakeDist, 'SKILL.md'), '# dist\n');
+    fs.mkdirSync(path.join(fakeHome, '.codex'), { recursive: true });
+    const evilDistLink = path.join(fakeHome, '.codex', 'skills');
+    fs.symlinkSync(fakeDist, evilDistLink, 'dir');
+    const badDistLink = validateRestrictedTargetDir(evilDistLink, { homeDir: fakeHome, skillRepoRoot: REPO_ROOT });
+    assert.equal(badDistLink.ok, false, '指向含 SKILL.lock 分发目录的符号链接必须拒绝');
+    assert.equal(badDistLink.code, 'RESTRICTED_DIR_FORBIDDEN');
+
+    // 相对路径越权仍拒绝
+    const relEscape = validateRestrictedTargetDir(path.join(symlinkSkills, '..', 'other'), {
+      homeDir: fakeHome,
+      skillRepoRoot: REPO_ROOT,
+    });
+    assert.equal(relEscape.ok, false);
+    assert.equal(relEscape.code, 'RESTRICTED_DIR_FORBIDDEN');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+
+  // 2. A4：ComSpec 校验（必须 basename 为 cmd.exe 且剥引号；恶意值安全回退）
+  const validArgs = ['-y', 'skills', 'add', 'dontbesilent2025/dbskill', '-g', '--all'];
+
+  const evil1 = buildOfficialCliInvocation(validArgs, {
+    platform: 'win32',
+    env: { ComSpec: '/bin/evil', SystemRoot: 'C:\\Windows' },
+  });
+  assert.equal(evil1.ok, true);
+  assert.equal(evil1.bin, 'C:\\Windows\\System32\\cmd.exe', '恶意 ComSpec=/bin/evil 绝不能被当作 bin，必须回退 SystemRoot\\System32\\cmd.exe');
+
+  const evil2 = buildOfficialCliInvocation(validArgs, {
+    platform: 'win32',
+    env: { ComSpec: '/bin/evil' },
+  });
+  assert.equal(evil2.ok, true);
+  assert.equal(evil2.bin, 'cmd.exe', '无 SystemRoot 时恶意 ComSpec 回退 cmd.exe');
+
+  const evil3 = buildOfficialCliInvocation(validArgs, {
+    platform: 'win32',
+    env: { ComSpec: 'C:\\Windows\\System32\\powershell.exe', SystemRoot: 'C:\\Windows' },
+  });
+  assert.equal(evil3.bin, 'C:\\Windows\\System32\\cmd.exe', '非 cmd.exe 的 ComSpec 必须回退');
+
+  const quotedOk = buildOfficialCliInvocation(validArgs, {
+    platform: 'win32',
+    env: { ComSpec: '"C:\\Windows\\System32\\CMD.EXE"' },
+  });
+  assert.equal(quotedOk.ok, true);
+  assert.equal(quotedOk.bin, 'C:\\Windows\\System32\\CMD.EXE', '合法带引号 cmd.exe 应剥去首尾引号后放行');
+});

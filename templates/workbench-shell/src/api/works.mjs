@@ -132,13 +132,36 @@ export function handleListWorks(ctx, req, res, params, url) {
   }
   const platform = url.searchParams.get('platform');
   const status = url.searchParams.get('status');
-  const level = url.searchParams.get('compliance_level');
+  const level = url.searchParams.get('compliance_level') || url.searchParams.get('level');
+  const rawIncludeArchived = (
+    url.searchParams.get('include_archived') ??
+    url.searchParams.get('includeArchived') ??
+    ''
+  )
+    .trim()
+    .toLowerCase();
   const q = (url.searchParams.get('q') || '').trim();
   const limit = Math.max(1, Math.min(200, Number(url.searchParams.get('limit') || 50)));
   const offset = Math.max(0, Math.trunc(Number(url.searchParams.get('offset') || 0)));
 
+  let archivedMode = 'exclude';
+  if (rawIncludeArchived === '' || rawIncludeArchived === '0' || rawIncludeArchived === 'false') {
+    archivedMode = 'exclude';
+  } else if (rawIncludeArchived === '1' || rawIncludeArchived === 'true') {
+    archivedMode = 'include';
+  } else if (rawIncludeArchived === 'only') {
+    archivedMode = 'only';
+  } else {
+    throw new WbError('INVALID_REQUEST', 400, 'Invalid include_archived filter (expected 0|1|true|false|only)');
+  }
+
   const where = [];
   const args = [];
+  if (archivedMode === 'exclude') {
+    where.push('review_archived = 0');
+  } else if (archivedMode === 'only') {
+    where.push('review_archived = 1');
+  }
   if (platform) {
     if (!VALID_PLATFORMS.has(platform)) throw new WbError('INVALID_REQUEST', 400, 'Invalid platform filter');
     where.push('platform = ?');
@@ -173,6 +196,7 @@ export function handleListWorks(ctx, req, res, params, url) {
     total,
     limit,
     offset,
+    include_archived: archivedMode !== 'exclude',
   });
 }
 

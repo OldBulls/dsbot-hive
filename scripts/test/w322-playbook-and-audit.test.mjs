@@ -363,11 +363,13 @@ test('W322-3: upgrade-audit 只读体检准确检出老版本缺项/误装/假�
 
     const helpOut = execFileSync(process.execPath, [path.join(REPO_ROOT, 'scripts', 'upgrade-audit.mjs'), '--help'], { encoding: 'utf8' });
     assert.match(helpOut, /upgrade-audit\.mjs/);
+    const auditCliEnv = { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, DSH_HOME: fakeDsh };
+    delete auditCliEnv.DSH_PROFILE;
     const cliJson = JSON.parse(
       execFileSync(
         process.execPath,
         [path.join(REPO_ROOT, 'scripts', 'upgrade-audit.mjs'), '--json', '--state-file', stateFile, '--playbook-dir', playbookDir],
-        { env: { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, DSH_HOME: fakeDsh }, encoding: 'utf8' }
+        { env: auditCliEnv, encoding: 'utf8' }
       )
     );
     assert.equal(cliJson.readOnly, true);
@@ -523,7 +525,8 @@ test('W331-1 (P1-1): update.mjs 中文路径含空格在 core.quotePath=true 下
       execFileSync('git', ['-C', fx.seedDir, 'push', 'origin', 'main'], { stdio: 'ignore' });
 
       const mergeNote = '# merge-md 中文个人经验\n无冲突也要先救援\n';
-      writeFile(path.join(fx.localSkill, 'references', '17-playbook', '抖音 复盘记录.md'), mergeNote);
+      const mergeSrc = path.join(fx.localSkill, 'references', '17-playbook', '个人 笔记', '抖音 复盘记录.md');
+      writeFile(mergeSrc, mergeNote);
 
       const res = runSelfUpdate({
         skillDir: fx.localSkill,
@@ -534,10 +537,20 @@ test('W331-1 (P1-1): update.mjs 中文路径含空格在 core.quotePath=true 下
       assert.equal(res.ok, true);
       assert.equal(res.mode, 'merge-md');
       assert.equal(res.rescuedPlaybooks.length, 1);
+      assert.deepEqual(res.cleanedRescuedPlaybooks, ['references/17-playbook/个人 笔记/抖音 复盘记录.md']);
       assert.equal(
-        fs.readFileSync(path.join(fx.playbookLocalDir, '_rescued-from-skill', '抖音 复盘记录.md'), 'utf8'),
-        mergeNote
+        fs.readFileSync(path.join(fx.playbookLocalDir, '_rescued-from-skill', '个人 笔记', '抖音 复盘记录.md'), 'utf8'),
+        mergeNote,
+        'playbook-local 必须保留完整救援副本'
       );
+      assert.equal(fs.existsSync(mergeSrc), false, 'A5：merge-md 无冲突完成后技能目录不得再残留已被救援的未跟踪个人文件');
+      assert.equal(
+        fs.existsSync(path.join(fx.localSkill, 'references', '17-playbook', '个人 笔记')),
+        false,
+        '空中文子目录也应清理干净'
+      );
+      const statusAfterMerge = execFileSync('git', ['-C', fx.localSkill, 'status', '--porcelain'], { encoding: 'utf8' }).trim();
+      assert.equal(statusAfterMerge, '', 'merge-md 清理已救援未跟踪个人文件后技能目录应保持干净');
     }
     {
       const fx = makeGitFixture(tmp, 'merge-md-conflict');
@@ -719,6 +732,102 @@ test('W331-2 (P2-1 / P2-2 / P2-3): upgrade-audit 补齐 s1/s4-s7 假完成与 ne
     assert.equal(guideAudit.summary.misconfigured, 0);
     assert.equal(guideAudit.summary.needsGuide, 1);
     assert.equal(guideAudit.ok, false, '存在 needsGuide（待补引导阶段）时 audit.ok 必须为 false');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('W340-1 (A2): state-ctl init 保留已有 privateVaultPath 与 noPrivateVault 字段，重跑后 upgrade-audit 不误报', async () => {
+  const tmp = makeTemp('w340-state-init-');
+  try {
+    const fakeHome = path.join(tmp, 'home');
+    const fakeDsh = path.join(tmp, 'dsh');
+    const workDir = path.join(tmp, 'ai-team');
+    const wbDir = path.join(workDir, 'workbench');
+    const vaultDir = path.join(workDir, 'kb');
+    const customPrivate = path.join(tmp, 'custom-private-vault');
+    const stateFile = path.join(fakeHome, '.dsbot-hive', 'state.json');
+    const stateNoPriv = path.join(fakeHome, '.dsbot-hive', 'state-nopriv.json');
+    const playbookDir = path.join(fakeHome, '.dsbot-hive', 'playbook-local');
+    const stateCtlScript = path.join(REPO_ROOT, 'scripts', 'state-ctl.mjs');
+
+    // 1. 构造含自定义 privateVaultPath 的 state.json 并重跑 state-ctl init
+    writeFile(
+      stateFile,
+      JSON.stringify({
+        skillVersion: '2.0.0',
+        deploymentMode: 'desktop',
+        os: process.platform,
+        tier: 'tier1',
+        workDir,
+        workbenchDir: wbDir,
+        vaultPath: vaultDir,
+        privateVaultPath: customPrivate,
+        completedSteps: ['s0-probe'],
+      })
+    );
+    const cliEnv = { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, DSH_HOME: fakeDsh };
+    delete cliEnv.DSH_PROFILE;
+    const initOut1 = JSON.parse(
+      execFileSync(process.execPath, [stateCtlScript, 'init', '--state-file', stateFile], {
+        env: cliEnv,
+        encoding: 'utf8',
+      })
+    );
+    assert.equal(initOut1.ok, true);
+    assert.equal(initOut1.state.privateVaultPath, customPrivate, '重跑 state-ctl init 必须保留 privateVaultPath');
+    assert.equal(JSON.parse(fs.readFileSync(stateFile, 'utf8')).privateVaultPath, customPrivate);
+
+    // 2. 构造含 noPrivateVault: true 的 state.json 并重跑 state-ctl init
+    writeFile(
+      stateNoPriv,
+      JSON.stringify({
+        skillVersion: '2.0.0',
+        deploymentMode: 'desktop',
+        os: process.platform,
+        tier: 'tier1',
+        workDir,
+        vaultPath: vaultDir,
+        noPrivateVault: true,
+        completedSteps: [],
+      })
+    );
+    const initOut2 = JSON.parse(
+      execFileSync(process.execPath, [stateCtlScript, 'init', '--state-file', stateNoPriv], {
+        env: cliEnv,
+        encoding: 'utf8',
+      })
+    );
+    assert.equal(initOut2.ok, true);
+    assert.equal(initOut2.state.noPrivateVault, true, '重跑 state-ctl init 必须保留 noPrivateVault');
+
+    // 3. 初始化自定义私密库后重跑 state-ctl init，再跑 upgrade-audit 确认知识库项不误报缺 <vault>_Private
+    writeFile(path.join(wbDir, '.workbench', 'installed.json'), JSON.stringify({ schema: 2, workbenchVersion: '2.0.0' }));
+    writeFile(
+      path.join(wbDir, 'user', 'workbench.json'),
+      JSON.stringify({ schema: 2, listen: { host: '127.0.0.1', port: 8799 }, adapters: { kb: { mode: 'none', vaultDir: '' } }, depsRefreshedAt: '2026-12-15T00:00:00Z' })
+    );
+    await initKbVault({
+      vaultDir,
+      privateVaultDir: customPrivate,
+      bindWorkbenchDir: wbDir,
+      stateFile,
+      homeDir: fakeHome,
+      restart: false,
+      skillRoot: REPO_ROOT,
+    });
+    // 再次重跑 state-ctl init 模拟老用户重初始化
+    execFileSync(process.execPath, [stateCtlScript, 'init', '--state-file', stateFile], { env: cliEnv, encoding: 'utf8' });
+    const auditAfterInit = await runUpgradeAudit({
+      skillDir: REPO_ROOT,
+      homeDir: fakeHome,
+      env: { DSH_HOME: fakeDsh },
+      stateFile,
+      playbookLocalDir: playbookDir,
+    });
+    const kbCheck = auditAfterInit.checks.find((c) => c.id === 'knowledgeBase');
+    assert.equal(kbCheck.status, 'ok', `state-ctl init 重跑后自定义私密库不应被误报缺失：${kbCheck.detail}`);
+    assert.equal(kbCheck.evidence.privateVaultDir, customPrivate);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }

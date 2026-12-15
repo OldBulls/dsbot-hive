@@ -888,6 +888,8 @@ function runCli() {
     'evidence',
     'vault-path',
     'vault-name',
+    'private-vault',
+    'private-vault-path',
     'work-dir',
     'assistant-name',
     'team-mode',
@@ -951,6 +953,21 @@ function runCli() {
       if (opts['mobile-remote'] !== undefined) {
         nextOptions.mobileRemote = opts['mobile-remote'] === 'true' || opts['mobile-remote'] === '1';
       }
+      const hasExplicitPrivate =
+        Object.prototype.hasOwnProperty.call(opts, 'private-vault') ||
+        Object.prototype.hasOwnProperty.call(opts, 'private-vault-path');
+      const explicitPrivate = opts['private-vault'] ?? opts['private-vault-path'];
+      const nextNoPrivate =
+        opts['no-private'] === 'true'
+          ? true
+          : hasExplicitPrivate && String(explicitPrivate || '').trim()
+            ? false
+            : existing?.noPrivateVault === true;
+      const nextPrivateVaultPath = nextNoPrivate
+        ? ''
+        : hasExplicitPrivate
+          ? String(explicitPrivate || '').trim()
+          : String(existing?.privateVaultPath || '').trim();
       const next = {
         skillVersion: opts['skill-version'] ?? existing?.skillVersion ?? loadManifestVersion(),
         deploymentMode: opts['deployment-mode'] ?? opts.mode ?? existing?.deploymentMode ?? 'desktop',
@@ -958,6 +975,8 @@ function runCli() {
         tier: opts.tier ?? existing?.tier ?? 'tier0',
         vaultName: opts['vault-name'] ?? existing?.vaultName ?? '',
         vaultPath: opts['vault-path'] ?? existing?.vaultPath ?? '',
+        ...(nextPrivateVaultPath ? { privateVaultPath: nextPrivateVaultPath } : {}),
+        ...(nextNoPrivate ? { noPrivateVault: true } : {}),
         workDir: opts['work-dir'] ?? existing?.workDir ?? '',
         assistantName: opts['assistant-name'] ?? existing?.assistantName ?? '',
         teamMode: opts['team-mode'] ?? opts['roster-tier'] ?? existing?.teamMode ?? '',

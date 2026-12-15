@@ -219,6 +219,7 @@ export class AutoSyncWorker {
       const errors = [];
       let totalCreated = 0;
       let totalUpdated = 0;
+      let totalArchived = 0;
       const nextFingerprints = { ...prev.fingerprints };
 
       for (const r of reports) {
@@ -227,6 +228,7 @@ export class AutoSyncWorker {
           nextFingerprints[r.target] = curr[r.target];
           totalCreated += Number(r.created || 0);
           totalUpdated += Number(r.updated || 0);
+          totalArchived += Number(r.archived || 0);
         } else if (r.error) {
           errors.push(`${r.target}: ${r.error}`);
         }
@@ -235,7 +237,7 @@ export class AutoSyncWorker {
       const syncedAt = okTargets.length > 0 ? nowMs() : prev.last_synced_at;
       const summaryZh =
         okTargets.length > 0
-          ? `自动同步完成：新建 ${totalCreated}，更新 ${totalUpdated}`
+          ? `自动同步完成：新建 ${totalCreated}，更新 ${totalUpdated}${totalArchived > 0 ? `，归档旧占位 ${totalArchived}` : ''}`
           : prev.last_summary_zh;
 
       writeAutoSyncState(this._ctx.db, {

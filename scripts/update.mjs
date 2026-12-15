@@ -412,8 +412,28 @@ export function runSelfUpdate({
     const res = doBackupReset(rescuedPlaybooks);
     return { ...res, mode: 'merge-md-fallback-backup-reset', mergeConflict: true };
   }
+  // 无冲突合并后：对已确认安全救援至 playbook-local 的未跟踪个人 playbook 文件，清理技能目录残留（校验副本字节一致，绝不删唯一副本）
+  const untrackedSet = new Set(dirtyEntries.filter((e) => e.untracked).map((e) => e.path));
+  const cleanedRescuedPlaybooks = [];
+  for (const r of rescuedPlaybooks) {
+    if (!untrackedSet.has(r.sourceRel)) continue;
+    const srcAbs = path.join(dir, ...r.sourceRel.split('/'));
+    if (!fs.existsSync(srcAbs) || !fs.statSync(srcAbs).isFile()) continue;
+    if (!r.rescuedPath || !fs.existsSync(r.rescuedPath)) continue;
+    if (!fs.readFileSync(srcAbs).equals(fs.readFileSync(r.rescuedPath))) continue;
+    fs.rmSync(srcAbs, { force: true });
+    removeEmptyParentDirs(srcAbs, dir);
+    cleanedRescuedPlaybooks.push(r.sourceRel);
+  }
   const headAfter = gitRun(dir, ['rev-parse', '--short', 'HEAD']).out;
-  return { ok: true, mode: 'merge-md', mergedFiles: dirtyFiles, rescuedPlaybooks, headAfter };
+  return {
+    ok: true,
+    mode: 'merge-md',
+    mergedFiles: dirtyFiles,
+    rescuedPlaybooks,
+    cleanedRescuedPlaybooks,
+    headAfter,
+  };
 }
 
 function findPendingSwitchFiles(targetDir) {

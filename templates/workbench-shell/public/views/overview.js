@@ -5,10 +5,50 @@ import { el, labelOf } from '../components/dom.js';
 import { LINE_LABELS, PLATFORM_LABELS, WORK_STATUS_LABELS } from '../components/i18n.js';
 import { showToast } from '../components/toast.js';
 import { ACTIVE_RED_STATUSES, isRedBlockedWork, statusLabelOfWork, statusChip, complianceLabelOfWork, levelChip } from '../components/chip.js';
-import { splitMultiEntryTitle, todayShanghaiStr, overdueDaysOfWork, isNeedsProductionWork, cleanTitle, cleanMobileFocusTitle, formatActionErrorZh } from '../components/format.js';
+import { splitMultiEntryTitle, todayShanghaiStr, overdueDaysOfWork, isVisibleOnSchedule, isNeedsProductionWork, cleanTitle, cleanMobileFocusTitle, formatActionErrorZh } from '../components/format.js';
 import { makeSvgIcon, makeIconTile, makePastelCard, makeSegmentedSvg, makeSparkSvg, isHeroLongTitle, resolveHeroPrimaryCta, attachHeroCoverTilt, makeHeroEntryBlocks } from '../components/viz.js';
 import { platMetaOf, getFollowerFamilies, heroCoverPathOfWork, heroCoverArClassOfWork, heroCoverTierClassOfWork, syncCoverArClass, familyOf, makeBrandLogo, getQaPageLabel, getQaPoolLabel } from '../components/platforms.js';
 import { state, WEEK_NAMES_ZH, makeGreetingText, withBusyButton, apiFetch, assetUrl, navigateTarget, updateMobileTabBadges, performOverviewRefresh, performLiveConfirm, bindHorizontalScrollFade, scrollActiveTabIntoView, renderRoute } from '../components/api.js';
+
+export function buildOverviewSchedule(works, todayStr = todayShanghaiStr()) {
+  const today = todayStr || todayShanghaiStr();
+  const byPlanDate = new Map();
+  for (const w of Array.isArray(works) ? works : []) {
+    if (!isVisibleOnSchedule(w)) continue;
+    const d = w.plan_date || today;
+    if (!byPlanDate.has(d)) byPlanDate.set(d, []);
+    byPlanDate.get(d).push(w);
+  }
+  const sortedDates = [...byPlanDate.keys()].sort();
+  if (!sortedDates.includes(today)) {
+    sortedDates.push(today);
+    sortedDates.sort();
+  }
+  const tlDates = sortedDates.slice(-4);
+  while (tlDates.length < 4) {
+    const last = new Date(`${tlDates[tlDates.length - 1] || today}T12:00:00+08:00`);
+    last.setUTCDate(last.getUTCDate() + 1);
+    tlDates.push(last.toISOString().slice(0, 10));
+  }
+  const todayList = byPlanDate.get(today) || [];
+  const days = tlDates.map((ds) => {
+    const list = byPlanDate.get(ds) || [];
+    const pubN = list.filter((w) => w.status === 'published' || w.status === 'restricted').length;
+    const pendN = list.length - pubN;
+    const allUniqPlats = [...new Set(list.map((w) => familyOf(w.platform)))];
+    return {
+      date: ds,
+      isToday: ds === today,
+      list,
+      count: list.length,
+      pubN,
+      pendN,
+      allUniqPlats,
+      desktopDots: allUniqPlats.slice(0, 5),
+    };
+  });
+  return { byPlanDate, tlDates, todayList, todayEmpty: todayList.length === 0, days };
+}
 
 export function buildSortedMixPlatforms(platforms, totalViews) {
   return (Array.isArray(platforms) ? platforms : [])
@@ -29,7 +69,7 @@ export function buildSortedMixPlatforms(platforms, totalViews) {
 export async function renderOverview(root) {
   const [ovRes, worksRes, sysRes, redSchedSettled, prodQueueSettled] = await Promise.all([
     apiFetch('/api/overview'),
-    apiFetch('/api/works?limit=50'),
+    apiFetch('/api/works?limit=50&include_archived=1'),
     apiFetch('/api/system/health'),
     apiFetch('/api/ops/red-check-schedule').catch(() => ({
       data: { enabled: true, times: ['09:00', '18:00'], last_run_at: null, default_synced: true },
@@ -95,7 +135,7 @@ export async function renderOverview(root) {
   const isRedEligible = (w) => RED_ELIGIBLE_STATUSES.has(w.status) && !w.review_archived;
   const todayStr = ov.today || todayShanghaiStr();
   const redWorks = works.filter((w) => isRedEligible(w) && w.compliance_level === 'red');
-  const overdueWorks = works.filter((w) => overdueDaysOfWork(w, todayStr) > 0);
+  const overdueWorks = works.filter((w) => !w.review_archived && overdueDaysOfWork(w, todayStr) > 0);
   const yellowWorks = works.filter(
     (w) => ['ready', 'awaiting_publish', 'scheduled'].includes(w.status) && !w.review_archived && w.compliance_level === 'yellow'
   );
@@ -143,7 +183,7 @@ export async function renderOverview(root) {
   }
   const prodItems = Array.isArray(prodQueue?.items)
     ? prodQueue.items
-    : works.filter((w) => isNeedsProductionWork(w, todayStr)).map((w) => ({
+    : works.filter((w) => !w.review_archived && isNeedsProductionWork(w, todayStr)).map((w) => ({
         id: w.id,
         platform: w.platform,
         plan_date: w.plan_date,
@@ -557,7 +597,7 @@ export async function renderOverview(root) {
         heroHeadTitleNode,
         el('div', { class: 'px-hero-tags' }, [
           cur ? el('span', { class: 'px-hero-status-slot' }, [statusChip(cur)]) : null,
-          cur && overdueDaysOfWork(cur, todayStr) > 0
+          cur && !cur.review_archived && overdueDaysOfWork(cur, todayStr) > 0
             ? el('span', { class: 'chip chip-red', text: `逾期 ${overdueDaysOfWork(cur, todayStr)} 天` })
             : null,
           cur && !isRedBlockedWork(cur) ? levelChip(cur) : null,
@@ -707,27 +747,9 @@ export async function renderOverview(root) {
     if (cvNode && cvImg) syncCoverArClass(cvNode, cvImg, heroSection);
   }
 
-  // 近期 4 日排期数据（桌面端时间条与 T1/T2 移动端排期格共用）
-  const byPlanDate = new Map();
-  for (const w of works) {
-    const d = w.plan_date || ov.today;
-    if (!byPlanDate.has(d)) byPlanDate.set(d, []);
-    byPlanDate.get(d).push(w);
-  }
-  const sortedDates = [...byPlanDate.keys()].sort();
-  if (!sortedDates.includes(ov.today)) {
-    sortedDates.push(ov.today);
-    sortedDates.sort();
-  }
-  const tlDates = sortedDates.slice(-4);
-  while (tlDates.length < 4) {
-    const last = new Date(`${tlDates[tlDates.length - 1] || ov.today}T12:00:00+08:00`);
-    last.setUTCDate(last.getUTCDate() + 1);
-    tlDates.push(last.toISOString().slice(0, 10));
-  }
+  // 近期 4 日排期数据（桌面端时间条与 T1/T2 移动端排期格共用，与 /api/calendar 同口径：排除未发布已归档，保留已上线历史留档）
+  const { tlDates, todayList, todayEmpty, days: schedDays } = buildOverviewSchedule(works, ov.today);
   const weekNames = WEEK_NAMES_ZH;
-  const todayList = byPlanDate.get(ov.today) || [];
-  const todayEmpty = todayList.length === 0;
   const unpubCount = works.filter((w) => isUnpub(w)).length;
   updateMobileTabBadges({ works: redWorks.length, topics: pendingLeads });
 
@@ -1041,13 +1063,8 @@ export async function renderOverview(root) {
     el(
       'div',
       { class: 'm-sched-grid' },
-      tlDates.map((ds) => {
-        const list = byPlanDate.get(ds) || [];
-        const isToday = ds === ov.today;
+      schedDays.map(({ date: ds, isToday, list, pendN, allUniqPlats }) => {
         const dow = weekNames[new Date(`${ds}T12:00:00+08:00`).getDay()];
-        const pubN = list.filter((w) => w.status === 'published').length;
-        const pendN = list.length - pubN;
-        const allUniqPlats = [...new Set(list.map((w) => familyOf(w.platform)))];
         // 彩点画全部平台（最多 6），与右侧「N 渠道」数字保持一致——此前切成 4 个点却写「5台」，
         // 用户数点对不上、也不懂「台」指什么。格内宽 71px：6 点 4px + 5 缝 2px = 34，文字 32，仍有余量。
         const uniqPlats = allUniqPlats;
@@ -1182,13 +1199,8 @@ export async function renderOverview(root) {
         el(
           'div',
           { class: 'px-timeline-grid' },
-          tlDates.map((ds) => {
-            const list = byPlanDate.get(ds) || [];
-            const isToday = ds === ov.today;
+          schedDays.map(({ date: ds, isToday, list, pendN, desktopDots: uniqPlats }) => {
             const dow = weekNames[new Date(`${ds}T12:00:00+08:00`).getDay()];
-            const pubN = list.filter((w) => w.status === 'published').length;
-            const pendN = list.length - pubN;
-            const uniqPlats = [...new Set(list.map((w) => familyOf(w.platform)))].slice(0, 5);
             return el(
               'button',
               {

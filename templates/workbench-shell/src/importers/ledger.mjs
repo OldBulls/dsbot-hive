@@ -334,7 +334,88 @@ export function parseLedgerMarkdown(text) {
   return { segments, hasTrailingNewline, table1Rows, table2Rows };
 }
 
-export function importLedger(db, cfg, { sourcePath = cfg.sources.ledger, dryRun = false } = {}) {
+function parseLedgerCellsQuiet(jsonStr) {
+  if (!jsonStr) return {};
+  try {
+    const parsed = JSON.parse(jsonStr);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * 判定一条历史台账导入作品是否属于「安全可重键/可归档的孤儿占位」：
+ * - 基础安全护栏（始终生效）：严禁触碰已发布/受限、已派单、人工/Bot 修改过（version > 1 或存在 overridden）、
+ *   已有线上链接/platform_ref、或已采集过指标样本的作品；
+ * - 占位特征护栏（默认生效，archiveNonPlaceholder=false）：仅对尚处于 idea/drafting、未设定时发布（scheduled_at 为空）、
+ *   且尚未绑定真实成稿素材（video_path / copy_path / wechat_html_path 均为空）的占位行自动软归档，
+ *   避免误伤从台账中被误删行的真实待发/已成稿作品；显式传 { archiveNonPlaceholder: true } 可放宽用于原地重键或人工确认清理。
+ */
+export function isSafeLedgerOrphanCandidate(db, row, { archiveNonPlaceholder = false } = {}) {
+  if (!row) return { eligible: false, reason: 'missing_row' };
+  if (row.created_by !== 'import') return { eligible: false, reason: 'not_created_by_import' };
+  if (!String(row.ext_key || '').startsWith('ledger:')) return { eligible: false, reason: 'non_ledger_ext_key' };
+  if (Number(row.review_archived || 0) === 1) return { eligible: false, reason: 'already_archived' };
+  if (row.status === 'published' || row.status === 'restricted') return { eligible: false, reason: 'already_live' };
+  if (row.dispatched_at != null || String(row.dispatched_to || '').trim()) {
+    return { eligible: false, reason: 'dispatched' };
+  }
+  if (Number(row.version || 1) > 1) return { eligible: false, reason: 'manually_modified' };
+  if (String(row.url || '').trim() || String(row.platform_ref || '').trim()) {
+    return { eligible: false, reason: 'has_platform_reference' };
+  }
+  const lc = parseLedgerCellsQuiet(row.ledger_cells_json);
+  if (Array.isArray(lc.overridden) && lc.overridden.length > 0) {
+    return { eligible: false, reason: 'has_manual_override' };
+  }
+  const hasMetric = db.prepare('SELECT 1 AS hit FROM metric_samples WHERE work_id = ? LIMIT 1').get(row.id);
+  if (hasMetric) return { eligible: false, reason: 'has_metric_samples' };
+  if (!archiveNonPlaceholder) {
+    const isPlaceholderStatus = row.status === 'idea' || row.status === 'drafting';
+    if (!isPlaceholderStatus || row.scheduled_at != null) {
+      return { eligible: false, reason: 'active_ready_or_scheduled' };
+    }
+    const hasProducedAsset = Boolean(
+      String(row.video_path || '').trim() ||
+        String(row.copy_path || '').trim() ||
+        String(row.wechat_html_path || '').trim()
+    );
+    if (hasProducedAsset) {
+      return { eligible: false, reason: 'has_produced_assets' };
+    }
+  }
+  return { eligible: true, reason: '' };
+}
+
+function pickStableRekeyCandidate(safeOrphanPool, claimedIds, { planDate, platform, rowIdx, assets, unmatchedCountForSlot }) {
+  const slotCands = safeOrphanPool.filter(
+    (c) => !claimedIds.has(String(c.id)) && c.plan_date === planDate && c.platform === platform
+  );
+  if (slotCands.length === 0) return null;
+
+  // 1) 强资产指纹匹配：同日同平台下共享非空封面/视频/文案路径（仅唯一命中才认领，防止同日多条串台）
+  const assetMatches = slotCands.filter((c) => {
+    if (assets.cover_path && c.cover_path && c.cover_path === assets.cover_path) return true;
+    if (assets.video_path && c.video_path && c.video_path === assets.video_path) return true;
+    if (assets.copy_path && c.copy_path && c.copy_path === assets.copy_path) return true;
+    return false;
+  });
+  if (assetMatches.length === 1) return assetMatches[0];
+
+  // 2) 同行序一对一匹配：原台账行号相同，且同日同平台恰有 1 条未匹配新行与 1 条未认领安全孤儿
+  if (unmatchedCountForSlot === 1 && slotCands.length === 1) {
+    const lc = parseLedgerCellsQuiet(slotCands[0].ledger_cells_json);
+    if (lc.order === rowIdx) return slotCands[0];
+  }
+  return null;
+}
+
+export function importLedger(
+  db,
+  cfg,
+  { sourcePath = cfg.sources.ledger, dryRun = false, archiveNonPlaceholder = false } = {}
+) {
   if (!fs.existsSync(sourcePath)) {
     throw new WbError('NOT_FOUND', 404, `Ledger file not found: ${sourcePath}`);
   }
@@ -346,8 +427,13 @@ export function importLedger(db, cfg, { sourcePath = cfg.sources.ledger, dryRun 
     created: 0,
     updated: 0,
     unchanged: 0,
+    cleaned: 0,
+    archived: 0,
     created_ids: [],
     updated_ids: [],
+    rekeyed_ids: [],
+    archived_ids: [],
+    orphan_skipped_ids: [],
     skipped: [],
     warnings: [],
     table1_merged: 0,
@@ -368,6 +454,9 @@ export function importLedger(db, cfg, { sourcePath = cfg.sources.ledger, dryRun 
   const preservedNotes = [];
   let workRowCount = 0;
 
+  // 第一遍预解析有效台账行，收集本次台账全部 ext_key 与同日同平台未匹配槽位，供安全重键与孤儿归档使用
+  const preparedRows = [];
+  const incomingExactExtKeys = new Set();
   parsed.table2Rows.forEach((rawCells, rowIdx) => {
     const planDate = (rawCells[0] || '').trim();
     const platRaw = (rawCells[1] || '').trim();
@@ -389,6 +478,57 @@ export function importLedger(db, cfg, { sourcePath = cfg.sources.ledger, dryRun 
       preservedNotes.push({ order: rowIdx, line: '|' + rawCells.join('|') + '|' });
       return;
     }
+
+    const extKey = `ledger:${sha256Hex(`${planDate}|${platform}|${normalizeTitle(title)}`).slice(0, 24)}`;
+    incomingExactExtKeys.add(extKey);
+    preparedRows.push({
+      rowIdx,
+      rawCells,
+      planDate,
+      platRaw,
+      platform,
+      lineRaw,
+      title,
+      assetsCol,
+      statusRaw,
+      notesRaw,
+      extKey,
+      assets: resolveAssetsColumn(assetsCol, cfg.asset_root),
+    });
+  });
+
+  // 统计每个 (planDate, platform) 中在库里尚未按 ext_key 命中的新增/改名行数
+  const unmatchedIncomingBySlot = new Map();
+  for (const row of preparedRows) {
+    const hit = db.prepare('SELECT id FROM works WHERE ext_key = ?').get(row.extKey);
+    if (!hit) {
+      const slotKey = `${row.planDate}|${row.platform}`;
+      unmatchedIncomingBySlot.set(slotKey, (unmatchedIncomingBySlot.get(slotKey) || 0) + 1);
+    }
+  }
+
+  // 找出库里此前由台账导入但本次台账中 ext_key 已不存在的未归档候选行
+  const existingImportRows = db
+    .prepare(
+      `SELECT * FROM works
+        WHERE created_by = 'import'
+          AND ext_key LIKE 'ledger:%'
+          AND review_archived = 0`
+    )
+    .all();
+  const orphanPool = existingImportRows.filter((row) => !incomingExactExtKeys.has(String(row.ext_key || '')));
+  // 原地重键仅需满足基础安全护栏（允许同槽位已就绪/带素材作品改名后平滑重键，不制造重复记录）
+  const safeOrphanPool = orphanPool.filter((row) => isSafeLedgerOrphanCandidate(db, row, { archiveNonPlaceholder: true }).eligible);
+
+  const seenWorkIds = new Set();
+  const claimedOrphanIds = new Set();
+  const activeWorkBySlot = new Map();
+
+  const qaCol = resolveQaWorkCol(db);
+  const qaTable = resolveQaTableName(db);
+
+  for (const item of preparedRows) {
+    const { rowIdx, rawCells, planDate, platform, lineRaw, title, statusRaw, notesRaw, extKey, assets } = item;
     workRowCount += 1;
 
     const line = mapLine(lineRaw);
@@ -397,11 +537,7 @@ export function importLedger(db, cfg, { sourcePath = cfg.sources.ledger, dryRun 
     const pubInfo = extractPublishedAt(notesRaw, planDate, stInfo.status);
     if (pubInfo.unknownTime) report.warnings.push({ row: rowIdx + 1, detail: `${title}: 发布时刻未知` });
 
-    const qaCol = resolveQaWorkCol(db);
-    const qaTable = resolveQaTableName(db);
     const { url, platform_ref, qa_question_id: qaQuestionId } = extractLinksAndRefs(notesRaw, title, platform);
-    const assets = resolveAssetsColumn(assetsCol, cfg.asset_root);
-    const extKey = `ledger:${sha256Hex(`${planDate}|${platform}|${normalizeTitle(title)}`).slice(0, 24)}`;
 
     const normT = normalizeTitle(title);
     let table1Meta = null;
@@ -418,7 +554,24 @@ export function importLedger(db, cfg, { sourcePath = cfg.sources.ledger, dryRun 
       overridden: [],
     };
 
-    const existing = db.prepare('SELECT * FROM works WHERE ext_key = ?').get(extKey);
+    let existing = db.prepare('SELECT * FROM works WHERE ext_key = ?').get(extKey);
+    let rekeyed = false;
+    if (!existing) {
+      const slotKey = `${planDate}|${platform}`;
+      const candidate = pickStableRekeyCandidate(safeOrphanPool, claimedOrphanIds, {
+        planDate,
+        platform,
+        rowIdx,
+        assets,
+        unmatchedCountForSlot: unmatchedIncomingBySlot.get(slotKey) || 0,
+      });
+      if (candidate) {
+        existing = candidate;
+        rekeyed = true;
+        claimedOrphanIds.add(String(candidate.id));
+      }
+    }
+
     let workId;
 
     if (!existing) {
@@ -465,7 +618,7 @@ export function importLedger(db, cfg, { sourcePath = cfg.sources.ledger, dryRun 
       }
     } else {
       workId = String(existing.id);
-      const oldCells = existing.ledger_cells_json ? JSON.parse(existing.ledger_cells_json) : {};
+      const oldCells = parseLedgerCellsQuiet(existing.ledger_cells_json);
       const overridden = new Set(oldCells.overridden || []);
 
       // 单向保护：已发布（published / restricted）的作品绝不允许被旧台账降级回未发布状态，
@@ -484,6 +637,7 @@ export function importLedger(db, cfg, { sourcePath = cfg.sources.ledger, dryRun 
       const effectiveStatusRaw = keepStatusRaw ? existing.status_raw : statusRaw;
 
       const changed =
+        rekeyed ||
         (!keepStatus && existing.status !== stInfo.status) ||
         (!keepStatusRaw && existing.status_raw !== statusRaw) ||
         existing.notes_raw !== notesRaw ||
@@ -494,50 +648,108 @@ export function importLedger(db, cfg, { sourcePath = cfg.sources.ledger, dryRun 
       if (changed) {
         report.updated += 1;
         report.updated_ids.push(workId);
+        if (rekeyed) report.rekeyed_ids.push(workId);
         if (!dryRun) {
-          db.prepare(
-            `UPDATE works
-                SET status = ?,
-                    status_raw = ?,
-                    scheduled_at = COALESCE(?, scheduled_at),
-                    published_at = COALESCE(?, published_at),
-                    url = COALESCE(?, url),
-                    platform_ref = COALESCE(?, platform_ref),
-                    ${qaCol} = COALESCE(?, ${qaCol}),
-                    copy_path = COALESCE(?, copy_path),
-                    cover_path = COALESCE(?, cover_path),
-                    video_path = COALESCE(?, video_path),
-                    wechat_html_path = COALESCE(?, wechat_html_path),
-                    native_chapters_path = COALESCE(?, native_chapters_path),
-                    assets_json = ?,
-                    assets_unresolved_json = ?,
-                    notes_raw = ?,
-                    ledger_cells_json = ?,
-                    imported_at = ?,
-                    updated_at = ?
-              WHERE id = ?`
-          ).run(
-            effectiveStatus,
-            effectiveStatusRaw,
-            stInfo.scheduled_at,
-            pubInfo.unknownTime && existing.published_at ? null : pubInfo.published_at,
-            url,
-            platform_ref,
-            qaQuestionId,
-            assets.copy_path,
-            assets.cover_path,
-            assets.video_path,
-            assets.wechat_html_path,
-            assets.native_chapters_path,
-            JSON.stringify(assets.assets),
-            JSON.stringify(assets.unresolved),
-            notesRaw,
-            JSON.stringify(ledgerCells),
-            now,
-            now,
-            workId
-          );
-          if (effectiveStatus === 'published' && existing.compliance_level === 'red') {
+          if (rekeyed) {
+            // 标题/素材原地升级：刷新 ext_key、标题、素材并清空过时合规结果，触发后续自动重检
+            db.prepare(
+              `UPDATE works
+                  SET ext_key = ?,
+                      line = ?,
+                      line_raw = ?,
+                      title = ?,
+                      status = ?,
+                      status_raw = ?,
+                      scheduled_at = COALESCE(?, scheduled_at),
+                      published_at = COALESCE(?, published_at),
+                      url = COALESCE(?, url),
+                      platform_ref = COALESCE(?, platform_ref),
+                      ${qaCol} = COALESCE(?, ${qaCol}),
+                      copy_path = ?,
+                      cover_path = ?,
+                      video_path = ?,
+                      wechat_html_path = ?,
+                      native_chapters_path = ?,
+                      assets_json = ?,
+                      assets_unresolved_json = ?,
+                      compliance_level = 'unchecked',
+                      compliance_json = '{}',
+                      compliance_checked_at = NULL,
+                      notes_raw = ?,
+                      ledger_cells_json = ?,
+                      imported_at = ?,
+                      updated_at = ?
+                WHERE id = ?`
+            ).run(
+              extKey,
+              line,
+              lineRaw,
+              title,
+              effectiveStatus,
+              effectiveStatusRaw,
+              stInfo.scheduled_at,
+              pubInfo.unknownTime && existing.published_at ? null : pubInfo.published_at,
+              url,
+              platform_ref,
+              qaQuestionId,
+              assets.copy_path,
+              assets.cover_path,
+              assets.video_path,
+              assets.wechat_html_path,
+              assets.native_chapters_path,
+              JSON.stringify(assets.assets),
+              JSON.stringify(assets.unresolved),
+              notesRaw,
+              JSON.stringify(ledgerCells),
+              now,
+              now,
+              workId
+            );
+          } else {
+            db.prepare(
+              `UPDATE works
+                  SET status = ?,
+                      status_raw = ?,
+                      scheduled_at = COALESCE(?, scheduled_at),
+                      published_at = COALESCE(?, published_at),
+                      url = COALESCE(?, url),
+                      platform_ref = COALESCE(?, platform_ref),
+                      ${qaCol} = COALESCE(?, ${qaCol}),
+                      copy_path = COALESCE(?, copy_path),
+                      cover_path = COALESCE(?, cover_path),
+                      video_path = COALESCE(?, video_path),
+                      wechat_html_path = COALESCE(?, wechat_html_path),
+                      native_chapters_path = COALESCE(?, native_chapters_path),
+                      assets_json = ?,
+                      assets_unresolved_json = ?,
+                      notes_raw = ?,
+                      ledger_cells_json = ?,
+                      imported_at = ?,
+                      updated_at = ?
+                WHERE id = ?`
+            ).run(
+              effectiveStatus,
+              effectiveStatusRaw,
+              stInfo.scheduled_at,
+              pubInfo.unknownTime && existing.published_at ? null : pubInfo.published_at,
+              url,
+              platform_ref,
+              qaQuestionId,
+              assets.copy_path,
+              assets.cover_path,
+              assets.video_path,
+              assets.wechat_html_path,
+              assets.native_chapters_path,
+              JSON.stringify(assets.assets),
+              JSON.stringify(assets.unresolved),
+              notesRaw,
+              JSON.stringify(ledgerCells),
+              now,
+              now,
+              workId
+            );
+          }
+          if (!rekeyed && effectiveStatus === 'published' && existing.compliance_level === 'red') {
             autoArchivePublishedRedWork(db, workId, { actorRole: 'system', actorLabel: 'import-ledger', cfg });
           }
         }
@@ -548,6 +760,10 @@ export function importLedger(db, cfg, { sourcePath = cfg.sources.ledger, dryRun 
         }
       }
     }
+
+    seenWorkIds.add(workId);
+    const slotKey = `${planDate}|${platform}`;
+    if (!activeWorkBySlot.has(slotKey)) activeWorkBySlot.set(slotKey, workId);
 
     const metric = extractMetricsFromNotes(notesRaw, planDate);
     if (metric && !dryRun) {
@@ -582,7 +798,60 @@ export function importLedger(db, cfg, { sourcePath = cfg.sources.ledger, dryRun 
           WHERE question_id = ?`
       ).run(workId, stInfo.status, now, qaQuestionId);
     }
-  });
+  }
+
+  // 安全清理本次台账中已消失的旧导入孤儿占位（仅当本次台账非空时执行；默认软归档、绝不误删真实数据）
+  if (workRowCount > 0 && orphanPool.length > 0) {
+    for (const orphan of orphanPool) {
+      const oid = String(orphan.id);
+      if (seenWorkIds.has(oid)) continue;
+      const guard = isSafeLedgerOrphanCandidate(db, orphan, { archiveNonPlaceholder });
+      if (!guard.eligible) {
+        report.orphan_skipped_ids.push(oid);
+        report.warnings.push({
+          row: 0,
+          detail: `跳过旧台账记录 ${oid}（${orphan.title}）：保留未归档（原因：${guard.reason}）`,
+        });
+        continue;
+      }
+      const replacementId = activeWorkBySlot.get(`${orphan.plan_date}|${orphan.platform}`) || null;
+      const reviewNote = replacementId
+        ? `台账同步自动归档：原台账占位记录在本次导入中已不存在（同日同平台已有更新记录 ${replacementId}），自动归入复盘留档，不计入待修红灯与逾期。`
+        : '台账同步自动归档：原台账占位记录已从发布台账移除，自动归入复盘留档，不计入待修红灯与逾期。';
+      report.archived += 1;
+      report.cleaned += 1;
+      report.archived_ids.push(oid);
+      if (!dryRun) {
+        db.prepare(
+          `UPDATE works
+              SET review_archived = 1,
+                  review_note = ?,
+                  review_archived_at = ?,
+                  updated_at = ?
+            WHERE id = ? AND review_archived = 0`
+        ).run(reviewNote, now, now, oid);
+        try {
+          db.prepare(
+            `INSERT INTO audit_logs(ts, trace_id, actor_role, actor_label, action, target_type, target_id, result, code, detail_json)
+             VALUES (?, ?, 'system', 'import-ledger', 'work_orphan_auto_archive', 'work', ?, 'ok', NULL, ?)`
+          ).run(
+            now,
+            ulid(),
+            oid,
+            JSON.stringify({
+              ext_key: orphan.ext_key,
+              plan_date: orphan.plan_date,
+              platform: orphan.platform,
+              title: orphan.title,
+              replacement_id: replacementId,
+            })
+          );
+        } catch {
+          // 审计表不可写时不阻塞导入主流程
+        }
+      }
+    }
+  }
 
   report.table2_rows = workRowCount;
   report.table1_unmerged = parsed.table1Rows.length - seenTable1Keys.size;
@@ -621,6 +890,10 @@ export function renderLedgerMarkdown(db) {
   const t2New = [];
 
   for (const w of works) {
+    // 未上线但已归档的旧占位/取消选题不再反写回台账，避免孤儿记录借导出死灰复燃
+    if (Number(w.review_archived || 0) === 1 && w.status !== 'published' && w.status !== 'restricted') {
+      continue;
+    }
     const lc = w.ledger_cells_json ? JSON.parse(w.ledger_cells_json) : null;
     if (lc && lc.table1 && Array.isArray(lc.table1.raw_cells)) {
       t1Rows.push({ order: lc.table1.order, line: '|' + lc.table1.raw_cells.join('|') + '|' });

@@ -84,6 +84,7 @@ export function validateRestrictedTargetDir(
     path.join(realHome, '.codex', 'skills'),
     path.join(realHome, '.opencode', 'skills'),
   ];
+  const resolvedAllowedDirs = allowedDirs.map((d) => resolveRealPathSafe(d));
 
   // 规则 1：严禁落入 dsbot-hive 仓库或任何带锁表/清单的分发目录
   if (isSameOrSubPath(realTarget, realRepo, platform)) {
@@ -124,8 +125,8 @@ export function validateRestrictedTargetDir(
     walk = parent;
   }
 
-  // 规则 2：必须严格为约定的本机技能根目录之一
-  const isAllowed = allowedDirs.some(
+  // 规则 2：必须严格为约定的本机技能根目录之一（支持约定目录本身为合法符号链接，如 dotfiles 管理的 ~/.agents/skills）
+  const isAllowed = resolvedAllowedDirs.some(
     (allowed) => normalizePathForCompare(realTarget, platform) === normalizePathForCompare(allowed, platform)
   );
   if (!isAllowed) {
@@ -172,9 +173,28 @@ export function validateOfficialCommandArgs(args) {
   return { ok: true, args: normalized };
 }
 
+function resolveSafeWinCmdExe(env = process.env) {
+  const raw = String(env?.ComSpec || env?.COMSPEC || '').trim();
+  const unquoted = raw.replace(/^"+|"+$/g, '').trim();
+  if (unquoted && !/[\r\n\0"']/.test(unquoted)) {
+    const base = path.win32.basename(unquoted).toLowerCase();
+    if (base === 'cmd.exe') {
+      return unquoted;
+    }
+  }
+  const sysRoot = String(env?.SystemRoot || env?.SYSTEMROOT || env?.windir || '')
+    .trim()
+    .replace(/^"+|"+$/g, '')
+    .trim();
+  if (sysRoot && !/[\r\n\0"']/.test(sysRoot)) {
+    return path.win32.join(sysRoot, 'System32', 'cmd.exe');
+  }
+  return 'cmd.exe';
+}
+
 /**
  * 构造跨平台官方 CLI spawn 参数：
- * - Windows（Node >= 18.20）：禁止直接无 shell spawn('npx.cmd')（会抛 EINVAL），改经 cmd.exe /d /s /c npx <白名单参数>；
+ * - Windows（Node >= 18.20）：禁止直接无 shell spawn('npx.cmd')（会抛 EINVAL），改经校验后的 cmd.exe /d /s /c npx <白名单参数>；
  * - macOS / Linux：直接 spawn('npx', <白名单参数>)，不经过 shell。
  */
 export function buildOfficialCliInvocation(args, { platform = process.platform, env = process.env } = {}) {
@@ -184,7 +204,7 @@ export function buildOfficialCliInvocation(args, { platform = process.platform, 
   }
   const safeArgs = checked.args;
   if (platform === 'win32') {
-    const comspec = String(env?.ComSpec || env?.COMSPEC || 'cmd.exe').trim() || 'cmd.exe';
+    const comspec = resolveSafeWinCmdExe(env);
     return {
       ok: true,
       platform,

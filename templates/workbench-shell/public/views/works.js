@@ -13,13 +13,42 @@ import { COVER_AR_BUCKETS, platMetaOf, isPortraitPlatform, isVideoTextCardPlatfo
 import { state, withBusyButton, confirmDialog, apiFetch, assetUrl, refreshFaults, renderRoute } from '../components/api.js';
 import { openWorkDetailSheet } from './work-sheet.js';
 
+export function partitionWorksBuckets(allWorks, todayStr = todayShanghaiStr()) {
+  const RED_ELIGIBLE_STATUSES = new Set(['drafting', 'ready', 'awaiting_publish', 'scheduled']);
+  const isUnpubWork = (w) => w.status !== 'published' && w.status !== 'restricted' && !w.review_archived;
+  const isRedEligibleWork = (w) => RED_ELIGIBLE_STATUSES.has(w.status) && !w.review_archived;
+  const workSortRank = (w) => {
+    if (w.review_archived) return 4;
+    if (isRedEligibleWork(w) && w.compliance_level === 'red') return 0;
+    if (isUnpubWork(w)) return 1;
+    if (w.compliance_level === 'red') return 2;
+    return 3;
+  };
+  const sortedWorks = [...(Array.isArray(allWorks) ? allWorks : [])].sort((a, b) => workSortRank(a) - workSortRank(b));
+  const urgentRedWorks = sortedWorks.filter((w) => isRedEligibleWork(w) && w.compliance_level === 'red');
+  const activeWorks = sortedWorks.filter((w) => !w.review_archived);
+  const buckets = {
+    red: urgentRedWorks,
+    pending: activeWorks.filter(
+      (w) => ['idea', 'drafting', 'ready', 'awaiting_publish'].includes(w.status) && !isRedBlockedWork(w)
+    ),
+    scheduled: activeWorks.filter((w) => w.status === 'scheduled'),
+    published: activeWorks.filter((w) => w.status === 'published' || w.status === 'restricted'),
+    review_archive: sortedWorks.filter((w) => Boolean(w.review_archived)),
+    all: activeWorks,
+  };
+  const overdueItems = activeWorks.filter((w) => overdueDaysOfWork(w, todayStr) > 0);
+  const needsProductionItems = activeWorks.filter((w) => isNeedsProductionWork(w, todayStr));
+  return { sortedWorks, urgentRedWorks, buckets, overdueItems, needsProductionItems };
+}
+
 export async function renderWorks(root, query) {
   // 8 秒内的列表数据直接复用，翻页体感即时；过期或首次进入才走网络
   let allWorks = null;
   if (Array.isArray(state.worksCache) && Date.now() - Number(state.worksCacheAt || 0) < 8000) {
     allWorks = state.worksCache;
   } else {
-    const { data } = await apiFetch('/api/works?limit=200');
+    const { data } = await apiFetch('/api/works?limit=200&include_archived=1');
     allWorks = data.items || [];
     state.worksCache = allWorks;
     state.worksCacheAt = Date.now();
@@ -40,29 +69,7 @@ export async function renderWorks(root, query) {
     state.worksTab = 'review_archive';
   }
 
-  const RED_ELIGIBLE_STATUSES = new Set(['drafting', 'ready', 'awaiting_publish', 'scheduled']);
-  const isUnpubWork = (w) => w.status !== 'published' && w.status !== 'restricted' && !w.review_archived;
-  const isRedEligibleWork = (w) => RED_ELIGIBLE_STATUSES.has(w.status) && !w.review_archived;
-  const workSortRank = (w) => {
-    if (w.review_archived) return 4;
-    if (isRedEligibleWork(w) && w.compliance_level === 'red') return 0;
-    if (isUnpubWork(w)) return 1;
-    if (w.compliance_level === 'red') return 2;
-    return 3;
-  };
-  const sortedWorks = [...allWorks].sort((a, b) => workSortRank(a) - workSortRank(b));
-  const urgentRedWorks = sortedWorks.filter((w) => isRedEligibleWork(w) && w.compliance_level === 'red');
-
-  const buckets = {
-    red: urgentRedWorks,
-    pending: sortedWorks.filter(
-      (w) => ['idea', 'drafting', 'ready', 'awaiting_publish'].includes(w.status) && !w.review_archived && !isRedBlockedWork(w)
-    ),
-    scheduled: sortedWorks.filter((w) => w.status === 'scheduled' && !w.review_archived),
-    published: sortedWorks.filter((w) => (w.status === 'published' || w.status === 'restricted') && !w.review_archived),
-    review_archive: sortedWorks.filter((w) => Boolean(w.review_archived)),
-    all: sortedWorks,
-  };
+  const { urgentRedWorks, buckets, overdueItems, needsProductionItems } = partitionWorksBuckets(allWorks, worksTodayStr);
 
   if (!state.worksTab) {
     state.worksTab = urgentRedWorks.length > 0 ? 'red' : 'all';
@@ -175,10 +182,10 @@ export async function renderWorks(root, query) {
   );
 
   const items = isOverdueFilter
-    ? sortedWorks.filter((w) => overdueDaysOfWork(w, worksTodayStr) > 0)
+    ? overdueItems
     : isNeedsProductionFilter
-      ? sortedWorks.filter((w) => isNeedsProductionWork(w, worksTodayStr))
-      : buckets[state.worksTab] || sortedWorks;
+      ? needsProductionItems
+      : buckets[state.worksTab] || buckets.all;
   const worksPg = state.pagers.works;
   const worksTotalPages = Math.max(1, Math.ceil(items.length / worksPg.pageSize));
   if (worksPg.page > worksTotalPages) worksPg.page = worksTotalPages;
@@ -371,7 +378,7 @@ export async function renderWorks(root, query) {
               : null,
             el('div', { class: 'poster-mt' }, [
               statusChip(w),
-              overdueDaysOfWork(w, worksTodayStr) > 0
+              !w.review_archived && overdueDaysOfWork(w, worksTodayStr) > 0
                 ? el('span', {
                     class: 'chip chip-red poster-overdue-chip',
                     text: `逾期 ${overdueDaysOfWork(w, worksTodayStr)} 天`,

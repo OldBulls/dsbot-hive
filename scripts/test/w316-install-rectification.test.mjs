@@ -57,6 +57,14 @@ function makeTemp(prefix) {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
 }
 
+function makeIsolatedDshEnv(extra = {}) {
+  const e = { ...process.env, ...extra };
+  if (!Object.prototype.hasOwnProperty.call(extra, 'DSH_PROFILE')) {
+    delete e.DSH_PROFILE;
+  }
+  return e;
+}
+
 test('W316-1: 真实 SKILL.lock 白名单与 16 分册 A 类对齐 + 安全扫描拦截高危 + 多 CLI 软链', () => {
   const lock = JSON.parse(readRepo('SKILL.lock'));
   const catalog = buildCatalog(lock);
@@ -344,7 +352,7 @@ test('W316-4: preflight 阶段 0 拦截僵尸 Git（E-GIT-MISSING）与 paths.mj
     const pf = await runPreflight({
       stage: 0,
       homeDir: fakeHome,
-      env: { ...process.env, HOME: fakeHome, DSH_HOME: customDsh },
+      env: makeIsolatedDshEnv({ HOME: fakeHome, DSH_HOME: customDsh }),
       runCmd: (cmd, args) => {
         if (cmd === 'git' && args?.[0] === '--version') {
           return { ok: false, status: 1, stdout: '', stderr: 'git is not recognized' };
@@ -620,7 +628,7 @@ test('W316-10: ds-bot 运行态动态检测全分支 + CLI --check-dsbot-runtime
     assert.equal(r0.status, 'not_installed');
     assert.equal(r0.ok, false);
     assert.equal(r0.needsRestart, false);
-    const cliEnvEarly = { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, DSH_HOME: fakeDsh };
+    const cliEnvEarly = makeIsolatedDshEnv({ HOME: fakeHome, USERPROFILE: fakeHome, DSH_HOME: fakeDsh });
     const stateCtlScriptEarly = path.join(REPO_ROOT, 'scripts', 'state-ctl.mjs');
     const stateFileEarly = path.join(fakeHome, '.dsbot-hive', 'state-not-installed.json');
     execFileSync(process.execPath, [stateCtlScriptEarly, 'init', '--state-file', stateFileEarly], { env: cliEnvEarly, encoding: 'utf8' });
@@ -782,7 +790,7 @@ test('W316-10: ds-bot 运行态动态检测全分支 + CLI --check-dsbot-runtime
       JSON.stringify({ dsh: { profile: { bundles: ['@deepseek-ai/dsh-base', 'ds-bot'] } }, dependencies: { 'ds-bot': '0.4.13' } }),
       'utf8'
     );
-    const cliEnv = { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, DSH_HOME: fakeDsh };
+    const cliEnv = makeIsolatedDshEnv({ HOME: fakeHome, USERPROFILE: fakeHome, DSH_HOME: fakeDsh });
     const preflightScript = path.join(REPO_ROOT, 'scripts', 'preflight.mjs');
     const stateCtlScript = path.join(REPO_ROOT, 'scripts', 'state-ctl.mjs');
 
@@ -968,7 +976,7 @@ test('W316-12: 升级顺序与旧插件混搭检测（ds-bot 0.3.10 + engines.ds
     assert.ok(updBad.blocking.some((b) => b.code === 'E-PLUGIN-INCOMPATIBLE'));
 
     // preflight CLI --check-plugin-compat 退出非 0
-    const cliEnv = { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, DSH_HOME: fakeDsh };
+    const cliEnv = makeIsolatedDshEnv({ HOME: fakeHome, USERPROFILE: fakeHome, DSH_HOME: fakeDsh });
     const preflightScript = path.join(REPO_ROOT, 'scripts', 'preflight.mjs');
     let cliErr = null;
     try {

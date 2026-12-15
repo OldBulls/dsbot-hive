@@ -1,6 +1,9 @@
 import { sendJson, WbError } from '../http/errors.mjs';
 import { addDays, isValidDateStr, todayShanghai } from '../lib/time.mjs';
+import { isVisibleOnSchedule } from '../../public/components/format.js';
 import { serializeWork } from './works.mjs';
+
+export { isVisibleOnSchedule };
 
 function weekRange(dateStr) {
   const [y, m, d] = dateStr.split('-').map(Number);
@@ -42,13 +45,21 @@ export function handleCalendar(ctx, req, res, params, url) {
     .prepare(
       `SELECT * FROM works
         WHERE plan_date IS NOT NULL AND plan_date >= ? AND plan_date <= ?
+          AND NOT (review_archived = 1 AND status NOT IN ('published', 'restricted'))
         ORDER BY plan_date ASC, platform ASC`
     )
-    .all(start, end);
+    .all(start, end)
+    .filter(isVisibleOnSchedule);
 
   const unscheduled = ctx.db
-    .prepare('SELECT * FROM works WHERE plan_date IS NULL ORDER BY updated_at DESC LIMIT 50')
-    .all();
+    .prepare(
+      `SELECT * FROM works
+        WHERE plan_date IS NULL
+          AND NOT (review_archived = 1 AND status NOT IN ('published', 'restricted'))
+        ORDER BY updated_at DESC LIMIT 50`
+    )
+    .all()
+    .filter(isVisibleOnSchedule);
 
   sendJson(res, 200, {
     view,

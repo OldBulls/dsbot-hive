@@ -10,6 +10,8 @@ export async function createTestEnv({
   kbBaseUrl = 'http://127.0.0.1:19999/api/v1',
   kbToken = 'ckb_test_secret_token_1234567890',
   kbVaultDir = undefined,
+  assetRoot = undefined,
+  useRealSources = false,
 } = {}) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-test-'));
   fs.chmodSync(tmpDir, 0o700);
@@ -32,32 +34,38 @@ export async function createTestEnv({
   });
   cfgObj.kb.base_url = kbBaseUrl;
   cfgObj.kb.token_file = tokenFile;
+  cfgObj.kb.vault_dir = kbVaultDir !== undefined ? kbVaultDir : '';
   cfgObj.publish_detect = {
     ...(cfgObj.publish_detect || {}),
     secrets_dir: path.join(tmpDir, 'hive-secrets'),
   };
-  if (kbVaultDir !== undefined) {
-    cfgObj.kb.vault_dir = kbVaultDir;
-  }
   cfgObj.adapters = {
     ...(cfgObj.adapters || {}),
     kb: {
       mode: 'http',
-      vaultDir: kbVaultDir !== undefined ? kbVaultDir : cfgObj.kb.vault_dir || '',
+      vaultDir: kbVaultDir !== undefined ? kbVaultDir : '',
       http: { baseUrl: kbBaseUrl, tokenFile, timeoutMs: 5000 },
     },
     session: { mode: 'kb-engine' },
     videoAi: { mode: 'kb-engine' },
   };
-  if (!cfgObj.asset_root) {
-    const testAssetsDir = path.join(tmpDir, 'assets');
+  // 强制隔离到临时 asset_root，绝不继承 user/workbench.json 中的真实项目素材目录（除非调用方显式指定 assetRoot）
+  const testAssetsDir = assetRoot ? path.resolve(assetRoot) : path.join(tmpDir, 'assets');
+  if (!assetRoot) {
     for (const sub of ['文案稿', '视觉海报', '视频成片', '封面图']) {
       fs.mkdirSync(path.join(testAssetsDir, sub), { recursive: true });
     }
-    cfgObj.asset_root = testAssetsDir;
   }
+  cfgObj.asset_root = testAssetsDir;
   if (!Array.isArray(cfgObj.asset_dirs) || cfgObj.asset_dirs.length === 0) {
     cfgObj.asset_dirs = ['文案稿', '视觉海报', '视频成片', '封面图'];
+  }
+  if (!useRealSources) {
+    cfgObj.sources = {
+      ledger: '',
+      question_pool: '',
+      chapters_glob_dir: '',
+    };
   }
 
   const cfgPath = path.join(tmpDir, 'config.json');

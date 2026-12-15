@@ -337,7 +337,7 @@ test('批 5 验收 ②：P0-3 中文/空格 HOME + P1-6 E-STAGE-ORDER 与 skip +
     const emptyBinDir = path.join(tmpRoot, 'empty-bin');
     fs.mkdirSync(emptyBinDir, { recursive: true });
     const cleanEnv = { ...process.env, HOME: zhHome, PATH: emptyBinDir };
-    for (const k of ['DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY']) {
+    for (const k of ['DEEPSEEK_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'GEMINI_API_KEY', 'DSH_HOME', 'DSH_PROFILE']) {
       delete cleanEnv[k];
     }
     const stage0 = await runPreflight({
@@ -686,11 +686,15 @@ test('批 5 验收 ⑥（含 P1-1）：严格隔离 DSH_HOME + preflight 0..7 �
     makeMinimalState(fullState, ['s0-probe', 's1-install', 's2-workbench', 's3-deps', 's5-team', 's6-verify'], {
       skippedSteps: ['s4-xpan'],
     });
+    const isolatedStageEnv = { ...process.env, HOME: tmp };
+    delete isolatedStageEnv.DSH_HOME;
+    delete isolatedStageEnv.DSH_PROFILE;
     for (let s = 0; s <= 7; s += 1) {
       const out = await runPreflight({
         stage: s,
         stateFile: fullState,
         homeDir: tmp,
+        env: isolatedStageEnv,
         checkNetwork: async () => ({ npm: true, github: true, outbound: true }),
       });
       const serialized = JSON.stringify(out);

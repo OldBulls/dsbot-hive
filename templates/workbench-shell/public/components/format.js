@@ -54,6 +54,13 @@ export function overdueDaysOfWork(w, todayStr = todayShanghaiStr()) {
   return diff > 0 ? diff : 0;
 }
 
+export function isVisibleOnSchedule(w) {
+  if (!w) return false;
+  const archived = w.review_archived === true || Number(w.review_archived || 0) === 1;
+  if (!archived) return true;
+  return w.status === 'published' || w.status === 'restricted';
+}
+
 export function isNeedsProductionWork(w, todayStr = todayShanghaiStr()) {
   if (!w || w.status !== 'idea' || w.review_archived || !w.plan_date) return false;
   const todayMs = Date.parse(`${todayStr}T00:00:00+08:00`);

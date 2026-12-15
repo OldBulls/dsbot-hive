@@ -13,6 +13,8 @@ export function runImportTarget(db, cfg, target, trigger = 'ops') {
   let created = 0;
   let updated = 0;
   let skipped = 0;
+  let archived = 0;
+  let cleaned = 0;
   let ok = 1;
   let errText = null;
   let report = null;
@@ -21,6 +23,8 @@ export function runImportTarget(db, cfg, target, trigger = 'ops') {
       report = importLedger(db, cfg);
       created = Number(report.created || 0);
       updated = Number(report.updated || 0);
+      archived = Number(report.archived || 0);
+      cleaned = Number(report.cleaned || 0);
       skipped = coerceCount(report.skipped);
     } else if (target === 'questions') {
       report = importQuestionPool(db, cfg);
@@ -61,6 +65,8 @@ export function runImportTarget(db, cfg, target, trigger = 'ops') {
     ok: ok === 1,
     created,
     updated,
+    archived,
+    cleaned,
     skipped,
     touched_work_ids: touchedWorkIds,
     error: errText,
