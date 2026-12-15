@@ -41,6 +41,7 @@
 - 纠正插件更新说明：**在 DeepSeek Harness 里更新 ds-bot 插件后，必须完全退出并重新打开 DeepSeek Harness 才生效**（不是刷新页面）。
 - 手机端远程统一为官方 DS Bot 手机 App（Android beta，Phone link），走官方 Relay（`wss://relay.dsbot.app/v1/link`），无需开端口、无需 SSH 隧道、无需第三方 `dsh-Go`；附官方 Android APK 下载链接。四语 README 同步。
 - 按最新 UI 重录 `docs/images/workbench-desktop.gif`、`docs/images/workbench-tour.gif`。
+- DSH 版本基线刷至 **0.3.0-rc.2**（2026-12-15 本机重启升级后实装）：`versions.manifest.json` 的 `components.dsh.verified/min` 与 `references/08` 版本表同步更新。
 - 2026-12-15 下午再按 2.0 最新 UI 重录两条 GIF（`workbench-desktop.gif` 1200×750 / 9 帧；`workbench-tour.gif` 390×844 / 6 帧），并修正四语图注漏掉的「知乎与线索」入口、把「总览」改为「今日作战台」。
 
 ### 兼容

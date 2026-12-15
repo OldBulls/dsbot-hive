@@ -10,8 +10,8 @@
   },
   "components": {
     "dsh": {
-      "verified": "0.2.2-rc.5",
-      "min": "0.2.2-rc.5",
+      "verified": "0.3.0-rc.2",
+      "min": "0.3.0-rc.2",
       "priority": "P1"
     },
     "dsBot": {
