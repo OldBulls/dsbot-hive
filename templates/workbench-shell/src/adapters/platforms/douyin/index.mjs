@@ -19,6 +19,12 @@ export const douyinConnector = {
     return s || null;
   },
 
+  /** 从知识库 external_id（dy_<awemeId>）拼回视频链接；拼不出返回 null。 */
+  sourceUrlFromExternalId(externalId) {
+    const id = String(externalId || '').trim().replace(/^dy_/i, '');
+    return /^\d{10,}$/.test(id) ? `https://www.douyin.com/video/${id}` : null;
+  },
+
   normalizeTitle(raw) {
     return String(raw || '');
   },

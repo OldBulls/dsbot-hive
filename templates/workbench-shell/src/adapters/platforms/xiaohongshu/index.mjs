@@ -19,6 +19,12 @@ export const xiaohongshuConnector = {
     return s || null;
   },
 
+  /** 从知识库 external_id（xhs_<noteId>）拼回原帖链接；拼不出返回 null。 */
+  sourceUrlFromExternalId(externalId) {
+    const id = String(externalId || '').trim().replace(/^xhs_/i, '');
+    return /^[0-9a-f]{24}$/i.test(id) ? `https://www.xiaohongshu.com/explore/${id}` : null;
+  },
+
   normalizeTitle(raw) {
     return String(raw || '');
   },

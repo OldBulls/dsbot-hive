@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { sourceUrlFromExternalId } from '../adapters/platforms/index.mjs';
 import { sendJson, WbError } from '../http/errors.mjs';
 import { readJsonBody } from '../http/guard.mjs';
 import { sha256Hex } from '../lib/hash.mjs';
@@ -1037,7 +1038,9 @@ export async function handleKbInspirationDetail(ctx, req, res, params) {
   const title = String(fm.title || raw.title || '').trim() || `知识库灵感 ${docId}`;
   const summary = String(raw.summary || fm.summary || '').trim();
   const sourcePlatform = fm.source_platform || raw.source_platform || null;
-  const sourceUrl = fm.source_url || fm.url || raw.source_url || null;
+  const externalId = String(fm.external_id || raw.external_id || '').trim() || null;
+  const sourceUrl =
+    fm.source_url || fm.url || raw.source_url || sourceUrlFromExternalId(sourcePlatform, externalId) || null;
   const capturedAt = fm.captured_at || raw.captured_at || fm.created_at || raw.created_at || null;
   const updatedAt = raw.updated_at || fm.updated_at || null;
   const tags = normalizeKbStringList(Array.isArray(fm.tags) ? fm.tags : raw.tags);
@@ -1071,6 +1074,7 @@ export async function handleKbInspirationDetail(ctx, req, res, params) {
     wiki_docs: wikiDocs,
     source_platform: sourcePlatform,
     source_url: sourceUrl,
+    external_id: externalId,
     captured_at: capturedAt,
     updated_at: updatedAt,
     value_score: valueScore,

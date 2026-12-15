@@ -50,6 +50,13 @@ export const DEEP_CONNECTOR_IDS = Object.freeze(
   ['zhihu', 'douyin', 'xiaohongshu', 'channels', 'wechat_mp'].filter((id) => BY_ID.get(id)?.supportsDeep)
 );
 
+/** 用平台连接器把知识库 external_id 拼回原文链接（不支持该平台返回 null）。 */
+export function sourceUrlFromExternalId(platform, externalId) {
+  const conn = getConnector(platform);
+  if (!conn || typeof conn.sourceUrlFromExternalId !== 'function') return null;
+  return conn.sourceUrlFromExternalId(externalId) || null;
+}
+
 export function getAllConnectors() {
   return ALL_CONNECTORS;
 }

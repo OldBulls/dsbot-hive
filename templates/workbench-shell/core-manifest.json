@@ -2,9 +2,9 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "2.0.0",
-  "generatedAt": "2026-12-15T07:36:29.572Z",
-  "fileCount": 243,
-  "totalBytes": 2959145,
+  "generatedAt": "2026-12-15T07:58:25.078Z",
+  "fileCount": 244,
+  "totalBytes": 2964188,
   "files": [
     {
       "path": "bin/wb.mjs",
@@ -328,13 +328,13 @@
     },
     {
       "path": "src/adapters/platforms/douyin/index.mjs",
-      "sha256": "0cbaf92203a9184d250ac64cbc349319d66db53d5a12d0dcfbab9652b1cb43b1",
-      "bytes": 2035
+      "sha256": "efcfbf4c54617f6347791733cf04d86e0f89d4d739af237e5bad8189c786ecd3",
+      "bytes": 2325
     },
     {
       "path": "src/adapters/platforms/index.mjs",
-      "sha256": "dc83df9601b3c3e85092df510bd37e175a13d363f5d057d85e6af6b278e66872",
-      "bytes": 10463
+      "sha256": "bb9f768120a5e6a2164a50ed64e4c71da0b0a0c4cfc1a110c7d2cc04161b42ef",
+      "bytes": 10815
     },
     {
       "path": "src/adapters/platforms/wechat_mp/index.mjs",
@@ -343,8 +343,8 @@
     },
     {
       "path": "src/adapters/platforms/xiaohongshu/index.mjs",
-      "sha256": "19433e056e0135f8683c4c28591ee70952224520c6317fa1089cfc0071b21971",
-      "bytes": 2189
+      "sha256": "1d139d58f8a89023d4ae74c8434f02b7f5bdeea259511b66f154a82626cdfffd",
+      "bytes": 2493
     },
     {
       "path": "src/adapters/platforms/zhihu/index.mjs",
@@ -413,8 +413,8 @@
     },
     {
       "path": "src/api/kb.mjs",
-      "sha256": "a7d68f13ce2c3cda1799cc752ba914655dde2dfa8d5cdd85b893244a10006ca6",
-      "bytes": 49468
+      "sha256": "a5decaf60426233ddeba80e5c190c694c640c869c1cdb54a97b9e5cb2f1cf192",
+      "bytes": 49716
     },
     {
       "path": "src/api/leads.mjs",
@@ -795,6 +795,11 @@
       "path": "test/m117-w259-insp-copy.test.mjs",
       "sha256": "ccf7b282008f3e87effa13efd5f98652bc2db12cc0741575aba05791037e539f",
       "bytes": 809
+    },
+    {
+      "path": "test/m118-w260-insp-source-link.test.mjs",
+      "sha256": "9bdf9584eef940f4231308a1ba6440eba718742622146db473fdb6a8f0c550e7",
+      "bytes": 3849
     },
     {
       "path": "test/m22-video.test.mjs",
