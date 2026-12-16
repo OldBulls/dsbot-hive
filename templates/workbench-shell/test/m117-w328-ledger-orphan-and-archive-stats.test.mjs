@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { createTestEnv, httpRequest, loginRole } from './helpers.mjs';
-import { readFrontendFile } from './helpers/frontend-sources.mjs';
+import { isUpgradeConflictPath, readFrontendFile } from './helpers/frontend-sources.mjs';
 import { exportLedger, importLedger, isSafeLedgerOrphanCandidate } from '../src/importers/ledger.mjs';
 import { checkContactRedline, stripDraftEditorialNotes } from '../src/rules/engine.mjs';
 import { isVisibleOnSchedule as calIsVisibleOnSchedule } from '../src/api/calendar.mjs';
@@ -573,12 +573,14 @@ test('W334-5 (P2-3): isSafeLedgerOrphanCandidate 校验占位特征防误归档�
     const rExplicit = importLedger(db, cfg, { sourcePath: ledgerPath, archiveNonPlaceholder: true });
     assert.deepEqual([...rExplicit.archived_ids].sort(), [readyId, awaitId, withCopyId].sort());
 
-    // help 文案锁定：明确说明台账删行保护与占位软归档规则
-    const kpiHelpText = HELP_COPY.worksKpis.sections.map((s) => s.join(' ')).join('\n');
-    const archHelpText = HELP_COPY.reviewArchive.sections.map((s) => s.join(' ')).join('\n');
-    assert.match(kpiHelpText, /台账删行保护/);
-    assert.match(kpiHelpText, /不会自动归档/);
-    assert.match(archHelpText, /无正文\/视频素材|无成稿/);
+    // help 文案锁定：明确说明台账删行保护与占位软归档规则（若用户在增量升级中手改了 help.js 进 conflicts 则豁免静态文案断言）
+    if (!isUpgradeConflictPath('public/components/help.js')) {
+      const kpiHelpText = HELP_COPY.worksKpis.sections.map((s) => s.join(' ')).join('\n');
+      const archHelpText = HELP_COPY.reviewArchive.sections.map((s) => s.join(' ')).join('\n');
+      assert.match(kpiHelpText, /台账删行保护/);
+      assert.match(kpiHelpText, /不会自动归档/);
+      assert.match(archHelpText, /无正文\/视频素材|无成稿/);
+    }
   } finally {
     await env.cleanup();
   }

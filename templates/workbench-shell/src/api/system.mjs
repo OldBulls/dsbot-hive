@@ -2,6 +2,7 @@ import { sendJson } from '../http/errors.mjs';
 import { nowMs } from '../lib/time.mjs';
 import { readAutoSyncState } from '../lib/auto-sync.mjs';
 import { computeAssetVersion } from '../lib/data-version.mjs';
+import { evaluateHeartbeats } from '../lib/heartbeats.mjs';
 import { probeCapabilities } from '../adapters/capabilities.mjs';
 import {
   loadLabels,
@@ -158,6 +159,7 @@ export async function handleSystemHealth(ctx, req, res) {
       ? ctx.autoSync.getStatus()
       : { enabled: true, interval_min: 5, ...readAutoSyncState(ctx.db) },
     schedules: snapMap.schedule_status || { state: 'no_snapshot' },
+    heartbeats: evaluateHeartbeats(ctx.db, ctx.cfg, { now: nowMs() }),
     conversion: { state: 'reserved_v2' },
   };
   if (meta.mpSnapshotKey && meta.mpSnapshotKind) {

@@ -41,6 +41,7 @@ test('outbound network only in kb adapter/publish-detect and child_process only 
   ]);
   const allowedChildProcess = new Set([
     'src/adapters/media/ffprobe.mjs',
+    'src/adapters/media/headless-chrome.mjs',
     'src/adapters/supervisor/launchd.mjs',
     'src/adapters/supervisor/systemd.mjs',
     'src/adapters/supervisor/schtasks.mjs',

@@ -20,6 +20,21 @@
 | 1.3.8 | 第 1 期（同课次） | ✅ 兼容 1.3.x 进度 | 新增知乎去 AI 化与防折叠规范分册（`04k`，只加规则不改接口） |
 | 2.0.0 | 第 1 期（2.0 大版本） | ✅ 兼容 1.3.x 进度（自动迁移） | 2.0 七阶段引导 / 报错自愈 / 无外置存储单机闭环 / 通用密钥文件 / 灵感池门禁 / 建队与定时任务模板 / 2.0 工作台母版与离线静态演示 |
 | 2.1.0 | 第 1 期（2.1 小版本） | ✅ 兼容 2.0.x 进度 | 新增 A 类可选技能 `director-cut-studio`（独立 MIT 公开仓）与分册 25；锁表 A 类 11→12、总 30→31、分册 36→37 |
+| 2.2.0 | 第 1 期（2.2 小版本） | ✅ 兼容 2.1.x / 2.0.x 进度 | 新增封面模板引擎 CLI（90/10 分流）、定时任务心跳看门狗、多平台粉丝快照通用 CLI 与分册 26、小红书反「推广其他平台」经验分册及老用户增量升级热修；分册 37→38 |
+
+## [2.2.0] - 2026-12-16
+
+### 新增与修复（封面 CLI、心跳看门狗、粉丝快照通用化与增量升级热修）
+
+- **统一封面模板引擎 CLI（`wb.mjs cover`）与 90/10 分流**：工作台 `bin/wb.mjs` 新增跨平台命令行入口 `cover <specs|list|select|render|record|stats|doctor>`，覆盖六平台 12 项封面规格、90/10 默认分流（常规走模板轮换，旗舰 `--tier flagship` / `--key` 仅返回定制指引且绝不自动触发付费生图，`--key` 与 `--tier routine` 冲突显式报错，90/10 仅建议不设硬配额）、SQLite 事务与 JSON 独占锁并发安全记录、严格公历校验与东八区默认日期、无头 Chrome 隔离临时 profile 与超时控制、跨平台安装指引及输出路径越界防护；同步更新 `references/24-cover-template-library-guide.md` 至真实 `styles` / `records` / `cover-usage.sqlite` 契约并向后兼容旧版 `templates` 与 `usage-log.json`。
+- **通用定时任务心跳看门狗（`wb.mjs heartbeat`）**：工作台 `bin/wb.mjs` 新增 `heartbeat <mark|check|list|remove>`（`check` / `list` 默认输出人类可读中文摘要，`--json` 输出机器可读 JSON），配套 `/api/bot/heartbeats`、`/api/ops/heartbeats` 与运维页 `#card-heartbeats` 卡片，支持外置配置 `heartbeats.tasks`（含 `enabled: false` 停用过滤抑制历史超期告警）、26 小时超期告警、失败保留 `last_ok_at`、恢复自动解除告警、`BEGIN IMMEDIATE` 忙锁重试与凭据脱敏。
+- **新增通用多平台粉丝快照采集能力与分册 `references/26-follower-snapshot-guide.md`（分册 37 → 38）**：工作台 `bin/wb.mjs` 新增跨平台零 Token 命令行入口 `followers <import|record|overview|platforms>`（与 `POST /api/metrics/followers` 共用 `src/api/followers.mjs` 唯一校验真源：严格按 `followerFamilies` 规则校验平台、总粉丝必填非负整数、新增/取关/净增缺省留空不伪造 0、默认东八区日期、幂等 upsert 并拒绝同批重复冲突）；新增 `references/26-follower-snapshot-guide.md` 说明 ego-lite 登录后采集、CLI 落库与回读验真、掉登录异常处理与按需自建定时任务模板，`references/22-scheduled-task-templates.md` 增加可选扩展入口（不预建定时任务、不含作者账号与数字），并同步 `SKILL.md`、四语 `README*.md` 与 `templates/bot-roster.json` 中 `📡社媒运营` 通用职责说明。
+- **实战经验库新增小红书反「推广其他平台」违规与发前排查分册 `references/17-playbook/platforms/xiaohongshu.md`（原 2.1.1 补丁并入本版）**：沉淀 2026-12-10 小红书笔记发布 1 分钟即触发机审限流的真实教训，覆盖平台红线（限流不删帖、累计三次可能封号）、官方 5 条「推广其他平台」判定细则与「文本违规」提示、文本层 + 图片/视频画面 OCR 双层自查清单，以及「动笔前 → 成稿后 → 出图/剪片后 → 预填草稿前」四步前置排查流程；同步挂入 `references/17-playbook/README.md` 与 `SKILL.md` 实战经验库路由（增量同步后运行 `scripts/playbook-merge.mjs` 即可整合进 `~/.dsbot-hive/playbook-local/`，绝不覆盖个人经验）。
+- **老版本工作台增量升级与状态迁移热修**：修复 `scripts/update.mjs` 的 `decide()`，在版本号相等时通过 `core-manifest.json` 哈希兜底识别核心变更（`manifest-sha-changed`）与缺失清单（`manifest-sha-missing`），防止早期 `2.0.0` 老实例被误判 `up-to-date` 漏升；`checkUpdates()` 读取 `DSBOT_HIVE_STATE_FILE` 并对缺失、落后或非法 `skillVersion` 统一输出 `stateCtl.needMigrate: true` 与 `state-ctl.mjs migrate` 收尾提示（同步写入 `references/20-update-prompt.md`）；`bin/wb.mjs` 统一暴露损坏或权限异常 `config.json` 错误，杜绝静默回退默认库。
+
+### 兼容
+
+- 完全兼容 `2.1.x` 与 `2.0.x` 既有底座与工作台进度，不触碰历史 `v2.0.0` / `v2.1.0` 标签；`package.json` 与 `versions.manifest.json` 的 `skillVersion` 升至 `2.2.0`（工作台模板 `workbenchShell` / `workbenchDemo` 保持 `2.0.0`，同版本号核心清单变化由 `update.mjs` 自动识别增量更新）。
 
 ## [2.1.0] - 2026-12-16
 

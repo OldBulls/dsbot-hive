@@ -281,12 +281,12 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 | **Multi-bot team** | 5 core roles (architect / developer / auditor / curator / chief) + 6 content roles, each with model slot, permission advice, and behavior instructions |
 | **Group collaboration** | One group per project, group notice as the battle map, group memory, bots delegating to each other |
 | **Knowledge base** | Obsidian main + private vault, seven-folder convention, web clipping, automatic local backup (optional encryption & off-site copy), restore drills |
-| **Workbench** | Zero-dependency single-file workbench (desktop + mobile), 4 fixed modules + hot-pluggable business modules + PWA; plus publish auto-detection (one tap confirms a post went live), portrait + landscape covers, and a topic dispatch queue |
-| **Automation** | Windowless boot autostart, stage-7 schedules, local state backup & health checks; when content platforms are enabled, optional daily 09:30 topic selection → 09:45 dispatch |
+| **Workbench** | Zero-dependency single-file workbench (desktop + mobile), 4 fixed modules + hot-pluggable business modules + PWA; plus publish auto-detection (one tap confirms a post went live), portrait + landscape covers, a topic dispatch queue, and a multi-platform follower growth board with cross-platform CLI snapshot import (see [`references/26-follower-snapshot-guide.md`](references/26-follower-snapshot-guide.md), enabled on demand after signing in) |
+| **Automation** | Windowless boot autostart, stage-7 schedules, `wb.mjs heartbeat` scheduled-task watchdog (26h staleness alerts & auto-recovery), local state backup & health checks; when content platforms are enabled, optional daily 09:30 topic selection → 09:45 dispatch |
 | **Experience library** | `references/17-playbook/`: real lessons on platform throttling and collapse, knowledge-base pitfalls, DS Bot permissions and session resets, content production loop; scanned weekly and shipped with every release |
 | **Quality gates** | Independent audit flow, pre-release checklist, UI visual acceptance rules |
 | **Voice cloning (optional)** | Record 10–15 s of clean reference speech and configure a local cloned voice for narration — see [`references/23-voice-cloning-optional-guide.md`](references/23-voice-cloning-optional-guide.md) (optional; skipping it does not affect the base stack) |
-| **Cover template library (optional)** | Build 3–5 cover masters for your own brand, select dynamically by platform/tags/rotation, and turn standout covers into reusable templates — see [`references/24-cover-template-library-guide.md`](references/24-cover-template-library-guide.md) (optional; ships no author templates or sample images) |
+| **Cover template library (optional)** | Build 3–5 cover masters for your own brand with the cross-platform `wb.mjs cover` CLI (90/10 default routing, rotation, headless rendering, and template promotion) — see [`references/24-cover-template-library-guide.md`](references/24-cover-template-library-guide.md) (optional; ships no author templates or sample images) |
 
 <details>
 <summary><b>Lessons paid for in pain</b></summary>
@@ -305,7 +305,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 ```
 dsbot-hive/
 ├── SKILL.md                  # entry: routing table, loads references per scenario
-├── references/               # 37 chapters (each ≤150 lines, prevents truncation)
+├── references/               # 38 chapters (each ≤150 lines, prevents truncation)
 ├── templates/                # workbench templates, vault skeleton, bot roster, schedules
 ├── scripts/                  # env probe, backup, health check, release gate, image-gen probe
 ├── docs/images/              # README images

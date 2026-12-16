@@ -56,6 +56,8 @@ const TOP_KEYS = new Set([
   'publish_detect',
   'publishDetect',
   'dispatch',
+  'cover',
+  'heartbeats',
   'project_scope',
   'retro_file_prefix',
 ]);
@@ -312,6 +314,22 @@ export function defaultConfig(keys = {}, { userDir = null } = {}) {
     project_scope: Array.isArray(wb.projectScope) && wb.projectScope.length > 0 ? wb.projectScope : ['default'],
     retro_file_prefix: String(wb.retroFilePrefix || '复盘'),
     dispatch: wb.dispatch || {},
+    cover: {
+      registryPath: String(wb.cover?.registryPath || ''),
+      usagePath: String(wb.cover?.usagePath || ''),
+      outputRoot: String(wb.cover?.outputRoot || ''),
+      chromePath: String(wb.cover?.chromePath || ''),
+      defaultTier: String(wb.cover?.defaultTier || 'routine'),
+      tierTarget: {
+        routinePct: Number(wb.cover?.tierTarget?.routinePct || 90),
+        flagshipPct: Number(wb.cover?.tierTarget?.flagshipPct || 10),
+        advisoryOnly: true,
+      },
+    },
+    heartbeats: {
+      defaultThresholdHours: Number(wb.heartbeats?.defaultThresholdHours || 26),
+      tasks: Array.isArray(wb.heartbeats?.tasks) ? wb.heartbeats.tasks : [],
+    },
     asset_root: String(wb.assetRoot || ''),
     asset_dirs: Array.isArray(wb.assetDirs) ? wb.assetDirs : [],
     sources: {
@@ -483,6 +501,40 @@ export function loadConfig(
     ...(wb.dispatch || {}),
     ...(raw.dispatch || {}),
   };
+  const rawCover = raw.cover && typeof raw.cover === 'object' ? raw.cover : {};
+  const wbCover = wb.cover && typeof wb.cover === 'object' ? wb.cover : {};
+  const coverCfg = {
+    registryPath: String(process.env.WB_COVER_REGISTRY || rawCover.registryPath || wbCover.registryPath || '').trim(),
+    usagePath: String(process.env.WB_COVER_USAGE || rawCover.usagePath || wbCover.usagePath || '').trim(),
+    outputRoot: String(process.env.WB_COVER_OUTPUT_ROOT || rawCover.outputRoot || wbCover.outputRoot || '').trim(),
+    chromePath: String(process.env.WB_CHROME_PATH || process.env.CHROME_PATH || rawCover.chromePath || wbCover.chromePath || '').trim(),
+    defaultTier: String(rawCover.defaultTier || wbCover.defaultTier || 'routine').trim() || 'routine',
+    tierTarget: {
+      routinePct: Number(rawCover.tierTarget?.routinePct ?? wbCover.tierTarget?.routinePct ?? 90),
+      flagshipPct: Number(rawCover.tierTarget?.flagshipPct ?? wbCover.tierTarget?.flagshipPct ?? 10),
+      advisoryOnly: true,
+    },
+  };
+  const rawHb = raw.heartbeats && typeof raw.heartbeats === 'object' ? raw.heartbeats : {};
+  const wbHb = wb.heartbeats && typeof wb.heartbeats === 'object' ? wb.heartbeats : {};
+  const envHbHours = Number(process.env.WB_HEARTBEAT_THRESHOLD_HOURS);
+  const rawHbHours = Number(
+    rawHb.defaultThresholdHours ??
+      rawHb.default_threshold_hours ??
+      wbHb.defaultThresholdHours ??
+      wbHb.default_threshold_hours ??
+      26
+  );
+  const resolvedHbHours =
+    Number.isFinite(envHbHours) && envHbHours > 0
+      ? envHbHours
+      : Number.isFinite(rawHbHours) && rawHbHours > 0
+        ? rawHbHours
+        : 26;
+  const heartbeatsCfg = {
+    defaultThresholdHours: resolvedHbHours,
+    tasks: Array.isArray(rawHb.tasks) ? rawHb.tasks : Array.isArray(wbHb.tasks) ? wbHb.tasks : [],
+  };
 
   return {
     ...raw,
@@ -528,6 +580,8 @@ export function loadConfig(
     project_scope: projectScope,
     retro_file_prefix: retroFilePrefix,
     dispatch: dispatchCfg,
+    cover: coverCfg,
+    heartbeats: heartbeatsCfg,
     edit_window_days: editWindowDays,
     publishDetect,
     publish_detect: {

@@ -3,6 +3,7 @@ import { readJsonBody } from '../http/guard.mjs';
 import { nowMs } from '../lib/time.mjs';
 import { evaluateFaults } from '../lib/faults.mjs';
 import { buildAttention } from '../lib/attention.mjs';
+import { evaluateHeartbeats } from '../lib/heartbeats.mjs';
 import { describeCodeZh } from '../lib/zh-codes.mjs';
 import { loadPlatformsConfig, syncFamilies } from '../lib/rules-loader.mjs';
 import {
@@ -236,6 +237,8 @@ export async function handleOpsFaults(ctx, req, res, params, url) {
     )
     .get();
 
+  const heartbeats = evaluateHeartbeats(ctx.db, ctx.cfg, { now });
+
   const payload = evaluateFaults({
     now,
     kbState: kbHealth.state,
@@ -249,6 +252,7 @@ export async function handleOpsFaults(ctx, req, res, params, url) {
     outboxOldestPendingAt: outboxPendingRow?.oldest ? Number(outboxPendingRow.oldest) : null,
     redPendingWorksCount: redWorks,
     lastLedgerImportAt: lastImportRow ? Number(lastImportRow.finished_at || lastImportRow.started_at) : null,
+    heartbeats,
   });
 
   ctx._faultsCache = payload;
@@ -1019,6 +1023,8 @@ export async function handleOpsAttention(ctx, req, res, params, url) {
     redCheckFailedRounds = 0;
   }
 
+  const heartbeats = evaluateHeartbeats(ctx.db, ctx.cfg, { now });
+
   const faultSnap = evaluateFaults({
     now,
     kbState: kbHealth.state,
@@ -1032,6 +1038,7 @@ export async function handleOpsAttention(ctx, req, res, params, url) {
     outboxOldestPendingAt: outboxPendingRow?.oldest || null,
     redPendingWorksCount: redPendingWorks.length,
     lastLedgerImportAt: lastImportRow?.finished_at || lastImportRow?.started_at || null,
+    heartbeats,
   });
 
   const attention = buildAttention({
@@ -1048,6 +1055,7 @@ export async function handleOpsAttention(ctx, req, res, params, url) {
   sendJson(res, 200, {
     ...attention,
     kb_state: kbHealth.state,
+    heartbeats,
     lamp: attention.badge > 0 ? 'red' : 'green',
     lamp_text:
       attention.badge > 0
@@ -1056,4 +1064,20 @@ export async function handleOpsAttention(ctx, req, res, params, url) {
           ? `AI 正在处理 ${attention.auto_count} 项`
           : '一切正常',
   });
+}
+
+export async function handleOpsHeartbeats(ctx, req, res, params, url) {
+  ctx.auth.requireBrowserAuth(req);
+  const slug = url.searchParams.get('slug') || '';
+  const thresholdRaw = url.searchParams.get('threshold_hours');
+  try {
+    const result = evaluateHeartbeats(ctx.db, ctx.cfg, {
+      slugFilter: slug,
+      defaultThresholdHours: thresholdRaw || null,
+      now: nowMs(),
+    });
+    sendJson(res, 200, result);
+  } catch (err) {
+    throw new WbError('INVALID_REQUEST', 400, String(err?.message || err));
+  }
 }

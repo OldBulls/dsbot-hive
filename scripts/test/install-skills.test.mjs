@@ -14,6 +14,8 @@ import {
   buildCatalog,
   candidateDirs,
   classifyGitError,
+  installFromRepo,
+  installGroup,
   installOne,
   planInstall,
 } from '../install-skills.mjs';
@@ -214,4 +216,49 @@ test('路径含空格与中文也能装', async () => {
   const res = await installOne(entry, { dir, gitRunner: runnerMaking() });
   assert.equal(res.ok, true);
   assert.ok(fs.existsSync(path.join(dir, 'demo-skill', 'SKILL.md')));
+});
+
+test('W371 摩擦点 5 & 6：libcurl 连接失败归类 timeout、GitError 错误前缀不重复拼接、homeDir 透传到软链目标', async () => {
+  // 1) Failed to connect / Couldn't connect to server / Connection refused 均归类为 timeout
+  assert.equal(
+    classifyGitError("fatal: unable to access 'https://github.com/org/repo/': Failed to connect to github.com port 443 after 75003 ms: Couldn't connect to server"),
+    'timeout'
+  );
+  assert.equal(classifyGitError('fatal: unable to connect: Connection refused'), 'timeout');
+
+  // 2) installOne / installGroup 失败错误前缀不重复拼接两次
+  const dir = tmp('skills-no-dup-prefix');
+  const entryA = { skill: 'skill-a', repo: 'https://example.invalid/r.git', commit: 'a'.repeat(40), subPath: null };
+  const entryB = { skill: 'skill-b', repo: 'https://example.invalid/r.git', commit: 'a'.repeat(40), subPath: null };
+  const failRunner = async () => ({
+    code: 128,
+    out: '',
+    err: "fatal: unable to access 'https://github.com/org/r/': Failed to connect to github.com port 443 after 75003 ms: Couldn't connect to server",
+  });
+
+  const oneRes = await installOne(entryA, { dir, gitRunner: failRunner, retries: 0 });
+  assert.equal(oneRes.ok, false);
+  assert.equal(oneRes.kind, 'timeout');
+  assert.equal((oneRes.error.match(/连接超时/g) || []).length, 1, `不应重复拼接前缀：${oneRes.error}`);
+
+  const grpRes = await installGroup([entryA, entryB], { dir, gitRunner: failRunner, retries: 0 });
+  for (const r of grpRes.values()) {
+    assert.equal(r.ok, false);
+    assert.equal(r.kind, 'timeout');
+    assert.equal((r.error.match(/连接超时/g) || []).length, 1, `installGroup 不应重复拼接前缀：${r.error}`);
+  }
+
+  // 3) CLI 主安装分支透传 homeDir 给 installOne / installGroup，且 linkClis 落到传入的 homeDir
+  const scriptSrc = fs.readFileSync(SCRIPT, 'utf8');
+  assert.match(scriptSrc, /installOne\(group\[0\],\s*\{[^}]*\bhomeDir\b/);
+  assert.match(scriptSrc, /installGroup\(group,\s*\{[^}]*\bhomeDir\b/);
+
+  const fakeHome = tmp('skills-fake-home');
+  fs.mkdirSync(path.join(fakeHome, '.claude', 'skills'), { recursive: true });
+  const repoDir = tmp('skills-fake-repo');
+  fs.writeFileSync(path.join(repoDir, 'SKILL.md'), '# ok\n', 'utf8');
+  const installDir = path.join(fakeHome, '.agents', 'skills');
+  const linkedRes = installFromRepo(entryA, repoDir, { dir: installDir, linkClis: true, homeDir: fakeHome });
+  assert.equal(linkedRes.ok, true);
+  assert.ok(fs.existsSync(path.join(fakeHome, '.claude', 'skills', 'skill-a')), '软链应创建在传入的 homeDir 下');
 });

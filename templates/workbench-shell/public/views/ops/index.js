@@ -12,7 +12,7 @@ import { makeBrandLogo, getSyncFamilies, getQuickOpenFamilies, getEgoLiteDownloa
 import { state, withBusyButton, confirmDialog, apiFetch, bindHorizontalScrollFade, renderFaultBanner, refreshFaults, renderRoute } from '../../components/api.js';
 import { openQrFlowDialog } from './gather.js';
 import { flushVideoKeywordsSave, buildVideoModeCard, buildMediaIngestCard } from './engine.js';
-import { buildAttentionCenterCard, buildAutomationCard } from './todo.js';
+import { buildAttentionCenterCard, buildAutomationCard, buildHeartbeatsCard } from './todo.js';
 
 let autoWatchTimer = null;
 let autoNextTimer = null;
@@ -42,6 +42,7 @@ const OPS_ANCHOR_TO_SEG = {
   'vm-spot-watch': 'gather',
   'card-kb': 'engine',
   'card-automation': 'engine',
+  'card-heartbeats': 'engine',
   'card-outbox': 'engine',
   'card-import': 'engine',
   'card-jobs': 'engine',
@@ -738,6 +739,10 @@ export async function renderOps(root, anchor, { isStale = () => false } = {}) {
     // Row 4.5: 只读「自动化调度」独立卡（与知识库引擎卡同级，支持 30 秒轮询原地刷新）
     const autoCard = buildAutomationCard(state.opsAutomation);
     if (autoCard) nodes.push(autoCard);
+
+    // Row 4.6: 通用「定时任务心跳看门狗」卡（展示超时/从未上报/异常黄牌）
+    const hbCard = buildHeartbeatsCard(sys?.heartbeats || attData?.heartbeats || null);
+    if (hbCard) nodes.push(hbCard);
 
     // Row 5: 入库失败任务卡（统一使用 renderPager）
     const jobsCard = el('article', {

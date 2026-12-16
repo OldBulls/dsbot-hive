@@ -45,6 +45,9 @@ export const BIZ_KEY_RULES = {
     VIDEO_BASE_DEPS: () => 'video:base_deps',
     VIDEO_BACKEND_DOWN: () => 'video:backend_down',
     VIDEO_BACKEND_UNINSTALLED: () => 'video:backend_uninstalled',
+    HEARTBEAT_STALE: (f) => `hb:stale:${f.slug || 'any'}`,
+    HEARTBEAT_NEVER_REPORTED: (f) => `hb:missing:${f.slug || 'any'}`,
+    HEARTBEAT_ERROR: (f) => `hb:error:${f.slug || 'any'}`,
   },
 };
 
@@ -65,6 +68,9 @@ export const WB_FAULT_TIERS = {
   VIDEO_BASE_DEPS: 'human',
   VIDEO_BACKEND_DOWN: 'auto',
   VIDEO_BACKEND_UNINSTALLED: 'human',
+  HEARTBEAT_STALE: 'human',
+  HEARTBEAT_NEVER_REPORTED: 'human',
+  HEARTBEAT_ERROR: 'human',
 };
 
 const CTA_TARGET_MAP = {
@@ -126,6 +132,12 @@ function shortTitleForAttentionCode(code, platName = '') {
       return platName ? `${platName}需先登录` : '内容需先登录原平台';
     case 'MEDIA_PROXY_REQUIRED':
       return '境外站点需开代理';
+    case 'HEARTBEAT_STALE':
+      return '定时任务心跳超时';
+    case 'HEARTBEAT_NEVER_REPORTED':
+      return '定时任务从未上报';
+    case 'HEARTBEAT_ERROR':
+      return '定时任务执行异常';
     default:
       return '';
   }

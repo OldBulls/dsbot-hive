@@ -16,10 +16,34 @@ import { importQuestionPool } from '../src/importers/question-pool.mjs';
 import { importChapters } from '../src/importers/chapters.mjs';
 import { runImportTarget } from '../src/importers/run-import.mjs';
 import { autoPickInspirations } from '../src/api/kb.mjs';
+import {
+  buildFollowersOverview,
+  getFollowerPlatformSpec,
+  upsertFollowerSnapshots,
+} from '../src/api/followers.mjs';
 import { buildProductionQueue } from '../src/api/works.mjs';
 import { runComplianceCheck } from '../src/rules/engine.mjs';
-import { nowMs, todayShanghai } from '../src/lib/time.mjs';
+import { isValidDateStr, nowMs, todayShanghai } from '../src/lib/time.mjs';
 import { ulid } from '../src/lib/ulid.mjs';
+import {
+  evaluateHeartbeats,
+  markHeartbeat,
+  removeHeartbeat,
+} from '../src/lib/heartbeats.mjs';
+import { loadCoverSpecs } from '../src/lib/rules-loader.mjs';
+import { detectChromeBinary, requireChromeBinary } from '../src/adapters/media/headless-chrome.mjs';
+import { loadCoverUsage } from '../src/lib/cover-usage-store.mjs';
+import {
+  getCoverStats,
+  listCoverSpecs,
+  loadCoverRegistry,
+  recordCoverUsage,
+  renderCover,
+  resolveRegistryPath,
+  resolveUsagePath,
+  selectCoverTemplate,
+  todayDateStr,
+} from '../src/lib/cover-engine.mjs';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -437,6 +461,574 @@ function cmdUninstallLaunchd() {
   console.log(`Uninstalled launchd agent: ${dst}`);
 }
 
+function loadConfigSoft() {
+  const homeDir = resolveHomeDir();
+  const cfgPath = path.join(homeDir, 'config.json');
+  try {
+    return loadConfig(homeDir, { allowMissingConfig: true });
+  } catch (err) {
+    if (err?.code === 'CONFIG_MISSING' || err?.code === 'ENOENT') {
+      return { home_dir: homeDir, cover: {} };
+    }
+    throw new Error(
+      `工作台配置加载失败（${cfgPath}）：${err?.message || err}；已中止操作以免误用默认数据库，请修复 config.json 权限（0600）或内容后重试`
+    );
+  }
+}
+
+function printCoverUsage(exitCode = 1) {
+  console.error(
+    [
+      'Usage: node bin/wb.mjs cover <subcommand> [options]',
+      '',
+      'Subcommands:',
+      '  specs [--platform <p>]',
+      '      列出全部六平台封面规格与尺寸',
+      '  list [--registry <path>]',
+      '      列出当前模板注册表的风格、标签与支持情况',
+      '  select --platform <p> [--variant <v>] [--tags <a,b>] [--audience <c|b>] [--date YYYY-MM-DD]',
+      '         [--density <light|medium|high>] [--tier routine|flagship] [--key] [--legacy-size]',
+      '         [--registry <path>] [--usage <path>]',
+      '      按 90/10 默认分流与轮换策略选择封面模板（旗舰档 --tier flagship / --key 仅返回指引，绝不自动触发付费生图）',
+      '  render --style <id> --platform <p> [--variant <v>] --vars <变量JSON文件路径> --out <dir|.png>',
+      '         [--out-root <dir>] [--tier routine|flagship] [--key] [--legacy-size] [--chrome <path>] [--registry <path>]',
+      '      调用本机无头 Chrome/Chromium 渲染封面 PNG 并校验 IHDR 像素尺寸（--key 与 --tier routine 不能同传）',
+      '  record --platform <p> [--variant <v>] [--template <id>] [--tier routine|flagship] [--key]',
+      '         [--date YYYY-MM-DD] [--work-id <id>] [--title <标题>] [--registry <path>] [--usage <path>]',
+      '      并发安全地记录封面选用（SQLite 事务或 JSON 独占锁，支持 routine 与 flagship 统计）',
+      '  stats [--platform <p>] [--days <N>] [--usage <path>]',
+      '      统计常规（routine）与旗舰（flagship）使用次数及占比（90/10 仅作建议性目标，不作硬配额）',
+      '  doctor [--chrome <path>] [--registry <path>] [--usage <path>]',
+      '      检查跨平台无头浏览器探测、注册表与使用记录存储状态',
+    ].join('\n')
+  );
+  process.exit(exitCode);
+}
+
+function printHeartbeatUsage(exitCode = 1) {
+  console.error(
+    [
+      'Usage: node bin/wb.mjs heartbeat <subcommand> [options]',
+      '',
+      'Subcommands:',
+      '  mark --slug <slug> --owner <角色> [--label <中文名>] [--task-id <id>] [--status ok|error]',
+      '       [--note <说明>] [--threshold-hours <N>] [--run-id <幂等ID>] [--db <sqlite路径>]',
+      '      原子写入定时任务心跳（并发安全，支持幂等与失败后恢复解除告警）',
+      '  check [--slug <slug>] [--threshold-hours <N>] [--expect <slug1[:hours],slug2>] [--fail-on-alert] [--json] [--db <sqlite路径>]',
+      '      检查全部或指定定时任务心跳（默认输出中文可读摘要，传 --json 输出机器可读 JSON）；下线任务可用 remove 移除或在配置标 enabled:false',
+      '  list [--slug <slug>] [--threshold-hours <N>] [--json] [--db <sqlite路径>]',
+      '      列出全部已登记与已上报定时任务心跳状态（默认中文摘要，--json 输出原始 JSON）',
+      '  remove --slug <slug> [--db <sqlite路径>]',
+      '      移除已下线定时任务的心跳记录',
+    ].join('\n')
+  );
+  process.exit(exitCode);
+}
+
+function cmdHeartbeat(sub, flags) {
+  if (!sub || sub === 'help' || flags.help) {
+    printHeartbeatUsage(sub === 'help' || flags.help ? 0 : 1);
+  }
+  const cfg = loadConfigSoft();
+  const dbPath =
+    typeof flags.db === 'string' && flags.db.trim()
+      ? path.resolve(flags.db.trim())
+      : cfg.db_path || path.join(cfg.home_dir || resolveHomeDir(), 'workbench.sqlite');
+  const db = openDb(dbPath);
+  try {
+    if (sub === 'mark') {
+      const slug = typeof flags.slug === 'string' ? flags.slug : '';
+      const owner = typeof flags.owner === 'string' ? flags.owner : '';
+      const label = typeof flags.label === 'string' ? flags.label : '';
+      const taskId = typeof flags['task-id'] === 'string' ? flags['task-id'] : '';
+      const status = typeof flags.status === 'string' ? flags.status : 'ok';
+      const note = typeof flags.note === 'string' ? flags.note : '';
+      const runId = typeof flags['run-id'] === 'string' ? flags['run-id'] : '';
+      const thresholdHours =
+        typeof flags['threshold-hours'] === 'string' ? flags['threshold-hours'] : null;
+      const nowOverride =
+        typeof flags['now-ms'] === 'string' && Number.isFinite(Number(flags['now-ms']))
+          ? Number(flags['now-ms'])
+          : nowMs();
+
+      const written = markHeartbeat(db, {
+        slug,
+        owner,
+        label,
+        taskId,
+        status,
+        note,
+        thresholdHours,
+        runId,
+        now: nowOverride,
+      });
+
+      try {
+        const audit = new AuditLogger(db);
+        audit.record({
+          traceId: ulid(),
+          actorRole: 'bot',
+          actorLabel: written.record.owner || 'cli',
+          action: 'heartbeat_mark',
+          targetType: 'heartbeat',
+          targetId: written.record.slug,
+          result: written.record.status === 'ok' ? 'ok' : 'error',
+          detail: {
+            via: 'cli',
+            task_id: written.record.task_id,
+            status: written.record.status,
+            idempotent: written.idempotent,
+          },
+        });
+      } catch {
+        // 审计写入失败不阻断心跳记录
+      }
+
+      const evaluated = evaluateHeartbeats(db, cfg, {
+        slugFilter: written.record.slug,
+        now: nowOverride,
+      });
+      console.log(
+        JSON.stringify(
+          {
+            ok: true,
+            idempotent: written.idempotent,
+            db_path: dbPath,
+            record: written.record,
+            item: evaluated.items[0] || null,
+          },
+          null,
+          2
+        )
+      );
+      return;
+    }
+
+    if (sub === 'check' || sub === 'list') {
+      const slugFilter = typeof flags.slug === 'string' ? flags.slug : '';
+      const thresholdHours =
+        typeof flags['threshold-hours'] === 'string' ? flags['threshold-hours'] : null;
+      const expectRaw = typeof flags.expect === 'string' ? flags.expect : '';
+      const expectedTasks = expectRaw
+        ? expectRaw
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : null;
+      const nowOverride =
+        typeof flags['now-ms'] === 'string' && Number.isFinite(Number(flags['now-ms']))
+          ? Number(flags['now-ms'])
+          : nowMs();
+
+      const report = evaluateHeartbeats(db, cfg, {
+        expectedTasks,
+        defaultThresholdHours: thresholdHours,
+        slugFilter,
+        now: nowOverride,
+      });
+      if (flags.json) {
+        console.log(JSON.stringify({ ...report, db_path: dbPath }, null, 2));
+      } else {
+        const lines = [
+          `【定时任务心跳看门狗】${report.lamp_text}（共 ${report.counts.total} 项：正常 ${report.counts.ok} / 超时 ${report.counts.stale} / 从未上报 ${report.counts.never_reported} / 异常 ${report.counts.error}）`,
+          `数据库：${dbPath}`,
+        ];
+        if (report.items.length === 0) {
+          lines.push('  （当前暂无监控任务，可用 wb.mjs heartbeat mark 上报或在 user/workbench.json 配置 heartbeats.tasks）');
+        } else {
+          for (const item of report.items) {
+            const badge = item.alert_level === 'green' ? '正常' : '告警';
+            lines.push(`  - [${badge} · ${item.state_zh}] ${item.display_name}：${item.message_zh}`);
+          }
+        }
+        console.log(lines.join('\n'));
+      }
+      if (flags['fail-on-alert'] && report.alert_count > 0) {
+        process.exit(1);
+      }
+      return;
+    }
+
+    if (sub === 'remove') {
+      const slug = typeof flags.slug === 'string' ? flags.slug : '';
+      const res = removeHeartbeat(db, slug);
+      console.log(JSON.stringify({ ...res, db_path: dbPath }, null, 2));
+      return;
+    }
+
+    printHeartbeatUsage(1);
+  } finally {
+    db.close();
+  }
+}
+
+function printFollowersUsage(exitCode = 1) {
+  console.error(
+    [
+      'Usage: node bin/wb.mjs followers <subcommand> [options]',
+      '',
+      'Subcommands:',
+      '  import --file <json路径|-> [--date YYYY-MM-DD] [--source <来源>] [--by <角色>] [--db <sqlite路径>]',
+      '      从 JSON 文件（或 --stdin / --file -）批量幂等导入粉丝快照，无需在命令行传 token',
+      '  record --platform <平台ID> --total <非负整数> [--new <非负整数>] [--unfollowed <非负整数>]',
+      '         [--net <整数>] [--date YYYY-MM-DD] [--source <来源>] [--by <角色>] [--db <sqlite路径>]',
+      '      记录单平台当日（或指定日期）粉丝快照；未提供的增量字段保持 null 绝不伪造 0',
+      '  overview [--date YYYY-MM-DD] [--db <sqlite路径>]',
+      '      只读回查当前工作台粉丝概览（与首页「粉丝增长」看板同源，零重复存储）',
+      '  platforms',
+      '      列出规则配置中支持粉丝快照的平台 ID 与中文名称',
+    ].join('\n')
+  );
+  process.exit(exitCode);
+}
+
+function readJsonTextWithBomStrip(filePathOrDash, useStdin = false) {
+  const fromStdin = useStdin || filePathOrDash === '-';
+  let rawText = '';
+  if (fromStdin) {
+    rawText = fs.readFileSync(0, 'utf8');
+  } else {
+    const resolved = path.resolve(filePathOrDash);
+    if (!fs.existsSync(resolved)) {
+      throw new Error(`找不到粉丝快照 JSON 文件：${resolved}`);
+    }
+    rawText = fs.readFileSync(resolved, 'utf8');
+  }
+  const clean = rawText.replace(/^\uFEFF/, '').trim();
+  if (!clean) {
+    throw new Error('粉丝快照 JSON 内容为空');
+  }
+  try {
+    return JSON.parse(clean);
+  } catch (err) {
+    throw new Error(`粉丝快照 JSON 解析失败：${err?.message || err}`);
+  }
+}
+
+function cmdFollowers(sub, flags) {
+  if (!sub || sub === 'help' || flags.help) {
+    printFollowersUsage(sub === 'help' || flags.help ? 0 : 1);
+  }
+  const cfg = loadConfigSoft();
+  const userDir = cfg.user_dir ?? null;
+  const overrides = cfg.platforms?.overrides ?? null;
+
+  if (sub === 'platforms') {
+    const spec = getFollowerPlatformSpec({ userDir, overrides });
+    console.log(
+      JSON.stringify(
+        {
+          ok: true,
+          count: spec.families.length,
+          platforms: spec.families.map((f) => ({
+            id: f.id,
+            label: f.label || f.id,
+            creator_url: f.creatorUrl || '',
+          })),
+        },
+        null,
+        2
+      )
+    );
+    return;
+  }
+
+  const dbPath =
+    typeof flags.db === 'string' && flags.db.trim()
+      ? path.resolve(flags.db.trim())
+      : cfg.db_path || path.join(cfg.home_dir || resolveHomeDir(), 'workbench.sqlite');
+  const db = openDb(dbPath);
+  try {
+    if (sub === 'overview' || sub === 'show' || sub === 'list') {
+      const dateStr =
+        typeof flags.date === 'string' && flags.date.trim()
+          ? flags.date.trim()
+          : todayShanghai();
+      if (!isValidDateStr(dateStr)) {
+        throw new Error('snapshot_date 必须为 YYYY-MM-DD 格式');
+      }
+      const followers = buildFollowersOverview(db, dateStr, { userDir, overrides });
+      console.log(
+        JSON.stringify(
+          {
+            ok: true,
+            date: dateStr,
+            db_path: dbPath,
+            followers,
+          },
+          null,
+          2
+        )
+      );
+      return;
+    }
+
+    if (sub === 'import' || sub === 'record') {
+      const by = typeof flags.by === 'string' && flags.by.trim() ? flags.by.trim().slice(0, 48) : 'cli';
+      const defaultSource =
+        typeof flags.source === 'string' && flags.source.trim()
+          ? flags.source.trim().slice(0, 64)
+          : by === 'cli'
+            ? 'cli'
+            : `cli:${by}`;
+      const defaultDate =
+        typeof flags.date === 'string' && flags.date.trim() ? flags.date.trim() : null;
+      const nowOverride =
+        typeof flags['now-ms'] === 'string' && Number.isFinite(Number(flags['now-ms']))
+          ? Number(flags['now-ms'])
+          : nowMs();
+
+      let payload;
+      if (sub === 'import') {
+        const useStdin = Boolean(flags.stdin);
+        const fileArg = typeof flags.file === 'string' ? flags.file.trim() : '';
+        if (!useStdin && !fileArg) {
+          throw new Error('缺少必填参数 --file <json路径>（或 --stdin）');
+        }
+        payload = readJsonTextWithBomStrip(fileArg, useStdin);
+      } else {
+        const item = {
+          platform: typeof flags.platform === 'string' ? flags.platform.trim() : '',
+          total_followers: typeof flags.total === 'string' ? flags.total.trim() : undefined,
+        };
+        if (defaultDate) item.snapshot_date = defaultDate;
+        if (typeof flags.new === 'string') item.new_followers = flags.new.trim();
+        if (typeof flags.unfollowed === 'string') item.unfollowed = flags.unfollowed.trim();
+        if (typeof flags.net === 'string') item.net_change = flags.net.trim();
+        payload = { items: [item] };
+      }
+
+      const result = upsertFollowerSnapshots(db, payload, {
+        defaultDate,
+        defaultSource,
+        now: nowOverride,
+        userDir,
+        overrides,
+      });
+
+      try {
+        const audit = new AuditLogger(db);
+        audit.record({
+          traceId: ulid(),
+          actorRole: 'bot',
+          actorLabel: by,
+          action: 'metrics_followers',
+          targetType: 'metrics',
+          targetId: result.items.map((n) => n.platform).join(',').slice(0, 64),
+          result: 'ok',
+          detail: { upserted: result.upserted, via: 'cli' },
+        });
+      } catch {
+        // 审计写入失败不阻断粉丝快照导入
+      }
+
+      console.log(
+        JSON.stringify(
+          {
+            ok: true,
+            upserted: result.upserted,
+            snapshot_date_default: result.snapshot_date_default,
+            db_path: dbPath,
+            followers: result.followers,
+          },
+          null,
+          2
+        )
+      );
+      return;
+    }
+
+    printFollowersUsage(1);
+  } finally {
+    db.close();
+  }
+}
+
+function cmdCover(sub, flags) {
+  if (!sub || sub === 'help' || flags.help) {
+    printCoverUsage(sub === 'help' || flags.help ? 0 : 1);
+  }
+  const cfg = loadConfigSoft();
+  const specsConfig = loadCoverSpecs({ userDir: cfg.user_dir || null });
+  const registryPath = resolveRegistryPath(cfg, typeof flags.registry === 'string' ? flags.registry : '');
+  const usagePath = resolveUsagePath(cfg, typeof flags.usage === 'string' ? flags.usage : '', cfg.home_dir);
+
+  if (sub === 'specs') {
+    const items = listCoverSpecs(specsConfig, {
+      platform: typeof flags.platform === 'string' ? flags.platform : '',
+    });
+    console.log(JSON.stringify({ ok: true, count: items.length, specs: items }, null, 2));
+    return;
+  }
+
+  if (sub === 'doctor') {
+    const chrome = detectChromeBinary({
+      explicitPath: typeof flags.chrome === 'string' ? flags.chrome : cfg?.cover?.chromePath || '',
+    });
+    const registryExists = fs.existsSync(registryPath);
+    let styleCount = 0;
+    let registryError = null;
+    if (registryExists) {
+      try {
+        styleCount = (loadCoverRegistry(registryPath).styles || []).length;
+      } catch (err) {
+        registryError = err.message;
+      }
+    }
+    const usageExists = fs.existsSync(usagePath);
+    console.log(
+      JSON.stringify(
+        {
+          ok: chrome.found && registryExists && !registryError,
+          platform: process.platform,
+          chrome,
+          registry: {
+            path: registryPath,
+            exists: registryExists,
+            style_count: styleCount,
+            error: registryError,
+          },
+          usage: {
+            path: usagePath,
+            exists: usageExists,
+          },
+          output_root: cfg?.cover?.outputRoot || null,
+          specs_count: listCoverSpecs(specsConfig).length,
+        },
+        null,
+        2
+      )
+    );
+    return;
+  }
+
+  if (sub === 'list') {
+    const registry = loadCoverRegistry(registryPath);
+    const styles = (registry.styles || []).map((s) => ({
+      id: s.id,
+      name: s.name,
+      status: s.status,
+      mood: s.mood,
+      mood_label: s.moodLabel || s.mood,
+      density: s.density || 'medium',
+      role: s.role || '',
+      topic_tags: s.topicTags || [],
+      native_platforms: Object.entries(s.platforms || {}).map(([k, v]) => ({
+        key: k,
+        width: v.width,
+        height: v.height,
+        template: v.template,
+      })),
+    }));
+    console.log(
+      JSON.stringify(
+        {
+          ok: true,
+          registry_path: registryPath,
+          version: registry.version || '1.0.0',
+          starter: Boolean(registry.starter),
+          style_count: styles.length,
+          styles,
+        },
+        null,
+        2
+      )
+    );
+    return;
+  }
+
+  if (sub === 'select') {
+    const registry = loadCoverRegistry(registryPath);
+    const usage = loadCoverUsage(usagePath);
+    const res = selectCoverTemplate({
+      registry,
+      usage,
+      specsConfig,
+      platform: typeof flags.platform === 'string' ? flags.platform : '',
+      variant: typeof flags.variant === 'string' ? flags.variant : '',
+      tags: typeof flags.tags === 'string' ? flags.tags : '',
+      audience: typeof flags.audience === 'string' ? flags.audience : '',
+      date: typeof flags.date === 'string' ? flags.date : todayDateStr(),
+      density: typeof flags.density === 'string' ? flags.density : '',
+      tier: typeof flags.tier === 'string' ? flags.tier : '',
+      isKey: Boolean(flags.key),
+      legacySize: Boolean(flags['legacy-size']),
+    });
+    console.log(JSON.stringify(res, null, 2));
+    return;
+  }
+
+  if (sub === 'render') {
+    const registry = loadCoverRegistry(registryPath);
+    const explicitChrome = typeof flags.chrome === 'string' ? flags.chrome : cfg?.cover?.chromePath || '';
+    const isFlagship =
+      Boolean(flags.key) ||
+      ['flagship', 'key', 'hero', 'custom', '旗舰', '重点', '重点稿'].includes(
+        String(flags.tier || '').trim().toLowerCase()
+      );
+    const chromeBin = isFlagship ? '' : requireChromeBinary({ explicitPath: explicitChrome }).path;
+    const allowedOutputRoot =
+      typeof flags['out-root'] === 'string'
+        ? flags['out-root']
+        : flags['no-out-root']
+          ? ''
+          : cfg?.cover?.outputRoot || '';
+    const res = renderCover({
+      registry,
+      specsConfig,
+      chromeBin,
+      styleId: typeof flags.style === 'string' ? flags.style : '',
+      platform: typeof flags.platform === 'string' ? flags.platform : '',
+      variant: typeof flags.variant === 'string' ? flags.variant : '',
+      varsPath: typeof flags.vars === 'string' ? flags.vars : '',
+      outTarget: typeof flags.out === 'string' ? flags.out : '',
+      allowedOutputRoot,
+      legacySize: Boolean(flags['legacy-size']),
+      tier: typeof flags.tier === 'string' ? flags.tier : '',
+      isKey: Boolean(flags.key),
+    });
+    for (const w of res.warnings || []) {
+      console.error(`[字数提醒][${res.style}/${res.spec_key}] ${w}`);
+    }
+    console.log(JSON.stringify(res, null, 2));
+    return;
+  }
+
+  if (sub === 'record') {
+    const registry = loadCoverRegistry(registryPath);
+    const res = recordCoverUsage({
+      registry,
+      usagePath,
+      specsConfig,
+      platform: typeof flags.platform === 'string' ? flags.platform : '',
+      variant: typeof flags.variant === 'string' ? flags.variant : '',
+      templateId: typeof flags.template === 'string' ? flags.template : '',
+      tier: typeof flags.tier === 'string' ? flags.tier : '',
+      isKey: Boolean(flags.key),
+      date: typeof flags.date === 'string' ? flags.date : todayDateStr(),
+      workId: typeof flags['work-id'] === 'string' ? flags['work-id'] : '',
+      title: typeof flags.title === 'string' ? flags.title : '',
+    });
+    console.log(JSON.stringify(res, null, 2));
+    return;
+  }
+
+  if (sub === 'stats') {
+    const days = flags.days !== undefined ? Number.parseInt(String(flags.days), 10) : 0;
+    const res = getCoverStats({
+      usagePath,
+      specsConfig,
+      platform: typeof flags.platform === 'string' ? flags.platform : '',
+      windowDays: Number.isFinite(days) && days > 0 ? days : 0,
+      asOfDate: typeof flags.date === 'string' ? flags.date : '',
+    });
+    console.log(JSON.stringify(res, null, 2));
+    return;
+  }
+
+  printCoverUsage(1);
+}
+
 async function main() {
   const { pos, flags } = parseArgs(process.argv.slice(2));
   const cmd = pos[0];
@@ -465,6 +1057,15 @@ async function main() {
     case 'works':
       cmdWorks(pos[1], pos[2], flags);
       break;
+    case 'cover':
+      cmdCover(pos[1], flags);
+      break;
+    case 'heartbeat':
+      cmdHeartbeat(pos[1], flags);
+      break;
+    case 'followers':
+      cmdFollowers(pos[1], flags);
+      break;
     case 'install-launchd':
       cmdInstallLaunchd();
       break;
@@ -472,7 +1073,7 @@ async function main() {
       cmdUninstallLaunchd();
       break;
     default:
-      console.log('Usage: node bin/wb.mjs <init|keys|import|ledger|check|outbox|inspiration|works|install-launchd|uninstall-launchd>');
+      console.log('Usage: node bin/wb.mjs <init|keys|import|ledger|check|outbox|inspiration|works|cover|heartbeat|followers|install-launchd|uninstall-launchd>');
       process.exit(cmd ? 1 : 0);
   }
 }

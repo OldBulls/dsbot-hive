@@ -701,6 +701,7 @@ test('§11.11 #11: edit window NULL safe, and 2 consecutive remote misses log ed
     const { app } = env;
     const today = todayShanghai();
     const now = Date.now();
+    app.ctx.cfg.publishDetect.connectors.bilibili ??= { enabled: true };
     app.ctx.cfg.publishDetect.connectors.bilibili.mid = '12345678';
 
     // 插入 1 条处于 editable 窗口的 B站已发作品 + 1 条 1.x 迁移 edit_window_state=NULL 已发红灯作品 + 1 条今日待发触发轻查

@@ -1,0 +1,84 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-16",
+  "starter": true,
+  "description": "最小通用封面模板启动包（面向任意团队/学员开箱即用，无私有品牌与绑定路径；生产使用建议按自身品牌持续扩充并视觉走查）",
+  "styles": [
+    {
+      "id": "starter-clean-editorial",
+      "name": "通用清爽编辑风",
+      "role": "日常干货、方法论、产品与工作流复盘通用起点模板",
+      "mood": "warm-editorial",
+      "moodLabel": "暖白编辑风",
+      "density": "medium",
+      "topicTags": [
+        "workbench",
+        "demo",
+        "product",
+        "workflow",
+        "efficiency",
+        "productivity",
+        "tutorial",
+        "sop",
+        "checklist",
+        "review"
+      ],
+      "audiences": ["c", "b"],
+      "status": "active",
+      "version": "1.0.0",
+      "adaptiveTemplate": "templates/adaptive/generic.html",
+      "platforms": {},
+      "slotSchema": {
+        "eyebrow": { "label": "顶部眉标", "maxChars": 16, "required": false },
+        "titleLine1": { "label": "主标题第 1 行", "maxChars": 12, "required": true },
+        "titleLine2Plain": { "label": "主标题第 2 行普通段", "maxChars": 8, "required": false },
+        "titleLine2Highlight": { "label": "主标题第 2 行高亮词", "maxChars": 6, "required": false },
+        "subtitle": { "label": "副标题说明", "maxChars": 28, "required": false },
+        "statusPill": { "label": "角标胶囊", "maxChars": 12, "required": false },
+        "point1": { "label": "要点 1", "maxChars": 20, "required": false },
+        "point2": { "label": "要点 2", "maxChars": 20, "required": false },
+        "point3": { "label": "要点 3", "maxChars": 20, "required": false },
+        "footerNote": { "label": "底注", "maxChars": 20, "required": false },
+        "mainShotUri": { "label": "可选主配图", "type": "image", "required": false }
+      }
+    },
+    {
+      "id": "starter-slate-tech",
+      "name": "通用深色科技风",
+      "role": "工具拆解、自动化架构与硬核技术内容通用起点模板",
+      "mood": "dark-tech",
+      "moodLabel": "深色科技风",
+      "density": "medium-high",
+      "topicTags": [
+        "ai-tool",
+        "automation",
+        "architecture",
+        "tech",
+        "cli",
+        "mcp",
+        "kb",
+        "comparison",
+        "opinion",
+        "pitfall"
+      ],
+      "audiences": ["c", "b"],
+      "status": "active",
+      "version": "1.0.0",
+      "adaptiveTemplate": "templates/adaptive/generic.html",
+      "platforms": {},
+      "slotSchema": {
+        "eyebrow": { "label": "顶部眉标", "maxChars": 16, "required": false },
+        "titleLine1": { "label": "主标题第 1 行", "maxChars": 12, "required": true },
+        "titleLine2Plain": { "label": "主标题第 2 行普通段", "maxChars": 8, "required": false },
+        "titleLine2Highlight": { "label": "主标题第 2 行高亮词", "maxChars": 6, "required": false },
+        "subtitle": { "label": "副标题说明", "maxChars": 28, "required": false },
+        "statusPill": { "label": "角标胶囊", "maxChars": 12, "required": false },
+        "point1": { "label": "要点 1", "maxChars": 20, "required": false },
+        "point2": { "label": "要点 2", "maxChars": 20, "required": false },
+        "point3": { "label": "要点 3", "maxChars": 20, "required": false },
+        "footerNote": { "label": "底注", "maxChars": 20, "required": false },
+        "mainShotUri": { "label": "可选主配图", "type": "image", "required": false }
+      }
+    }
+  ]
+}

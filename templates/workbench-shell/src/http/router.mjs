@@ -59,6 +59,7 @@ import {
   handleOpsBreakerReset,
   handleOpsDeepWatchByUrl,
   handleOpsFaults,
+  handleOpsHeartbeats,
   handleOpsJobReplay,
   handleOpsJobs,
   handleOpsJobsReplayAll,
@@ -78,7 +79,9 @@ import {
   handleOpsVideoModeSwitch,
 } from '../api/ops.mjs';
 import {
+  handleBotGetHeartbeats,
   handleBotPatchWork,
+  handleBotPostHeartbeat,
   handleBotPostLead,
   handleBotPostMetrics,
   handleBotPostZhihuQuestion,
@@ -102,6 +105,7 @@ const resolveApiDomains = createDomainResolver(
     { prefix: '/api/inspiration/', domains: ['inspirations', 'works', 'overview', 'ops'] },
     { prefix: '/api/ops/import', domains: ['overview', 'works', 'calendar', 'zhihu', 'qa', 'ops'] },
     { prefix: '/api/ops', domains: ['ops', 'overview'] },
+    { prefix: '/api/bot/heartbeats', domains: ['ops', 'overview'] },
   ],
   ['overview']
 );
@@ -270,6 +274,7 @@ export const ROUTES = [
   { method: 'GET', pattern: '/api/ops/faults', regex: /^\/api\/ops\/faults$/, handler: handleOpsFaults },
   { method: 'GET', pattern: '/api/ops/attention', regex: /^\/api\/ops\/attention$/, handler: handleOpsAttention },
   { method: 'GET', pattern: '/api/ops/automation', regex: /^\/api\/ops\/automation$/, handler: handleOpsAutomation },
+  { method: 'GET', pattern: '/api/ops/heartbeats', regex: /^\/api\/ops\/heartbeats$/, handler: handleOpsHeartbeats },
   { method: 'POST', pattern: '/api/ops/ingest/media-url', regex: /^\/api\/ops\/ingest\/media-url$/, handler: handleOpsMediaIngestUrl },
   { method: 'GET', pattern: '/api/ops/ingest/media-url/recent', regex: /^\/api\/ops\/ingest\/media-url\/recent$/, handler: handleOpsMediaIngestRecent },
   { method: 'GET', pattern: '/api/ops/sync', regex: /^\/api\/ops\/sync$/, handler: handleOpsSyncStatus },
@@ -370,6 +375,8 @@ export const ROUTES = [
     regex: /^\/api\/bot\/snapshots\/(?<kind>[^/]+)$/,
     handler: handleBotPutSnapshot,
   },
+  { method: 'GET', pattern: '/api/bot/heartbeats', regex: /^\/api\/bot\/heartbeats$/, handler: handleBotGetHeartbeats },
+  { method: 'POST', pattern: '/api/bot/heartbeats', regex: /^\/api\/bot\/heartbeats$/, handler: handleBotPostHeartbeat },
 
   ...PRIVATE_ROUTES,
   ...USER_ROUTES,

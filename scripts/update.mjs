@@ -46,6 +46,14 @@ function sha256File(file) {
   return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 }
 
+function manifestFilesDigest(manifestObj) {
+  if (!manifestObj || !Array.isArray(manifestObj.files)) return null;
+  const pairs = manifestObj.files
+    .map((f) => [String(f?.path || ''), String(f?.sha256 || '')])
+    .sort((a, b) => a[0].localeCompare(b[0]));
+  return crypto.createHash('sha256').update(JSON.stringify(pairs)).digest('hex');
+}
+
 function isDirEmpty(dir) {
   if (!fs.existsSync(dir)) return true;
   return fs.readdirSync(dir).filter((n) => n !== '.DS_Store').length === 0;
@@ -102,6 +110,11 @@ export function decide(dir, { skillDir = SKILL_ROOT, skillSchema = null, targetV
   const meta = readSkillManifest(skillDir);
   const SKILL_SCHEMA = skillSchema !== null ? skillSchema : meta.skillSchema;
   const pkgVer = targetVersion || resolveTemplateVersion(templateDir, meta.targetWbVersion);
+  const manifestDir =
+    templateDir ||
+    (!targetVersion && fs.existsSync(path.join(skillDir, 'templates', 'workbench-shell'))
+      ? path.join(skillDir, 'templates', 'workbench-shell')
+      : null);
 
   const instPath = path.join(absDir, '.workbench', 'installed.json');
   const instExists = fs.existsSync(instPath);
@@ -157,7 +170,54 @@ export function decide(dir, { skillDir = SKILL_ROOT, skillSchema = null, targetV
     };
   }
   const cmp = semverCompare(inst.workbenchVersion, pkgVer);
-  if (cmp === 0) return { kind: 'up-to-date', version: inst.workbenchVersion };
+  if (cmp === 0) {
+    // 同版本号兜底校验（P1-1）：比对模板 core-manifest.json 哈希与文件内容摘要，
+    // 防止同版本热修（如早期 v2.0.0 标签 → 后续 2.0.0 修订）被误判为 up-to-date 而漏升。
+    if (manifestDir) {
+      const tplManifestPath = path.join(path.resolve(manifestDir), 'core-manifest.json');
+      if (fs.existsSync(tplManifestPath)) {
+        const tplManifestObj = readJsonSafe(tplManifestPath);
+        // 仅当模板清单版本与目标版本一致时比对（避免私有源仓未投影的旧版 1.3.7 占位清单误判 2.0.0 工作台）
+        if (tplManifestObj && (!tplManifestObj.version || semverCompare(String(tplManifestObj.version), pkgVer) === 0)) {
+          const tplManifestSha = sha256File(tplManifestPath);
+          const localManifestPath = path.join(absDir, 'core-manifest.json');
+          const recordedSha = inst.components?.core?.coreManifestSha256
+            ? String(inst.components.core.coreManifestSha256)
+            : null;
+          const localFileSha = fs.existsSync(localManifestPath) ? sha256File(localManifestPath) : null;
+          const installedSha = recordedSha || localFileSha;
+          if (!installedSha) {
+            return {
+              kind: 'incremental-v2',
+              fromVersion: inst.workbenchVersion,
+              toVersion: pkgVer,
+              reason: 'manifest-sha-missing',
+              fromManifestSha256: null,
+              toManifestSha256: tplManifestSha,
+            };
+          }
+          if (installedSha !== tplManifestSha) {
+            // 若本地与模板 manifest 均存在且仅 generatedAt 不同、所有文件条目哈希完全一致，仍视为 up-to-date
+            const tplFilesDigest = manifestFilesDigest(tplManifestObj);
+            const localFilesDigest = fs.existsSync(localManifestPath)
+              ? manifestFilesDigest(readJsonSafe(localManifestPath))
+              : null;
+            if (!tplFilesDigest || !localFilesDigest || tplFilesDigest !== localFilesDigest) {
+              return {
+                kind: 'incremental-v2',
+                fromVersion: inst.workbenchVersion,
+                toVersion: pkgVer,
+                reason: 'manifest-sha-changed',
+                fromManifestSha256: installedSha,
+                toManifestSha256: tplManifestSha,
+              };
+            }
+          }
+        }
+      }
+    }
+    return { kind: 'up-to-date', version: inst.workbenchVersion };
+  }
   if (cmp > 0) {
     return {
       kind: 'blocked',
@@ -973,7 +1033,7 @@ async function executePathA({
 export function checkUpdates({
   skillDir = SKILL_ROOT,
   targets = [],
-  stateFile = DEFAULT_HIVE_STATE_FILE,
+  stateFile = null,
   templateDir = null,
   homeDir = process.env.HOME || process.env.USERPROFILE || os.homedir(),
   platform = process.platform,
@@ -983,6 +1043,11 @@ export function checkUpdates({
   runCmd = undefined,
 } = {}) {
   const meta = readSkillManifest(skillDir);
+  const resolvedStateFile =
+    stateFile ||
+    env?.DSBOT_HIVE_STATE_FILE ||
+    process.env.DSBOT_HIVE_STATE_FILE ||
+    path.join(homeDir, '.dsbot-hive', 'state.json');
   const pluginCompatibility = detectPluginCompatibility({
     platform,
     homeDir,
@@ -995,7 +1060,7 @@ export function checkUpdates({
   for (const t of targets) {
     if (t) dirSet.add(path.resolve(t));
   }
-  const hiveState = readJsonSafe(stateFile);
+  const hiveState = readJsonSafe(resolvedStateFile);
   if (hiveState?.workbenchDir) dirSet.add(path.resolve(hiveState.workbenchDir));
   if (Array.isArray(hiveState?.extraWorkbenchDirs)) {
     for (const d of hiveState.extraWorkbenchDirs) if (d) dirSet.add(path.resolve(d));
@@ -1022,6 +1087,15 @@ export function checkUpdates({
     });
   }
 
+  const stateRecorded = hiveState?.skillVersion ? String(hiveState.skillVersion) : null;
+  const needMigrate = Boolean(
+    hiveState &&
+      (!stateRecorded ||
+        !isValidSemver(stateRecorded) ||
+        (isValidSemver(meta.skillVersion) &&
+          semverCompare(stateRecorded, meta.skillVersion) < 0))
+  );
+
   return {
     ok: pluginCompatibility.ok,
     blocked: !pluginCompatibility.ok,
@@ -1030,11 +1104,25 @@ export function checkUpdates({
     pluginCompatibility,
     skill: {
       local: meta.skillVersion,
+      stateRecorded,
       schema: meta.skillSchema,
       dirtyFiles,
     },
     workbenches,
-    stateCtl: { needMigrate: false },
+    stateCtl: needMigrate
+      ? {
+          needMigrate: true,
+          from: stateRecorded || 'unknown',
+          to: meta.skillVersion,
+          stateFile: resolvedStateFile,
+          command: `node "${path.join(path.resolve(skillDir), 'scripts', 'state-ctl.mjs')}" migrate`,
+          hint: `本地 state.json 记录的技能版本（${stateRecorded || '未记录'}）落后于当前技能版本（${meta.skillVersion}），请在升级与体检补装完成后运行 state-ctl.mjs migrate 刷新状态版本`,
+        }
+      : {
+          needMigrate: false,
+          stateRecorded,
+          current: meta.skillVersion,
+        },
   };
 }
 

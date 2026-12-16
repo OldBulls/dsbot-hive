@@ -284,4 +284,74 @@ export function buildAutomationCard(auto) {
   ]);
 }
 
+// 定时任务心跳看门狗卡片（归属引擎段，展示所有已登记与已上报任务状态及超时/从未上报黄牌）
+export function buildHeartbeatsCard(hb) {
+  const data = hb && typeof hb === 'object' ? hb : null;
+  const items = Array.isArray(data?.items) ? data.items : [];
+  const alertCount = Number(data?.alert_count || 0);
+  const threshold = Number(data?.default_threshold_hours || 26);
+
+  const card = el('article', {
+    class: items.length === 0 ? 'panel ops-compact-empty' : 'panel',
+    id: 'card-heartbeats',
+  });
+  card.appendChild(
+    el('div', { class: 'ph' }, [
+      el('div', { class: 'flex-row' }, [
+        makeIconTile(alertCount > 0 ? 'alert' : 'shield', alertCount > 0 ? 'amber' : 'mint', 'sm'),
+        el('div', null, [
+          el('h3', { text: '定时任务心跳看门狗' }),
+          el('div', {
+            class: 'muted',
+            text:
+              items.length === 0
+                ? `默认日更阈值 ${threshold} 小时；定时任务成功后上报心跳即可自动监控`
+                : `共监控 ${items.length} 项任务，默认超时阈值 ${threshold} 小时（超时或从未上报亮黄牌提醒）`,
+          }),
+        ]),
+      ]),
+      el('span', {
+        class: `light ${alertCount > 0 ? 'lamp-orange' : 'lamp-green'}`,
+        text: data?.lamp_text || (alertCount > 0 ? `${alertCount} 项黄牌提醒` : '运行正常'),
+      }),
+    ])
+  );
+
+  if (items.length === 0) {
+    card.appendChild(
+      el('div', {
+        class: 'muted',
+        text: '当前尚未登记或上报任何定时任务心跳；可在任务成功后执行 wb heartbeat mark 或在配置中登记 heartbeats.tasks。',
+      })
+    );
+    return card;
+  }
+
+  const list = el('div', { class: 'stack' });
+  for (const it of items) {
+    const isWarn = it.alert_level !== 'green';
+    const metaParts = [];
+    if (it.owner) metaParts.push(`负责：${it.owner}`);
+    metaParts.push(`阈值 ${it.threshold_hours || threshold} 小时`);
+    metaParts.push(it.last_ok_at ? `上次成功：${fmtTime(it.last_ok_at)}` : '尚未成功上报');
+    if (it.note) metaParts.push(it.note);
+
+    list.appendChild(
+      el('div', { class: 'row-item' }, [
+        el('div', { class: 'ops-row-body' }, [
+          el('strong', { text: it.display_name || it.label || it.slug }),
+          el('div', { class: 'muted', text: it.message_zh }),
+          el('div', { class: 'muted', text: metaParts.join(' · ') }),
+        ]),
+        el('span', {
+          class: `chip ${isWarn ? 'chip-yellow' : 'chip-green'}`,
+          text: it.state_zh || (isWarn ? '需排查' : '运行正常'),
+        }),
+      ])
+    );
+  }
+  card.appendChild(list);
+  return card;
+}
+
 // —— 自动化调度面板：原地刷新（不整页重渲染，避免打断输入与滚动）——

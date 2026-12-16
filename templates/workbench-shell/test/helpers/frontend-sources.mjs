@@ -13,6 +13,43 @@ import { fileURLToPath } from 'node:url';
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const PUBLIC_DIR = path.join(REPO_ROOT, 'public');
 
+/**
+ * 读取 upgrade-workbench.mjs 在升级自检期间注入的冲突跳过文件集合（WB_UPGRADE_CONFLICT_PATHS）。
+ * 正常开发 / CI 跑 npm test 时未设置该变量，恒返回空集合，绝不改变常规校验口径。
+ */
+export function getUpgradeConflictPaths() {
+  const raw = process.env.WB_UPGRADE_CONFLICT_PATHS;
+  if (!raw) return new Set();
+  try {
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return new Set();
+    return new Set(
+      arr
+        .map((p) => String(p || '').replace(/\\/g, '/').replace(/^\/+/, '').trim())
+        .filter(Boolean)
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+export function isUpgradeConflictPath(relPath) {
+  const conflicts = getUpgradeConflictPaths();
+  if (conflicts.size === 0) return false;
+  const norm = String(relPath || '').replace(/\\/g, '/').replace(/^\/+/, '').trim();
+  if (!norm) return false;
+  return conflicts.has(norm) || conflicts.has(`public/${norm}`);
+}
+
+function resolveEffectivePublicPath(absPublicPath) {
+  const conflicts = getUpgradeConflictPaths();
+  if (conflicts.size === 0) return absPublicPath;
+  const relFromRepo = path.relative(REPO_ROOT, absPublicPath).split(path.sep).join('/');
+  if (!conflicts.has(relFromRepo)) return absPublicPath;
+  const conflictCopy = path.join(REPO_ROOT, '.upgrade', 'conflicts', ...relFromRepo.split('/'));
+  return fs.existsSync(conflictCopy) ? conflictCopy : absPublicPath;
+}
+
 export const CSS_LOAD_ORDER = [
   'tokens.css',
   'app.css',
@@ -97,12 +134,13 @@ export function listAllFrontendCssFiles() {
 }
 
 export function readFrontendFile(relFromPublic) {
-  return fs.readFileSync(path.join(PUBLIC_DIR, relFromPublic), 'utf8');
+  const abs = resolveEffectivePublicPath(path.join(PUBLIC_DIR, relFromPublic));
+  return fs.readFileSync(abs, 'utf8');
 }
 
 export function readAllFrontendJs() {
   return listAllFrontendJsFiles()
-    .map((abs) => fs.readFileSync(abs, 'utf8'))
+    .map((abs) => fs.readFileSync(resolveEffectivePublicPath(abs), 'utf8'))
     .join('\n');
 }
 
@@ -113,13 +151,13 @@ export function readTokensCss() {
 export function readNonTokenCss() {
   return listAllFrontendCssFiles()
     .filter((abs) => path.relative(PUBLIC_DIR, abs).split(path.sep).join('/') !== 'tokens.css')
-    .map((abs) => fs.readFileSync(abs, 'utf8'))
+    .map((abs) => fs.readFileSync(resolveEffectivePublicPath(abs), 'utf8'))
     .join('\n');
 }
 
 export function readAllFrontendCss() {
   return listAllFrontendCssFiles()
-    .map((abs) => fs.readFileSync(abs, 'utf8'))
+    .map((abs) => fs.readFileSync(resolveEffectivePublicPath(abs), 'utf8'))
     .join('\n');
 }
 
@@ -132,7 +170,7 @@ export function countNonTokenBareColorLines() {
   for (const abs of listAllFrontendCssFiles()) {
     const rel = path.relative(PUBLIC_DIR, abs).split(path.sep).join('/');
     if (rel === 'tokens.css') continue;
-    const text = fs.readFileSync(abs, 'utf8');
+    const text = fs.readFileSync(resolveEffectivePublicPath(abs), 'utf8');
     for (const line of text.split('\n')) {
       if (/^\s*\/\*/.test(line)) continue;
       if (/#[0-9a-fA-F]{3,8}\b|rgba?\s*\(|hsla?\s*\(/.test(line)) count += 1;

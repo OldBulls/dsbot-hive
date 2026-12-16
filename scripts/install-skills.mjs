@@ -698,7 +698,7 @@ export function classifyGitError(stderrText, message = '') {
   const s = `${stderrText || ''}\n${message || ''}`.toLowerCase();
   if (/(could not resolve host|getaddrinfo|name or service not known|temporary failure in name resolution)/.test(s)) return 'dns';
   if (/(permission denied|publickey|authentication failed|403|401|access denied)/.test(s)) return 'auth';
-  if (/(timed out|timeout|operation too slow|early eof|connection reset)/.test(s)) return 'timeout';
+  if (/(timed out|timeout|operation too slow|early eof|connection reset|failed to connect|couldn't connect to server|connection refused)/.test(s)) return 'timeout';
   if (/(not found|repository not found|404)/.test(s)) return 'notfound';
   return 'other';
 }
@@ -855,7 +855,11 @@ export async function installOne(
   return {
     ok: false,
     kind,
-    error: lastError ? `${KIND_TEXT[kind] || KIND_TEXT.other}：${lastError.message}` : '未知错误',
+    error: lastError
+      ? lastError instanceof GitError
+        ? lastError.message
+        : `${KIND_TEXT[kind] || KIND_TEXT.other}：${lastError.message}`
+      : '未知错误',
   };
 }
 
@@ -870,8 +874,12 @@ export async function installGroup(
     return { error: err, kind };
   });
   if (repoDir && repoDir.error) {
+    const errMsg =
+      repoDir.error instanceof GitError
+        ? repoDir.error.message
+        : `${KIND_TEXT[repoDir.kind] || KIND_TEXT.other}：${repoDir.error.message}`;
     for (const entry of entries) {
-      results.set(entry.skill, { ok: false, kind: repoDir.kind, error: `${KIND_TEXT[repoDir.kind] || KIND_TEXT.other}：${repoDir.error.message}` });
+      results.set(entry.skill, { ok: false, kind: repoDir.kind, error: errMsg });
     }
     return results;
   }
@@ -1360,7 +1368,8 @@ async function main() {
   }
 
   const plan = planInstall(catalog, { only: opts.only, all: opts.all });
-  const dir = path.resolve(opts.dir || path.join(getHomeDir(), '.agents', 'skills'));
+  const homeDir = getHomeDir();
+  const dir = path.resolve(opts.dir || path.join(homeDir, '.agents', 'skills'));
 
   if (plan.missing.length > 0) console.log(`锁表里没有这些 Skill，已忽略：${plan.missing.join('、')}`);
   if (plan.rejected.length > 0) {
@@ -1397,10 +1406,10 @@ async function main() {
   for (const group of groups.values()) {
     let results;
     if (group.length === 1) {
-      const res = await installOne(group[0], { dir, force: opts.force, blockedPatterns, linkClis });
+      const res = await installOne(group[0], { dir, force: opts.force, blockedPatterns, linkClis, homeDir });
       results = new Map([[group[0].skill, res]]);
     } else {
-      results = await installGroup(group, { dir, force: opts.force, blockedPatterns, linkClis });
+      results = await installGroup(group, { dir, force: opts.force, blockedPatterns, linkClis, homeDir });
     }
     for (const entry of group) {
       const res = results.get(entry.skill);

@@ -232,3 +232,62 @@ test('state.json 由脚本写入版本与时间，且保留原有字段', async 
   assert.deepEqual(state.completedSteps, ['a', 'b']);
   assert.equal(state.tier, 'standard');
 });
+
+test('W371 P1-2 + P2：自检注入隔离 WB_USER_DIR 且通过 WB_UPGRADE_CONFLICT_PATHS 豁免冲突文件静态断言（真实失败仍回滚）', async () => {
+  const pkg = tmpdir('w371-pkg');
+  const target = tmpdir('w371-target');
+  const bk = tmpdir('w371-bk');
+
+  const staticCheckTest = `
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+
+test('自检必须注入临时空 WB_USER_DIR，且绝不读到目标目录真实 user/workbench.json', () => {
+  assert.ok(process.env.WB_USER_DIR, '必须注入 WB_USER_DIR');
+  assert.notEqual(path.resolve(process.env.WB_USER_DIR), path.resolve('user'));
+  assert.equal(fs.existsSync(path.join(process.env.WB_USER_DIR, 'workbench.json')), false);
+});
+
+test('冲突文件走 WB_UPGRADE_CONFLICT_PATHS 豁免静态文案断言，非冲突文件仍严格校验', () => {
+  const conflicts = new Set(JSON.parse(process.env.WB_UPGRADE_CONFLICT_PATHS || '[]'));
+  assert.equal(conflicts.has('public/components/help.js'), true);
+  if (!conflicts.has('public/components/help.js')) {
+    const txt = fs.readFileSync('public/components/help.js', 'utf8');
+    assert.match(txt, /台账删行保护/);
+  }
+  assert.match(fs.readFileSync('src/core.mjs', 'utf8'), /v2-core/);
+});
+`;
+
+  makeManifest(pkg, '2.0.1', {
+    'src/core.mjs': 'export const VER = "v2-core";\n',
+    'public/components/help.js': 'export const HELP = "台账删行保护";\n',
+    'test/selftest-guard.test.mjs': staticCheckTest,
+  });
+  makeManifest(target, '2.0.0', {
+    'src/core.mjs': 'export const VER = "v1-core";\n',
+    'public/components/help.js': 'export const HELP = "old-copy";\n',
+  });
+  // 模拟学员真实 user/workbench.json（connectors: {}）与手改过的 help.js
+  write(target, 'user/workbench.json', JSON.stringify({ publishDetect: { enabled: false, connectors: {} } }, null, 2));
+  write(target, 'public/components/help.js', 'export const HELP = "old-copy"; /* user-tweak */\n');
+
+  const result = await quietly(() => upgrade({ target, packageDir: pkg, backupDir: bk }));
+  assert.equal(result.ok, true, `预期升级通过，实得：${JSON.stringify(result)}`);
+  assert.equal(result.counts.overwrite, 1);
+  assert.equal(result.counts.conflict, 1);
+  assert.equal(result.counts.add, 1);
+  assert.match(fs.readFileSync(path.join(target, 'public/components/help.js'), 'utf8'), /user-tweak/, '学员改过的 help.js 必须原样保留');
+  assert.match(
+    fs.readFileSync(path.join(target, '.upgrade/conflicts/public/components/help.js'), 'utf8'),
+    /台账删行保护/,
+    '新版 help.js 必须写入 conflicts'
+  );
+  assert.deepEqual(
+    JSON.parse(fs.readFileSync(path.join(target, 'user/workbench.json'), 'utf8')),
+    { publishDetect: { enabled: false, connectors: {} } },
+    '学员真实 user/workbench.json 绝不能被改动'
+  );
+});

@@ -111,5 +111,21 @@
     "maxPerRun": 10,
     "assignees": {},
     "fallbackAssignee": ""
+  },
+  "cover": {
+    "registryPath": "",
+    "usagePath": "",
+    "outputRoot": "",
+    "chromePath": "",
+    "defaultTier": "routine",
+    "tierTarget": {
+      "routinePct": 90,
+      "flagshipPct": 10,
+      "advisoryOnly": true
+    }
+  },
+  "heartbeats": {
+    "defaultThresholdHours": 26,
+    "tasks": []
   }
 }

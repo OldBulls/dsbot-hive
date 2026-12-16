@@ -10,6 +10,8 @@ import { resolveQaTableName, resolveQaWorkCol, schemaMeta } from '../lib/rules-l
 import { lintSuggestedReply, runComplianceCheck } from '../rules/engine.mjs';
 import { autoArchivePublishedRedWork, serializeWork, VALID_LINES, VALID_PLATFORMS, VALID_STATUSES } from './works.mjs';
 import { serializeLead } from './leads.mjs';
+import { evaluateHeartbeats, markHeartbeat } from '../lib/heartbeats.mjs';
+import { invalidateFaultsCache } from './ops.mjs';
 
 const IDEM_TTL_MS = 24 * 60 * 60 * 1000;
 
@@ -529,5 +531,72 @@ export async function handleBotPutSnapshot(ctx, req, res, params, url, traceId) 
       result: 'ok',
     });
     return { status: 200, data: { ok: true, kind, updated_at: now } };
+  });
+}
+
+export async function handleBotGetHeartbeats(ctx, req, res, params, url) {
+  ctx.auth.requireBotAuth(req);
+  const slug = url.searchParams.get('slug') || '';
+  const thresholdRaw = url.searchParams.get('threshold_hours');
+  try {
+    const result = evaluateHeartbeats(ctx.db, ctx.cfg, {
+      slugFilter: slug,
+      defaultThresholdHours: thresholdRaw || null,
+      now: nowMs(),
+    });
+    sendJson(res, 200, result);
+  } catch (err) {
+    throw new WbError('INVALID_REQUEST', 400, String(err?.message || err));
+  }
+}
+
+export async function handleBotPostHeartbeat(ctx, req, res, params, url, traceId) {
+  await withBotIdempotency(ctx, req, res, traceId, async (bot, body, now) => {
+    let written;
+    try {
+      written = markHeartbeat(ctx.db, {
+        slug: body.slug,
+        owner: body.owner || bot.botName,
+        label: body.label || '',
+        taskId: body.task_id || body.taskId || '',
+        status: body.status || 'ok',
+        note: body.note || '',
+        thresholdHours: body.threshold_hours ?? body.thresholdHours ?? null,
+        runId: body.run_id || body.runId || '',
+        now,
+      });
+    } catch (err) {
+      throw new WbError('INVALID_REQUEST', 400, String(err?.message || err));
+    }
+
+    invalidateFaultsCache(ctx);
+    ctx.audit.record({
+      traceId,
+      actorRole: 'bot',
+      actorLabel: bot.botName,
+      action: 'heartbeat_mark',
+      targetType: 'heartbeat',
+      targetId: written.record.slug,
+      result: written.record.status === 'ok' ? 'ok' : 'error',
+      detail: {
+        owner: written.record.owner,
+        task_id: written.record.task_id,
+        status: written.record.status,
+        idempotent: written.idempotent,
+      },
+    });
+    const evaluated = evaluateHeartbeats(ctx.db, ctx.cfg, {
+      slugFilter: written.record.slug,
+      now,
+    });
+    return {
+      status: 200,
+      data: {
+        ok: true,
+        idempotent: written.idempotent,
+        record: written.record,
+        item: evaluated.items[0] || null,
+      },
+    };
   });
 }

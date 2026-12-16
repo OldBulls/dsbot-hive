@@ -201,9 +201,13 @@ function httpGet(port, urlPath, timeoutMs = 1500) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function runCommand(cmd, args, { cwd, timeoutMs = 180000 } = {}) {
+async function runCommand(cmd, args, { cwd, timeoutMs = 180000, env = null } = {}) {
   return new Promise((resolve) => {
-    const child = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, CI: '1' } });
+    const child = spawn(cmd, args, {
+      cwd,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      env: { ...process.env, CI: '1', ...(env || {}) },
+    });
     let out = '';
     let errOut = '';
     const timer = setTimeout(() => {
@@ -270,8 +274,11 @@ async function runMigrations(target) {
   }
 }
 
-async function runSelfTest(target) {
+async function runSelfTest(target, { conflictPaths = [] } = {}) {
   const report = { tests: null, server: null };
+  const normalizedConflicts = Array.isArray(conflictPaths)
+    ? conflictPaths.map((p) => String(p || '').replace(/\\/g, '/').trim()).filter(Boolean)
+    : [];
 
   const testDir = path.join(target, 'test');
   if (fs.existsSync(testDir)) {
@@ -282,13 +289,36 @@ async function runSelfTest(target) {
       .filter((name) => name.endsWith('.test.mjs'))
       .sort();
     if (testFiles.length > 0) {
-      const res = await runCommand(
-        process.execPath,
-        ['--test', '--test-concurrency=1', ...testFiles.map((name) => path.join('test', name))],
-        { cwd: target }
-      );
-      report.tests = { ok: res.code === 0, code: res.code, tail: (res.out + res.err).split('\n').slice(-6).join('\n') };
-      if (!report.tests.ok) return { ok: false, report, error: '目标项目单测未通过' };
+      // P1-2：注入临时空 WB_USER_DIR 隔离学员真实 user/workbench.json，防止污染单测环境致必现回滚；
+      // P2：当存在本地改动跳过覆盖的文件时，通过 WB_UPGRADE_CONFLICT_PATHS 豁免对应路径的静态文案断言。
+      const isolatedUserDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-selftest-user-'));
+      try {
+        const testEnv = {
+          WB_USER_DIR: isolatedUserDir,
+          ...(normalizedConflicts.length > 0
+            ? { WB_UPGRADE_CONFLICT_PATHS: JSON.stringify(normalizedConflicts) }
+            : {}),
+        };
+        const res = await runCommand(
+          process.execPath,
+          ['--test', '--test-concurrency=1', ...testFiles.map((name) => path.join('test', name))],
+          { cwd: target, env: testEnv }
+        );
+        report.tests = {
+          ok: res.code === 0,
+          code: res.code,
+          isolatedUserDir: true,
+          conflictExemptPaths: normalizedConflicts,
+          tail: (res.out + res.err).split('\n').slice(-6).join('\n'),
+        };
+        if (!report.tests.ok) return { ok: false, report, error: '目标项目单测未通过' };
+      } finally {
+        try {
+          fs.rmSync(isolatedUserDir, { recursive: true, force: true });
+        } catch {
+          // ignore cleanup failure
+        }
+      }
     }
   }
 
@@ -589,7 +619,10 @@ export async function upgrade(opts) {
 
     if (!opts.skipSelftest) {
       console.log('开始自检（单测 + 冒烟）…');
-      const selfTest = await runSelfTest(target);
+      if (conflicts.length > 0) {
+        console.log(`检测到 ${conflicts.length} 个用户改动冲突文件，自检已注入隔离用户目录并豁免对应静态文案断言。`);
+      }
+      const selfTest = await runSelfTest(target, { conflictPaths: conflicts });
       if (!selfTest.ok) {
         console.log('');
         console.log(`自检失败：${selfTest.error}`);

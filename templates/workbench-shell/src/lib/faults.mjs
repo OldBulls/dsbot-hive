@@ -267,6 +267,44 @@ export function evaluateFaults(snap) {
     // and real outages/breakers surface via VIDEO_BACKEND_DOWN above.
   }
 
+  // 17-19. Scheduled task heartbeat watchdog alerts (generic, zero hardcoded slugs)
+  const hbAlerts = Array.isArray(snap.heartbeats?.alerts)
+    ? snap.heartbeats.alerts
+    : Array.isArray(snap.heartbeats)
+      ? snap.heartbeats.filter((h) => h && h.alert_level && h.alert_level !== 'green')
+      : [];
+  for (const hb of hbAlerts) {
+    if (!hb || !hb.slug) continue;
+    if (hb.state === 'stale') {
+      push(
+        `HEARTBEAT_STALE:${hb.slug}`,
+        'orange',
+        hb.message_zh || `定时任务「${hb.display_name || hb.slug}」心跳已超时未更新`,
+        '#/ops#card-heartbeats',
+        '查看心跳状态',
+        { rule_id: 'HEARTBEAT_STALE', slug: hb.slug, owner: hb.owner || '', short_title_zh: '定时任务心跳超时' }
+      );
+    } else if (hb.state === 'never_reported') {
+      push(
+        `HEARTBEAT_NEVER_REPORTED:${hb.slug}`,
+        'orange',
+        hb.message_zh || `定时任务「${hb.display_name || hb.slug}」从未上报成功心跳`,
+        '#/ops#card-heartbeats',
+        '检查定时任务',
+        { rule_id: 'HEARTBEAT_NEVER_REPORTED', slug: hb.slug, owner: hb.owner || '', short_title_zh: '定时任务从未上报' }
+      );
+    } else if (hb.state === 'error') {
+      push(
+        `HEARTBEAT_ERROR:${hb.slug}`,
+        'orange',
+        hb.message_zh || `定时任务「${hb.display_name || hb.slug}」最近一次上报异常`,
+        '#/ops#card-heartbeats',
+        '查看失败详情',
+        { rule_id: 'HEARTBEAT_ERROR', slug: hb.slug, owner: hb.owner || '', short_title_zh: '定时任务执行异常' }
+      );
+    }
+  }
+
   // Sort: red first, preserve rule table order within same severity
   const reds = faults.filter((f) => f.level === 'red');
   const oranges = faults.filter((f) => f.level === 'orange');

@@ -184,6 +184,35 @@ export function loadPlatformSpecs({ repoRoot = REPO_ROOT } = {}) {
   });
 }
 
+export function loadCoverSpecs({ repoRoot = REPO_ROOT, userDir = null } = {}) {
+  const base = readJsonSafe(path.join(rulesDirOf(repoRoot), 'cover-specs.default.json'), {
+    schemaVersion: 1,
+    ratioTolerance: 0.018,
+    defaultTier: 'routine',
+    tierPolicy: {
+      routineTargetPct: 90,
+      flagshipTargetPct: 10,
+      advisoryOnly: true,
+      hardQuotaEnforced: false,
+      allowAutoPaidGeneration: false,
+    },
+    tagSynonyms: {},
+    platforms: {},
+    specAliases: {},
+  });
+  const uDir = userDir !== null ? userDir : userDirOf();
+  const userSpecs = uDir ? readJsonSafe(path.join(uDir, 'cover-specs.json'), null) : null;
+  if (!userSpecs || typeof userSpecs !== 'object') return base;
+  return {
+    ...base,
+    ...userSpecs,
+    tierPolicy: { ...(base.tierPolicy || {}), ...(userSpecs.tierPolicy || {}) },
+    tagSynonyms: { ...(base.tagSynonyms || {}), ...(userSpecs.tagSynonyms || {}) },
+    platforms: { ...(base.platforms || {}), ...(userSpecs.platforms || {}) },
+    specAliases: { ...(base.specAliases || {}), ...(userSpecs.specAliases || {}) },
+  };
+}
+
 export function loadLexicon({ repoRoot = REPO_ROOT, userDir = null } = {}) {
   const base = readJsonSafe(path.join(rulesDirOf(repoRoot), 'default-lexicon.json'), {
     external_platform_words: [],

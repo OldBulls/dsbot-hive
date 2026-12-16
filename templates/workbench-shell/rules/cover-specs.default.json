@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "ratioTolerance": 0.018,
+  "defaultTier": "routine",
+  "tierPolicy": {
+    "routineTargetPct": 90,
+    "flagshipTargetPct": 10,
+    "advisoryOnly": true,
+    "hardQuotaEnforced": false,
+    "allowAutoPaidGeneration": false,
+    "routineLabel": "常规观点/干货图文（HTML/CSS 模板直出）",
+    "flagshipLabel": "旗舰首发/深度隐喻海报（高阶 AI 生图或视觉定制）",
+    "flagshipGuidance": "本轮标记为旗舰档（--tier flagship / --key），按 90/10 默认分流不套用常规模板。仅在获得明确预算与方案授权后，再交由视觉设计或 Nano Banana 高阶 AI 生图定制；本工具绝不自动调用付费生图，90/10 仅作目标统计参考，不作为硬配额阻断。"
+  },
+  "tagSynonyms": {
+    "工作台": "workbench",
+    "双端": "dual-device",
+    "演示": "demo",
+    "产品": "product",
+    "排期": "schedule",
+    "灵感": "inspiration",
+    "选题": "inspiration",
+    "工具": "ai-tool",
+    "ai": "ai-tool",
+    "自动化": "automation",
+    "工作流": "workflow",
+    "效率": "efficiency",
+    "生产力": "productivity",
+    "观点": "opinion",
+    "避坑": "pitfall",
+    "复盘": "review",
+    "对比": "comparison",
+    "账单": "cost",
+    "成本": "cost",
+    "一人公司": "solopreneur",
+    "流程": "sop",
+    "清单": "checklist",
+    "教程": "tutorial",
+    "架构": "architecture",
+    "知识库": "kb",
+    "笔记": "kb",
+    "视频": "video",
+    "口播": "talking-head",
+    "教程拆解": "tutorial",
+    "方法论": "sop",
+    "案例": "case-study"
+  },
+  "platforms": {
+    "xiaohongshu": {
+      "label": "小红书",
+      "defaultVariant": "portrait",
+      "aliases": ["xiaohongshu", "xhs", "xhs_note", "xhs_video", "小红书", "小红书图文", "小红书封面"],
+      "variants": {
+        "portrait": {
+          "specKey": "xiaohongshu:portrait",
+          "label": "小红书图文/竖版封面",
+          "width": 1080,
+          "height": 1440,
+          "aspect": "3:4",
+          "layoutMode": "portrait-3x4",
+          "aliases": ["portrait", "default", "3:4", "3x4", "1080x1440", "竖版", "主封面", "note"],
+          "templateKeys": ["xiaohongshu:portrait", "xhs_1080x1440", "xhs", "xiaohongshu"],
+          "fallbackTemplateKeys": ["xhs"],
+          "safeZone": "四边保留 8% 安全区，主体居中偏上，避免平台标签与头像遮挡"
+        }
+      }
+    },
+    "zhihu": {
+      "label": "知乎图文",
+      "defaultVariant": "landscape",
+      "aliases": ["zhihu", "zhihu_article", "zhihu_answer", "知乎", "知乎图文", "知乎专栏", "知乎回答"],
+      "variants": {
+        "landscape": {
+          "specKey": "zhihu:landscape",
+          "label": "知乎图文 16:9 横版封面",
+          "width": 1080,
+          "height": 608,
+          "aspect": "16:9",
+          "layoutMode": "landscape-16x9",
+          "aliases": ["landscape", "default", "16:9", "16x9", "1080x608", "横版", "文章", "专栏"],
+          "templateKeys": ["zhihu:landscape", "zhihu_1080x608", "zhihu"],
+          "fallbackTemplateKeys": ["zhihu"],
+          "safeZone": "左右双栏安全布局，核心标题落在中心 88% 区域，兼顾信息流缩略可读性"
+        },
+        "card": {
+          "specKey": "zhihu:card",
+          "label": "知乎图文 4:3 卡片封面",
+          "width": 1080,
+          "height": 810,
+          "aspect": "4:3",
+          "layoutMode": "landscape-4x3",
+          "aliases": ["card", "4:3", "4x3", "1080x810", "方横", "卡片", "zhihu_4x3", "zhihu-card"],
+          "templateKeys": ["zhihu:card", "zhihu_4x3", "zhihu_card"],
+          "fallbackTemplateKeys": [],
+          "safeZone": "4:3 紧凑信息流卡片，标题两行内收束，留白不少于 10%"
+        }
+      }
+    },
+    "channels": {
+      "label": "视频号",
+      "defaultVariant": "portrait",
+      "aliases": ["channels", "shipinhao", "weixin_channels", "视频号", "微信视频号"],
+      "variants": {
+        "portrait": {
+          "specKey": "channels:portrait",
+          "label": "视频号 6:7 竖版封面",
+          "width": 1080,
+          "height": 1260,
+          "aspect": "6:7",
+          "layoutMode": "portrait-6x7",
+          "aliases": ["portrait", "default", "6:7", "6x7", "1080x1260", "竖版", "主页封面"],
+          "templateKeys": ["channels:portrait", "channels_portrait", "channels"],
+          "fallbackTemplateKeys": [],
+          "safeZone": "6:7 主页与分享卡片双兼容，中心 1:1 区域保留主标题核心词避免二次裁切"
+        },
+        "landscape": {
+          "specKey": "channels:landscape",
+          "label": "视频号 16:9 横版封面",
+          "width": 1920,
+          "height": 1080,
+          "aspect": "16:9",
+          "layoutMode": "landscape-16x9",
+          "aliases": ["landscape", "16:9", "16x9", "1920x1080", "横版", "宽屏"],
+          "templateKeys": ["channels:landscape", "channels_landscape", "channels_16x9"],
+          "fallbackTemplateKeys": ["zhihu"],
+          "safeZone": "16:9 横屏主视觉，四角避开播放时长与角标区"
+        }
+      }
+    },
+    "douyin": {
+      "label": "抖音",
+      "defaultVariant": "portrait",
+      "aliases": ["douyin", "dy", "抖音", "抖音短视频"],
+      "variants": {
+        "portrait": {
+          "specKey": "douyin:portrait",
+          "label": "抖音 9:16 竖屏封面",
+          "width": 1080,
+          "height": 1920,
+          "aspect": "9:16",
+          "layoutMode": "portrait-9x16",
+          "aliases": ["portrait", "default", "9:16", "9x16", "1080x1920", "竖屏", "竖版"],
+          "templateKeys": ["douyin:portrait", "douyin_portrait", "douyin"],
+          "fallbackTemplateKeys": [],
+          "safeZone": "上下避让顶部导航与底部标题/互动区（核心内容落在中部 60% 安全带）"
+        },
+        "landscape": {
+          "specKey": "douyin:landscape",
+          "label": "抖音 16:9 横屏封面",
+          "width": 1920,
+          "height": 1080,
+          "aspect": "16:9",
+          "layoutMode": "landscape-16x9",
+          "aliases": ["landscape", "16:9", "16x9", "1920x1080", "横屏", "横版"],
+          "templateKeys": ["douyin:landscape", "douyin_landscape", "douyin_16x9"],
+          "fallbackTemplateKeys": ["zhihu"],
+          "safeZone": "16:9 横屏信息流，标题高对比度集中于左半或中上部"
+        }
+      }
+    },
+    "bilibili": {
+      "label": "B站",
+      "defaultVariant": "landscape",
+      "aliases": ["bilibili", "bili", "b站", "B站", "哔哩哔哩"],
+      "variants": {
+        "landscape": {
+          "specKey": "bilibili:landscape",
+          "label": "B站 16:9 横屏封面",
+          "width": 1920,
+          "height": 1080,
+          "aspect": "16:9",
+          "layoutMode": "landscape-16x9",
+          "aliases": ["landscape", "default", "16:9", "16x9", "1920x1080", "横屏", "横版"],
+          "templateKeys": ["bilibili:landscape", "bilibili_landscape", "bilibili"],
+          "fallbackTemplateKeys": ["zhihu"],
+          "safeZone": "右下角避让时长角标，主标题大字高辨识适配首页小卡"
+        },
+        "portrait": {
+          "specKey": "bilibili:portrait",
+          "label": "B站 9:16 竖屏封面",
+          "width": 1080,
+          "height": 1920,
+          "aspect": "9:16",
+          "layoutMode": "portrait-9x16",
+          "aliases": ["portrait", "9:16", "9x16", "1080x1920", "竖屏", "竖版", "story"],
+          "templateKeys": ["bilibili:portrait", "bilibili_portrait", "bilibili_9x16"],
+          "fallbackTemplateKeys": [],
+          "safeZone": "竖屏 Story 模式，主体居中 3:4 区域确保缩略图裁切不丢字"
+        }
+      }
+    },
+    "wechat_mp": {
+      "label": "微信公众号",
+      "defaultVariant": "headline",
+      "aliases": ["wechat_mp", "wechat", "mp", "gzh", "公众号", "微信公众号"],
+      "variants": {
+        "headline": {
+          "specKey": "wechat_mp:headline",
+          "label": "微信公众号首条 2.35:1 封面",
+          "width": 900,
+          "height": 383,
+          "aspect": "2.35:1",
+          "layoutMode": "banner-235x1",
+          "aliases": ["headline", "default", "primary", "2.35:1", "235x1", "900x383", "首条", "头条"],
+          "templateKeys": ["wechat_mp:headline", "wechat_headline", "wechat", "wechat_mp"],
+          "fallbackTemplateKeys": ["wechat"],
+          "safeZone": "极窄横幅，精简为双行短标题 + 单视觉焦点，并兼顾右侧 1:1 转发缩略"
+        },
+        "secondary": {
+          "specKey": "wechat_mp:secondary",
+          "label": "微信公众号周日次条 1:1 封面",
+          "width": 900,
+          "height": 900,
+          "aspect": "1:1",
+          "layoutMode": "square-1x1",
+          "aliases": ["secondary", "square", "sunday", "1:1", "1x1", "900x900", "次条", "周日次条", "方图"],
+          "templateKeys": ["wechat_mp:secondary", "wechat_secondary", "wechat_1x1"],
+          "fallbackTemplateKeys": [],
+          "safeZone": "1:1 小图预览，字号放大、控制在 2 行短词以内"
+        },
+        "workbench_portrait": {
+          "specKey": "wechat_mp:workbench_portrait",
+          "label": "微信公众号工作台展示竖版 3:4 封面",
+          "width": 1080,
+          "height": 1440,
+          "aspect": "3:4",
+          "layoutMode": "portrait-3x4",
+          "aliases": ["workbench_portrait", "workbench", "portrait", "3:4", "3x4", "1080x1440", "工作台竖版", "竖版展示", "竖版"],
+          "templateKeys": ["wechat_mp:workbench_portrait", "wechat_portrait", "wechat_3x4"],
+          "fallbackTemplateKeys": ["xhs"],
+          "safeZone": "用于工作台 Hero/竖卡统一视觉展示，遵循 3:4 居中安全区"
+        }
+      }
+    }
+  },
+  "specAliases": {
+    "xhs": "xiaohongshu:portrait",
+    "xhs_note": "xiaohongshu:portrait",
+    "xhs_video": "xiaohongshu:portrait",
+    "xiaohongshu": "xiaohongshu:portrait",
+    "zhihu": "zhihu:landscape",
+    "zhihu_article": "zhihu:landscape",
+    "zhihu_answer": "zhihu:landscape",
+    "zhihu_4x3": "zhihu:card",
+    "zhihu-card": "zhihu:card",
+    "channels": "channels:portrait",
+    "channels_portrait": "channels:portrait",
+    "channels_landscape": "channels:landscape",
+    "douyin": "douyin:portrait",
+    "douyin_portrait": "douyin:portrait",
+    "douyin_landscape": "douyin:landscape",
+    "bilibili": "bilibili:landscape",
+    "bilibili_landscape": "bilibili:landscape",
+    "bilibili_portrait": "bilibili:portrait",
+    "wechat": "wechat_mp:headline",
+    "wechat_mp": "wechat_mp:headline",
+    "wechat_headline": "wechat_mp:headline",
+    "wechat_secondary": "wechat_mp:secondary",
+    "wechat_1x1": "wechat_mp:secondary",
+    "wechat_portrait": "wechat_mp:workbench_portrait",
+    "wechat_workbench": "wechat_mp:workbench_portrait"
+  }
+}

@@ -120,6 +120,9 @@ export const ERROR_CODES_ZH = {
   DETECT_BREAKER_OPEN: { text: '该平台检测触发掉登或风控，已静默暂停 24 小时', action: '等恢复或在 ego-lite 重新登录' },
   DETECT_SELECTOR_STALE: { text: '平台创作者后台结构可能已改版，暂未能读取列表', action: '不影响其他平台，可通知研发更新解析' },
   HTTP_FALLBACK_EGO: { text: '官方接口不可用，已自动降级改用 ego-lite 后台查询', action: '保持 ego-lite 登录或配置白名单' },
+  HEARTBEAT_STALE: { text: '定时任务心跳已超过约定周期未更新', action: '检查对应定时任务是否停跑或执行卡住' },
+  HEARTBEAT_NEVER_REPORTED: { text: '已登记的定时任务尚未收到首次成功心跳', action: '确认定时任务已启用并完成首次上报' },
+  HEARTBEAT_ERROR: { text: '定时任务最近一次运行上报了异常状态', action: '查看任务执行记录并排查失败原因' },
 };
 
 export function describeCodeZh(code) {
@@ -344,6 +347,8 @@ export const ACTION_LABELS = {
   publish_detect_http_fallback: '官方接口降级浏览器检测',
   publish_detect_selector_stale: '平台后台页面结构变化',
   work_dispatched: '派单给内容 Bot',
+  heartbeat_mark: '上报定时任务心跳',
+  heartbeat_remove: '移除定时任务心跳',
 };
 
 export const RULE_LABELS = {

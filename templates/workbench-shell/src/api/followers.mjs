@@ -1,17 +1,27 @@
 import { sendJson, WbError } from '../http/errors.mjs';
 import { readJsonBody } from '../http/guard.mjs';
 import { addDays, isValidDateStr, nowMs, todayShanghai } from '../lib/time.mjs';
-import { followerFamilies, loadPlatformsConfig } from '../lib/rules-loader.mjs';
+import { loadPlatformsConfig } from '../lib/rules-loader.mjs';
 import { invalidateFaultsCache } from './ops.mjs';
 
-export const FOLLOWER_PLATFORMS = followerFamilies().map((f) => f.id);
-const FOLLOWER_PLATFORM_SET = new Set(FOLLOWER_PLATFORMS);
-const FOLLOWER_PLATFORM_LABELS = Object.fromEntries(
-  (loadPlatformsConfig().families || []).map((f) => [f.id, f.label])
-);
+export function getFollowerPlatformSpec({ userDir = null, overrides = null } = {}) {
+  const cfg = loadPlatformsConfig({ userDir, overrides });
+  const families = (cfg.families || []).filter((f) => f.followerSupported);
+  const ids = families.map((f) => f.id);
+  const idSet = new Set(ids);
+  const labels = Object.fromEntries((cfg.families || []).map((f) => [f.id, f.label]));
+  return { families, ids, idSet, labels };
+}
+
+function isBlankValue(val) {
+  return val === undefined || val === null || (typeof val === 'string' && val.trim() === '');
+}
 
 function parseNullableNonNegInt(val, fieldName) {
-  if (val === undefined || val === null || val === '') return null;
+  if (isBlankValue(val)) return null;
+  if (typeof val === 'boolean' || typeof val === 'object' || typeof val === 'symbol') {
+    throw new WbError('INVALID_REQUEST', 400, `${fieldName} 必须为非负整数或留空`);
+  }
   const n = Number(val);
   if (!Number.isInteger(n) || n < 0) {
     throw new WbError('INVALID_REQUEST', 400, `${fieldName} 必须为非负整数或留空`);
@@ -20,7 +30,10 @@ function parseNullableNonNegInt(val, fieldName) {
 }
 
 function parseNullableInt(val, fieldName) {
-  if (val === undefined || val === null || val === '') return null;
+  if (isBlankValue(val)) return null;
+  if (typeof val === 'boolean' || typeof val === 'object' || typeof val === 'symbol') {
+    throw new WbError('INVALID_REQUEST', 400, `${fieldName} 必须为整数或留空`);
+  }
   const n = Number(val);
   if (!Number.isInteger(n)) {
     throw new WbError('INVALID_REQUEST', 400, `${fieldName} 必须为整数或留空`);
@@ -28,7 +41,25 @@ function parseNullableInt(val, fieldName) {
   return n;
 }
 
-export function buildFollowersOverview(db, today = todayShanghai()) {
+function isSqliteBusyError(err) {
+  const msg = String(err?.message || err || '').toLowerCase();
+  return msg.includes('database is locked') || msg.includes('database is busy') || msg.includes('sqlite_busy');
+}
+
+function sleepSync(ms) {
+  const delay = Math.max(1, Math.trunc(ms));
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delay);
+  } catch {
+    const end = Date.now() + delay;
+    while (Date.now() < end) {
+      // fallback
+    }
+  }
+}
+
+export function buildFollowersOverview(db, today = todayShanghai(), { userDir = null, overrides = null } = {}) {
+  const spec = getFollowerPlatformSpec({ userDir, overrides });
   const yesterday = addDays(today, -1);
   const sevenStart = addDays(today, -6);
 
@@ -41,7 +72,7 @@ export function buildFollowersOverview(db, today = todayShanghai()) {
     rows = [];
   }
 
-  const byPlatRows = new Map(FOLLOWER_PLATFORMS.map((p) => [p, []]));
+  const byPlatRows = new Map(spec.ids.map((p) => [p, []]));
   for (const r of rows) {
     if (byPlatRows.has(r.platform)) {
       byPlatRows.get(r.platform).push(r);
@@ -66,7 +97,7 @@ export function buildFollowersOverview(db, today = todayShanghai()) {
   let d7NetSum = 0;
   let d7NetCount = 0;
 
-  const byPlatform = FOLLOWER_PLATFORMS.map((plat) => {
+  const byPlatform = spec.ids.map((plat) => {
     const pRows = byPlatRows.get(plat) || [];
     const latest = pRows[0] || null;
     if (latest) {
@@ -139,7 +170,7 @@ export function buildFollowersOverview(db, today = todayShanghai()) {
 
     return {
       platform: plat,
-      label: FOLLOWER_PLATFORM_LABELS[plat] || plat,
+      label: spec.labels[plat] || plat,
       has_data: Boolean(latest),
       total_followers: latest ? Number(latest.total_followers) : null,
       latest_date: latest ? latest.snapshot_date : null,
@@ -182,34 +213,70 @@ export function buildFollowersOverview(db, today = todayShanghai()) {
   };
 }
 
-export async function handleUpsertFollowers(ctx, req, res, params, url, traceId) {
-  const session = req.headers.authorization
-    ? ctx.auth.requireBotAuth(req)
-    : ctx.auth.requireBrowserAuth(req, { requireAdmin: true });
-
-  const { body } = await readJsonBody(req);
-  const rawItems = Array.isArray(body.items) ? body.items : body.platform ? [body] : null;
+/**
+ * 统一校验与标准化粉丝快照输入（HTTP API 与 CLI 共用唯一真源）。
+ * - platform 严格按规则配置 followerFamilies 校验；
+ * - total_followers 必填非负整数；new_followers / unfollowed 非负整数或留空；net_change 整数或留空；
+ * - snapshot_date 默认东八区（Asia/Shanghai）今日；
+ * - 拒绝单批内重复 (platform, snapshot_date) 冲突。
+ */
+export function normalizeFollowerSnapshotItems(
+  rawInput,
+  {
+    defaultDate = null,
+    defaultSource = 'cli',
+    now = nowMs(),
+    userDir = null,
+    overrides = null,
+    allowedPlatformIds = null,
+  } = {}
+) {
+  let rawItems = null;
+  if (Array.isArray(rawInput)) {
+    rawItems = rawInput;
+  } else if (rawInput && typeof rawInput === 'object') {
+    if (Array.isArray(rawInput.items)) rawItems = rawInput.items;
+    else if (rawInput.platform) rawItems = [rawInput];
+  }
   if (!rawItems || rawItems.length === 0 || rawItems.length > 60) {
     throw new WbError('INVALID_REQUEST', 400, '请提供 1 到 60 条平台粉丝快照记录');
   }
 
-  const now = nowMs();
-  const defaultDate = todayShanghai(now);
-  const defaultSource = session.role === 'bot' ? `bot:${session.actorLabel}` : 'manual';
+  const resolvedDefaultDate =
+    defaultDate !== null && defaultDate !== undefined && String(defaultDate).trim() !== ''
+      ? String(defaultDate).trim()
+      : todayShanghai(now);
+  if (!isValidDateStr(resolvedDefaultDate)) {
+    throw new WbError('INVALID_REQUEST', 400, 'snapshot_date 必须为 YYYY-MM-DD 格式');
+  }
+
+  const platformSet = allowedPlatformIds
+    ? new Set(allowedPlatformIds)
+    : getFollowerPlatformSpec({ userDir, overrides }).idSet;
+
+  const seenKeys = new Set();
   const normalized = [];
 
   for (const it of rawItems) {
-    if (!it || typeof it !== 'object') {
+    if (!it || typeof it !== 'object' || Array.isArray(it)) {
       throw new WbError('INVALID_REQUEST', 400, '粉丝快照条目必须是对象');
     }
     const platform = String(it.platform || '').trim();
-    if (!FOLLOWER_PLATFORM_SET.has(platform)) {
+    if (!platformSet.has(platform)) {
       throw new WbError('INVALID_REQUEST', 400, `不支持的平台：${platform}`);
     }
-    const snapshotDate = it.snapshot_date ? String(it.snapshot_date).trim() : defaultDate;
+    const snapshotDate = !isBlankValue(it.snapshot_date)
+      ? String(it.snapshot_date).trim()
+      : resolvedDefaultDate;
     if (!isValidDateStr(snapshotDate)) {
       throw new WbError('INVALID_REQUEST', 400, 'snapshot_date 必须为 YYYY-MM-DD 格式');
     }
+    const dedupKey = `${platform}\0${snapshotDate}`;
+    if (seenKeys.has(dedupKey)) {
+      throw new WbError('INVALID_REQUEST', 400, `同一批次存在重复的平台与日期记录：${platform}（${snapshotDate}）`);
+    }
+    seenKeys.add(dedupKey);
+
     const totalFollowers = parseNullableNonNegInt(it.total_followers, 'total_followers');
     if (totalFollowers === null) {
       throw new WbError('INVALID_REQUEST', 400, 'total_followers 为必填非负整数');
@@ -220,9 +287,11 @@ export async function handleUpsertFollowers(ctx, req, res, params, url, traceId)
     if (netChange === null && newFollowers !== null && unfollowed !== null) {
       netChange = newFollowers - unfollowed;
     }
-    const source = it.source ? String(it.source).trim().slice(0, 64) : defaultSource;
+    const source = !isBlankValue(it.source) ? String(it.source).trim().slice(0, 64) : defaultSource;
     const capturedAt =
-      it.captured_at !== undefined && it.captured_at !== null && Number.isFinite(Number(it.captured_at))
+      !isBlankValue(it.captured_at) &&
+      typeof it.captured_at !== 'boolean' &&
+      Number.isFinite(Number(it.captured_at))
         ? Math.trunc(Number(it.captured_at))
         : now;
 
@@ -238,7 +307,26 @@ export async function handleUpsertFollowers(ctx, req, res, params, url, traceId)
     });
   }
 
-  const stmt = ctx.db.prepare(
+  return { defaultDate: resolvedDefaultDate, items: normalized };
+}
+
+/**
+ * 原子幂等写入粉丝快照（跨批按 UNIQUE(platform, snapshot_date) upsert，单批内重复冲突拒绝）。
+ */
+export function upsertFollowerSnapshots(
+  db,
+  rawInput,
+  { defaultDate = null, defaultSource = 'cli', now = nowMs(), userDir = null, overrides = null } = {}
+) {
+  const { defaultDate: resolvedDefaultDate, items: normalized } = normalizeFollowerSnapshotItems(rawInput, {
+    defaultDate,
+    defaultSource,
+    now,
+    userDir,
+    overrides,
+  });
+
+  const stmt = db.prepare(
     `INSERT INTO platform_follower_snapshots(
        platform, snapshot_date, total_followers, new_followers, unfollowed, net_change, source, captured_at
      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -251,25 +339,71 @@ export async function handleUpsertFollowers(ctx, req, res, params, url, traceId)
        captured_at = excluded.captured_at`
   );
 
-  ctx.db.exec('BEGIN IMMEDIATE');
-  try {
-    for (const row of normalized) {
-      stmt.run(
-        row.platform,
-        row.snapshot_date,
-        row.total_followers,
-        row.new_followers,
-        row.unfollowed,
-        row.net_change,
-        row.source,
-        row.captured_at
-      );
+  const deadline = Date.now() + 6000;
+  let attempt = 0;
+  while (true) {
+    let inTx = false;
+    try {
+      db.exec('BEGIN IMMEDIATE');
+      inTx = true;
+      for (const row of normalized) {
+        stmt.run(
+          row.platform,
+          row.snapshot_date,
+          row.total_followers,
+          row.new_followers,
+          row.unfollowed,
+          row.net_change,
+          row.source,
+          row.captured_at
+        );
+      }
+      db.exec('COMMIT');
+      inTx = false;
+      break;
+    } catch (err) {
+      if (inTx) {
+        try {
+          db.exec('ROLLBACK');
+        } catch {
+          // ignore
+        }
+      }
+      if (isSqliteBusyError(err) && Date.now() < deadline) {
+        attempt += 1;
+        sleepSync(Math.min(80, 10 + attempt * 10) + Math.floor(Math.random() * 15));
+        continue;
+      }
+      throw err;
     }
-    ctx.db.exec('COMMIT');
-  } catch (err) {
-    ctx.db.exec('ROLLBACK');
-    throw err;
   }
+
+  const overview = buildFollowersOverview(db, resolvedDefaultDate, { userDir, overrides });
+  return {
+    upserted: normalized.length,
+    snapshot_date_default: resolvedDefaultDate,
+    items: normalized,
+    followers: overview,
+  };
+}
+
+export async function handleUpsertFollowers(ctx, req, res, params, url, traceId) {
+  const session = req.headers.authorization
+    ? ctx.auth.requireBotAuth(req)
+    : ctx.auth.requireBrowserAuth(req, { requireAdmin: true });
+
+  const { body } = await readJsonBody(req);
+  const now = nowMs();
+  const defaultDate = todayShanghai(now);
+  const defaultSource = session.role === 'bot' ? `bot:${session.actorLabel}` : 'manual';
+
+  const result = upsertFollowerSnapshots(ctx.db, body, {
+    defaultDate,
+    defaultSource,
+    now,
+    userDir: ctx.cfg?.user_dir ?? null,
+    overrides: ctx.cfg?.platforms?.overrides ?? null,
+  });
 
   ctx.audit.record({
     traceId,
@@ -277,16 +411,15 @@ export async function handleUpsertFollowers(ctx, req, res, params, url, traceId)
     actorLabel: session.actorLabel,
     action: 'metrics_followers',
     targetType: 'metrics',
-    targetId: normalized.map((n) => n.platform).join(',').slice(0, 64),
+    targetId: result.items.map((n) => n.platform).join(',').slice(0, 64),
     result: 'ok',
-    detail: { upserted: normalized.length },
+    detail: { upserted: result.upserted },
   });
   invalidateFaultsCache(ctx);
 
-  const overview = buildFollowersOverview(ctx.db, defaultDate);
   sendJson(res, 200, {
     ok: true,
-    upserted: normalized.length,
-    followers: overview,
+    upserted: result.upserted,
+    followers: result.followers,
   });
 }

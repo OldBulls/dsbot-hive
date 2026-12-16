@@ -11,12 +11,19 @@ export async function createTestEnv({
   kbToken = 'ckb_test_secret_token_1234567890',
   kbVaultDir = undefined,
   assetRoot = undefined,
+  userDir = undefined,
   useRealSources = false,
 } = {}) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-test-'));
   fs.chmodSync(tmpDir, 0o700);
   for (const sub of ['logs', 'exports', 'backups']) {
     fs.mkdirSync(path.join(tmpDir, sub), { recursive: true, mode: 0o700 });
+  }
+
+  // 默认使用空隔离 userDir，绝不误读学员真实 <workbench>/user/workbench.json 污染单测环境（P1-2）
+  const isolatedUserDir = userDir !== undefined ? path.resolve(userDir) : path.join(tmpDir, 'user');
+  if (userDir === undefined) {
+    fs.mkdirSync(isolatedUserDir, { recursive: true, mode: 0o700 });
   }
 
   const tokenFile = path.join(tmpDir, 'workbench.token');
@@ -27,11 +34,14 @@ export async function createTestEnv({
   const readonlyKey = `wbr_${randomToken(24)}`;
   const botKey = `wbb_${randomToken(24)}`;
 
-  const cfgObj = defaultConfig({
-    admin_sha256: sha256Hex(adminKey),
-    readonly_sha256: sha256Hex(readonlyKey),
-    bot_sha256: sha256Hex(botKey),
-  });
+  const cfgObj = defaultConfig(
+    {
+      admin_sha256: sha256Hex(adminKey),
+      readonly_sha256: sha256Hex(readonlyKey),
+      bot_sha256: sha256Hex(botKey),
+    },
+    { userDir: isolatedUserDir }
+  );
   cfgObj.kb.base_url = kbBaseUrl;
   cfgObj.kb.token_file = tokenFile;
   cfgObj.kb.vault_dir = kbVaultDir !== undefined ? kbVaultDir : '';
@@ -74,7 +84,7 @@ export async function createTestEnv({
 
   const prevPort = process.env.WB_TEST_PORT;
   process.env.WB_TEST_PORT = '0';
-  const cfg = loadConfig(tmpDir);
+  const cfg = loadConfig(tmpDir, { userDir: isolatedUserDir });
   if (prevPort === undefined) delete process.env.WB_TEST_PORT;
   else process.env.WB_TEST_PORT = prevPort;
 
@@ -88,6 +98,7 @@ export async function createTestEnv({
 
   return {
     tmpDir,
+    userDir: isolatedUserDir,
     cfg,
     app,
     port,

@@ -666,3 +666,214 @@ test('批 4 验收 ④：伪造 schema 3/0/"2" 均返回 blocked、高 semver �
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('W371 P1-1：同版本号（2.0.0 === 2.0.0）但 core-manifest 文件变化时必须走 incremental-v2，升级后回到 up-to-date；仅 generatedAt 变化不误触发', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-w371-p1-1-'));
+  try {
+    const target = path.join(tmp, 'wb-early-200');
+    const tplNew = path.join(tmp, 'tpl-late-200');
+    const tplSameFiles = path.join(tmp, 'tpl-same-files-200');
+    const bk = path.join(tmp, 'backups');
+
+    // 老工作台：2.0.0 早期标签（旧文件哈希）
+    makeManifest(target, '2.0.0', {
+      'bin/wb.mjs': 'console.log("early-2.0.0");\n',
+      'public/components/help.js': 'export const HELP = "old";\n',
+    });
+    const oldManifestSha = sha(fs.readFileSync(path.join(target, 'core-manifest.json')));
+    writeFile(
+      target,
+      '.workbench/installed.json',
+      JSON.stringify(
+        {
+          schema: 2,
+          workbenchVersion: '2.0.0',
+          skillVersion: '2.0.0',
+          components: { core: { version: '2.0.0', coreManifestSha256: oldManifestSha } },
+          history: [],
+        },
+        null,
+        2
+      )
+    );
+
+    // 新模板：仍是 2.0.0，但文件变更 + 新增文件
+    makeManifest(tplNew, '2.0.0', {
+      'bin/wb.mjs': 'console.log("patched-2.0.0");\n',
+      'public/components/help.js': 'export const HELP = "new";\n',
+      'src/hotfix.mjs': 'export const HOTFIX = true;\n',
+    });
+    const newManifestSha = sha(fs.readFileSync(path.join(tplNew, 'core-manifest.json')));
+
+    // 1) decide() 不能因 semver 相等判 up-to-date，必须返回 incremental-v2 + reason=manifest-sha-changed
+    const d1 = decide(target, { templateDir: tplNew });
+    assert.equal(d1.kind, 'incremental-v2');
+    assert.equal(d1.fromVersion, '2.0.0');
+    assert.equal(d1.toVersion, '2.0.0');
+    assert.equal(d1.reason, 'manifest-sha-changed');
+    assert.equal(d1.fromManifestSha256, oldManifestSha);
+    assert.equal(d1.toManifestSha256, newManifestSha);
+
+    // 2) applyUpdate() 真正执行增量更新并刷新 installed.json.components.core.coreManifestSha256
+    const applied = await applyUpdate({
+      target,
+      templateDir: tplNew,
+      backupDir: bk,
+      skipSelftest: true,
+      skipCompatCheck: true,
+    });
+    assert.equal(applied.ok, true);
+    assert.equal(applied.path, 'incremental-v2');
+    assert.equal(applied.counts.overwrite, 2);
+    assert.equal(applied.counts.add, 1);
+    assert.equal(fs.readFileSync(path.join(target, 'bin/wb.mjs'), 'utf8'), 'console.log("patched-2.0.0");\n');
+    const instAfter = JSON.parse(fs.readFileSync(path.join(target, '.workbench/installed.json'), 'utf8'));
+    assert.equal(instAfter.components.core.coreManifestSha256, newManifestSha);
+
+    // 3) 升级后再判必须回到 up-to-date（零死循环）
+    const d2 = decide(target, { templateDir: tplNew });
+    assert.equal(d2.kind, 'up-to-date');
+    assert.equal(d2.version, '2.0.0');
+
+    // 4) 仅 generatedAt 时间戳不同但全部文件哈希一致时，仍保持 up-to-date
+    fs.cpSync(tplNew, tplSameFiles, { recursive: true });
+    const cmPath = path.join(tplSameFiles, 'core-manifest.json');
+    const cm = JSON.parse(fs.readFileSync(cmPath, 'utf8'));
+    cm.generatedAt = '2099-01-01T00:00:00.000Z';
+    fs.writeFileSync(cmPath, JSON.stringify(cm, null, 2));
+    const dSame = decide(target, { templateDir: tplSameFiles });
+    assert.equal(dSame.kind, 'up-to-date');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('W371 摩擦点 4：checkUpdates() 读取 DSBOT_HIVE_STATE_FILE 展示旧版 stateRecorded 并给出 state-ctl migrate 提示，且 20-update-prompt 含 migrate 收尾', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-w371-check-'));
+  try {
+    const fakeHome = path.join(tmp, 'home');
+    const fakeSkill = path.join(tmp, 'skill');
+    const stateFile = path.join(fakeHome, '.dsbot-hive', 'custom-state.json');
+    fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+    fs.mkdirSync(fakeSkill, { recursive: true });
+
+    writeFile(
+      fakeSkill,
+      'versions.manifest.json',
+      JSON.stringify({ skillVersion: '2.1.0', workbenchSchema: { current: 2, readable: [1, 2] }, templateVersions: { workbenchShell: '2.0.0' } }, null, 2)
+    );
+    fs.writeFileSync(stateFile, JSON.stringify({ skillVersion: '2.0.0', completedSteps: ['s0-probe'] }, null, 2), 'utf8');
+
+    const resOld = checkUpdates({
+      skillDir: fakeSkill,
+      homeDir: fakeHome,
+      env: { ...process.env, HOME: fakeHome, DSBOT_HIVE_STATE_FILE: stateFile },
+      dshVersion: '0.3.0-rc.2',
+      runCmd: () => ({ status: 1, stdout: '', stderr: '' }),
+    });
+    assert.equal(resOld.skill.local, '2.1.0');
+    assert.equal(resOld.skill.stateRecorded, '2.0.0');
+    assert.equal(resOld.stateCtl.needMigrate, true);
+    assert.equal(resOld.stateCtl.from, '2.0.0');
+    assert.equal(resOld.stateCtl.to, '2.1.0');
+    assert.match(resOld.stateCtl.command, /state-ctl\.mjs"\s+migrate/);
+    assert.match(resOld.stateCtl.hint, /state-ctl\.mjs migrate/);
+
+    // 刷新到 2.1.0 后 needMigrate 变为 false
+    fs.writeFileSync(stateFile, JSON.stringify({ skillVersion: '2.1.0', completedSteps: ['s0-probe'] }, null, 2), 'utf8');
+    const resCurr = checkUpdates({
+      skillDir: fakeSkill,
+      homeDir: fakeHome,
+      env: { ...process.env, HOME: fakeHome, DSBOT_HIVE_STATE_FILE: stateFile },
+      dshVersion: '0.3.0-rc.2',
+      runCmd: () => ({ status: 1, stdout: '', stderr: '' }),
+    });
+    assert.equal(resCurr.skill.stateRecorded, '2.1.0');
+    assert.equal(resCurr.stateCtl.needMigrate, false);
+
+    // references/20-update-prompt.md 明确包含 state-ctl.mjs migrate 收尾步骤
+    const promptMd = fs.readFileSync(path.join(HIVE_ROOT, 'references', '20-update-prompt.md'), 'utf8');
+    assert.match(promptMd, /state-ctl\.mjs migrate/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('W382 P2-12：同版本目标缺失 core-manifest 与 coreManifestSha256 时返回 manifest-sha-missing，非法 skillVersion 触发 needMigrate', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-w382-p2-12-'));
+  try {
+    // 1) 目标已标 schema:2 + 2.0.0，但既无 core-manifest.json 也无 installed.json.components.core.coreManifestSha256
+    const targetNoManifest = path.join(tmp, 'wb-no-manifest');
+    const tpl = path.join(tmp, 'tpl-200');
+    const bk = path.join(tmp, 'backups');
+
+    makeManifest(tpl, '2.0.0', {
+      'bin/wb.mjs': 'console.log("tpl-2.0.0");\n',
+      'src/extra.mjs': 'export const OK = true;\n',
+    });
+    const tplSha = sha(fs.readFileSync(path.join(tpl, 'core-manifest.json')));
+
+    writeFile(
+      targetNoManifest,
+      '.workbench/installed.json',
+      JSON.stringify(
+        {
+          schema: 2,
+          workbenchVersion: '2.0.0',
+          skillVersion: '2.0.0',
+          components: { core: { version: '2.0.0' } },
+          history: [],
+        },
+        null,
+        2
+      )
+    );
+    writeFile(targetNoManifest, 'bin/wb.mjs', 'console.log("older-untracked");\n');
+
+    const dMissing = decide(targetNoManifest, { templateDir: tpl });
+    assert.equal(dMissing.kind, 'incremental-v2');
+    assert.equal(dMissing.reason, 'manifest-sha-missing');
+    assert.equal(dMissing.fromManifestSha256, null);
+    assert.equal(dMissing.toManifestSha256, tplSha);
+
+    // 执行 applyUpdate 后写入 core-manifest.json 与 coreManifestSha256，二次判定回归 up-to-date（零死循环）
+    const applied = await applyUpdate({
+      target: targetNoManifest,
+      templateDir: tpl,
+      backupDir: bk,
+      skipSelftest: true,
+      skipCompatCheck: true,
+    });
+    assert.equal(applied.ok, true);
+    assert.equal(applied.path, 'incremental-v2');
+    const instAfter = JSON.parse(fs.readFileSync(path.join(targetNoManifest, '.workbench/installed.json'), 'utf8'));
+    assert.equal(instAfter.components.core.coreManifestSha256, tplSha);
+    assert.equal(decide(targetNoManifest, { templateDir: tpl }).kind, 'up-to-date');
+
+    // 2) state.json 的 skillVersion 为非空非法 semver 字符串时，stateCtl.needMigrate 必须为 true
+    const fakeHome = path.join(tmp, 'home');
+    const fakeSkill = path.join(tmp, 'skill');
+    const stateFile = path.join(fakeHome, '.dsbot-hive', 'state.json');
+    fs.mkdirSync(path.dirname(stateFile), { recursive: true });
+    writeFile(
+      fakeSkill,
+      'versions.manifest.json',
+      JSON.stringify({ skillVersion: '2.2.0', workbenchSchema: { current: 2, readable: [1, 2] }, templateVersions: { workbenchShell: '2.0.0' } }, null, 2)
+    );
+    fs.writeFileSync(stateFile, JSON.stringify({ skillVersion: 'not-a-semver', completedSteps: ['s0-probe'] }, null, 2), 'utf8');
+
+    const chkBadVer = checkUpdates({
+      skillDir: fakeSkill,
+      homeDir: fakeHome,
+      env: { ...process.env, HOME: fakeHome, DSBOT_HIVE_STATE_FILE: stateFile },
+      dshVersion: '0.3.0-rc.2',
+      runCmd: () => ({ status: 1, stdout: '', stderr: '' }),
+    });
+    assert.equal(chkBadVer.skill.stateRecorded, 'not-a-semver');
+    assert.equal(chkBadVer.stateCtl.needMigrate, true);
+    assert.equal(chkBadVer.stateCtl.from, 'not-a-semver');
+    assert.equal(chkBadVer.stateCtl.to, '2.2.0');
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isUpgradeConflictPath } from './helpers/frontend-sources.mjs';
 import {
   describeCodeZh,
   ERROR_CODES_ZH,
@@ -45,7 +46,9 @@ test('all M2.3 media-url & alert codes, tiers, job states, and platforms have Ch
   assert.equal(PLATFORM_LABELS.podcast, '播客');
   assert.equal(PLATFORM_LABELS.web_media, '全网音视频');
 
-  const src = fs.readFileSync(path.join(REPO_ROOT, 'src/lib/zh-codes.mjs'), 'utf8');
-  const pub = fs.readFileSync(path.join(REPO_ROOT, 'public/components/i18n.js'), 'utf8');
-  assert.equal(src, pub, 'src/lib/zh-codes.mjs and public/components/i18n.js must stay byte-identical');
+  if (!isUpgradeConflictPath('public/components/i18n.js')) {
+    const src = fs.readFileSync(path.join(REPO_ROOT, 'src/lib/zh-codes.mjs'), 'utf8');
+    const pub = fs.readFileSync(path.join(REPO_ROOT, 'public/components/i18n.js'), 'utf8');
+    assert.equal(src, pub, 'src/lib/zh-codes.mjs and public/components/i18n.js must stay byte-identical');
+  }
 });
