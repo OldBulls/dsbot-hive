@@ -23,6 +23,19 @@
 | 2.2.0 | 第 1 期（2.2 小版本） | ✅ 兼容 2.1.x / 2.0.x 进度 | 新增封面模板引擎 CLI（90/10 分流）、定时任务心跳看门狗、多平台粉丝快照通用 CLI 与分册 26、小红书反「推广其他平台」经验分册及老用户增量升级热修；分册 37→38 |
 | 2.2.1 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.0 / 2.1.x / 2.0.x 进度 | 新增视频出片硬门禁 SOP 分册 27（`video-render-audio-qa`）、商业合规视频组件库模板（`templates/video-components/`）及 `director-cut-studio` Express 直出授权口径同步；分册 38→39 |
 | 2.2.2 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.1 / 2.2.0 / 2.1.x / 2.0.x 进度 | 对齐 DS Bot 侧栏分组新顺序与名称（`1️⃣人知识库` → `2️⃣研发小组` → `3️⃣内容小组`，`core5` 仅前两组无空组），同步花名册（`3.0.1`）、新装/升级文档、只读体检与回归测试；分册仍 39 |
+| 2.2.3 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.2 / 2.2.1 / 2.2.0 / 2.1.x / 2.0.x 进度 | 学员可见文档与 CLI 输出全面清除 `core5` / `full11` 英文代号，统一改用中文术语「5 人核心团队」与「11 人完整团队」并兼容 `--roster-tier 5|11`；分册仍 39 |
+
+## [2.2.3] - 2026-12-16
+
+### 变更（建队规模术语全面中文化）
+
+- **学员可见文档零英文内部代号**：将 `SKILL.md`、四语 `README*.md`、`references/00-deployment-fork.md`、`08-incremental-upgrade.md`、`14-team-bootstrap-execution.md`、`16-skill-attachment-matrix.md`、`18-install-v2-stages.md`、`18b-prompt-stage2.md`、`20-update-prompt.md` 与 `templates/bot-roster.json` 面向人类的说明中全部 `core5` / `full11` 替换为统一中文术语——**「5 人核心团队」**（主助理 + 知识库 1 人 + 研发 3 人，只建第 1、2 组，严禁建空的第 3 组 `3️⃣内容小组`）与**「11 人完整团队」**（核心 5 人 + 内容 6 人，全建三组）；英文版 `README.en.md` 同步改为自然英文 `5-member core team / 11-member full team`。
+- **脚本输出与参数兼容**：`scripts/state-ctl.mjs`、`scripts/lib/heal.mjs` 与 `scripts/upgrade-audit.mjs` 的 CLI 输出与修复建议全面改为「5 人核心团队 / 11 人完整团队」及 `--roster-tier 5|11`，同时内部 JSON 字段（`state.json.teamMode`、`bot-roster.json.sections[].tiers`）与旧参数值继续向下兼容，不破坏既有进度。
+- **回归测试加固**：更新 `w316`、`w322`、`w323` 与版本门禁测试，新增全量学员可见文档与 `upgrade-audit.mjs` / `state-ctl.mjs` 输出文案严禁露出 `core5` / `full11` 的防回归断言。
+
+### 兼容
+
+- 纯文档、CLI 输出文案与参数别名优化，不改 `SKILL.lock`、工作台模板（`2.0.0`）、视频组件库模板（`2.2.1`）、花名册结构（`3.0.1`）与分册数（仍 39 篇）；完全兼容 `2.2.2` 及所有 2.x 旧进度。
 
 ## [2.2.2] - 2026-12-16
 

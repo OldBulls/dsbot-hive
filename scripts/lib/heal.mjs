@@ -208,7 +208,8 @@ export const STEP_VERIFIERS = Object.freeze({
         return null;
       }
     })();
-    const isCore5 = ctx.rosterTier === 'core5' || ctx.rosterTier === 'core' || ctx.teamMode === 'core5';
+    const rawTier = String(ctx.rosterTier || ctx.teamMode || '').trim().toLowerCase().replace(/\s+/g, '');
+    const isCore5 = rawTier === 'core5' || rawTier === 'core' || rawTier === '5' || rawTier === '5人核心团队';
     const minCount = isCore5 ? 5 : 11;
     if (!Array.isArray(bots) || bots.length < minCount) {
       return { ok: false, reason: `Bot 数量须至少为 ${minCount}（当前 ${Array.isArray(bots) ? bots.length : 0}）` };

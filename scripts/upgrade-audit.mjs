@@ -639,12 +639,18 @@ export async function runUpgradeAudit({
   }
   if (completed.has('s5-team')) {
     const validTeamMode = state?.teamMode === 'core5' || state?.teamMode === 'full11';
+    const teamModeZh =
+      state?.teamMode === 'core5'
+        ? '5 人核心团队'
+        : state?.teamMode === 'full11'
+          ? '11 人完整团队'
+          : state?.teamMode || '空';
     const hasRosterHash = isSha256Hex(ic.botRosterEvidenceSha256);
     if (!validTeamMode || !hasRosterHash) {
       falseCompletions.push({
         step: 's5-team',
-        reason: `state.json 标记 s5-team 已完成，但缺少有效客观记录（teamMode=${state?.teamMode || '空'}，botRosterEvidenceSha256=${hasRosterHash ? '已记录' : '缺失'}）`,
-        fix: `请由主 Bot 调 list_bots 保存脱敏回执后运行 state-ctl.mjs verify-and-advance --step s5-team --evidence <回执文件> --roster-tier core5|full11`,
+        reason: `state.json 标记 s5-team 已完成，但缺少有效客观记录（团队规模=${teamModeZh}，botRosterEvidenceSha256=${hasRosterHash ? '已记录' : '缺失'}）`,
+        fix: `请由主 Bot 调 list_bots 保存脱敏回执后运行 state-ctl.mjs verify-and-advance --step s5-team --evidence <回执文件> --roster-tier 5|11（5 人核心团队传 5，11 人完整团队传 11）`,
       });
     }
   }
@@ -743,18 +749,23 @@ export async function runUpgradeAudit({
   const roster = readJsonQuiet(path.join(absSkill, 'templates', 'bot-roster.json'), fsMod);
   const rosterSections = Array.isArray(roster?.sections) ? roster.sections : [];
   const sectionOrderText = rosterSections.map((s) => `${s.name}（${(s.botIds || []).length}）`).join(' → ');
-  const teamMode = String(state?.teamMode || '').trim() || '未登记（core5 或 full11）';
+  const teamModeLabel =
+    state?.teamMode === 'core5'
+      ? '5 人核心团队'
+      : state?.teamMode === 'full11'
+        ? '11 人完整团队'
+        : '未登记（5 人核心团队或 11 人完整团队）';
   const mainBotItems = [
     {
       item: 'Bot 阵型完整性（list_bots 对照 bot-roster.json）',
       tool: 'list_bots',
-      criteria: `核对现有 Bot 是否齐备（当前登记档位：${teamMode}；core5 至少 5 位，full11 至少 11 位），绝不删除或覆盖用户自建 Bot`,
+      criteria: `核对现有 Bot 是否齐备（当前登记规模：${teamModeLabel}；5 人核心团队至少 5 位，11 人完整团队至少 11 位），绝不删除或覆盖用户自建 Bot`,
       action: '缺的角色逐一征求同意后按 references/14-team-bootstrap-execution.md 增量补建',
     },
     {
       item: '角色 Bot 分组与侧栏顺序对齐（1→2→3）',
       tool: 'list_bots + update_bot',
-      criteria: `主助理不分组；角色 Bot 按 ${sectionOrderText || '1️⃣人知识库 → 2️⃣研发小组 → 3️⃣内容小组'} 归组（core5 仅 1️⃣人知识库 与 2️⃣研发小组，不建空组）`,
+      criteria: `主助理不分组；角色 Bot 按 ${sectionOrderText || '1️⃣人知识库 → 2️⃣研发小组 → 3️⃣内容小组'} 归组（5 人核心团队仅建第 1、2 组：1️⃣人知识库 与 2️⃣研发小组，不建空的第 3 组 3️⃣内容小组）`,
       action: '按 references/20-update-prompt.md 第 4 步仅调 update_bot(bot=..., section=...) 对齐，不改名/不改指令；顺序不对提示用户在侧栏用「上移分组/下移分组」调整',
     },
     {

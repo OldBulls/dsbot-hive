@@ -569,10 +569,11 @@ test('W331-3 (P1-2 / P2-4 / P2-5 / P2-6): win32 官方 CLI 形态与注入白名
   assert.equal(dbs.listedSkillCount, 16);
   assert.equal(dbs.upstreamTotalSkills, 39);
 
-  // 4. P2-6：16-skill-attachment-matrix.md 明确区分 core5（5 位）与 full11（11 位）权限清单且 <= 150 行（按实文本行计，末尾换行不计一行）
+  // 4. P2-6：16-skill-attachment-matrix.md 明确区分 5 人核心团队（5 位）与 11 人完整团队（11 位）权限清单且 <= 150 行（按实文本行计，末尾换行不计一行）
   const s16 = readRepo('references/16-skill-attachment-matrix.md');
-  assert.match(s16, /core5.*5 位/);
-  assert.match(s16, /full11.*11 位/);
+  assert.match(s16, /5 人核心团队.*5 位/);
+  assert.match(s16, /11 人完整团队.*11 位/);
+  assert.doesNotMatch(s16, /\b(?:core5|full11)\b/i);
   assert.ok(s16.replace(/\r?\n$/, '').split(/\r?\n/).length <= 150);
 });
 

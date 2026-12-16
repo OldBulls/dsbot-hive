@@ -184,8 +184,13 @@ export function validateAndSanitizeState(obj) {
   const noPrivateVault = obj.noPrivateVault === true;
   const workDir = String(obj.workDir ?? '');
   const assistantName = String(obj.assistantName ?? '').trim().slice(0, 32);
-  const rawTeamMode = String(obj.teamMode ?? '').trim();
-  const teamMode = rawTeamMode === 'core5' || rawTeamMode === 'full11' ? rawTeamMode : '';
+  const rawTeamMode = String(obj.teamMode ?? '').trim().toLowerCase().replace(/\s+/g, '');
+  const teamMode =
+    rawTeamMode === 'core5' || rawTeamMode === 'core' || rawTeamMode === '5' || rawTeamMode === '5人核心团队'
+      ? 'core5'
+      : rawTeamMode === 'full11' || rawTeamMode === 'full' || rawTeamMode === '11' || rawTeamMode === '11人完整团队'
+        ? 'full11'
+        : '';
   const workbenchDir = String(obj.workbenchDir ?? '');
   const extraWorkbenchDirs = Array.isArray(obj.extraWorkbenchDirs)
     ? [...new Set(obj.extraWorkbenchDirs.map((x) => String(x || '').trim()).filter(Boolean))]
@@ -699,9 +704,13 @@ export function verifyStepObjective(step, state, opts = {}) {
       if (!evidencePath || !fs.existsSync(evidencePath) || fs.statSync(evidencePath).size === 0) {
         return { ok: false, detail: 's5-team 必须提供非空 --evidence <list_bots 回执文件>' };
       }
-      const rawTier = String(opts['roster-tier'] || opts['team-mode'] || state?.teamMode || 'full11').trim().toLowerCase();
-      const isCore5 = rawTier === 'core5' || rawTier === 'core' || rawTier === '5';
+      const rawTier = String(opts['roster-tier'] || opts['team-mode'] || state?.teamMode || 'full11')
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, '');
+      const isCore5 = rawTier === 'core5' || rawTier === 'core' || rawTier === '5' || rawTier === '5人核心团队';
       const effectiveTier = isCore5 ? 'core5' : 'full11';
+      const tierLabel = isCore5 ? '5 人核心团队' : '11 人完整团队';
       const minCount = isCore5 ? 5 : 11;
       const REQUIRED_ROLES = isCore5
         ? ['系统架构', '全栈研发', '对抗审计', '知识管家']
@@ -716,7 +725,7 @@ export function verifyStepObjective(step, state, opts = {}) {
         if (!list || list.length < minCount) {
           return {
             ok: false,
-            detail: `list_bots 回执中 Bot 数量为 ${list ? list.length : 0}（${effectiveTier} 档要求至少 ${minCount} 个）`,
+            detail: `list_bots 回执中 Bot 数量为 ${list ? list.length : 0}（${tierLabel}要求至少 ${minCount} 个）`,
           };
         }
         const names = list.map((b) => (typeof b === 'string' ? b : String(b?.name || ''))).join(' ');
@@ -729,14 +738,14 @@ export function verifyStepObjective(step, state, opts = {}) {
         if (missing.length > 0) {
           return {
             ok: false,
-            detail: `纯文本回执未覆盖 ${effectiveTier} 档必需角色（缺少：${missing.join('、')}）`,
+            detail: `纯文本回执未覆盖${tierLabel}必需角色（缺少：${missing.join('、')}）`,
           };
         }
       }
       const digest = sha256File(evidencePath);
       return {
         ok: true,
-        detail: `${effectiveTier} 档（≥${minCount} 个 Bot）建队证据校验通过（sha256=${digest.slice(0, 12)}）`,
+        detail: `${tierLabel}（≥${minCount} 个 Bot）建队证据校验通过（sha256=${digest.slice(0, 12)}）`,
         patchComponents: { botRosterEvidenceSha256: digest },
         patchState: { teamMode: effectiveTier },
       };

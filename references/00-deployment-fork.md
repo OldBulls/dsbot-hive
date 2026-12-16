@@ -60,12 +60,12 @@
 |---|---|---|
 | `read` | 读当前状态（日常只读） | `[--state-file <路径>]` |
 | `init` | 建 `state.json`（已存在保留旧值） | `--deployment-mode desktop\|plugin` `--os darwin\|win32\|linux` `--tier tier0..3` `[--work-dir <路径>] [--assistant-name <名>]` |
-| `verify-and-advance` | 客观验真并推进阶段 | `--step <阶段id>` + 条件参数（`--skill-dir`、`--target`、`--evidence`、`--roster-tier core5\|full11`、`--group-name`） |
+| `verify-and-advance` | 客观验真并推进阶段 | `--step <阶段id>` + 条件参数（`--skill-dir`、`--target`、`--evidence`、`--roster-tier 5\|11`、`--group-name`） |
 | `skip` | 跳过允许跳过的阶段（2.0 仅 `s4-xpan`） | `--step s4-xpan [--reason <说明>]` |
 | `record-env-change` | 登记 npm prefix/cache 等环境变更 | `--key <项> --before <旧> --after <新> --undo <撤销命令>` |
 | `migrate` | 版本迁移 | `--target-version 2.0.0` |
 
 **2.0 七阶段前置链（跳步将被 `E-STAGE-ORDER` 拦下）**：
-`s0-probe` → `s1-install`（`--skill-dir` 可选，`--work-dir` 自动预建）→ `s2-workbench`（`--target`）→ `s3-deps`（`--target`，须先 `--refresh-deps`）→ `s4-xpan`（可 `skip`）→ `s5-team`（`--evidence <list_bots 回执文件>` + `--roster-tier core5\|full11`）→ `s6-verify`（`--target` + `--evidence`）→ `s7-first-run`（`--group-name`）。
+`s0-probe` → `s1-install`（`--skill-dir` 可选，`--work-dir` 自动预建）→ `s2-workbench`（`--target`）→ `s3-deps`（`--target`，须先 `--refresh-deps`）→ `s4-xpan`（可 `skip`）→ `s5-team`（`--evidence <list_bots 回执文件>` + `--roster-tier 5\|11`，5 人核心团队传 `5`、11 人完整团队传 `11`）→ `s6-verify`（`--target` + `--evidence`）→ `s7-first-run`（`--group-name`）。
 
 > 兼容 1.x 旧步名：`probe`、`host-ready`、`vault-init`、`obsidian-cli`、`skills-installed`、`bot-roster`、`cold-backup`（仍可由 `state-ctl` 识别与迁移）。返回 `verified: false` 时严禁宣称完成，按 `detail` 修完重跑。

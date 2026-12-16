@@ -52,12 +52,12 @@
 - **不是会员**：三五句介绍 4 个只读工具并原样念完 `04g` 第五节合规声明，我说不用即执行：
   `node <技能目录>/scripts/state-ctl.mjs skip --step s4-xpan`
 
-【进度 5/7 · 建 Bot 团队（支持 5 Bot 核心档 / 11 Bot 完整档）】（`s5-team`）
-1. 先用 `list_bot_models` 确认至少有 1 个可用模型；再问我选 **5 Bot 核心档（`core5`：主助理+架构+研发+审计+知识管家，8GB 机友好）** 还是 **11 Bot 完整档（`full11`：含 6 位内容增长，推荐）**。
+【进度 5/7 · 建 Bot 团队（支持 5 人核心团队 / 11 人完整团队）】（`s5-team`）
+1. 先用 `list_bot_models` 确认至少有 1 个可用模型；再问我选 **5 人核心团队（主助理 + 知识库 1 人 + 研发 3 人，8GB 机友好）** 还是 **11 人完整团队（核心 5 人 + 内容 6 人，推荐）**（与我对话时一律用这两个中文名，不要露出英文内部代号）。
 2. 先把 `<技能目录>/templates/team-memory-starter.md` 一次性写进团队记忆（保留「十一、经验沉淀」）。
-3. 读 `<技能目录>/templates/bot-roster.json` 的 `sections` 与 `tiers`，按所选档位**严格按分组顺序 `1️⃣人知识库` → `2️⃣研发小组` → `3️⃣内容小组`（及组内 `botIds` 顺序）依次调 `create_bot` 并传入准确 `section` 名**（含 keycap 数字 emoji 且无空格；主助理不传 `section` 保持顶部未分组；选 `core5` 时只建 `1️⃣人知识库`［📚知识管家］与 `2️⃣研发小组`［📐系统架构、💻全栈研发、🚨对抗审计］，**严禁为未启用的内容 Bot 建空的 `3️⃣内容小组`**）。指令按 `sharedDoctrine.text`（含「首轮只发一句自我介绍、禁调 `ask_user` 弹卡」）+ 角色段 + 个性化拼接；`work_dir` 统一设为 `<总工作目录>`；有不同厂家模型时把 `🚨对抗审计` 分配给异构厂家。本机技能已全局自动发现不用逐个挂；仅共享能力（如 `xpan-mcp`）用 `attach_capability` 挂载。
-4. 建完先用 `list_bots` 核对每个角色 Bot 的 `section` 分组归属与自上而下 1→2→3 顺序并回报；再给出真实最短改权路径请我手动设权：**在左侧列表逐个点开新建 Bot → 展开右侧「详情」抽屉（或进 `设置 → Team（团队） → Bots → 点具体 Bot`）→ 权限选「完全权限」**。我回「好了」后用 `list_bots` 复核并将结果写入 `~/.dsbot-hive/evidence-s5.json`，运行：
-   `node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s5-team --roster-tier <core5|full11> --evidence ~/.dsbot-hive/evidence-s5.json`
+3. 读 `<技能目录>/templates/bot-roster.json` 的 `sections` 与 `tiers`，按所选规模**严格按分组顺序 `1️⃣人知识库` → `2️⃣研发小组` → `3️⃣内容小组`（及组内 `botIds` 顺序）依次调 `create_bot` 并传入准确 `section` 名**（含 keycap 数字 emoji 且无空格；主助理不传 `section` 保持顶部未分组；选 **5 人核心团队** 时只建第 1 组 `1️⃣人知识库`［📚知识管家］与第 2 组 `2️⃣研发小组`［📐系统架构、💻全栈研发、🚨对抗审计］，**严禁为未启用的内容 Bot 建空的第 3 组 `3️⃣内容小组`**）。指令按 `sharedDoctrine.text`（含「首轮只发一句自我介绍、禁调 `ask_user` 弹卡」）+ 角色段 + 个性化拼接；`work_dir` 统一设为 `<总工作目录>`；有不同厂家模型时把 `🚨对抗审计` 分配给异构厂家。本机技能已全局自动发现不用逐个挂；仅共享能力（如 `xpan-mcp`）用 `attach_capability` 挂载。
+4. 建完先用 `list_bots` 核对每个角色 Bot 的 `section` 分组归属与自上而下 1→2→3 顺序并回报；再给出真实最短改权路径请我手动设权：**在左侧列表逐个点开新建 Bot → 展开右侧「详情」抽屉（或进 `设置 → Team（团队） → Bots → 点具体 Bot`）→ 权限选「完全权限」**。我回「好了」后用 `list_bots` 复核并将结果写入 `~/.dsbot-hive/evidence-s5.json`，运行（5 人核心团队传 `5`，11 人完整团队传 `11`）：
+   `node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s5-team --roster-tier <5|11> --evidence ~/.dsbot-hive/evidence-s5.json`
 
 【进度 6/7 · 14 项验收】（`s6-verify`）
 按 `references/18-install-v2-stages.md` 第 6 节逐项跑完（工作台单测统一在工作台目录跑 `npm test`，**不用单引号通配**；必验知识库骨架存在且 `kb.mode !== 'none'`；必用 `schedule_list` 确认无临时定时任务残留），将「通过 / 未通过 / 已跳过」三栏表落盘到 `~/.dsbot-hive/evidence-s6.md` 并发给我，运行：

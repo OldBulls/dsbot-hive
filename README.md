@@ -59,7 +59,7 @@
 1. **先问模型来源（别跳过）**：本 Skill 不含任何模型额度，每个 Bot 都得绑一个能用的模型。先确认用户手上有没有 **API Key**（DeepSeek / OpenAI / Claude / Gemini 等）或 **已订阅的 AI 会员 CLI**（Claude Code / Codex / Gemini CLI 这类）。两样都没有，先把「要去买或订阅」讲清楚，**别继续装**——装完 Bot 也回不了话。
 2. **跑阶段 0 预检**：运行 `node <技能目录>/scripts/preflight.mjs --stage 0 --json`，核实 Node ≥ 22.19、**真实可用 Git（`git --version`）**、宿主与 `ds-bot`（≥ `0.4.12`）状态，并检查是否存在双副本冲突（`W-SKILL-DUAL`）。
 3. **按唯一顺序装底座**：① 装宿主（DeepSeek Harness 桌面版 + 本机 Node ≥ 22.19 + Git）→ ② 装 `dsbot-hive`（文件系统或 DSH 插件索引**二选一勿并存**）→ ③ 在 DSH 图形界面装 `ds-bot` 插件，装完/更新后先运行 `node <技能目录>/scripts/preflight.mjs --check-dsbot-runtime --json` **动态检测运行态**（返回 `active_ready` 则直接继续、无需退出托盘或重启；仅返回 `restart_required` 时才提示完全退出——Windows 右键右下角托盘图标点「退出 DeepSeek Harness」，勿只点 `×`——再重开复测）→ ④ 进 DS Bot 主 Bot 走 `references/18-install-v2-stages.md` 阶段 2–7。
-4. **严格按序后置**：阶段 2 装工作台与无黑框自启 → 阶段 3 装齐软件/技能并用 `scripts/init-kb-vault.mjs --bind-workbench` **一键铺齐 Obsidian 7+1 骨架与私密库并回绑工作台** → 阶段 4 可选 XPAN MCP（按 `04g`+`04l` 明文页只点「仅复制密钥」、管理页先发 URL 再安全卡片收密钥）→ 阶段 5–6 建 Bot 团队（5 核心 / 11 完整）与 14 项验收 → **阶段 7 最后再配手机远程、由 Bot 用 ego-lite 扫码登录自动获取平台 ID、可选发布检测、建首个项目群与按 `22` 建日常定时任务**。
+4. **严格按序后置**：阶段 2 装工作台与无黑框自启 → 阶段 3 装齐软件/技能并用 `scripts/init-kb-vault.mjs --bind-workbench` **一键铺齐 Obsidian 7+1 骨架与私密库并回绑工作台** → 阶段 4 可选 XPAN MCP（按 `04g`+`04l` 明文页只点「仅复制密钥」、管理页先发 URL 再安全卡片收密钥）→ 阶段 5–6 建 Bot 团队（5 人核心团队 / 11 人完整团队）与 14 项验收 → **阶段 7 最后再配手机远程、由 Bot 用 ego-lite 扫码登录自动获取平台 ID、可选发布检测、建首个项目群与按 `22` 建日常定时任务**。
 5. **严禁中途建临时定时任务**：安装过程中只发简短进度消息，**严禁调用 `schedule_create` 建任何进度汇报定时任务**；严禁在 ego-lite 装好前向用户索要平台账号 ID。
 
 **禁止事项**

@@ -28,7 +28,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 3. **阶段 2（`s2-workbench`）**：装工作台（`install-workbench.mjs`）+ 无黑框开机自启（本阶段不问发布自动检测、不问手机远程）。
 4. **阶段 3（`s3-deps`）**：装齐全部软件与本机技能（Git / Obsidian / ego-lite / FFmpeg / yt-dlp / `install-skills.mjs --all`），并执行 `scripts/init-kb-vault.mjs --bind-workbench` **一键建好 7+1 知识库骨架、私密库、CSS/Bases/Web Clipper 模板并回绑工作台**，引导用户完成 Obsidian 与 ego-lite 首启并讲清 7 目录用法。
 5. **阶段 4（`s4-xpan`，唯一可跳过）**：XPAN MCP（严格按 `04g` + `04l` 红框图文：明文页只点「仅复制密钥」、管理页先发 URL、再安全卡片收纯 `xpan_mcp_...` 密钥）。
-6. **阶段 5–6（`s5-team` → `s6-verify`）**：按 `core5` / `full11` 建 Bot 团队（全员 `work_dir` = 总工作目录，按真实路径 `设置 → Team（团队） → Bots → 具体 Bot` 手动设「完全权限」）→ 跑 14 项验收。
+6. **阶段 5–6（`s5-team` → `s6-verify`）**：按「5 人核心团队 / 11 人完整团队」建 Bot 团队（全员 `work_dir` = 总工作目录，按真实路径 `设置 → Team（团队） → Bots → 具体 Bot` 手动设「完全权限」）→ 跑 14 项验收。
 7. **阶段 7（`s7-first-run`，全部后置项放最后）**：手机远程（可选 `04d`）→ **由 Bot 用 ego-lite 打开各平台让用户扫码登录并自动获取账号 ID**（严禁让用户自己找 ID）→ 可选发布自动检测（默认跳过）→ 建首个项目群 → **最后按 `22` 配日常定时任务**（安装全程严禁调 `schedule_create` 建进度汇报类临时定时任务）。
 
 ## 路由表（一轮一步：只读当前步骤那 1 篇；每篇 ≤150 行）
@@ -39,7 +39,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 | 宿主对照 / 门禁 | `references/00-deployment-fork.md`；`references/01-env-and-model-tiering.md` | 桌面版 vs CLI 版宿主对照、三系统门槛、`<技能目录>` 与 `state-ctl` |
 | Win / Linux 专项 | `references/09-windows-linux-ops-guide.md` | Windows 避 C 盘 / 托盘退出 / 非 ASCII 路径、Linux 包选型 |
 | DS Bot 首配 / 菜单 | `references/02-dsbot-setup-and-upgrade.md` | 主 Bot 4 项自检、真实导航词、从 DS Bot 切回 DSH 插件页、权限接力 |
-| 建队 / 蓝图 | `references/14-team-bootstrap-execution.md`；`references/03-multi-bot-blueprint.md` | 5 核心 / 11 完整建队、`work_dir` 与权限清单、群公告与记忆分层 |
+| 建队 / 蓝图 | `references/14-team-bootstrap-execution.md`；`references/03-multi-bot-blueprint.md` | 5 人核心团队 / 11 人完整团队建队、`work_dir` 与权限清单、群公告与记忆分层 |
 | 知识库 / 剪藏 / 备份 | `references/04a-obsidian-install-and-cli.md`；`04b-obsidian-dirs-and-clipper.md`；`04c-kb-tiers-and-cold-backup.md` | 装 Obsidian/CLI、配合 `scripts/init-kb-vault.mjs` 建 7+1 库与讲目录、本机自动备份 |
 | 知识库总览与规范 | `references/04h-bases-knowledge-overview.md`；`references/04i-kb-note-schema.md` | Obsidian Bases 总览视图、frontmatter 与四类笔记模板 |
 | XPAN MCP（可选） | `references/04g-xpan-mcp-setup.md`；`references/04l-xpan-mcp-key-guide.md` | 严格「先 URL 后安全卡片」接入 + PC/手机 13 张红框图文申请重置指引 |

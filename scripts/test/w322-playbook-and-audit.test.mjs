@@ -300,9 +300,14 @@ test('W322-3: upgrade-audit 只读体检准确检出老版本缺项/误装/假�
     const secItem = (mainBotCheck.evidence.items || []).find((i) => String(i.item || '').includes('分组'));
     assert.ok(secItem, 'mainBotVerification 必须包含分组对齐核对项');
     assert.match(secItem.criteria, /1️⃣人知识库.*2️⃣研发小组.*3️⃣内容小组/);
-    assert.match(secItem.criteria, /core5 仅 1️⃣人知识库 与 2️⃣研发小组/);
+    assert.match(secItem.criteria, /5 人核心团队仅建第 1、2 组：1️⃣人知识库 与 2️⃣研发小组，不建空的第 3 组 3️⃣内容小组/);
     assert.equal(secItem.criteria.includes('2️⃣内容小组'), false);
     assert.equal(secItem.criteria.includes('3️⃣研发小组'), false);
+    assert.doesNotMatch(
+      JSON.stringify(mainBotCheck.evidence.items),
+      /\b(?:core5|full11)\b/i,
+      'upgrade-audit 输出文案不得向学员露出 core5 / full11'
+    );
 
     // 确认只读：playbookDir 仍不存在，未改盘
     assert.equal(fs.existsSync(playbookDir), false);

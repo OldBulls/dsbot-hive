@@ -406,19 +406,27 @@ test('W316-5: state-ctl 与 heal.mjs 支持 core5/full11 建队档位及 assista
     fs.writeFileSync(bots5File, JSON.stringify(bots5), 'utf8');
     fs.writeFileSync(bots4File, JSON.stringify(bots5.slice(0, 4)), 'utf8');
 
-    const okCore5 = verifyStepObjective('s5-team', saved, { evidence: bots5File, 'roster-tier': 'core5' });
-    assert.equal(okCore5.ok, true, `core5 5 位核心 Bot 应通过，实际：${okCore5.detail}`);
+    const okCore5 = verifyStepObjective('s5-team', saved, { evidence: bots5File, 'roster-tier': '5' });
+    assert.equal(okCore5.ok, true, `5 人核心团队 5 位核心 Bot 应通过，实际：${okCore5.detail}`);
+    assert.match(okCore5.detail, /5 人核心团队/);
+    assert.doesNotMatch(okCore5.detail, /core5|full11/i);
+    const okCore5Legacy = verifyStepObjective('s5-team', saved, { evidence: bots5File, 'roster-tier': 'core5' });
+    assert.equal(okCore5Legacy.ok, true, '旧参数值 core5 仍须保持向下兼容');
 
-    const failCore4 = verifyStepObjective('s5-team', saved, { evidence: bots4File, 'roster-tier': 'core5' });
+    const failCore4 = verifyStepObjective('s5-team', saved, { evidence: bots4File, 'roster-tier': '5' });
     assert.equal(failCore4.ok, false, '少于 5 位必须不通过');
 
-    const failFull11With5 = verifyStepObjective('s5-team', saved, { evidence: bots5File, 'roster-tier': 'full11' });
-    assert.equal(failFull11With5.ok, false, 'full11 档位下仅 5 位必须不通过');
+    const failFull11With5 = verifyStepObjective('s5-team', saved, { evidence: bots5File, 'roster-tier': '11' });
+    assert.equal(failFull11With5.ok, false, '11 人完整团队档位下仅 5 位必须不通过');
+    assert.match(failFull11With5.detail, /11 人完整团队/);
+    assert.doesNotMatch(failFull11With5.detail, /core5|full11/i);
 
-    // heal.mjs 强断言同步支持 core5
-    const healCore5 = verifyStep('s5-team-verify', { exitCode: 0, stdout: JSON.stringify(bots5) }, { rosterTier: 'core5' });
+    // heal.mjs 强断言同步支持 5 / core5 与 11 / full11
+    const healCore5 = verifyStep('s5-team-verify', { exitCode: 0, stdout: JSON.stringify(bots5) }, { rosterTier: '5' });
     assert.equal(healCore5.ok, true);
-    const healFull11 = verifyStep('s5-team-verify', { exitCode: 0, stdout: JSON.stringify(bots5) }, { rosterTier: 'full11' });
+    const healCore5Legacy = verifyStep('s5-team-verify', { exitCode: 0, stdout: JSON.stringify(bots5) }, { rosterTier: 'core5' });
+    assert.equal(healCore5Legacy.ok, true);
+    const healFull11 = verifyStep('s5-team-verify', { exitCode: 0, stdout: JSON.stringify(bots5) }, { rosterTier: '11' });
     assert.equal(healFull11.ok, false);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
@@ -578,7 +586,7 @@ test('W316-9: 四语 README、18b、22、04g/04l 与真实菜单路径及官方�
   assert.match(s02, /https:\/\/www\.deepseek\.com\/harness\//);
 
   const s14 = readRepo('references/14-team-bootstrap-execution.md');
-  assert.match(s14, /core5.*5 位.*full11.*11 位/);
+  assert.match(s14, /5 人核心团队.*5 位.*11 人完整团队.*11 位/s);
 
   const s16 = readRepo('references/16-skill-attachment-matrix.md');
   assert.match(s16, /<技能目录>\/SKILL\.md/);
@@ -1359,8 +1367,36 @@ test('W316-15: W321 横幅 SVG 胶囊居中对齐 + bot-roster 分组布局（1�
     assert.match(doc, /create_bot/, `${rel} 应含 create_bot 说明`);
     assert.match(doc, /section/, `${rel} 应含传 section 要求`);
     assert.match(doc, /1→2→3/, `${rel} 应写明 1→2→3 分组创建顺序`);
-    assert.match(doc, /core5/, `${rel} 应写明 core5 不建空分组`);
+    assert.match(doc, /5 人核心团队/, `${rel} 应写明 5 人核心团队不建空分组`);
+    assert.match(doc, /11 人完整团队/, `${rel} 应写明 11 人完整团队`);
   }
+
+  // 4. 学员可见文件严禁露出 core5 / full11 英文内部代号，统一使用「5 人核心团队」「11 人完整团队」
+  const userVisibleDocs = [
+    'SKILL.md',
+    'README.md',
+    'README.en.md',
+    'README.ja.md',
+    'README.ko.md',
+    'references/00-deployment-fork.md',
+    'references/08-incremental-upgrade.md',
+    'references/14-team-bootstrap-execution.md',
+    'references/16-skill-attachment-matrix.md',
+    'references/18-install-v2-stages.md',
+    'references/18a-prompt-stage1.md',
+    'references/18b-prompt-stage2.md',
+    'references/20-update-prompt.md',
+    'references/22-scheduled-task-templates.md',
+  ];
+  for (const rel of userVisibleDocs) {
+    const doc = readRepo(rel);
+    assert.doesNotMatch(doc, /\b(?:core5|full11)\b/i, `${rel} 不得向学员露出 core5 / full11 英文代号`);
+  }
+  assert.doesNotMatch(
+    String(roster.sectionPolicy?.core5Rule || ''),
+    /\b(?:core5|full11)\b/i,
+    'bot-roster.json 的 sectionPolicy.core5Rule 面向人类的说明不得含 core5 / full11'
+  );
 
   const s20 = readRepo('references/20-update-prompt.md');
   assert.match(s20, /update_bot\(/, '20 必须包含老用户升级同步分组的 update_bot 调用指引');
