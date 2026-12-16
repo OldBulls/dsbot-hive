@@ -749,7 +749,7 @@ export async function runUpgradeAudit({
   const roster = readJsonQuiet(path.join(absSkill, 'templates', 'bot-roster.json'), fsMod);
   const rosterSections = Array.isArray(roster?.sections) ? roster.sections : [];
   const sectionOrderText = rosterSections.map((s) => `${s.name}（${(s.botIds || []).length}）`).join(' → ');
-  const teamModeLabel =
+  const teamMode =
     state?.teamMode === 'core5'
       ? '5 人核心团队'
       : state?.teamMode === 'full11'
@@ -759,7 +759,7 @@ export async function runUpgradeAudit({
     {
       item: 'Bot 阵型完整性（list_bots 对照 bot-roster.json）',
       tool: 'list_bots',
-      criteria: `核对现有 Bot 是否齐备（当前登记规模：${teamModeLabel}；5 人核心团队至少 5 位，11 人完整团队至少 11 位），绝不删除或覆盖用户自建 Bot`,
+      criteria: `核对现有 Bot 是否齐备（当前登记规模：${teamMode}；5 人核心团队至少 5 位，11 人完整团队至少 11 位），绝不删除或覆盖用户自建 Bot`,
       action: '缺的角色逐一征求同意后按 references/14-team-bootstrap-execution.md 增量补建',
     },
     {
