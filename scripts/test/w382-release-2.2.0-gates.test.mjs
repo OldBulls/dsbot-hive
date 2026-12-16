@@ -86,8 +86,8 @@ test('W382-G1 (P1-1 & P2-11): references/24 与 references/26 严守 ≤150 行�
 test('W382-G2 (P1-2 & P2-5 & P2-13): 版本 2.2.0 对齐、CHANGELOG 2.2.0 与 2.1.0 清晰分离、四语 README 同步', () => {
   const pkg = JSON.parse(readRepo('package.json'));
   const manifest = JSON.parse(readRepo('versions.manifest.json'));
-  assert.equal(pkg.version, '2.2.3');
-  assert.equal(manifest.skillVersion, '2.2.3');
+  assert.equal(pkg.version, '2.2.4');
+  assert.equal(manifest.skillVersion, '2.2.4');
   assert.equal(manifest.templateVersions?.workbenchShell, '2.0.0');
 
   const changelog = readRepo('CHANGELOG.md');
@@ -124,5 +124,75 @@ test('W382-G2 (P1-2 & P2-5 & P2-13): 版本 2.2.0 对齐、CHANGELOG 2.2.0 与 2
     assert.ok(text.includes('wb.mjs heartbeat'), `${rel} 缺少 wb.mjs heartbeat 说明`);
     assert.ok(text.includes('references/26-follower-snapshot-guide.md'), `${rel} 缺少分册 26 链接`);
     assert.match(text, /39\s*(篇|chapters|分冊|개)/, `${rel} 分册计数须为 39`);
+  }
+});
+
+test('W406-G3 (2.2.4 专属发布门禁): 台账自动对账分册 ≤150 行、索引、标签、CHANGELOG 与公开测试脱敏守卫', () => {
+  const _b64 = (s) => Buffer.from(s, 'base64').toString('utf8');
+  const privateRe = new RegExp(
+    `(${_b64('emFpaHVpbG91')}|${_b64('Y2hlbmd6aGVu')}|${_b64('56iL6Ie7')}|8790|8791|\\b${_b64('eHBhbg==')}\\b|\\/Users\\/[A-Za-z0-9_.-]+)`,
+    'i'
+  );
+  const hardcodedSkillPathRe = /~\/\.agents\/skills\/dsbot-hive\/(scripts|references|templates)/;
+
+  // 1) 实战经验分册存在、≤150 行、零私有信息、口径与代码对齐且已登记索引
+  const pbRel = 'references/17-playbook/workbench/ledger-reconcile-and-overdue.md';
+  assert.ok(fs.existsSync(path.join(REPO_ROOT, pbRel)), `缺少 ${pbRel}`);
+  const pb = readRepo(pbRel);
+  const pbLines = countActualLines(pb);
+  assert.ok(pbLines <= 150, `${pbRel} 超出 150 行红线（当前 ${pbLines} 行）`);
+  assert.equal(privateRe.test(pb), false, `${pbRel} 不得包含私有路径或敏感词`);
+  assert.equal(hardcodedSkillPathRe.test(pb), false, `${pbRel} 不得写死 ~/.agents/skills/dsbot-hive/`);
+  assert.ok(pb.includes('[0, +14]'), `${pbRel} 须与代码对齐 [0, +14] 发布窗口`);
+  assert.ok(pb.includes('ledger_missing'), `${pbRel} 须说明 ledger_missing 缺账提示口径`);
+  assert.ok(pb.includes('reconciled_merged'), `${pbRel} 须说明合并旧单篇防重复导出`);
+  assert.ok(
+    readRepo('references/17-playbook/README.md').includes('workbench/ledger-reconcile-and-overdue.md'),
+    'references/17-playbook/README.md 须索引 ledger-reconcile-and-overdue.md'
+  );
+
+  // 2) CHANGELOG 2.2.4 明确记录对账规则与 workbench-demo/app.js 同步携带项
+  const changelog = readRepo('CHANGELOG.md');
+  const idx224 = changelog.indexOf('## [2.2.4] - 2026-12-16');
+  const idx223 = changelog.indexOf('## [2.2.3] - 2026-12-16');
+  assert.ok(idx224 >= 0 && idx223 > idx224, 'CHANGELOG 须含 ## [2.2.4] 节且位于 2.2.3 之前');
+  const sec224 = changelog.slice(idx224, idx223);
+  assert.ok(sec224.includes('auto_reconcile_works'), 'CHANGELOG 2.2.4 须记录 auto_reconcile_works');
+  assert.ok(sec224.includes('templates/workbench-demo/app.js'), 'CHANGELOG 2.2.4 须说明 workbench-demo/app.js 同步');
+  assert.ok(sec224.includes('HEARTBEAT_STALE'), 'CHANGELOG 2.2.4 须说明 workbench-demo 补齐的心跳文案同步');
+
+  // 3) 离线演示 app.js 包含 auto_reconcile_works 与更新后的对账说明
+  const demoAppJs = readRepo('templates/workbench-demo/app.js');
+  assert.ok(demoAppJs.includes("auto_reconcile_works: '台账自动对账'"), 'workbench-demo/app.js 缺少 auto_reconcile_works 标签');
+  assert.ok(demoAppJs.includes('待核缺账'), 'workbench-demo/app.js 须同步更新后的台账对账说明');
+
+  // 4) 核查工作台母版源码（公开仓直接查 templates/workbench-shell；私有源仓回退查 build.local.json 的 WB_INSTANCE_DIR）
+  let wbRoot = path.join(REPO_ROOT, 'templates', 'workbench-shell');
+  if (!fs.existsSync(path.join(wbRoot, 'test', 'm122-ledger-reconcile-and-overdue.test.mjs'))) {
+    const localCfgPath = path.join(REPO_ROOT, 'build.local.json');
+    if (fs.existsSync(localCfgPath)) {
+      const localCfg = JSON.parse(fs.readFileSync(localCfgPath, 'utf8'));
+      if (localCfg?.WB_INSTANCE_DIR) wbRoot = String(localCfg.WB_INSTANCE_DIR);
+    }
+  }
+  const zhCodesPath = path.join(wbRoot, 'src', 'lib', 'zh-codes.mjs');
+  const i18nPath = path.join(wbRoot, 'public', 'components', 'i18n.js');
+  const m122Path = path.join(wbRoot, 'test', 'm122-ledger-reconcile-and-overdue.test.mjs');
+  assert.ok(fs.existsSync(zhCodesPath) && fs.existsSync(i18nPath), '缺少工作台 zh-codes.mjs / i18n.js');
+  assert.ok(fs.readFileSync(zhCodesPath, 'utf8').includes('auto_reconcile_works'), 'zh-codes.mjs 缺少 auto_reconcile_works');
+  assert.ok(fs.readFileSync(i18nPath, 'utf8').includes('auto_reconcile_works'), 'i18n.js 缺少 auto_reconcile_works');
+  assert.ok(fs.existsSync(m122Path), '工作台包缺少 test/m122-ledger-reconcile-and-overdue.test.mjs');
+
+  const m122Text = fs.readFileSync(m122Path, 'utf8');
+  assert.equal(privateRe.test(m122Text), false, 'm122 测试夹具不得包含私有路径或敏感词');
+  // 防止已审计拦截的生产业务标题回流（base64 编码防本文件自触发）
+  const forbiddenFixtureTokens = [
+    _b64('NTAwIOWtpueRmOe9keivvuS6pOS7mOi0puWNleaLhuinow=='),
+    _b64('54as5aSc5YGaIDMg5Liq5pyI55qE6LWE5paZ6K++'),
+    _b64('5Yir5YaN6YCA5Liq5Lyg572R6aG1IEFJIOS6hg=='),
+    _b64('6ICD6K+BIDgwRyDorLLkuYk='),
+  ];
+  for (const tok of forbiddenFixtureTokens) {
+    assert.equal(m122Text.includes(tok), false, 'm122 测试夹具不得残留真实生产选题标题');
   }
 });

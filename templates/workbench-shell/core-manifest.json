@@ -2,9 +2,9 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "2.0.0",
-  "generatedAt": "2026-12-16T03:13:01.496Z",
-  "fileCount": 257,
-  "totalBytes": 3287796,
+  "generatedAt": "2026-12-16T10:12:00.850Z",
+  "fileCount": 259,
+  "totalBytes": 3418036,
   "files": [
     {
       "path": "bin/wb.mjs",
@@ -43,18 +43,18 @@
     },
     {
       "path": "public/components/format.js",
-      "sha256": "7daabdfc9e24fa61da9d2545294d25a78743d0919fbb2b92ec738ad317f58c9a",
-      "bytes": 9110
+      "sha256": "8c32cbeeaf41b6954cb568a0c22b48e224a9ce0a2d156e79111f5910c8acfa32",
+      "bytes": 11271
     },
     {
       "path": "public/components/help.js",
-      "sha256": "9aec1958ecf0b6590de8fee38787347c4f9c3554b3f53ad0308a1413144fbbc2",
-      "bytes": 8598
+      "sha256": "7d72b6a263b81a2bc89d12434d58bcd7fc1076568ac67fb6ba08fc3cf1528015",
+      "bytes": 9275
     },
     {
       "path": "public/components/i18n.js",
-      "sha256": "0aff3f2fcf8fce31daffd2df61a124a11955ab5c42b5f6741b943045c341efc3",
-      "bytes": 25330
+      "sha256": "02d54adc0e9c0db970e4add004fe15e40a51933b671df9b8ec6aadacd7ea3357",
+      "bytes": 25376
     },
     {
       "path": "public/components/index.js",
@@ -223,13 +223,13 @@
     },
     {
       "path": "public/views/ops/index.js",
-      "sha256": "86f50175099654fed3cdd5575a8095f951371438d2b55fa8f19681d2ae036834",
-      "bytes": 52324
+      "sha256": "56d4c5e774351ce9a6084e49340b40a5ca7ac78550172fdb0beba63ef6c45371",
+      "bytes": 53535
     },
     {
       "path": "public/views/ops/todo.js",
-      "sha256": "b2930cc95841d44a6e6931086689ccd277be5a041dbc79da14cd1dde10760770",
-      "bytes": 14962
+      "sha256": "4eddcfecb7c21176d2493dd36a2ac248f10df099e6c480646bdb58f2eada8292",
+      "bytes": 15867
     },
     {
       "path": "public/views/overview.js",
@@ -243,13 +243,13 @@
     },
     {
       "path": "public/views/work-sheet.js",
-      "sha256": "1c1c066b176ad7e05f84316de4ae92f79248119a5f0aae67b806ada2ae0b2e23",
-      "bytes": 20633
+      "sha256": "70d14eee3c347d652f33185091f6b1a1da24230219132c54c568516abb86ccb7",
+      "bytes": 21824
     },
     {
       "path": "public/views/works.js",
-      "sha256": "adac2758f03878fbe8a832c109173995f01cd498ce770923918852df09682775",
-      "bytes": 25299
+      "sha256": "e7a44be221dae09327c82e49ed41bf108c5e837b8d0517e32b5a5ada6e27000a",
+      "bytes": 26843
     },
     {
       "path": "rules/cover-specs.default.json",
@@ -283,8 +283,8 @@
     },
     {
       "path": "rules/platforms.default.json",
-      "sha256": "b68140d62e5b6fed6845e486d0d028285812b16f5da9b682fcc524a62646fe0b",
-      "bytes": 21834
+      "sha256": "d2937dc53c212db4a3ba198b12e9a88753456653573fa40628a11af55bd491a3",
+      "bytes": 21988
     },
     {
       "path": "rules/workbench.default.json",
@@ -443,8 +443,8 @@
     },
     {
       "path": "src/api/ops.mjs",
-      "sha256": "518f9dd2d9e2209df3b63b5e0f3f20cd545effdc45c8da7f4924d0a30019984a",
-      "bytes": 42165
+      "sha256": "e2151f8679976faf5a7f14f0ee58dd01bf5e3bccc1443cff48f8ccc0b0325744",
+      "bytes": 42357
     },
     {
       "path": "src/api/overview.mjs",
@@ -463,8 +463,8 @@
     },
     {
       "path": "src/api/works.mjs",
-      "sha256": "d1d7c5333f541635d02e23363ae542a24b3339dec99ed07ca32d9e8c1330492d",
-      "bytes": 45125
+      "sha256": "d354fb0af0be1bc6490b1c5b63e77c832b162f3aa179df2767175fe4055f05d2",
+      "bytes": 45912
     },
     {
       "path": "src/api/zhihu.mjs",
@@ -473,13 +473,13 @@
     },
     {
       "path": "src/config.mjs",
-      "sha256": "987a6fccc45a6ef1ef715ddadecb20e10c9850bf3c7fcb90496d32bf3b7a3c9c",
-      "bytes": 24085
+      "sha256": "1a88daec61f16832e59ef9ac752ebbe7e54826944231de6343b84c871f4280bf",
+      "bytes": 24502
     },
     {
       "path": "src/db.mjs",
-      "sha256": "80c0ee7c5225a21bc65a7f4c372a8c55d0412c532443d7b6962d3fe5106fc08d",
-      "bytes": 5083
+      "sha256": "fc5626dddcc96682a68a5ecd297d5ddfd447adf908bea85e3328b1fb08dabbd4",
+      "bytes": 5097
     },
     {
       "path": "src/http/auth.mjs",
@@ -512,9 +512,14 @@
       "bytes": 2554
     },
     {
+      "path": "src/importers/ledger-reconcile.mjs",
+      "sha256": "743710f3c15ce9fae1250880df4e81e2c50a0a0156b0d841713fd136fc6a176d",
+      "bytes": 47220
+    },
+    {
       "path": "src/importers/ledger.mjs",
-      "sha256": "51cd968290032e66616ad6a5ba44d35738ade33ca5c70782a029c0f71ba8cf05",
-      "bytes": 38265
+      "sha256": "29a50157944d840cc2f9f21ae67e5e07dec9c0f89badd8915cc886a2e071f57a",
+      "bytes": 48739
     },
     {
       "path": "src/importers/question-pool.mjs",
@@ -523,8 +528,8 @@
     },
     {
       "path": "src/importers/run-import.mjs",
-      "sha256": "8bc4c8eb59316837f31fa8ca4f4d1932bcb774596d976b66d1c81ff75221be2f",
-      "bytes": 2178
+      "sha256": "a6e08027d6ae0499862a2c457cf72519f72bef05ea0e13821c51c0c3e322088d",
+      "bytes": 2353
     },
     {
       "path": "src/lib/actions.mjs",
@@ -543,8 +548,8 @@
     },
     {
       "path": "src/lib/auto-sync.mjs",
-      "sha256": "c3a96324e3e956d978113c5ca7bd267f6586dd6e4ea39bc546c97d3099c53c66",
-      "bytes": 10400
+      "sha256": "3daaf0486a7a5d5088fe3920c7056de16da6064f06dae24ad47c6e5f31e79f9c",
+      "bytes": 11624
     },
     {
       "path": "src/lib/cover-engine.mjs",
@@ -613,8 +618,8 @@
     },
     {
       "path": "src/lib/publish-detect.mjs",
-      "sha256": "b7897c0984cfaff424e7e410ae77b9f3502a5cf76198f87e944ea260d9d475ba",
-      "bytes": 69051
+      "sha256": "c5f8c378ffe8c8f051a881a241e91db68a58b93ac0c5e7f1a44a220f9995f9da",
+      "bytes": 69525
     },
     {
       "path": "src/lib/published-automation.mjs",
@@ -658,8 +663,8 @@
     },
     {
       "path": "src/lib/zh-codes.mjs",
-      "sha256": "0aff3f2fcf8fce31daffd2df61a124a11955ab5c42b5f6741b943045c341efc3",
-      "bytes": 25330
+      "sha256": "02d54adc0e9c0db970e4add004fe15e40a51933b671df9b8ec6aadacd7ea3357",
+      "bytes": 25376
     },
     {
       "path": "src/migrations/0001_base.sql",
@@ -865,6 +870,11 @@
       "path": "test/m121-w372-followers-cli.test.mjs",
       "sha256": "88e364ce4fe457b1ed078c7cf8eab43bd815e8e876b6817722009efb1d6e91fd",
       "bytes": 14472
+    },
+    {
+      "path": "test/m122-ledger-reconcile-and-overdue.test.mjs",
+      "sha256": "4ec51ce8b88be47fe3044ee05063319b4f197bee34ab7cc37ba6fc5109e9ce25",
+      "bytes": 61328
     },
     {
       "path": "test/m22-video.test.mjs",

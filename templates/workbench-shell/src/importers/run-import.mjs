@@ -15,6 +15,7 @@ export function runImportTarget(db, cfg, target, trigger = 'ops') {
   let skipped = 0;
   let archived = 0;
   let cleaned = 0;
+  let reconcile = null;
   let ok = 1;
   let errText = null;
   let report = null;
@@ -25,6 +26,7 @@ export function runImportTarget(db, cfg, target, trigger = 'ops') {
       updated = Number(report.updated || 0);
       archived = Number(report.archived || 0);
       cleaned = Number(report.cleaned || 0);
+      reconcile = report.reconcile || null;
       skipped = coerceCount(report.skipped);
     } else if (target === 'questions') {
       report = importQuestionPool(db, cfg);
@@ -59,6 +61,7 @@ export function runImportTarget(db, cfg, target, trigger = 'ops') {
   const touchedWorkIds = [
     ...(Array.isArray(report?.created_ids) ? report.created_ids : []),
     ...(Array.isArray(report?.updated_ids) ? report.updated_ids : []),
+    ...(Array.isArray(report?.reconcile?.updated_ids) ? report.reconcile.updated_ids : []),
   ];
   return {
     target,
@@ -67,6 +70,7 @@ export function runImportTarget(db, cfg, target, trigger = 'ops') {
     updated,
     archived,
     cleaned,
+    reconcile,
     skipped,
     touched_work_ids: touchedWorkIds,
     error: errText,

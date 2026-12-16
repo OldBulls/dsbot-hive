@@ -1,10 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { sha256Hex } from './hash.mjs';
-import { nowMs } from './time.mjs';
+import { nowMs, todayShanghai } from './time.mjs';
 import { ulid } from './ulid.mjs';
 import { invalidateFaultsCache } from '../api/ops.mjs';
 import { runImportTarget } from '../importers/run-import.mjs';
+import { readLedgerReconcileState } from '../importers/ledger-reconcile.mjs';
 import { autoCheckPendingWorks, reconcilePublishedRedWorks } from '../api/works.mjs';
 
 const KV_KEY = 'auto_sync_state';
@@ -179,6 +180,20 @@ export class AutoSyncWorker {
         }
       }
 
+      // 跨日自动对账兜底：即使台账文件本身未改，过零点后也要对昨日遗留孤儿跑一次幂等对账
+      if (!targetsToSync.includes('ledger')) {
+        const ledgerFp = curr.ledger;
+        const ledgerExists =
+          ledgerFp && ledgerFp !== 'missing' && ledgerFp !== 'none' && ledgerFp !== 'not_file' && ledgerFp !== 'empty';
+        if (ledgerExists) {
+          const recState = readLedgerReconcileState(this._ctx.db);
+          const todayStr = todayShanghai(checkedAt);
+          if (!recState || recState.reconcile_date !== todayStr) {
+            targetsToSync.push('ledger');
+          }
+        }
+      }
+
       if (targetsToSync.length === 0) {
         const autoCheck = await autoCheckPendingWorks(this._ctx.db, this._ctx.cfg, { audit: this._ctx.audit });
         const autoArch = reconcilePublishedRedWorks(this._ctx.db, { audit: this._ctx.audit, cfg: this._ctx.cfg });
@@ -220,6 +235,8 @@ export class AutoSyncWorker {
       let totalCreated = 0;
       let totalUpdated = 0;
       let totalArchived = 0;
+      let totalReconcileUpdated = 0;
+      let totalReconcileVoided = 0;
       const nextFingerprints = { ...prev.fingerprints };
 
       for (const r of reports) {
@@ -229,15 +246,20 @@ export class AutoSyncWorker {
           totalCreated += Number(r.created || 0);
           totalUpdated += Number(r.updated || 0);
           totalArchived += Number(r.archived || 0);
+          totalReconcileUpdated += Number(r.reconcile?.updated || 0);
+          totalReconcileVoided += Number(r.reconcile?.voided || 0);
         } else if (r.error) {
           errors.push(`${r.target}: ${r.error}`);
         }
       }
 
       const syncedAt = okTargets.length > 0 ? nowMs() : prev.last_synced_at;
+      const recParts = [];
+      if (totalReconcileUpdated > 0) recParts.push(`对账转已发 ${totalReconcileUpdated}`);
+      if (totalReconcileVoided > 0) recParts.push(`对账作废 ${totalReconcileVoided}`);
       const summaryZh =
         okTargets.length > 0
-          ? `自动同步完成：新建 ${totalCreated}，更新 ${totalUpdated}${totalArchived > 0 ? `，归档旧占位 ${totalArchived}` : ''}`
+          ? `自动同步完成：新建 ${totalCreated}，更新 ${totalUpdated}${totalArchived > 0 ? `，归档旧占位 ${totalArchived}` : ''}${recParts.length ? `，${recParts.join('，')}` : ''}`
           : prev.last_summary_zh;
 
       writeAutoSyncState(this._ctx.db, {

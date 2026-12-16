@@ -63,11 +63,34 @@ export function serializeWork(row) {
       compliance = null;
     }
   }
+  let inLedger = null;
+  let ledgerMissing = false;
+  let reconcileVoided = false;
+  let reconcileSuggestion = null;
+  if (row.ledger_cells_json) {
+    try {
+      const lc = JSON.parse(row.ledger_cells_json);
+      if (lc && typeof lc === 'object') {
+        if (typeof lc.in_ledger === 'boolean') inLedger = lc.in_ledger;
+        ledgerMissing = lc.ledger_missing === true;
+        reconcileVoided = lc.reconciled_voided === true;
+        if (lc.reconcile_suggestion && typeof lc.reconcile_suggestion === 'object') {
+          reconcileSuggestion = lc.reconcile_suggestion;
+        }
+      }
+    } catch {
+      inLedger = null;
+    }
+  }
   const legacyQaCol = schemaMeta().qaWorkCol || 'qa_question_id';
   const qaQuestionVal = row.qa_question_id ?? row[legacyQaCol] ?? null;
   const serialized = {
     id: row.id,
     ext_key: row.ext_key,
+    in_ledger: inLedger,
+    ledger_missing: ledgerMissing,
+    reconcile_voided: reconcileVoided,
+    reconcile_suggestion: reconcileSuggestion,
     platform: row.platform,
     line: row.line,
     line_raw: row.line_raw,

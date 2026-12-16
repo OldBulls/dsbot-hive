@@ -7,7 +7,7 @@ import { showToast, rescueToastFromDialog, restoreToastAfterDialogMutation } fro
 import { closingDialogs, cancelDialogClosing, closeDialogWithAnimation, attachSheetDragToDismiss, openModalDialog } from '../components/dialog.js';
 import { statusChip, levelChip } from '../components/chip.js';
 import { makeEmpty } from '../components/states.js';
-import { cleanTitle, formatRuleDetail, formatActionErrorZh } from '../components/format.js';
+import { cleanTitle, formatRuleDetail, formatActionErrorZh, formatReconcileSuggestionMeta } from '../components/format.js';
 import { makePastelCard } from '../components/viz.js';
 import { metricInputLabel, makeBrandLogo, resolveWorkCoverPath, getArticlePreviewLabel } from '../components/platforms.js';
 import { state, withBusyButton, confirmDialog, apiFetch, assetUrl, refreshFaults, renderRoute } from '../components/api.js';
@@ -294,6 +294,41 @@ export async function renderWorkDetailIntoSheet(dlg, workId) {
         )
       )
     );
+  }
+
+  if (!w.review_archived && w.status !== 'published' && w.status !== 'restricted') {
+    if (w.ledger_missing === true) {
+      left.appendChild(
+        el(
+          'div',
+          { class: 'mb-12' },
+          makePastelCard(
+            'amber',
+            'alert',
+            '台账待核缺账',
+            '该过往在产稿当前未在发布台账中查到，已受保护未自动作废并继续计入逾期；请核对是否补录台账、手动确认已发布或归档。'
+          )
+        )
+      );
+    }
+    const suggMeta = formatReconcileSuggestionMeta(w.reconcile_suggestion);
+    if (suggMeta) {
+      const detailDesc = suggMeta.candLines.length
+        ? `${suggMeta.reasonText}。候选：${suggMeta.candLines.join('；')}`
+        : suggMeta.reasonText;
+      left.appendChild(
+        el(
+          'div',
+          { class: 'mb-12' },
+          makePastelCard(
+            suggMeta.kind === 'possible_published' ? 'sky' : 'amber',
+            suggMeta.kind === 'possible_published' ? 'spark' : 'alert',
+            `台账对账建议 · ${suggMeta.chipLabel}`,
+            detailDesc
+          )
+        )
+      );
+    }
   }
 
   if (w.url) {

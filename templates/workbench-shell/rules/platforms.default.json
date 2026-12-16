@@ -358,6 +358,7 @@
       "defaultAssignee": "🎯知乎增长",
       "ledgerExportName": "知乎回答",
       "ledgerPrefixAliases": ["知乎回答"],
+      "ledgerPrefixSuffixPattern": "^(?:\\((?:[dD]\\d+|第?[一二三四五六七八九十百\\d]+题|question\\/\\d+|#\\d+)\\)|question\\/\\d+|#\\d+)$",
       "ledgerAliases": ["知乎回答", "知乎问答", "zhihu_answer"],
       "ledgerQaPattern": "question/(\\d+)",
       "ledgerRefPattern": "answer/(\\d+)",

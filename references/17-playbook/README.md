@@ -51,5 +51,6 @@
 | [platforms/zhihu.md](platforms/zhihu.md) | 知乎：账号级折叠与养号止损（先分清两种折叠，别搞错方向 / 止损：这五类动作会二次扣分 / 14 天养号：每天 15–20 分钟，必须本人手机手工做） |
 | [workbench/content-production-loop.md](workbench/content-production-loop.md) | 内容生产闭环：写稿 → 出图 → 合规 → 待发（闭环五步，缺一不可 / 为什么不能漏 / 硬规则） |
 | [workbench/inspiration-pool-pollution.md](workbench/inspiration-pool-pollution.md) | 灵感池被内部文档灌满（2026-12） |
+| [workbench/ledger-reconcile-and-overdue.md](workbench/ledger-reconcile-and-overdue.md) | 工作台待发与台账自动对账：消除孤儿逾期与次条失联（踩坑症状与两大根因 / 自动对账规则（`auto_reconcile_works`） / 逾期统一口径（绝不隐藏缺账稿）） |
 | [UPDATE-PROCESS.md](UPDATE-PROCESS.md) | 经验库更新流程（自动化机制）：三层机制、第一层：当场留痕、第二层：每周扫描 |
 <!-- PLAYBOOK-INDEX:END -->

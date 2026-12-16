@@ -242,3 +242,44 @@ export function isHttpOrHttpsUrl(raw) {
     return false;
   }
 }
+
+export const RECONCILE_SUGGESTION_REASON_LABELS = Object.freeze({
+  ambiguous_candidates: '存在多个同窗候选，已暂停自动标已发布',
+  asset_fingerprint_multi_entry_ambiguous: '多图文共享素材无法唯一归属子条，需人工确认',
+  series_title_needs_confirm: '含日期或连载词标题，需人工确认是否同一期',
+  merged_subentry_contain: '标题与多图文次条高度包含，疑似已合并发布',
+  title_contain: '标题与台账已发布条目高度包含，疑似已发布',
+  merged_subentry_fuzzy: '标题与多图文次条文本相似，疑似已合并发布',
+  title_fuzzy: '标题与台账已发布条目文本相似，疑似已发布',
+  rescheduled_duplicate: '台账同题已移至更晚排期，疑似顺延改期',
+});
+
+export function formatReconcileSuggestionMeta(sugg) {
+  if (!sugg || typeof sugg !== 'object') return null;
+  const kind = String(sugg.kind || 'possible_published');
+  const chipLabel =
+    kind === 'rescheduled_candidate'
+      ? '疑似改期'
+      : kind === 'ambiguous'
+        ? '多候选歧义'
+        : '疑似已发';
+  const chipClass =
+    kind === 'rescheduled_candidate' || kind === 'ambiguous' ? 'chip chip-yellow' : 'chip chip-info';
+  const reasonText =
+    RECONCILE_SUGGESTION_REASON_LABELS[sugg.reason] ||
+    (kind === 'rescheduled_candidate'
+      ? '检测到更晚日期的同名台账记录，请核对是否已改期'
+      : kind === 'ambiguous'
+        ? '存在多个相近候选，请人工核对后再确认发布'
+        : '与台账已发布条目相近，请人工核对确认');
+  const candidates = Array.isArray(sugg.candidates) ? sugg.candidates : [];
+  const candLines = candidates.map((c, idx) => {
+    const datePart = c.plan_date ? `${c.plan_date} ` : '';
+    const labelPart = c.label ? `（${c.label}）` : '';
+    const titlePart = c.title || '（无标题）';
+    const urlPart = c.url ? ` · ${c.url}` : '';
+    return `${idx + 1}. ${datePart}${titlePart}${labelPart}${urlPart}`;
+  });
+  const tooltip = [reasonText, ...candLines].join('\n');
+  return { kind, chipLabel, chipClass, reasonText, candidates, candLines, tooltip };
+}

@@ -24,6 +24,28 @@
 | 2.2.1 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.0 / 2.1.x / 2.0.x 进度 | 新增视频出片硬门禁 SOP 分册 27（`video-render-audio-qa`）、商业合规视频组件库模板（`templates/video-components/`）及 `director-cut-studio` Express 直出授权口径同步；分册 38→39 |
 | 2.2.2 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.1 / 2.2.0 / 2.1.x / 2.0.x 进度 | 对齐 DS Bot 侧栏分组新顺序与名称（`1️⃣人知识库` → `2️⃣研发小组` → `3️⃣内容小组`，`core5` 仅前两组无空组），同步花名册（`3.0.1`）、新装/升级文档、只读体检与回归测试；分册仍 39 |
 | 2.2.3 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.2 / 2.2.1 / 2.2.0 / 2.1.x / 2.0.x 进度 | 学员可见文档与 CLI 输出全面清除 `core5` / `full11` 英文代号，统一改用中文术语「5 人核心团队」与「11 人完整团队」并兼容 `--roster-tier 5|11`；分册仍 39 |
+| 2.2.4 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.3 / 2.2.2 / 2.2.1 / 2.2.0 / 2.1.x / 2.0.x 进度 | 工作台新增台账自动对账机制（`auto_reconcile_works`：无歧义强证据转已发、`[0, +14]` 窗口防连载串台、在产硬保护与正向证据作废、解析坏行失败关闭、`待核缺账` 显式提示不隐藏逾期、合并旧单篇防重复导出）及实战经验分册 `workbench/ledger-reconcile-and-overdue.md`；分册仍 39 |
+
+## [2.2.4] - 2026-12-16
+
+### 修复与增强（工作台台账自动对账与防孤儿逾期）
+
+- **台账导入自动对账（`src/importers/ledger-reconcile.mjs`、`src/importers/ledger.mjs`、`src/importers/run-import.mjs`、`src/lib/auto-sync.mjs`）**：
+  - 每次台账导入与跨零点自动巡检后，在 SQLite `BEGIN IMMEDIATE` 写事务（嵌套自动 `SAVEPOINT` + `SQLITE_BUSY` 重试）内对 `status IN ('drafting','ready','awaiting_publish','scheduled')` 且 `review_archived = 0` 的待发作品执行幂等、失败关闭对账，写入 `audit_logs`（`action = 'auto_reconcile_works'`）并持久化状态至 `workbench_kv`（`ledger_reconcile_last`，空/纯说明行台账亦落账防止空转）；
+  - **无歧义强证据转已发布**：已发布匹配严格限定 `dayDiff ∈ [0, +14]`（台账发布日不早于计划日，杜绝未来稿被历史行预支），排除日期/序号/连载词冲突，仅接受 `platform_ref`、无连载冲突精确标题/次条精确标题、单条素材指纹、或能唯一归属单个子条的多图文素材指纹，并强制一对一认领与多候选歧义拒绝；多图文子条缺独立链接或分标签时间时一律留空/按当日 `00:00` 占位并清空历史误填旧跨条目 URL/时间，绝不回退头条链接；纯模糊、多候选与改期建议仅写入 `reconcile_suggestion`，界面与详情抽屉按类型展示「疑似已发 / 疑似改期 / 多候选歧义」及候选与原因待人工确认；
+  - **在产硬保护与正向证据作废**：`ready`、`awaiting_publish`、`scheduled`、带任一成稿/封面/章节/附件素材（`video_path`/`copy_path`/`wechat_html_path`/`cover_path`/`cover_portrait_path`/`native_chapters_path`/非空 `assets_json`）、已派单（`dispatched_at`/`dispatched_to`）、`version > 1`、`overridden` 及 `manual:`/`admin` 作品一律禁止自动作废；仅当 `plan_date < today`、无在产保护且具备正向证据（同槽位已发布替代或结构化取消标记，不对自由备注做「已替换」子串匹配）时才软归档留痕，缺行本身绝不作废；支持配置 `"reconcile": { "autoVoid": false }` 仅报告不作废；历史无保护台账占位若同题顺延至更晚日期则自动归档旧日重复项；
+  - **解析坏行与编码异常失败关闭**：`mapPlatform` 完整接纳经 NFKC/去空白/大小写归一化后的 `ledgerAliases`（如「知乎专栏」「小红书图文」「公众号」等），并对 `ledgerPrefixAliases` 强制校验受控问答/序号后缀（如 `（D12）`/`（第N题）`/`question/…`，拒绝「知乎回答（错平台名）」「知乎回答合集」等非法后缀）；区分信息性说明行与真实解析失败行（未知平台名、非法日历日期如 `2026-02-30`、有日期/平台却空标题、或非法 UTF-8 字节），任一解析失败立即阻断自动作废与旧占位归档并明确告警；
+  - **合并导出防重**：`renderLedgerMarkdown` 跳过所有 `reconciled_merged === true` 的旧单篇（无论原行是否带 `raw_cells`）并按行去重，防止旧单篇在导出与再导入时重复复活。
+- **统一透明逾期口径与界面展示**：
+  - `serializeWork` 暴露 `ledger_missing`、`reconcile_voided`、`reconcile_suggestion` 与 `in_ledger`；过往受保护/无正向证据缺账稿不再隐藏逾期，前后端（`isOverdueWork` / `overdueDaysOfWork`）与午夜结算（`runDailySettlement`）保持一致口径并新增 `ledger_missing_count` 披露；
+  - 「内容与把关」海报墙与台账表为缺账/模糊候选展示「待核缺账」「疑似已发」胶囊、留档页区分「对账作废」；`GET /api/ops/automation` 与「自动化调度」面板展示 `检查 / 转已发 / 作废 / 待核缺账`（含 `疑似已发` / `作废暂停`）；
+  - 同步更新 `zh-codes.mjs`、`i18n.js`、`help.js` 及离线静态演示 `templates/workbench-demo/app.js`（本次重建 `workbench-demo/app.js` 同步补齐了 2.2.0 心跳看门狗的 `HEARTBEAT_STALE`/`HEARTBEAT_NEVER_REPORTED`/`HEARTBEAT_ERROR` 与 `heartbeat_mark`/`heartbeat_remove` 中文文案及 2.2.4 `auto_reconcile_works` 与对账说明）；
+  - 新增 `test/m122-ledger-reconcile-and-overdue.test.mjs`（全部采用纯虚构通用示例标题，零生产业务数据），完整覆盖 P0/P1/P2 正反例。
+- **实战经验库沉淀**：新增 `references/17-playbook/workbench/ledger-reconcile-and-overdue.md` 并同步 `references/17-playbook/README.md` 索引，老用户增量升级后可通过 `scripts/playbook-merge.mjs` 无覆盖整合。
+
+### 兼容
+
+- 不新增破坏性数据库迁移，沿用既有 `review_archived` / `review_note` / `ledger_cells_json` / `workbench_kv` 字段；`workbenchShell` / `workbenchDemo` 模板版本号保持 `2.0.0`（核心清单哈希变化由 `scripts/update.mjs` 自动识别增量升级）；顶层 `references/*.md` 分册数仍为 39 篇，完全兼容 `2.2.3` 及所有 2.x 旧进度。
 
 ## [2.2.3] - 2026-12-16
 

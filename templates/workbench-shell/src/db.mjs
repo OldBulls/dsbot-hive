@@ -15,7 +15,7 @@ import { WbError } from './http/errors.mjs';
 
 const DEFAULT_MIGRATIONS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'migrations');
 
-function isSqliteBusyError(err) {
+export function isSqliteBusyError(err) {
   const msg = String(err?.message || err || '').toLowerCase();
   const code = String(err?.code || '').toUpperCase();
   return (
@@ -38,7 +38,7 @@ function sleepSync(ms) {
   }
 }
 
-function withBusyRetry(fn, maxMs = 6000) {
+export function withBusyRetry(fn, maxMs = 6000) {
   const deadline = Date.now() + maxMs;
   let attempt = 0;
   while (true) {

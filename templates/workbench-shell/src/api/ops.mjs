@@ -6,6 +6,7 @@ import { buildAttention } from '../lib/attention.mjs';
 import { evaluateHeartbeats } from '../lib/heartbeats.mjs';
 import { describeCodeZh } from '../lib/zh-codes.mjs';
 import { loadPlatformsConfig, syncFamilies } from '../lib/rules-loader.mjs';
+import { readLedgerReconcileState } from '../importers/ledger-reconcile.mjs';
 import {
   readRedCheckSchedule,
   validateRedCheckScheduleInput,
@@ -928,7 +929,13 @@ export async function handleOpsAutomation(ctx, req, res) {
     ctx.db.prepare("SELECT COUNT(*) AS c FROM works WHERE observe_state = 'observed'").get()?.c || 0
   );
   const kbRecovery = ctx.kbRecovery ? ctx.kbRecovery.getStatus() : null;
-  sendJson(res, 200, { ...status, observed_count: observed, kb_recovery: kbRecovery });
+  const ledgerReconcile = readLedgerReconcileState(ctx.db);
+  sendJson(res, 200, {
+    ...status,
+    observed_count: observed,
+    kb_recovery: kbRecovery,
+    ledger_reconcile: ledgerReconcile,
+  });
 }
 
 export async function handleOpsAttention(ctx, req, res, params, url) {

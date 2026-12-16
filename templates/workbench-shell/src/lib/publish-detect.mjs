@@ -33,6 +33,7 @@ import {
   reconcilePublishedRedWorks,
 } from '../api/works.mjs';
 import { invalidateFaultsCache } from '../api/ops.mjs';
+import { isWorkLedgerMissing } from '../importers/ledger-reconcile.mjs';
 import { WbError } from '../http/errors.mjs';
 
 export { splitWechatMultiTitles };
@@ -1205,7 +1206,7 @@ export function runDailySettlement(
 
   const rows = db
     .prepare(
-      `SELECT id, platform, title, status, status_raw, plan_date, published_at, review_archived
+      `SELECT id, platform, title, status, status_raw, plan_date, published_at, review_archived, ledger_cells_json
          FROM works
         WHERE plan_date = ?
           AND review_archived = 0
@@ -1222,6 +1223,7 @@ export function runDailySettlement(
   const slotMissedWorks = [];
   const unmatchedRemoteWorks = [];
   const unsettledWorks = [];
+  const ledgerMissingWorks = [];
 
   for (const r of rows) {
     if (r.status === 'published' || r.status === 'restricted') {
@@ -1233,6 +1235,7 @@ export function runDailySettlement(
     const ch = lastChannelMap[fam] || lastChannelMap[r.platform] || {};
     const channelState = ch.status || (ch.skipped ? String(ch.skipped) : 'unknown');
     const covered = isEveningSlotCovered(stateSnap, settleDate, conn, { isSameDayImmediate });
+    const ledgerMissing = isWorkLedgerMissing(r);
 
     let category = 'overdue';
     if (!covered) {
@@ -1251,11 +1254,13 @@ export function runDailySettlement(
       category,
       category_label_zh: statusLabelZh(category),
       overdue: category === 'overdue',
+      ledger_missing: ledgerMissing,
       channel_state: channelState,
       channel_state_label_zh: statusLabelZh(channelState),
     };
 
     unsettledWorks.push(item);
+    if (ledgerMissing) ledgerMissingWorks.push(item);
     if (category === 'slot_missed') {
       slotMissedWorks.push(item);
     } else if (category === 'unmatched_remote') {
@@ -1276,9 +1281,12 @@ export function runDailySettlement(
     slotMissedCount: slotMissedWorks.length,
     unmatched_remote_count: unmatchedRemoteWorks.length,
     unmatchedRemoteCount: unmatchedRemoteWorks.length,
+    ledger_missing_count: ledgerMissingWorks.length,
+    ledgerMissingCount: ledgerMissingWorks.length,
     overdue_works: overdueWorks,
     slot_missed_works: slotMissedWorks,
     unmatched_remote_works: unmatchedRemoteWorks,
+    ledger_missing_works: ledgerMissingWorks,
     unsettled_works: unsettledWorks,
     edit_window_reconciled: redRes,
   };
@@ -1313,6 +1321,7 @@ export function runDailySettlement(
       overdue_count: payload.overdue_count,
       slot_missed_count: payload.slot_missed_count,
       unmatched_remote_count: payload.unmatched_remote_count,
+      ledger_missing_count: payload.ledger_missing_count,
       file_path: filePath,
     },
   });

@@ -8,7 +8,7 @@ import { helpButton } from '../components/help.js';
 import { ACTIVE_RED_STATUSES, isRedBlockedWork, statusChip, levelChip } from '../components/chip.js';
 import { makeEmpty } from '../components/states.js';
 import { renderPager } from '../components/pager.js';
-import { todayShanghaiStr, overdueDaysOfWork, isNeedsProductionWork, cleanTitle, safeTruncate, fmtTime, formatActionErrorZh } from '../components/format.js';
+import { todayShanghaiStr, overdueDaysOfWork, isNeedsProductionWork, cleanTitle, safeTruncate, fmtTime, formatActionErrorZh, formatReconcileSuggestionMeta } from '../components/format.js';
 import { COVER_AR_BUCKETS, platMetaOf, isPortraitPlatform, isVideoTextCardPlatform, coverArClassOfPlatform, syncCoverArClass, familyOf, makeBrandLogo, isMobileViewport, resolveWorkCoverPath } from '../components/platforms.js';
 import { state, withBusyButton, confirmDialog, apiFetch, assetUrl, refreshFaults, renderRoute } from '../components/api.js';
 import { openWorkDetailSheet } from './work-sheet.js';
@@ -292,10 +292,12 @@ export async function renderWorks(root, query) {
                   el('h3', { class: 'review-archive-title', text: dispTitle }),
                   el('div', { class: 'poster-mt' }, [
                     statusChip(w),
-                    el('span', { class: 'chip-inline' }, [
-                      el('span', { class: 'chip chip-info', text: winLabel }),
-                      helpButton('editLock', '查看已过审锁窗说明'),
-                    ]),
+                    w.reconcile_voided
+                      ? el('span', { class: 'chip chip-muted', text: '对账作废' })
+                      : el('span', { class: 'chip-inline' }, [
+                          el('span', { class: 'chip chip-info', text: winLabel }),
+                          helpButton('editLock', '查看已过审锁窗说明'),
+                        ]),
                     levelChip(w),
                   ]),
                 ]),
@@ -384,6 +386,15 @@ export async function renderWorks(root, query) {
                     text: `逾期 ${overdueDaysOfWork(w, worksTodayStr)} 天`,
                   })
                 : null,
+              !w.review_archived && w.status !== 'published' && w.status !== 'restricted' && w.ledger_missing === true
+                ? el('span', { class: 'chip chip-yellow', text: '待核缺账' })
+                : null,
+              !w.review_archived && w.status !== 'published' && w.status !== 'restricted' && w.reconcile_suggestion
+                ? (() => {
+                    const sm = formatReconcileSuggestionMeta(w.reconcile_suggestion);
+                    return sm ? el('span', { class: sm.chipClass, title: sm.tooltip, text: sm.chipLabel }) : null;
+                  })()
+                : null,
               levelChip(w),
             ]),
           ]),
@@ -449,7 +460,22 @@ export async function renderWorks(root, query) {
           el('td', { 'data-label': '计划日期', text: w.plan_date || '—' }),
           el('td', { 'data-label': '平台' }, el('span', { class: 'flex-row' }, [makeBrandLogo(w.platform, 'sm'), labelOf(PLATFORM_LABELS, w.platform, w.platform)])),
           el('td', { 'data-label': '作品标题', text: cleanTitle(w.title) }),
-          el('td', { 'data-label': '状态' }, statusChip(w)),
+          el(
+            'td',
+            { 'data-label': '状态' },
+            !w.review_archived && w.status !== 'published' && w.status !== 'restricted' && (w.ledger_missing === true || w.reconcile_suggestion)
+              ? el('span', { class: 'flex-row' }, [
+                  statusChip(w),
+                  w.ledger_missing === true ? el('span', { class: 'chip chip-yellow', text: '待核缺账' }) : null,
+                  w.reconcile_suggestion
+                    ? (() => {
+                        const sm = formatReconcileSuggestionMeta(w.reconcile_suggestion);
+                        return sm ? el('span', { class: sm.chipClass, title: sm.tooltip, text: sm.chipLabel }) : null;
+                      })()
+                    : null,
+                ])
+              : statusChip(w)
+          ),
           el(
             'td',
             { 'data-label': '合规门禁' },

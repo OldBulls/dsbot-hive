@@ -349,6 +349,7 @@ export const ACTION_LABELS = {
   work_dispatched: '派单给内容 Bot',
   heartbeat_mark: '上报定时任务心跳',
   heartbeat_remove: '移除定时任务心跳',
+  auto_reconcile_works: '台账自动对账',
 };
 
 export const RULE_LABELS = {

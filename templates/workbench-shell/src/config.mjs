@@ -58,6 +58,7 @@ const TOP_KEYS = new Set([
   'dispatch',
   'cover',
   'heartbeats',
+  'reconcile',
   'project_scope',
   'retro_file_prefix',
 ]);
@@ -535,6 +536,12 @@ export function loadConfig(
     defaultThresholdHours: resolvedHbHours,
     tasks: Array.isArray(rawHb.tasks) ? rawHb.tasks : Array.isArray(wbHb.tasks) ? wbHb.tasks : [],
   };
+  const rawRec = raw.reconcile && typeof raw.reconcile === 'object' ? raw.reconcile : {};
+  const wbRec = wb.reconcile && typeof wb.reconcile === 'object' ? wb.reconcile : {};
+  const autoVoidRaw = rawRec.autoVoid ?? rawRec.auto_void ?? wbRec.autoVoid ?? wbRec.auto_void;
+  const reconcileCfg = {
+    autoVoid: autoVoidRaw === undefined ? true : Boolean(autoVoidRaw),
+  };
 
   return {
     ...raw,
@@ -582,6 +589,7 @@ export function loadConfig(
     dispatch: dispatchCfg,
     cover: coverCfg,
     heartbeats: heartbeatsCfg,
+    reconcile: reconcileCfg,
     edit_window_days: editWindowDays,
     publishDetect,
     publish_detect: {

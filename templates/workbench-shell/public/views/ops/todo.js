@@ -250,6 +250,24 @@ export function buildAutomationCard(auto) {
       chipsRow.appendChild(el('span', { class: 'vm-auto-chip', text: `${label} ${value}` }));
     }
   }
+  const rec = auto.ledger_reconcile || null;
+  const recChipsRow = el('div', { class: 'vm-auto-chips', id: 'auto-reconcile-chips' });
+  if (!rec || !rec.ran_at) {
+    recChipsRow.appendChild(el('span', { class: 'vm-auto-chip', text: '台账对账 · 尚未执行' }));
+  } else {
+    const recPairs = [
+      [`台账对账 ${fmtTime(rec.ran_at)}`, ''],
+      ['检查', rec.checked ?? 0],
+      ['转已发', rec.updated ?? 0],
+      ['作废', rec.voided ?? 0],
+      ['待核缺账', rec.ledger_missing ?? 0],
+    ];
+    if (Number(rec.suggested || 0) > 0) recPairs.push(['疑似已发', rec.suggested]);
+    if (rec.void_blocked) recPairs.push(['作废暂停', '']);
+    for (const [label, value] of recPairs) {
+      recChipsRow.appendChild(el('span', { class: 'vm-auto-chip', text: value === '' ? label : `${label} ${value}` }));
+    }
+  }
   return el('article', { class: 'panel vm-auto-panel', id: 'card-automation' }, [
     el('div', { class: 'vm-auto-head' }, [
       makeIconTile('spark', 'sky', 'sm'),
@@ -280,7 +298,8 @@ export function buildAutomationCard(auto) {
       el('span', { id: 'auto-kb', text: `知识库 · ${kbLabel}` }),
     ]),
     chipsRow,
-    el('div', { class: 'vm-auto-line', text: '每分钟按发布时间判到期，停机后补跑，超 7 天标过期。' }),
+    recChipsRow,
+    el('div', { class: 'vm-auto-line', text: '每分钟按发布时间判到期，停机后补跑，超 7 天标过期；每次台账导入自动对账清孤儿。' }),
   ]);
 }
 

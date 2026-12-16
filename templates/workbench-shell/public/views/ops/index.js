@@ -105,6 +105,26 @@ export function patchAutoPanel(auto) {
       chips.appendChild(el('span', { class: 'vm-auto-chip', text: value === '' ? label : `${label} ${value}` }));
     }
   }
+  const recChips = document.getElementById('auto-reconcile-chips');
+  if (recChips) {
+    const rec = auto.ledger_reconcile || null;
+    const recPairs =
+      rec && rec.ran_at
+        ? [
+            [`台账对账 ${fmtTime(rec.ran_at)}`, ''],
+            ['检查', rec.checked ?? 0],
+            ['转已发', rec.updated ?? 0],
+            ['作废', rec.voided ?? 0],
+            ['待核缺账', rec.ledger_missing ?? 0],
+            ...(Number(rec.suggested || 0) > 0 ? [['疑似已发', rec.suggested]] : []),
+            ...(rec.void_blocked ? [['作废暂停', '']] : []),
+          ]
+        : [['台账对账 · 尚未执行', '']];
+    recChips.replaceChildren();
+    for (const [label, value] of recPairs) {
+      recChips.appendChild(el('span', { class: 'vm-auto-chip', text: value === '' ? label : `${label} ${value}` }));
+    }
+  }
 }
 
 export function startAutoWatch() {
@@ -722,7 +742,11 @@ export async function renderOps(root, anchor, { isStale = () => false } = {}) {
                   });
                   const c = (r.reports || []).reduce((s, x) => s + Number(x.created || 0), 0);
                   const u = (r.reports || []).reduce((s, x) => s + Number(x.updated || 0), 0);
-                  showToast(`同步完成：新建 ${c}，更新 ${u}`);
+                  const ru = (r.reports || []).reduce((s, x) => s + Number(x.reconcile?.updated || 0), 0);
+                  const rv = (r.reports || []).reduce((s, x) => s + Number(x.reconcile?.voided || 0), 0);
+                  const recMsg = ru || rv ? `，对账转已发 ${ru}、作废 ${rv}` : '';
+                  showToast(`同步完成：新建 ${c}，更新 ${u}${recMsg}`);
+                  state.opsAutomation = null;
                   await refreshFaults({ force: true });
                   await renderRoute({ preserveScroll: true });
                 } catch (err) {
