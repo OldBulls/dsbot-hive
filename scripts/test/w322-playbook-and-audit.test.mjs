@@ -32,6 +32,14 @@ function writeFile(filePath, content) {
   fs.writeFileSync(filePath, content, 'utf8');
 }
 
+function syncFixtureCoreManifest(wbDir) {
+  const tplManifest = path.join(REPO_ROOT, 'templates', 'workbench-shell', 'core-manifest.json');
+  if (fs.existsSync(tplManifest)) {
+    fs.mkdirSync(wbDir, { recursive: true });
+    fs.copyFileSync(tplManifest, path.join(wbDir, 'core-manifest.json'));
+  }
+}
+
 test('W322-1: playbook-merge 官方 v2.0.0→v2.0.1 整合、个人零覆盖、手写 INDEX 防冲突、备份、幂等、dry-run 与 _official 改动救援', () => {
   const tmp = makeTemp('w322-pb-merge-');
   try {
@@ -300,6 +308,7 @@ test('W322-3: upgrade-audit 只读体检准确检出老版本缺项/误装/假�
     fs.rmSync(path.join(skillsDir, 'obsidian-headless'), { recursive: true, force: true });
 
     writeFile(path.join(wbDir, '.workbench', 'installed.json'), JSON.stringify({ schema: 2, workbenchVersion: '2.0.0' }));
+    syncFixtureCoreManifest(wbDir);
     writeFile(
       path.join(wbDir, 'user', 'workbench.json'),
       JSON.stringify({ schema: 2, listen: { host: '127.0.0.1', port: 8799 }, adapters: { kb: { mode: 'none', vaultDir: '' } }, depsRefreshedAt: '2026-12-15T00:00:00Z' })
@@ -602,6 +611,7 @@ test('W331-2 (P2-1 / P2-2 / P2-3): upgrade-audit 补齐 s1/s4-s7 假完成与 ne
       writeFile(path.join(skillsDir, e.skill, 'SKILL.md'), `# ${e.skill}\n`);
     }
     writeFile(path.join(wbDir, '.workbench', 'installed.json'), JSON.stringify({ schema: 2, workbenchVersion: '2.0.0' }));
+    syncFixtureCoreManifest(wbDir);
     writeFile(
       path.join(wbDir, 'user', 'workbench.json'),
       JSON.stringify({ schema: 2, listen: { host: '127.0.0.1', port: 8799 }, adapters: { kb: { mode: 'none', vaultDir: '' } }, depsRefreshedAt: '2026-12-15T00:00:00Z' })
@@ -804,6 +814,7 @@ test('W340-1 (A2): state-ctl init 保留已有 privateVaultPath 与 noPrivateVau
 
     // 3. 初始化自定义私密库后重跑 state-ctl init，再跑 upgrade-audit 确认知识库项不误报缺 <vault>_Private
     writeFile(path.join(wbDir, '.workbench', 'installed.json'), JSON.stringify({ schema: 2, workbenchVersion: '2.0.0' }));
+    syncFixtureCoreManifest(wbDir);
     writeFile(
       path.join(wbDir, 'user', 'workbench.json'),
       JSON.stringify({ schema: 2, listen: { host: '127.0.0.1', port: 8799 }, adapters: { kb: { mode: 'none', vaultDir: '' } }, depsRefreshedAt: '2026-12-15T00:00:00Z' })

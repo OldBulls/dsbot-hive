@@ -317,6 +317,11 @@ test('W323-4: upgrade-audit 将受限可选 Skill 视为可选项（未装不误
       writeFile(path.join(skillsDir, e.skill, 'SKILL.md'), `# ${e.skill}\n`);
     }
     writeFile(path.join(wbDir, '.workbench', 'installed.json'), JSON.stringify({ schema: 2, workbenchVersion: '2.0.0' }));
+    const tplManifest = path.join(REPO_ROOT, 'templates', 'workbench-shell', 'core-manifest.json');
+    if (fs.existsSync(tplManifest)) {
+      fs.mkdirSync(wbDir, { recursive: true });
+      fs.copyFileSync(tplManifest, path.join(wbDir, 'core-manifest.json'));
+    }
     writeFile(
       path.join(wbDir, 'user', 'workbench.json'),
       JSON.stringify({ schema: 2, listen: { host: '127.0.0.1', port: 8799 }, adapters: { kb: { mode: 'none', vaultDir: '' } }, depsRefreshedAt: '2026-12-15T00:00:00Z' })
