@@ -11,10 +11,21 @@
 |---|---|---|
 | 前一日单篇草稿在「待发」里显示 **待人工发布 · 逾期 1 天** | 已并入次日多图文作为**次条**并正式发表 | 台账该行标题为 `头条：… / 次条：…` 且日期为次日，旧逻辑只按整行标题哈希（`ext_key`）匹配，旧单篇永远得不到回写 |
 | 历史未派单空占位滞留在「待发」里天天递增逾期 | 当天临时换题，同槽位已发布替代稿或明确取消 | 旧孤儿清理仅识别无替代的 `ledger:` 删行，未把同槽位替代/取消证据与在产保护分层处理 |
+| 同日同平台已有排期/Bot 在产稿，补录台账后待发列表出现**两条同题重复稿** | 排期/Bot 稿（非 `ledger:` 键）与台账补录行（`ledger:` 键）实为同一作品 | 旧导入只按 `ext_key` 精确查库，未把未发布台账行归并到同槽位已有主作品 |
 
 ---
 
-## 二、自动对账规则（`auto_reconcile_works`）
+## 二、导入层去重归并（先归并，再对账）
+
+台账导入遇到**未发布**行（`drafting`/`ready`/`awaiting_publish`/`scheduled`）且无解析失败时，按以下严格强证据规则查找同平台 + 同 `plan_date` 的未归档未发布非台账主作品（`findCanonicalWorkForLedgerRow`）：
+
+- **仅两类强证据允许自动合并**：① 规范化精确标题相等（长度 `≥ 4` 且无连载/日期令牌冲突；2–3 字短标题如「周报」不单凭标题合并，须叠加成片路径）；② 共享成片/章节强素材（`video_path` 或 `native_chapters_path`）**且**叠加「最低标题相关性（Dice ≥ 0.45 或连续公共子串 ≥ 6 且占比 ≥ 40%）」或「已派单同业务线槽位」。唯一命中时原地合并入主作品并记录 `linked_ledger_ext_key`，保留 `id`/`ext_key`/`desc_text`/派单/`native_chapters_path`/既有素材与重复侧真实未解析素材，仅正向推进状态、幂等合并 `notes_raw` 与 `status_raw`/`raw_cells`，写审计 `ledger_merge_canonical_work`。
+- **弱证据与多候选绝不自动误并**：仅共享 `cover_path` 或 `copy_path` 且不同题、纯标题高相似/包含（如「实测」vs「实战」「加长版」）、或未派单且无关标题的共享视频，一律**不自动合并**（仅写入 `merge_suggestions` 待人工确认或返回 `none`）；多候选强命中记 `merge_ambiguous` 并告警；已上线历史（`published`/`restricted`）绝不参与归并。
+- **既有重复行收敛与一次性审计合并**：若此前因坏行等原因已建出未归档未发布 `ledger:*` 重复行，坏行修复后的正常导入会自动反查并归并至唯一主作品；历史已存重复对也可通过 `mergeDuplicateWorkIntoCanonical` 事务合并（默认强制校验 `ledger:*` + 同题/强成片并拒绝改指已合并记录，显式 `force: true` 须给足理由；全字段迁移 `metric_samples` 含 `favorites`/`shares` 及确定性冲突合并，并同步迁移 `qa_questions`/`kb_outbox`/`leads` 外键、零空 `catch` 吞错；写 `merged_into_work_id` 跳转指针与双侧 `merge_duplicate_work` 审计，后续再导入自动跳转且导出仅出现 1 次）。
+
+---
+
+## 三、自动对账规则（`auto_reconcile_works`）
 
 每次台账导入（手动刷新、后台 5 分钟变更检测、CLI `wb.mjs import ledger`）及**跨零点自动巡检**后，工作台在 SQLite `BEGIN IMMEDIATE` 事务（嵌套时自动走 `SAVEPOINT` + `SQLITE_BUSY` 重试）内对所有 `status IN ('drafting','ready','awaiting_publish','scheduled')` 且 `review_archived = 0` 的待发作品执行一次**幂等、失败关闭**对账：
 
@@ -29,7 +40,7 @@
 
 ---
 
-## 三、逾期统一口径（绝不隐藏缺账稿）
+## 四、逾期统一口径（绝不隐藏缺账稿）
 
 前后端（`isOverdueWork` / `overdueDaysOfWork`）与午夜未发布结算（`runDailySettlement`）共用同一透明口径：
 
@@ -41,7 +52,7 @@
 
 ---
 
-## 四、验收与排障自查
+## 五、验收与排障自查
 
 1. **看对账计数**：打开工作台「通道与运维 → 引擎 → 自动化调度」（或 `GET /api/ops/automation`），查看 `ledger_reconcile` 胶囊：`台账对账 <时间> · 检查 N · 转已发 M · 作废 K · 待核缺账 L`（存在模糊候选或解析阻断时额外显示 `疑似已发` / `作废暂停`）；空/纯说明行台账也会写入当日状态避免空转。
 2. **安全预览（零写库）**：执行 `node <工作台目录>/bin/wb.mjs import ledger --dry-run`，核对 `reconcile.updated_ids`、`voided_ids`、`ledger_missing_ids` 与 `parse_errors` 无误后再正式导入；可在配置中设 `"reconcile": { "autoVoid": false }` 仅报告不作废。

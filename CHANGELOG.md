@@ -25,6 +25,28 @@
 | 2.2.2 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.1 / 2.2.0 / 2.1.x / 2.0.x 进度 | 对齐 DS Bot 侧栏分组新顺序与名称（`1️⃣人知识库` → `2️⃣研发小组` → `3️⃣内容小组`，`core5` 仅前两组无空组），同步花名册（`3.0.1`）、新装/升级文档、只读体检与回归测试；分册仍 39 |
 | 2.2.3 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.2 / 2.2.1 / 2.2.0 / 2.1.x / 2.0.x 进度 | 学员可见文档与 CLI 输出全面清除 `core5` / `full11` 英文代号，统一改用中文术语「5 人核心团队」与「11 人完整团队」并兼容 `--roster-tier 5|11`；分册仍 39 |
 | 2.2.4 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.3 / 2.2.2 / 2.2.1 / 2.2.0 / 2.1.x / 2.0.x 进度 | 工作台新增台账自动对账机制（`auto_reconcile_works`：无歧义强证据转已发、`[0, +14]` 窗口防连载串台、在产硬保护与正向证据作废、解析坏行失败关闭、`待核缺账` 显式提示不隐藏逾期、合并旧单篇防重复导出）及实战经验分册 `workbench/ledger-reconcile-and-overdue.md`；分册仍 39 |
+| 2.2.5 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.4 / 2.2.3 / 2.2.2 / 2.2.1 / 2.2.0 / 2.1.x / 2.0.x 进度 | 工作台台账导入新增强证据去重归并（`findCanonicalWorkForLedgerRow` 防排期/台账同题双份、弱证据仅建议不误并、修坏行后自动收敛既有 `ledger:*` 重复行）与一次性审计合并（`mergeDuplicateWorkIntoCanonical` 含全字段 `metric_samples` 与 `qa_questions`/`kb_outbox`/`leads` 外键迁移），同步清除公开仓 7 份旧文件中的 8 处真实业务标题残留（52 标题扫描 0 命中）；分册仍 39 |
+
+## [2.2.5] - 2026-12-16
+
+### 修复与增强（台账导入去重归并、完整外键/指标迁移与学员包全仓零业务标题清零）
+
+- **导入层强证据去重归并（`src/importers/ledger.mjs`：`findCanonicalWorkForLedgerRow`）**：
+  - 台账导入遇到**未发布**行且无解析失败时，先在同平台 + 同 `plan_date` 的未归档未发布非台账主作品（周排期 `w3-*` / 手工稿）中仅按两类强证据查找唯一主作品：① 规范化精确标题相等（长度 `≥ 4`、无连载/日期冲突；2–3 字短标题需叠加成片路径）；② 共享成片/章节强素材（`video_path` 或 `native_chapters_path`）且叠加「最低标题相关性（Dice ≥ 0.45 或最长公共子串 ≥ 6 且占比 ≥ 40%）」或「已派单同业务线槽位」；
+  - **弱证据绝不自动误并**：仅共享 `cover_path`/`copy_path` 且不同题、纯标题高相似/包含（如「实测」vs「实战」「加长版」）、未派单无关标题的共享视频，一律不自动合并（仅记入 `report.merge_suggestions` 待人工确认或返回 `none`）；多候选强命中记 `merge_ambiguous` 并告警；已上线历史（`published`/`restricted`）绝不参与归并；
+  - **原地合并保主稿 + 既有 `ledger:*` 重复行自动收敛**：唯一命中时保留主作品 `id`、`ext_key`、`desc_text`、`version`、派单、`native_chapters_path`、既有素材与重复侧真实未解析素材（`assets_unresolved_json`），仅正向推进状态、幂等合并 `notes_raw` 与 `status_raw`/`raw_cells`，记录 `linked_ledger_ext_key` 与 `ledger_merge_canonical_work` 审计；此前因坏行等原因已落库的未归档未发布 `ledger:*` 行，在坏行修复后的正常导入时自动反查并归并入唯一主作品。
+- **一次性审计合并与完整外键/指标迁移（`mergeDuplicateWorkIntoCanonical`）**：
+  - 默认强护栏：要求重复侧为 `ledger:*` 且同题/强成片一致（否则拒绝 `409`，确需人工强制合并须显式 `force: true` 并提供 ≥ 4 字 `reason`）；严禁合并已上线重复项；严禁把已合并归档记录改指到另一主作品（`409`）；
+  - 全字段/全外键原子迁移（零空 `catch` 吞错，异常整笔回滚）：按 `PRAGMA table_info(metric_samples)` 动态迁移全部指标列（完整保留 `favorites`、`shares`、`completion_rate`、`bounce_2s_rate`、`extra_json`），同 `sampled_at` 冲突按「空值补齐 + `created_at` 较新优先（相等保主稿）」确定性合并并清理重复侧旧样本；同步迁移 `qa_questions.answer_work_id`、`kb_outbox.work_id`、`leads.work_id` 外键，双侧写 `merge_duplicate_work` 审计并写入 `merged_into_work_id` 跳转指针确保后续导入严格幂等、导出仅出现 1 次。
+- **中文字典、离线演示包与经验库同步**：
+  - `src/lib/zh-codes.mjs`、`public/components/i18n.js` 与 `templates/workbench-demo/app.js` 同步新增 `ledger_merge_canonical_work`（`台账合并关联已有作品`）与 `merge_duplicate_work`（`合并重复待发作品`）；
+  - 更新 `references/17-playbook/workbench/ledger-reconcile-and-overdue.md` 并对齐私有/公开 `references/17-playbook/README.md` 索引。
+- **学员包全仓零业务标题清零与防回归门禁**：
+  - 将公开仓 7 份既有旧文件（`references/17-playbook/platforms/xiaohongshu.md` 与 `test/m36`、`m87`、`m114`、`m116`、`m117`、`publish-detect-and-window`）中残留的 8 处生产业务标题全部替换为中性合成标题（对全量生产标题精确扫描达 **0 命中**），新增 `W422-14`、`W422-15` 与 `W422-G4` 发布门禁防止回流。
+
+### 兼容
+
+- 不新增破坏性数据库迁移，沿用既有表结构与 `ledger_cells_json`；`workbenchShell` / `workbenchDemo` 模板版本保持 `2.0.0`（核心清单哈希变化由 `scripts/update.mjs` 自动识别增量升级）；顶层 `references/*.md` 分册数仍为 39 篇，完全兼容 `2.2.4` 及所有 2.x 旧进度。
 
 ## [2.2.4] - 2026-12-16
 

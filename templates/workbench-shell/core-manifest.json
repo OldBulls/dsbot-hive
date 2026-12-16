@@ -2,9 +2,9 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "2.0.0",
-  "generatedAt": "2026-12-16T10:12:00.850Z",
+  "generatedAt": "2026-12-16T11:26:22.219Z",
   "fileCount": 259,
-  "totalBytes": 3418036,
+  "totalBytes": 3491998,
   "files": [
     {
       "path": "bin/wb.mjs",
@@ -53,8 +53,8 @@
     },
     {
       "path": "public/components/i18n.js",
-      "sha256": "02d54adc0e9c0db970e4add004fe15e40a51933b671df9b8ec6aadacd7ea3357",
-      "bytes": 25376
+      "sha256": "dd4a020d7525913f5d9e8a45010261fb24253dc685426d5f23a86e50c2a5d219",
+      "bytes": 25493
     },
     {
       "path": "public/components/index.js",
@@ -518,8 +518,8 @@
     },
     {
       "path": "src/importers/ledger.mjs",
-      "sha256": "29a50157944d840cc2f9f21ae67e5e07dec9c0f89badd8915cc886a2e071f57a",
-      "bytes": 48739
+      "sha256": "86d9e021bf115a7878200ef92182bb0dfd09326953a455fc81b1c53f569fdac0",
+      "bytes": 88094
     },
     {
       "path": "src/importers/question-pool.mjs",
@@ -663,8 +663,8 @@
     },
     {
       "path": "src/lib/zh-codes.mjs",
-      "sha256": "02d54adc0e9c0db970e4add004fe15e40a51933b671df9b8ec6aadacd7ea3357",
-      "bytes": 25376
+      "sha256": "dd4a020d7525913f5d9e8a45010261fb24253dc685426d5f23a86e50c2a5d219",
+      "bytes": 25493
     },
     {
       "path": "src/migrations/0001_base.sql",
@@ -823,8 +823,8 @@
     },
     {
       "path": "test/m114-w254-insp-shallow-detail.test.mjs",
-      "sha256": "799d16a1cce53edd63ed112e8f021701a68d89dd863835ca95e1d3c276c4995d",
-      "bytes": 5691
+      "sha256": "beb332f6ddd78ce05356b1380c43fc8443048dbe136717b13f292c67bb0fbb55",
+      "bytes": 5686
     },
     {
       "path": "test/m115-w255-cancel-idea.test.mjs",
@@ -838,8 +838,8 @@
     },
     {
       "path": "test/m116-w256-compliance-fix.test.mjs",
-      "sha256": "fbf50696f351396a64a5348da0e7cb6aa8b4c85beea68e9843b1b16bd331ae6c",
-      "bytes": 6559
+      "sha256": "f205c3e2955a1e9b03dffb0c36bec2f8d4871052fad31177961e95a0bbd5c3bd",
+      "bytes": 6475
     },
     {
       "path": "test/m117-w259-insp-copy.test.mjs",
@@ -848,8 +848,8 @@
     },
     {
       "path": "test/m117-w328-ledger-orphan-and-archive-stats.test.mjs",
-      "sha256": "35ed1a7e1606cef2571aa3885b4162c327df3db2c902d5aafa0549d4b07feee2",
-      "bytes": 34558
+      "sha256": "2fd67e57b4a73befb48728196e2015b9b36be4fdbbe87d38c56b43fbddf5bff2",
+      "bytes": 34576
     },
     {
       "path": "test/m118-w260-insp-source-link.test.mjs",
@@ -873,8 +873,8 @@
     },
     {
       "path": "test/m122-ledger-reconcile-and-overdue.test.mjs",
-      "sha256": "4ec51ce8b88be47fe3044ee05063319b4f197bee34ab7cc37ba6fc5109e9ce25",
-      "bytes": 61328
+      "sha256": "1b4d243b6c0675608799161cdf796db15d6af98213df5b1b261fcc9c8239d151",
+      "bytes": 95656
     },
     {
       "path": "test/m22-video.test.mjs",
@@ -918,8 +918,8 @@
     },
     {
       "path": "test/m36-12mp4-ux.test.mjs",
-      "sha256": "e3762a5f5e5011458157c310e0a9be458a90b652ad2edc5b14d5a649195b2cb4",
-      "bytes": 14952
+      "sha256": "81a6ba7e6a22a5d37a9bb38f80b601a009b3f946ebef05fbb408db10c57b5ebd",
+      "bytes": 14970
     },
     {
       "path": "test/m37-four-fixes.test.mjs",
@@ -1183,8 +1183,8 @@
     },
     {
       "path": "test/m87-w180-pipeline-closure.test.mjs",
-      "sha256": "9c407248f36ced64cc7ab924e54d7c5a8432653de36888f210e261d3acb1a1ed",
-      "bytes": 13517
+      "sha256": "1815db927cf8d404781bf3355c1b3c19238f9616ea447263f7fd34678505fdf6",
+      "bytes": 13609
     },
     {
       "path": "test/m88-w183-bot-auth-and-plan-date.test.mjs",
@@ -1263,8 +1263,8 @@
     },
     {
       "path": "test/publish-detect-and-window.test.mjs",
-      "sha256": "5ddb987d661b40888ca0ce0c1097df366fadcfda18aa14794d6d6e343e9e83b8",
-      "bytes": 37747
+      "sha256": "472b0dc81f2a249b8733fbe4fb3f02898aa474d3284c7ce71b4361124f1face0",
+      "bytes": 37753
     },
     {
       "path": "test/published-automation.test.mjs",

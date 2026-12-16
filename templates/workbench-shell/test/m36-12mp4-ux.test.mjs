@@ -249,7 +249,7 @@ test('ledger importer skips informational note rows and preserves byte-for-byte 
   );
   assert.equal(
     isLedgerNoteRow({
-      title: '花几万买断网校值不值？',
+      title: '示例文章：自建资料站与托管方案对比',
       lineRaw: 'B端',
       assetsCol: '文案稿/a.md',
       statusRaw: '已发布',

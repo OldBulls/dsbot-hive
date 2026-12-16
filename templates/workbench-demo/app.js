@@ -356,6 +356,8 @@
     heartbeat_mark: '上报定时任务心跳',
     heartbeat_remove: '移除定时任务心跳',
     auto_reconcile_works: '台账自动对账',
+    ledger_merge_canonical_work: '台账合并关联已有作品',
+    merge_duplicate_work: '合并重复待发作品',
   };
 
   const RULE_LABELS = {

@@ -8,6 +8,7 @@ import { loadPlatformsConfig, resolveQaTableName, resolveQaWorkCol, schemaMeta, 
 import { autoArchivePublishedRedWork } from '../api/works.mjs';
 import { withBusyRetry } from '../db.mjs';
 import {
+  extractSeriesTokens,
   hasActiveWorkProtection,
   isWorkAbsentFromLedger,
   isWorkLedgerMissing,
@@ -538,6 +539,649 @@ function pickStableRekeyCandidate(safeOrphanPool, claimedIds, { planDate, platfo
   return null;
 }
 
+const STATUS_PROGRESSION_RANK = Object.freeze({
+  idea: 0,
+  drafting: 1,
+  ready: 2,
+  awaiting_publish: 3,
+  scheduled: 4,
+  published: 5,
+  restricted: 5,
+});
+
+function seriesTokensConflict(aRaw, bRaw) {
+  const ta = extractSeriesTokens(aRaw);
+  const tb = extractSeriesTokens(bRaw);
+  if (ta.size === 0 && tb.size === 0) return false;
+  if (ta.size !== tb.size) return true;
+  for (const t of ta) {
+    if (!tb.has(t)) return true;
+  }
+  return false;
+}
+
+function titleBigramDice(a, b) {
+  if (!a || !b || a.length < 2 || b.length < 2) return { dice: 0, overlap: 0 };
+  const mapA = new Map();
+  for (let i = 0; i < a.length - 1; i += 1) {
+    const bg = a.slice(i, i + 2);
+    mapA.set(bg, (mapA.get(bg) || 0) + 1);
+  }
+  const mapB = new Map();
+  for (let i = 0; i < b.length - 1; i += 1) {
+    const bg = b.slice(i, i + 2);
+    mapB.set(bg, (mapB.get(bg) || 0) + 1);
+  }
+  let overlap = 0;
+  for (const [k, cnt] of mapA.entries()) {
+    const other = mapB.get(k) || 0;
+    if (other > 0) overlap += Math.min(cnt, other);
+  }
+  const total = a.length - 1 + (b.length - 1);
+  return { dice: total > 0 ? (2 * overlap) / total : 0, overlap };
+}
+
+function mergeNotesIdempotent(existingNotes, incomingNotes) {
+  const cur = String(existingNotes || '').trim();
+  const inc = String(incomingNotes || '').trim();
+  if (!inc) return cur;
+  if (!cur) return inc;
+  if (cur.includes(inc)) return cur;
+  return `${cur}\n${inc}`;
+}
+
+function parseJsonArrayQuiet(jsonStr) {
+  if (Array.isArray(jsonStr)) return jsonStr.map((x) => String(x || '').trim()).filter(Boolean);
+  if (!jsonStr) return [];
+  try {
+    const parsed = JSON.parse(String(jsonStr));
+    return Array.isArray(parsed) ? parsed.map((x) => String(x || '').trim()).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
+function longestCommonSubstrLen(a, b) {
+  if (!a || !b) return 0;
+  let best = 0;
+  const prev = new Uint16Array(b.length + 1);
+  const curr = new Uint16Array(b.length + 1);
+  for (let i = 1; i <= a.length; i += 1) {
+    for (let j = 1; j <= b.length; j += 1) {
+      if (a[i - 1] === b[j - 1]) {
+        curr[j] = prev[j - 1] + 1;
+        if (curr[j] > best) best = curr[j];
+      } else {
+        curr[j] = 0;
+      }
+    }
+    prev.set(curr);
+    curr.fill(0);
+  }
+  return best;
+}
+
+function hasMinimumTitleRelevance(wNorm, tNorm) {
+  if (!wNorm || !tNorm) return false;
+  if (wNorm === tNorm) return true;
+  const minLen = Math.min(wNorm.length, tNorm.length);
+  if (minLen < 4) return false;
+  const { dice, overlap } = titleBigramDice(wNorm, tNorm);
+  if (dice >= 0.45 && overlap >= 4) return true;
+  const lcs = longestCommonSubstrLen(wNorm, tNorm);
+  return lcs >= 6 && lcs / minLen >= 0.4;
+}
+
+function isControlledTitlePrefixTruncation(wNorm, tNorm) {
+  if (!wNorm || !tNorm) return false;
+  const shorter = wNorm.length <= tNorm.length ? wNorm : tNorm;
+  const longer = wNorm.length <= tNorm.length ? tNorm : wNorm;
+  // 仅放行 1–2 字尾部截断（如长标题缺末尾 1–2 字），拒绝「加长版」(3字) 或词尾替换（「实测」vs「实战」）
+  return shorter.length >= 10 && longer.startsWith(shorter) && longer.length - shorter.length <= 2;
+}
+
+function sameNonEmptyPath(a, b) {
+  const sa = String(a || '').trim();
+  const sb = String(b || '').trim();
+  return Boolean(sa && sb && sa === sb);
+}
+
+function tableExists(db, tableName) {
+  const row = db
+    .prepare("SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ?")
+    .get(tableName);
+  return Boolean(row);
+}
+
+function parseJsonObjectQuiet(jsonStr) {
+  if (!jsonStr) return {};
+  try {
+    const parsed = JSON.parse(String(jsonStr));
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function mergeMetricSamplesForWork(db, canonicalId, duplicateId) {
+  if (!tableExists(db, 'metric_samples')) {
+    return { moved: 0, merged: 0 };
+  }
+  const dupSamples = db
+    .prepare('SELECT * FROM metric_samples WHERE work_id = ? ORDER BY sampled_at ASC, id ASC')
+    .all(duplicateId);
+  if (dupSamples.length === 0) return { moved: 0, merged: 0 };
+
+  const colInfos = db.prepare('PRAGMA table_info(metric_samples)').all();
+  const valueCols = colInfos
+    .map((c) => String(c.name))
+    .filter((name) => !['id', 'work_id', 'sampled_at', 'extra_json', 'source', 'created_by', 'created_at'].includes(name));
+
+  let moved = 0;
+  let merged = 0;
+
+  for (const s of dupSamples) {
+    const conflict = db
+      .prepare('SELECT * FROM metric_samples WHERE work_id = ? AND sampled_at = ?')
+      .get(canonicalId, s.sampled_at);
+    if (!conflict) {
+      db.prepare('UPDATE metric_samples SET work_id = ? WHERE id = ?').run(canonicalId, s.id);
+      moved += 1;
+      continue;
+    }
+
+    // 同 sampled_at 冲突确定性规则：空值优先由另一侧补齐；双侧均非空时取 created_at 较新者（相等保留主作品）
+    const dupIsNewer = Number(s.created_at || 0) > Number(conflict.created_at || 0);
+    const sets = [];
+    const params = [];
+    for (const col of valueCols) {
+      const cVal = conflict[col];
+      const dVal = s[col];
+      let nextVal = cVal;
+      if (cVal === null || cVal === undefined) {
+        if (dVal !== null && dVal !== undefined) nextVal = dVal;
+      } else if (dVal !== null && dVal !== undefined && dupIsNewer) {
+        nextVal = dVal;
+      }
+      sets.push(`${col} = ?`);
+      params.push(nextVal ?? null);
+    }
+
+    const cExtra = parseJsonObjectQuiet(conflict.extra_json);
+    const dExtra = parseJsonObjectQuiet(s.extra_json);
+    const mergedExtra = dupIsNewer ? { ...cExtra, ...dExtra } : { ...dExtra, ...cExtra };
+    sets.push('extra_json = ?');
+    params.push(JSON.stringify(mergedExtra));
+    if (dupIsNewer) {
+      sets.push('source = ?', 'created_by = ?', 'created_at = ?');
+      params.push(s.source, s.created_by, s.created_at);
+    }
+    params.push(conflict.id);
+
+    db.prepare(`UPDATE metric_samples SET ${sets.join(', ')} WHERE id = ?`).run(...params);
+    db.prepare('DELETE FROM metric_samples WHERE id = ?').run(s.id);
+    merged += 1;
+  }
+
+  return { moved, merged };
+}
+
+function mergeAssetsPreservingCanonical(existing, incomingAssets = {}) {
+  const copy_path = existing.copy_path || incomingAssets.copy_path || null;
+  const cover_path = existing.cover_path || incomingAssets.cover_path || null;
+  const video_path = existing.video_path || incomingAssets.video_path || null;
+  const wechat_html_path = existing.wechat_html_path || incomingAssets.wechat_html_path || null;
+  const native_chapters_path = existing.native_chapters_path || incomingAssets.native_chapters_path || null;
+
+  const primarySet = new Set(
+    [copy_path, cover_path, video_path, wechat_html_path, native_chapters_path].filter(Boolean)
+  );
+  const mergedAssets = [];
+  const seenAsset = new Set();
+  for (const p of [...parseJsonArrayQuiet(existing.assets_json), ...parseJsonArrayQuiet(incomingAssets.assets)]) {
+    if (!p || primarySet.has(p) || seenAsset.has(p)) continue;
+    seenAsset.add(p);
+    mergedAssets.push(p);
+  }
+
+  const resolvedAll = new Set([...primarySet, ...seenAsset]);
+  const existingUnresolved = parseJsonArrayQuiet(existing.assets_unresolved_json);
+  const incomingUnresolved = parseJsonArrayQuiet(incomingAssets.unresolved);
+  const mergedUnresolved = [
+    ...new Set([
+      ...existingUnresolved,
+      ...incomingUnresolved.filter((p) => p && !resolvedAll.has(p)),
+    ]),
+  ];
+
+  return {
+    copy_path,
+    cover_path,
+    video_path,
+    wechat_html_path,
+    native_chapters_path,
+    assets_json: JSON.stringify(mergedAssets),
+    assets_unresolved_json: JSON.stringify(mergedUnresolved),
+  };
+}
+
+/**
+ * 为台账未发布行查找同平台 + 同 plan_date 的已有未发布主作品（如周排期 w3 / 手工稿）：
+ * - 强证据自动合并（status='unique'）仅接受：
+ *   1) 规范化精确标题相等（长度 ≥ 4，无连载/日期令牌冲突）；
+ *   2) 共享成片/章节强素材（video_path 或 native_chapters_path，绝不采纳仅共享 cover_path / copy_path）
+ *      且叠加「最低标题相关性」或「已派单且同业务线槽位」。
+ * - 纯标题包含/高相似（如「实测」vs「实战」「加长版」）或无相关性的共享成片仅返回 status='suggest'（不自动合并）。
+ * - 命中 ≥2 个强证据候选时返回 status='ambiguous'（拒绝合并并告警）。
+ * - 已归档或已上线（published/restricted）历史作品一律不参与。
+ */
+export function findCanonicalWorkForLedgerRow(
+  nonLedgerCandidates,
+  claimedIds,
+  { planDate, platform, title, line = '', assets = {} } = {}
+) {
+  if (!Array.isArray(nonLedgerCandidates) || !planDate || !platform) {
+    return { status: 'none', match: null, candidates: [], suggestions: [] };
+  }
+  const tNorm = normalizeTitle(title);
+  const strongMatches = [];
+  const suggestions = [];
+
+  for (const w of nonLedgerCandidates) {
+    if (!w) continue;
+    const wid = String(w.id);
+    if (claimedIds && claimedIds.has(wid)) continue;
+    if (w.platform !== platform || w.plan_date !== planDate) continue;
+    if (Number(w.review_archived || 0) !== 0) continue;
+    if (w.status === 'published' || w.status === 'restricted') continue;
+    if (seriesTokensConflict(w.title, title)) continue;
+
+    const wNorm = normalizeTitle(w.title);
+    const sharedStrongMedia =
+      sameNonEmptyPath(assets.video_path, w.video_path) ||
+      sameNonEmptyPath(assets.native_chapters_path, w.native_chapters_path);
+    const sameNonUnknownLine = Boolean(line && w.line && line !== 'unknown' && w.line !== 'unknown' && w.line === line);
+    const dispatchedSameSlot = Boolean(sameNonUnknownLine && (w.dispatched_at || w.dispatched_to));
+    const titleRelevant = hasMinimumTitleRelevance(wNorm, tNorm);
+
+    // 强证据 1：规范化精确标题相等（长度 ≥ 4；2–3 字短标题需叠加共享成片/章节走强证据 2）
+    if (wNorm && tNorm && wNorm === tNorm && tNorm.length >= 4) {
+      strongMatches.push({ work: w, reason: sharedStrongMedia ? 'exact_title_and_media' : 'exact_title' });
+      continue;
+    }
+
+    // 强证据 2：共享 video_path 或 native_chapters_path，叠加最低标题相关性或已派单同线槽位
+    if (sharedStrongMedia) {
+      if (titleRelevant || dispatchedSameSlot) {
+        strongMatches.push({
+          work: w,
+          reason: titleRelevant ? 'shared_media_and_title' : 'shared_media_dispatched_slot',
+        });
+      } else {
+        suggestions.push({ work: w, reason: 'shared_media_unrelated_title' });
+      }
+      continue;
+    }
+
+    // 弱证据（仅建议，绝不自动合并）：纯标题包含或高相似（含共享 cover_path / copy_path 场景）
+    if (wNorm && tNorm) {
+      const minLen = Math.min(wNorm.length, tNorm.length);
+      const maxLen = Math.max(wNorm.length, tNorm.length);
+      if (minLen >= 8 && minLen / maxLen >= 0.7 && (wNorm.includes(tNorm) || tNorm.includes(wNorm))) {
+        suggestions.push({ work: w, reason: 'title_containment_suggest' });
+        continue;
+      }
+      if (minLen >= 8) {
+        const { dice, overlap } = titleBigramDice(wNorm, tNorm);
+        if (dice >= 0.75 && overlap >= 6) {
+          suggestions.push({ work: w, reason: 'title_high_similarity_suggest' });
+        }
+      }
+    }
+  }
+
+  if (strongMatches.length === 1) {
+    return { status: 'unique', match: strongMatches[0], candidates: strongMatches, suggestions };
+  }
+  if (strongMatches.length > 1) {
+    return { status: 'ambiguous', match: null, candidates: strongMatches, suggestions };
+  }
+  if (suggestions.length > 0) {
+    return { status: 'suggest', match: null, candidates: [], suggestions };
+  }
+  return { status: 'none', match: null, candidates: [], suggestions: [] };
+}
+
+function recordLedgerMergeAudit(db, audit, { now, traceId, actorRole, actorLabel, action, targetId, detail }) {
+  if (audit && typeof audit.record === 'function') {
+    audit.record({
+      traceId: traceId || ulid(now),
+      actorRole: actorRole || 'system',
+      actorLabel: actorLabel || 'import-ledger',
+      action,
+      targetType: 'work',
+      targetId,
+      result: 'ok',
+      detail,
+    });
+    return;
+  }
+  try {
+    db.prepare(
+      `INSERT INTO audit_logs(ts, trace_id, actor_role, actor_label, action, target_type, target_id, result, code, detail_json)
+       VALUES (?, ?, ?, ?, ?, 'work', ?, 'ok', NULL, ?)`
+    ).run(now, traceId || ulid(now), actorRole || 'system', actorLabel || 'import-ledger', action, targetId, JSON.stringify(detail));
+  } catch {
+    // 审计表不可写时不阻塞主流程
+  }
+}
+
+/**
+ * 一次性/运维审计合并：把重复待发记录（默认要求为 ledger:* 导入行且同题或共享强成片）合并进主作品
+ * （保留主作品 id/ext_key/素材/派单/章节），全字段迁移 metric_samples 及 qa_questions/kb_outbox/leads 外键，
+ * 重复记录软归档留痕并写入 merged_into_work_id，确保后续台账导入与导出严格幂等。
+ */
+export function mergeDuplicateWorkIntoCanonical(
+  db,
+  {
+    canonicalId,
+    duplicateId,
+    reason = '同平台同日同题重复记录合并',
+    actorRole = 'system',
+    actorLabel = 'ledger-dedup-merge',
+    now = nowMs(),
+    todayStr = todayShanghai(now),
+    audit = null,
+    dryRun = false,
+    force = false,
+  } = {}
+) {
+  if (!canonicalId || !duplicateId || String(canonicalId) === String(duplicateId)) {
+    throw new WbError('INVALID_REQUEST', 400, 'canonicalId 与 duplicateId 必须为不同的作品 ID');
+  }
+  const cleanReason = String(reason || '').trim();
+  if (force && cleanReason.length < 4) {
+    throw new WbError('INVALID_REQUEST', 400, '使用 force 强制合并时必须提供至少 4 字的明确 reason');
+  }
+
+  const runMerge = () => {
+    const canonical = db.prepare('SELECT * FROM works WHERE id = ?').get(canonicalId);
+    const duplicate = db.prepare('SELECT * FROM works WHERE id = ?').get(duplicateId);
+    if (!canonical) throw new WbError('NOT_FOUND', 404, `主作品不存在：${canonicalId}`);
+    if (!duplicate) throw new WbError('NOT_FOUND', 404, `重复作品不存在：${duplicateId}`);
+
+    const dupCells = parseLedgerCellsQuiet(duplicate.ledger_cells_json);
+    if (Number(duplicate.review_archived || 0) === 1) {
+      if (dupCells.merged_into_work_id === String(canonical.id)) {
+        return {
+          merged: false,
+          already_merged: true,
+          canonical_id: String(canonical.id),
+          duplicate_id: String(duplicate.id),
+          status: canonical.status,
+        };
+      }
+      if (dupCells.merged_into_work_id) {
+        throw new WbError(
+          'CONFLICT',
+          409,
+          `重复作品已合并到其他主作品（${dupCells.merged_into_work_id}），拒绝改指到 ${canonical.id}`
+        );
+      }
+      throw new WbError('CONFLICT', 409, `重复作品已归档且非本主作品合并记录，拒绝合并：${duplicateId}`);
+    }
+
+    if (Number(canonical.review_archived || 0) === 1) {
+      throw new WbError('CONFLICT', 409, `主作品已归档，拒绝合并：${canonicalId}`);
+    }
+    if (duplicate.status === 'published' || duplicate.status === 'restricted') {
+      throw new WbError('CONFLICT', 409, `重复侧作品已上线，严禁归档合并：${duplicateId}`);
+    }
+    if (canonical.platform !== duplicate.platform || canonical.plan_date !== duplicate.plan_date) {
+      throw new WbError('CONFLICT', 409, '两作品平台或计划日期不一致，拒绝合并');
+    }
+
+    if (!force) {
+      if (!String(duplicate.ext_key || '').startsWith('ledger:')) {
+        throw new WbError(
+          'CONFLICT',
+          409,
+          `重复侧不是台账导入记录（ext_key=${duplicate.ext_key || ''}），拒绝自动合并；确需合并请传 force: true 并写明原因`
+        );
+      }
+      if (seriesTokensConflict(canonical.title, duplicate.title)) {
+        throw new WbError('CONFLICT', 409, '两作品含冲突的连载/期号/日期标记，拒绝合并');
+      }
+      const cNorm = normalizeTitle(canonical.title);
+      const dNorm = normalizeTitle(duplicate.title);
+      const exactTitle = Boolean(cNorm && dNorm && cNorm === dNorm);
+      const prefixTruncated = isControlledTitlePrefixTruncation(cNorm, dNorm);
+      const sharedStrongMedia =
+        sameNonEmptyPath(canonical.video_path, duplicate.video_path) ||
+        sameNonEmptyPath(canonical.native_chapters_path, duplicate.native_chapters_path);
+      const sameLineDispatched = Boolean(
+        canonical.line &&
+          duplicate.line &&
+          canonical.line !== 'unknown' &&
+          duplicate.line !== 'unknown' &&
+          canonical.line === duplicate.line &&
+          (canonical.dispatched_at || canonical.dispatched_to)
+      );
+      const strongMediaSameTopic = sharedStrongMedia && (hasMinimumTitleRelevance(cNorm, dNorm) || sameLineDispatched);
+      if (!exactTitle && !prefixTruncated && !strongMediaSameTopic) {
+        throw new WbError(
+          'CONFLICT',
+          409,
+          '两作品标题不同题且缺少强成片一致性证据，拒绝合并；如人工确认需强制合并请传 force: true 并写明原因'
+        );
+      }
+    }
+
+    const canonRank = STATUS_PROGRESSION_RANK[canonical.status] ?? 0;
+    const dupRank = STATUS_PROGRESSION_RANK[duplicate.status] ?? 0;
+    const canonPublished = canonical.status === 'published' || canonical.status === 'restricted';
+    const nextStatus = !canonPublished && dupRank > canonRank ? duplicate.status : canonical.status;
+    const nextStatusRaw =
+      !canonPublished && dupRank >= canonRank && String(duplicate.status_raw || '').trim()
+        ? duplicate.status_raw
+        : canonical.status_raw || duplicate.status_raw || '';
+
+    const mergedNotes = mergeNotesIdempotent(canonical.notes_raw, duplicate.notes_raw);
+    const mergedAssets = mergeAssetsPreservingCanonical(canonical, {
+      copy_path: duplicate.copy_path,
+      cover_path: duplicate.cover_path,
+      video_path: duplicate.video_path,
+      wechat_html_path: duplicate.wechat_html_path,
+      native_chapters_path: duplicate.native_chapters_path,
+      assets: parseJsonArrayQuiet(duplicate.assets_json),
+      unresolved: parseJsonArrayQuiet(duplicate.assets_unresolved_json),
+    });
+
+    const canonCells = parseLedgerCellsQuiet(canonical.ledger_cells_json);
+    const prevMergedDups = Array.isArray(canonCells.merged_duplicate_ids) ? canonCells.merged_duplicate_ids : [];
+    const nextMergedDups = [...new Set([...prevMergedDups, String(duplicate.id)])];
+    const nextCanonCells = {
+      ...canonCells,
+      ...(typeof dupCells.order === 'number' ? { order: dupCells.order } : {}),
+      ...(Array.isArray(dupCells.raw_cells) ? { raw_cells: dupCells.raw_cells } : {}),
+      table1: dupCells.table1 || canonCells.table1 || null,
+      overridden: [...new Set([...(Array.isArray(canonCells.overridden) ? canonCells.overridden : []), ...(Array.isArray(dupCells.overridden) ? dupCells.overridden : [])])],
+      in_ledger: true,
+      ledger_missing: false,
+      ...(String(duplicate.ext_key || '').startsWith('ledger:') ? { linked_ledger_ext_key: String(duplicate.ext_key) } : {}),
+      merged_from_ledger: true,
+      merged_duplicate_ids: nextMergedDups,
+      merged_at: now,
+    };
+    delete nextCanonCells.ledger_missing_since;
+    delete nextCanonCells.reconcile_suggestion;
+
+    const dupReviewNote = `重复台账记录已合并至主作品 ${canonical.id}（${canonical.ext_key || ''}），保留原排期素材与派单信息，${todayStr} 合并`;
+    const nextDupCells = {
+      ...dupCells,
+      in_ledger: false,
+      ledger_missing: false,
+      reconciled_duplicate: true,
+      merged_into_work_id: String(canonical.id),
+      merged_at: now,
+    };
+    delete nextDupCells.ledger_missing_since;
+    delete nextDupCells.reconcile_suggestion;
+
+    const nextLine = canonical.line && canonical.line !== 'unknown' ? canonical.line : duplicate.line || 'unknown';
+    const nextLineRaw = canonical.line_raw || duplicate.line_raw || '';
+    const nextUrl = canonical.url || duplicate.url || null;
+    const nextPlatformRef = canonical.platform_ref || duplicate.platform_ref || null;
+    const nextScheduledAt = canonical.scheduled_at || duplicate.scheduled_at || null;
+    const nextPublishedAt = canonical.published_at || duplicate.published_at || null;
+    const qaCol = resolveQaWorkCol(db);
+    const qaTable = resolveQaTableName(db);
+    const nextQaId = canonical[qaCol] || duplicate[qaCol] || null;
+    const traceId = ulid(now);
+    const migration = {
+      metric_samples_moved: 0,
+      metric_samples_merged: 0,
+      qa_questions_moved: 0,
+      kb_outbox_moved: 0,
+      leads_moved: 0,
+    };
+
+    if (!dryRun) {
+      db.prepare(
+        `UPDATE works
+            SET line = ?,
+                line_raw = ?,
+                status = ?,
+                status_raw = ?,
+                scheduled_at = ?,
+                published_at = ?,
+                url = ?,
+                platform_ref = ?,
+                ${qaCol} = ?,
+                copy_path = ?,
+                cover_path = ?,
+                video_path = ?,
+                wechat_html_path = ?,
+                native_chapters_path = ?,
+                assets_json = ?,
+                assets_unresolved_json = ?,
+                notes_raw = ?,
+                ledger_cells_json = ?,
+                imported_at = COALESCE(imported_at, ?),
+                updated_at = ?
+          WHERE id = ?`
+      ).run(
+        nextLine,
+        nextLineRaw,
+        nextStatus,
+        nextStatusRaw,
+        nextScheduledAt,
+        nextPublishedAt,
+        nextUrl,
+        nextPlatformRef,
+        nextQaId,
+        mergedAssets.copy_path,
+        mergedAssets.cover_path,
+        mergedAssets.video_path,
+        mergedAssets.wechat_html_path,
+        mergedAssets.native_chapters_path,
+        mergedAssets.assets_json,
+        mergedAssets.assets_unresolved_json,
+        mergedNotes,
+        JSON.stringify(nextCanonCells),
+        duplicate.imported_at || now,
+        now,
+        canonical.id
+      );
+
+      db.prepare(
+        `UPDATE works
+            SET review_archived = 1,
+                review_note = ?,
+                review_archived_at = ?,
+                ledger_cells_json = ?,
+                updated_at = ?
+          WHERE id = ?`
+      ).run(dupReviewNote, now, JSON.stringify(nextDupCells), now, duplicate.id);
+
+      // 显式全字段/全外键迁移（零空 catch：任一迁移失败直接回滚整笔事务并抛出异常）
+      const metricRes = mergeMetricSamplesForWork(db, canonical.id, duplicate.id);
+      migration.metric_samples_moved = metricRes.moved;
+      migration.metric_samples_merged = metricRes.merged;
+
+      if (tableExists(db, qaTable)) {
+        const qaRes = db
+          .prepare(`UPDATE ${qaTable} SET answer_work_id = ?, updated_at = ? WHERE answer_work_id = ?`)
+          .run(canonical.id, now, duplicate.id);
+        migration.qa_questions_moved = Number(qaRes.changes || 0);
+      }
+
+      if (tableExists(db, 'kb_outbox')) {
+        const obRes = db
+          .prepare('UPDATE kb_outbox SET work_id = ?, updated_at = ? WHERE work_id = ?')
+          .run(canonical.id, now, duplicate.id);
+        migration.kb_outbox_moved = Number(obRes.changes || 0);
+      }
+
+      if (tableExists(db, 'leads')) {
+        const leadRes = db
+          .prepare('UPDATE leads SET work_id = ?, updated_at = ? WHERE work_id = ?')
+          .run(canonical.id, now, duplicate.id);
+        migration.leads_moved = Number(leadRes.changes || 0);
+      }
+
+      const auditDetail = {
+        canonical_id: String(canonical.id),
+        canonical_ext_key: canonical.ext_key,
+        duplicate_id: String(duplicate.id),
+        duplicate_ext_key: duplicate.ext_key,
+        prev_status: canonical.status,
+        next_status: nextStatus,
+        reason: cleanReason || reason,
+        forced: Boolean(force),
+        native_chapters_preserved: Boolean(mergedAssets.native_chapters_path),
+        migration,
+      };
+      recordLedgerMergeAudit(db, audit, {
+        now,
+        traceId,
+        actorRole,
+        actorLabel,
+        action: 'merge_duplicate_work',
+        targetId: String(canonical.id),
+        detail: { role: 'canonical', ...auditDetail },
+      });
+      recordLedgerMergeAudit(db, audit, {
+        now,
+        traceId,
+        actorRole,
+        actorLabel,
+        action: 'merge_duplicate_work',
+        targetId: String(duplicate.id),
+        detail: { role: 'duplicate_archived', ...auditDetail },
+      });
+    }
+
+    return {
+      merged: true,
+      already_merged: false,
+      dry_run: Boolean(dryRun),
+      forced: Boolean(force),
+      canonical_id: String(canonical.id),
+      canonical_ext_key: canonical.ext_key,
+      duplicate_id: String(duplicate.id),
+      duplicate_ext_key: duplicate.ext_key,
+      prev_status: canonical.status,
+      next_status: nextStatus,
+      native_chapters_path: mergedAssets.native_chapters_path,
+      notes_raw: mergedNotes,
+      migration,
+    };
+  };
+
+  return dryRun ? runMerge() : runInImmediateTx(db, runMerge);
+}
+
 export function importLedger(
   db,
   cfg,
@@ -571,11 +1215,15 @@ export function importLedger(
   const report = {
     created: 0,
     updated: 0,
+    merged: 0,
     unchanged: 0,
     cleaned: 0,
     archived: 0,
     created_ids: [],
     updated_ids: [],
+    merged_ids: [],
+    merge_ambiguous: [],
+    merge_suggestions: [],
     rekeyed_ids: [],
     archived_ids: [],
     orphan_skipped_ids: [],
@@ -743,8 +1391,29 @@ export function importLedger(
       (row) => isSafeLedgerOrphanCandidate(db, row, { archiveNonPlaceholder: true }).eligible
     );
 
+    // 预加载当前未归档的非 ledger 主作品（用于台账补录合并关联，避免与 w3/手工稿形成重复待发）
+    const activeNonLedgerRows = db
+      .prepare(
+        `SELECT * FROM works
+          WHERE review_archived = 0
+            AND (ext_key IS NULL OR ext_key NOT LIKE 'ledger:%')`
+      )
+      .all();
+    const linkedByLedgerExtKey = new Map();
+    const nonLedgerMergeCandidates = [];
+    for (const row of activeNonLedgerRows) {
+      const lc = parseLedgerCellsQuiet(row.ledger_cells_json);
+      if (lc.linked_ledger_ext_key) {
+        linkedByLedgerExtKey.set(String(lc.linked_ledger_ext_key), row);
+      }
+      if (row.status !== 'published' && row.status !== 'restricted') {
+        nonLedgerMergeCandidates.push(row);
+      }
+    }
+
     const seenWorkIds = new Set();
     const claimedOrphanIds = new Set();
+    const claimedCanonicalIds = new Set();
     const activeWorkBySlot = new Map();
     const reconcileLedgerItems = [];
 
@@ -793,9 +1462,152 @@ export function importLedger(
         assets,
       });
 
-      let existing = db.prepare('SELECT * FROM works WHERE ext_key = ?').get(extKey);
+      let existing = null;
       let rekeyed = false;
-      if (!existing && !hasParseErrors) {
+      let isCanonicalMerge = false;
+      let consolidatedFromExistingLedger = false;
+      let canonicalMatchReason = null;
+      let mergeAmbiguous = false;
+      const isIncomingLiveRow = stInfo.status === 'published' || stInfo.status === 'restricted';
+
+      // 0) 精确 ext_key 命中（若命中的是已合并归档的重复台账记录，则自动跳转到主作品，绝不复活重复行；
+      //    若命中的是历史上已存在的未归档未发布 ledger:* 重复行且当前台账无解析失败，自动反查并归并入唯一非 ledger 主作品）
+      const byExtKey = db.prepare('SELECT * FROM works WHERE ext_key = ?').get(extKey);
+      if (byExtKey) {
+        const byExtCells = parseLedgerCellsQuiet(byExtKey.ledger_cells_json);
+        if (Number(byExtKey.review_archived || 0) === 1 && byExtCells.merged_into_work_id) {
+          const redirected = db
+            .prepare('SELECT * FROM works WHERE id = ? AND review_archived = 0')
+            .get(String(byExtCells.merged_into_work_id));
+          if (redirected && !claimedCanonicalIds.has(String(redirected.id))) {
+            existing = redirected;
+            isCanonicalMerge = true;
+            canonicalMatchReason = 'merged_duplicate_redirect';
+            claimedCanonicalIds.add(String(redirected.id));
+          }
+        } else if (
+          !isIncomingLiveRow &&
+          !hasParseErrors &&
+          Number(byExtKey.review_archived || 0) === 0 &&
+          String(byExtKey.ext_key || '').startsWith('ledger:') &&
+          byExtKey.status !== 'published' &&
+          byExtKey.status !== 'restricted'
+        ) {
+          const canonRes = findCanonicalWorkForLedgerRow(nonLedgerMergeCandidates, claimedCanonicalIds, {
+            planDate,
+            platform,
+            title,
+            line,
+            assets,
+          });
+          if (canonRes.status === 'unique' && canonRes.match) {
+            const targetCanonId = String(canonRes.match.work.id);
+            if (!dryRun) {
+              mergeDuplicateWorkIntoCanonical(db, {
+                canonicalId: targetCanonId,
+                duplicateId: String(byExtKey.id),
+                reason: '台账正常导入自动归并历史未归档重复 ledger 记录',
+                actorRole: 'system',
+                actorLabel: 'import-ledger',
+                now,
+                todayStr: effectiveToday,
+                audit,
+                dryRun: false,
+                force: false,
+              });
+              existing = db.prepare('SELECT * FROM works WHERE id = ?').get(targetCanonId);
+            } else {
+              existing = canonRes.match.work;
+            }
+            isCanonicalMerge = true;
+            consolidatedFromExistingLedger = true;
+            canonicalMatchReason = `existing_ledger_consolidated:${canonRes.match.reason}`;
+            claimedCanonicalIds.add(targetCanonId);
+          } else {
+            if (canonRes.status === 'ambiguous') {
+              const candIds = canonRes.candidates.map((c) => String(c.work.id));
+              report.merge_ambiguous.push({
+                row: rowIdx + 1,
+                plan_date: planDate,
+                platform,
+                title,
+                candidate_ids: candIds,
+              });
+            } else if (canonRes.status === 'suggest' && canonRes.suggestions.length > 0) {
+              report.merge_suggestions.push({
+                row: rowIdx + 1,
+                plan_date: planDate,
+                platform,
+                title,
+                candidates: canonRes.suggestions.map((c) => ({ id: String(c.work.id), reason: c.reason })),
+              });
+            }
+            existing = byExtKey;
+          }
+        } else {
+          existing = byExtKey;
+        }
+      }
+
+      // 1) 已绑定 linked_ledger_ext_key 的主作品直接复用（确保重复导入严格幂等）
+      if (!existing && linkedByLedgerExtKey.has(extKey)) {
+        const linked = linkedByLedgerExtKey.get(extKey);
+        if (!claimedCanonicalIds.has(String(linked.id))) {
+          existing = linked;
+          isCanonicalMerge = true;
+          canonicalMatchReason = 'linked_ledger_ext_key';
+          claimedCanonicalIds.add(String(linked.id));
+        }
+      }
+
+      // 2) 台账补录（未发布行）匹配同平台 + 同 plan_date 的已有未发布主作品（w3/手工稿）：
+      //    仅强证据唯一命中才自动合并；弱证据（纯相似/包含/仅共享封面文案）仅写建议不自动合并；歧义告警跳过；
+      //    未关联的已发布台账行仍交由 reconcileWorksAgainstLedger 按 P0-3 强证据规则处理，严禁绕过 P0-3 模糊禁令。
+      if (!existing && !isIncomingLiveRow && !hasParseErrors) {
+        const canonRes = findCanonicalWorkForLedgerRow(nonLedgerMergeCandidates, claimedCanonicalIds, {
+          planDate,
+          platform,
+          title,
+          line,
+          assets,
+        });
+        if (canonRes.status === 'unique' && canonRes.match) {
+          existing = canonRes.match.work;
+          isCanonicalMerge = true;
+          canonicalMatchReason = canonRes.match.reason;
+          claimedCanonicalIds.add(String(existing.id));
+        } else if (canonRes.status === 'ambiguous') {
+          mergeAmbiguous = true;
+          const candIds = canonRes.candidates.map((c) => String(c.work.id));
+          report.merge_ambiguous.push({
+            row: rowIdx + 1,
+            plan_date: planDate,
+            platform,
+            title,
+            candidate_ids: candIds,
+          });
+          report.warnings.push({
+            row: rowIdx + 1,
+            detail: `台账第 ${rowIdx + 1} 行（${title}）与同日同平台多个未发布作品高度相近（${candIds.join(', ')}），存在歧义，已跳过自动合并`,
+          });
+        } else if (canonRes.status === 'suggest' && canonRes.suggestions.length > 0) {
+          const candSummary = canonRes.suggestions.map((c) => ({ id: String(c.work.id), reason: c.reason }));
+          report.merge_suggestions.push({
+            row: rowIdx + 1,
+            plan_date: planDate,
+            platform,
+            title,
+            candidates: candSummary,
+          });
+          report.warnings.push({
+            row: rowIdx + 1,
+            detail: `台账第 ${rowIdx + 1} 行（${title}）与同日同平台已有未发布作品疑似相近（${candSummary.map((c) => c.id).join(', ')}），证据不足已保留独立记录并记录待确认建议`,
+          });
+        }
+      }
+
+      // 3) 历史 ledger:* 孤儿原地重键（W328）
+      if (!existing && !mergeAmbiguous && !hasParseErrors) {
         const slotKey = `${planDate}|${platform}`;
         const candidate = pickStableRekeyCandidate(safeOrphanPool, claimedOrphanIds, {
           planDate,
@@ -854,6 +1666,156 @@ export function importLedger(
             now,
             now
           );
+        }
+      } else if (isCanonicalMerge) {
+        // 合并关联到已有非 ledger 主作品（保留原 id / ext_key / desc_text / 派单 / native_chapters / 已有素材）
+        workId = String(existing.id);
+        const oldCells = parseLedgerCellsQuiet(existing.ledger_cells_json);
+        const overridden = new Set(oldCells.overridden || []);
+
+        const isExistingPublished = existing.status === 'published' || existing.status === 'restricted';
+        const isIncomingPublished = stInfo.status === 'published' || stInfo.status === 'restricted';
+        const protectDowngrade = isExistingPublished && !isIncomingPublished;
+        if (protectDowngrade) {
+          overridden.add('status');
+        }
+
+        const existingRank = STATUS_PROGRESSION_RANK[existing.status] ?? 0;
+        const incomingRank = STATUS_PROGRESSION_RANK[stInfo.status] ?? 0;
+        const keepStatus = overridden.has('status') || protectDowngrade || incomingRank < existingRank;
+        const effectiveStatus = keepStatus ? existing.status : stInfo.status;
+        const effectiveStatusRaw =
+          !protectDowngrade && incomingRank >= existingRank && String(statusRaw || '').trim()
+            ? statusRaw
+            : existing.status_raw || statusRaw || '';
+
+        const mergedNotes = mergeNotesIdempotent(existing.notes_raw, notesRaw);
+        const mergedAssets = mergeAssetsPreservingCanonical(existing, assets);
+        const mergedLineRaw = existing.line_raw || lineRaw || '';
+        const nextUrl = url !== null ? url : existing.url;
+        const nextPlatformRef = platform_ref || existing.platform_ref || null;
+        const nextScheduledAt = stInfo.scheduled_at || existing.scheduled_at || null;
+        const nextPublishedAt =
+          pubInfo.unknownTime && existing.published_at
+            ? existing.published_at
+            : pubInfo.published_at || existing.published_at || null;
+        const nextQaId = qaQuestionId || existing[qaCol] || null;
+
+        const mergedCells = {
+          ...oldCells,
+          order: rowIdx,
+          raw_cells: rawCells,
+          table1: table1Meta ? { order: table1Meta.order, raw_cells: table1Meta.rawCells } : oldCells.table1 || null,
+          overridden: [...overridden],
+          in_ledger: true,
+          ledger_missing: false,
+          linked_ledger_ext_key: extKey,
+          merged_from_ledger: true,
+        };
+        delete mergedCells.ledger_missing_since;
+        delete mergedCells.reconcile_suggestion;
+
+        const isNewlyLinked = oldCells.linked_ledger_ext_key !== extKey || consolidatedFromExistingLedger;
+        const mergedCellsJson = JSON.stringify(mergedCells);
+        const changed =
+          isNewlyLinked ||
+          existing.status !== effectiveStatus ||
+          String(existing.status_raw || '') !== String(effectiveStatusRaw || '') ||
+          String(existing.notes_raw || '') !== String(mergedNotes || '') ||
+          String(existing.line_raw || '') !== String(mergedLineRaw || '') ||
+          (nextUrl || null) !== (existing.url || null) ||
+          (nextPlatformRef || null) !== (existing.platform_ref || null) ||
+          (nextScheduledAt || null) !== (existing.scheduled_at || null) ||
+          (nextPublishedAt || null) !== (existing.published_at || null) ||
+          (nextQaId || null) !== (existing[qaCol] || null) ||
+          (mergedAssets.copy_path || null) !== (existing.copy_path || null) ||
+          (mergedAssets.cover_path || null) !== (existing.cover_path || null) ||
+          (mergedAssets.video_path || null) !== (existing.video_path || null) ||
+          (mergedAssets.wechat_html_path || null) !== (existing.wechat_html_path || null) ||
+          (mergedAssets.native_chapters_path || null) !== (existing.native_chapters_path || null) ||
+          mergedAssets.assets_json !== String(existing.assets_json || '[]') ||
+          mergedAssets.assets_unresolved_json !== String(existing.assets_unresolved_json || '[]') ||
+          String(existing.ledger_cells_json || '') !== mergedCellsJson;
+
+        if (isNewlyLinked) {
+          report.merged += 1;
+          report.merged_ids.push(workId);
+        }
+
+        if (changed) {
+          report.updated += 1;
+          report.updated_ids.push(workId);
+          if (!dryRun) {
+            db.prepare(
+              `UPDATE works
+                  SET line_raw = ?,
+                      status = ?,
+                      status_raw = ?,
+                      scheduled_at = ?,
+                      published_at = ?,
+                      url = ?,
+                      platform_ref = ?,
+                      ${qaCol} = ?,
+                      copy_path = ?,
+                      cover_path = ?,
+                      video_path = ?,
+                      wechat_html_path = ?,
+                      native_chapters_path = ?,
+                      assets_json = ?,
+                      assets_unresolved_json = ?,
+                      notes_raw = ?,
+                      ledger_cells_json = ?,
+                      imported_at = COALESCE(imported_at, ?),
+                      updated_at = ?
+                WHERE id = ?`
+            ).run(
+              mergedLineRaw,
+              effectiveStatus,
+              effectiveStatusRaw,
+              nextScheduledAt,
+              nextPublishedAt,
+              nextUrl,
+              nextPlatformRef,
+              nextQaId,
+              mergedAssets.copy_path,
+              mergedAssets.cover_path,
+              mergedAssets.video_path,
+              mergedAssets.wechat_html_path,
+              mergedAssets.native_chapters_path,
+              mergedAssets.assets_json,
+              mergedAssets.assets_unresolved_json,
+              mergedNotes,
+              mergedCellsJson,
+              now,
+              now,
+              workId
+            );
+            if (isNewlyLinked) {
+              recordLedgerMergeAudit(db, audit, {
+                now,
+                actorRole: 'system',
+                actorLabel: 'import-ledger',
+                action: 'ledger_merge_canonical_work',
+                targetId: workId,
+                detail: {
+                  canonical_id: workId,
+                  canonical_ext_key: existing.ext_key,
+                  ledger_ext_key: extKey,
+                  match_reason: canonicalMatchReason,
+                  prev_status: existing.status,
+                  next_status: effectiveStatus,
+                  plan_date: planDate,
+                  platform,
+                  title,
+                },
+              });
+            }
+            if (effectiveStatus === 'published' && existing.compliance_level === 'red') {
+              autoArchivePublishedRedWork(db, workId, { actorRole: 'system', actorLabel: 'import-ledger', cfg });
+            }
+          }
+        } else {
+          report.unchanged += 1;
         }
       } else {
         workId = String(existing.id);

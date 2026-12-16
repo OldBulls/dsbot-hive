@@ -86,8 +86,8 @@ test('W382-G1 (P1-1 & P2-11): references/24 与 references/26 严守 ≤150 行�
 test('W382-G2 (P1-2 & P2-5 & P2-13): 版本 2.2.0 对齐、CHANGELOG 2.2.0 与 2.1.0 清晰分离、四语 README 同步', () => {
   const pkg = JSON.parse(readRepo('package.json'));
   const manifest = JSON.parse(readRepo('versions.manifest.json'));
-  assert.equal(pkg.version, '2.2.4');
-  assert.equal(manifest.skillVersion, '2.2.4');
+  assert.equal(pkg.version, '2.2.5');
+  assert.equal(manifest.skillVersion, '2.2.5');
   assert.equal(manifest.templateVersions?.workbenchShell, '2.0.0');
 
   const changelog = readRepo('CHANGELOG.md');
@@ -194,5 +194,85 @@ test('W406-G3 (2.2.4 专属发布门禁): 台账自动对账分册 ≤150 行、
   ];
   for (const tok of forbiddenFixtureTokens) {
     assert.equal(m122Text.includes(tok), false, 'm122 测试夹具不得残留真实生产选题标题');
+  }
+});
+
+test('W422-G4 (2.2.5 专属发布门禁): 台账导入强证据去重归并、完整迁移、经验索引同步、演示标签与 7 份旧文件脱敏防回流', () => {
+  const _b64 = (s) => Buffer.from(s, 'base64').toString('utf8');
+
+  // 1) CHANGELOG 2.2.5 节与矩阵对齐
+  const changelog = readRepo('CHANGELOG.md');
+  assert.match(changelog, /^\| 2\.2\.5 \|.*分册仍 39 \|$/m, 'CHANGELOG 兼容矩阵须包含 2.2.5 行');
+  const idx225 = changelog.indexOf('## [2.2.5] - 2026-12-16');
+  const idx224 = changelog.indexOf('## [2.2.4] - 2026-12-16');
+  assert.ok(idx225 >= 0 && idx224 > idx225, 'CHANGELOG 须含 ## [2.2.5] 节且位于 2.2.4 之前');
+  const sec225 = changelog.slice(idx225, idx224);
+  for (const key of [
+    'findCanonicalWorkForLedgerRow',
+    'mergeDuplicateWorkIntoCanonical',
+    'ledger_merge_canonical_work',
+    'merge_duplicate_work',
+    'templates/workbench-demo/app.js',
+  ]) {
+    assert.ok(sec225.includes(key), `CHANGELOG 2.2.5 缺少 ${key}`);
+  }
+
+  // 2) 实战经验分册与 README 索引同步
+  const pb = readRepo('references/17-playbook/workbench/ledger-reconcile-and-overdue.md');
+  assert.ok(countActualLines(pb) <= 150, 'ledger-reconcile-and-overdue.md 不得超过 150 行');
+  for (const term of ['findCanonicalWorkForLedgerRow', 'mergeDuplicateWorkIntoCanonical', 'merge_suggestions', 'favorites', 'kb_outbox', '短标题']) {
+    assert.ok(pb.includes(term), `ledger-reconcile-and-overdue.md 缺少 ${term}`);
+  }
+  const pbReadme = readRepo('references/17-playbook/README.md');
+  assert.ok(
+    pbReadme.includes('导入层去重归并（先归并，再对账）'),
+    'references/17-playbook/README.md 须与公开投影同步包含导入层去重归并索引'
+  );
+
+  // 3) 离线演示 app.js 与工作台源码同步新增两条审计标签
+  const demoAppJs = readRepo('templates/workbench-demo/app.js');
+  assert.ok(demoAppJs.includes("ledger_merge_canonical_work: '台账合并关联已有作品'"), 'demo app.js 缺少 ledger_merge_canonical_work');
+  assert.ok(demoAppJs.includes("merge_duplicate_work: '合并重复待发作品'"), 'demo app.js 缺少 merge_duplicate_work');
+
+  let wbRoot = path.join(REPO_ROOT, 'templates', 'workbench-shell');
+  if (!fs.existsSync(path.join(wbRoot, 'src', 'importers', 'ledger.mjs'))) {
+    const localCfgPath = path.join(REPO_ROOT, 'build.local.json');
+    if (fs.existsSync(localCfgPath)) {
+      const localCfg = JSON.parse(fs.readFileSync(localCfgPath, 'utf8'));
+      if (localCfg?.WB_INSTANCE_DIR) wbRoot = String(localCfg.WB_INSTANCE_DIR);
+    }
+  }
+  for (const rel of ['src/lib/zh-codes.mjs', 'public/components/i18n.js']) {
+    const txt = fs.readFileSync(path.join(wbRoot, rel), 'utf8');
+    assert.ok(txt.includes('ledger_merge_canonical_work'), `${rel} 缺少 ledger_merge_canonical_work`);
+    assert.ok(txt.includes('merge_duplicate_work'), `${rel} 缺少 merge_duplicate_work`);
+  }
+
+  // 4) 7 份已清理旧文件防回流守卫（base64 编码，确保零业务标题）
+  const cleanedForbidden = [
+    _b64('5ZukIDMwMEcg6LWE5paZ5om+5LiN5Yiw77yf6K6pIEFJIOabv+aIkee/u+ecn+eIvQ=='),
+    _b64('MOWfuuehgO+8jOaVmeS9oOKAnOW8r+mBk+i2hei9puKAneWBmuWHuueUteW9seaEn0FJ6KeG6aKR77yB77yB'),
+    _b64('NTAwIOWtpueRmOe9keivvuS6pOS7mOi0puWNleaLhuinow=='),
+    _b64('5LiA5Lq6566h5YWt5Liq5rig6YGT5LiN6Z2g5q275omb'),
+    _b64('6Iqx5Yeg5LiH5Lmw5pat572R5qCh5YC85LiN5YC877yf'),
+    _b64('5pys5pyIR2l0SHVi5Lmd5aSn5paw56We57qn6aG555uu'),
+    _b64('MzAwR+i1hOaWmeWIq+WGjeS6uuiCiee/u+S6hu+8geeUqE1DUOWFjeS4i+i9veebtOivu1BERg=='),
+    _b64('MzAw6aG1UERG5Yir5YaN5ouW6L+b572R6aG1QUnkuobvvIzlhY3kuIvovb0z56eS5qCH6aG156CB'),
+  ];
+  const checkedPaths = [
+    path.join(REPO_ROOT, 'references/17-playbook/platforms/xiaohongshu.md'),
+    path.join(wbRoot, 'test/m114-w254-insp-shallow-detail.test.mjs'),
+    path.join(wbRoot, 'test/m116-w256-compliance-fix.test.mjs'),
+    path.join(wbRoot, 'test/m117-w328-ledger-orphan-and-archive-stats.test.mjs'),
+    path.join(wbRoot, 'test/m36-12mp4-ux.test.mjs'),
+    path.join(wbRoot, 'test/m87-w180-pipeline-closure.test.mjs'),
+    path.join(wbRoot, 'test/publish-detect-and-window.test.mjs'),
+  ];
+  for (const p of checkedPaths) {
+    assert.ok(fs.existsSync(p), `缺少检查文件：${p}`);
+    const content = fs.readFileSync(p, 'utf8');
+    for (const tok of cleanedForbidden) {
+      assert.equal(content.includes(tok), false, `${path.basename(p)} 不得残留已清零的生产业务标题`);
+    }
   }
 });

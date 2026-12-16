@@ -15,7 +15,7 @@ const APP_JS = readAllFrontendJs();
 const APP_CSS = readAllFrontendCss();
 
 const CHANNELS_80_TITLE =
-  '本月GitHub九大新神级项目，白嫖87家大模型 本月 GitHub 飙升的九个全新神级开源项目，全员之前没聊过：从聚合 87 家免费大模型接口的 FreeLL';
+  '示例长标题开源项目效率合集清单，覆盖十个本地工具演示，全部支持离线运行与本地索引：涵盖文档检索、批量脚本编排与自动同步流程的实测对比汇总指南与入门清单说明演示篇';
 
 function stripCssComments(text) {
   return text.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -100,7 +100,7 @@ test('W180-1: 标题字数规范与语义截断（视频号 6-16 字 / 小红书
   assert.equal(chNorm.truncated, true);
   assert.equal(chNorm.tooShort, false);
   assert.equal(chNorm.passesTitleLen, true);
-  assert.equal(chNorm.shortTitle, '本月GitHub九大新神级项目');
+  assert.equal(chNorm.shortTitle, '示例长标题开源项目效率合集清单');
   assert.equal(chNorm.resultLen, 15);
   assert.ok(chNorm.resultLen >= 6 && chNorm.resultLen <= 16);
 
@@ -167,7 +167,7 @@ test('W180-1: 标题字数规范与语义截断（视频号 6-16 字 / 小红书
       body: { platform: 'channels', line: 'B' },
     });
     assert.equal(r1.status, 200);
-    assert.equal(r1.json.work.short_title, '本月GitHub九大新神级项目');
+    assert.equal(r1.json.work.short_title, '示例长标题开源项目效率合集清单');
     assert.equal([...r1.json.work.short_title].length, 15);
     assert.equal(r1.json.title_check.truncated, true);
 
@@ -185,7 +185,7 @@ test('W180-1: 标题字数规范与语义截断（视频号 6-16 字 / 小红书
     const truncDetail = JSON.parse(truncAudit.detail_json);
     assert.equal(truncDetail.original_len, 80);
     assert.equal(truncDetail.result_len, 15);
-    assert.equal(truncDetail.short_title, '本月GitHub九大新神级项目');
+    assert.equal(truncDetail.short_title, '示例长标题开源项目效率合集清单');
 
     // 短于 min：保留原文并写 title_too_short 审计提示
     const r2 = await httpRequest({

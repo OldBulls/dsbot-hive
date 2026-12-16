@@ -161,7 +161,7 @@ test('batch6: 18 §7、18b 阶段 7 与 SKILL.md 路由表均接入 22，且 14 
 
 test('batch6: 公开母版 templates/workbench-shell 已切 2.0（含 bin/wb.mjs 与 production-queue/dispatch）且版本清单对齐', () => {
   const manifest = JSON.parse(readRepoFile('versions.manifest.json'));
-  assert.equal(manifest.skillVersion, '2.2.4', 'versions.manifest.json 的 skillVersion 必须为 2.2.4');
+  assert.equal(manifest.skillVersion, '2.2.5', 'versions.manifest.json 的 skillVersion 必须为 2.2.5');
   assert.equal(manifest.templateVersions?.workbenchShell, '2.0.0', 'templateVersions.workbenchShell 必须为 2.0.0');
 
   const changelog = readRepoFile('CHANGELOG.md');

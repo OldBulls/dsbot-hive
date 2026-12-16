@@ -6,8 +6,10 @@ import path from 'node:path';
 import { createTestEnv, httpRequest, loginRole } from './helpers.mjs';
 import {
   exportLedger,
+  findCanonicalWorkForLedgerRow,
   importLedger,
   mapPlatform,
+  mergeDuplicateWorkIntoCanonical,
   readLedgerReconcileState,
 } from '../src/importers/ledger.mjs';
 import {
@@ -1235,6 +1237,650 @@ test('W411-11 (P1-1 前缀后缀收紧 + P2-2 清空子条旧跨条目 URL/时�
     assert.equal(mAmbig.chipLabel, '多候选歧义');
     assert.equal(mAmbig.chipClass, 'chip chip-yellow');
     assert.equal(mAmbig.candLines.length, 2);
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('W416-12: 台账补录精确匹配已有 w3 未发布稿时原地合并关联（保留 id/ext_key/章节/派单、正向推进状态、幂等与导出不重复）', async () => {
+  const env = await createTestEnv();
+  try {
+    const { tmpDir, cfg, app } = env;
+    const db = app.ctx.db;
+    const now = Date.now();
+    const today = '2026-12-16';
+
+    fs.mkdirSync(path.join(cfg.asset_root, '文案稿'), { recursive: true });
+    fs.mkdirSync(path.join(cfg.asset_root, '视频成片'), { recursive: true });
+    fs.mkdirSync(path.join(cfg.asset_root, '视觉海报'), { recursive: true });
+    fs.writeFileSync(path.join(cfg.asset_root, '文案稿', 'demo-bili.md'), '# 示例脚本\n', 'utf8');
+    fs.writeFileSync(path.join(cfg.asset_root, '视频成片', 'demo-bili.mp4'), 'mp4', 'utf8');
+    fs.writeFileSync(path.join(cfg.asset_root, '视觉海报', 'demo-bili.png'), 'png', 'utf8');
+    fs.writeFileSync(path.join(cfg.asset_root, '视频成片', 'demo-bili-chapters.json'), '[]', 'utf8');
+
+    const biliId = 'wk_01M9W416000000000000000B1';
+    const dyId = 'wk_01M9W416000000000000000D1';
+    const ins = db.prepare(
+      `INSERT INTO works(
+        id, ext_key, platform, line, title, desc_text, status, status_raw, plan_date,
+        copy_path, cover_path, video_path, native_chapters_path, assets_json,
+        compliance_level, dispatched_at, dispatched_to, notes_raw, version, created_by, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, '2026-12-16', ?, ?, ?, ?, '[]', 'green', ?, '🎬视频剪辑', ?, 4, 'growth', ?, ?)`
+    );
+    ins.run(
+      biliId,
+      'w3-2026-12-16-bilibili',
+      'bilibili',
+      'C',
+      '示例同步主稿甲：跨格式文档协同实机演示',
+      '保留原有的 400 字视频简介正文',
+      'drafting',
+      '',
+      '文案稿/demo-bili.md',
+      '视觉海报/demo-bili.png',
+      '视频成片/demo-bili.mp4',
+      '视频成片/demo-bili-chapters.json',
+      now - 3600_000,
+      '',
+      now - 7200_000,
+      now - 3600_000
+    );
+    ins.run(
+      dyId,
+      'w3-2026-12-16-douyin',
+      'douyin',
+      'B',
+      '示例同步主稿乙：原创资料防搬运流程拆解',
+      '保留原有的短视频口播简介',
+      'drafting',
+      '',
+      null,
+      null,
+      null,
+      null,
+      now - 3600_000,
+      '原有排期备注：早班队列',
+      now - 7200_000,
+      now - 3600_000
+    );
+
+    const ledgerPath = path.join(tmpDir, 'ledger-w416-exact.md');
+    fs.writeFileSync(
+      ledgerPath,
+      makeLedgerMd([
+        '| 2026-12-16 | B站 | C端+B端 | 示例同步主稿甲：跨格式文档协同实机演示 | `文案稿/demo-bili.md` + `视频成片/demo-bili.mp4` + `视频成片/demo-bili-chapters.json` + `视觉海报/demo-bili.png` | 草稿就绪（已预填待发布） | `2026-12-16 17:33` 已预填进草稿箱 |',
+        '| 2026-12-16 | 抖音 | B端 | 示例同步主稿乙：原创资料防搬运流程拆解 | - | 待前置草稿点发后补预填 | `2026-12-16` 早班补修成片复测通过 |',
+      ]),
+      'utf8'
+    );
+
+    // 首次导入：原地合并到 2 条 w3 主作品，不新建任何重复记录
+    const r1 = importLedger(db, cfg, { sourcePath: ledgerPath, todayStr: today });
+    assert.equal(r1.created, 0, '台账补录命中已有 w3 稿时绝不得新建重复行');
+    assert.equal(r1.merged, 2);
+    assert.deepEqual(r1.merged_ids.sort(), [biliId, dyId].sort());
+    assert.equal(db.prepare('SELECT COUNT(*) AS c FROM works WHERE review_archived = 0').get().c, 2);
+
+    const rowB = db.prepare('SELECT * FROM works WHERE id = ?').get(biliId);
+    assert.equal(rowB.ext_key, 'w3-2026-12-16-bilibili', '必须保留原 w3 ext_key');
+    assert.equal(rowB.status, 'awaiting_publish', '台账更进一步状态应正向推进主作品');
+    assert.equal(rowB.status_raw, '草稿就绪（已预填待发布）');
+    assert.equal(rowB.native_chapters_path, '视频成片/demo-bili-chapters.json', '必须保留 native_chapters_path');
+    assert.equal(rowB.desc_text, '保留原有的 400 字视频简介正文', '必须保留原 desc_text');
+    assert.equal(rowB.dispatched_to, '🎬视频剪辑', '必须保留派单信息');
+    assert.equal(rowB.version, 4);
+    assert.ok(rowB.notes_raw.includes('17:33'));
+    assert.equal(JSON.parse(rowB.assets_json).includes('视频成片/demo-bili-chapters.json'), false, '已在 native_chapters_path 的路径不重复写入 assets_json');
+    const cellsB = JSON.parse(rowB.ledger_cells_json);
+    assert.ok(cellsB.linked_ledger_ext_key.startsWith('ledger:'));
+    assert.ok(Array.isArray(cellsB.raw_cells));
+
+    const rowD = db.prepare('SELECT * FROM works WHERE id = ?').get(dyId);
+    assert.equal(rowD.ext_key, 'w3-2026-12-16-douyin');
+    assert.equal(rowD.status, 'drafting');
+    assert.ok(rowD.notes_raw.includes('原有排期备注：早班队列'), '必须保留原有备注');
+    assert.ok(rowD.notes_raw.includes('早班补修成片复测通过'), '必须合并台账备注');
+
+    // 审计留痕
+    const mergeAudit = db.prepare("SELECT COUNT(*) AS c FROM audit_logs WHERE action = 'ledger_merge_canonical_work'").get().c;
+    assert.equal(mergeAudit, 2);
+
+    // 二次导入完全相同的台账：严格幂等（created=0, updated=0, merged=0, notes 不重复拼接）
+    const notesBefore = rowD.notes_raw;
+    const r2 = importLedger(db, cfg, { sourcePath: ledgerPath, todayStr: today });
+    assert.equal(r2.created, 0);
+    assert.equal(r2.updated, 0);
+    assert.equal(r2.merged, 0);
+    assert.equal(r2.unchanged, 2);
+    assert.equal(db.prepare('SELECT notes_raw FROM works WHERE id = ?').get(dyId).notes_raw, notesBefore);
+
+    // 导出不重复、再导入仍幂等
+    const exp = exportLedger(db, cfg, { writeSource: false, sourcePath: ledgerPath });
+    const exportedMd = fs.readFileSync(exp.path, 'utf8');
+    assert.equal((exportedMd.match(/示例同步主稿甲：跨格式文档协同实机演示/g) || []).length, 1);
+    assert.equal((exportedMd.match(/示例同步主稿乙：原创资料防搬运流程拆解/g) || []).length, 1);
+
+    // 若台账随后变为已发布，已绑定主作品直接升级为 published 且零重复
+    fs.writeFileSync(
+      ledgerPath,
+      makeLedgerMd([
+        '| 2026-12-16 | B站 | C端+B端 | 示例同步主稿甲：跨格式文档协同实机演示 | `文案稿/demo-bili.md` | 已发布 | 正式链接：`https://www.bilibili.com/video/BV1DEMO0001`（`2026-12-16 20:00` 发布） |',
+        '| 2026-12-16 | 抖音 | B端 | 示例同步主稿乙：原创资料防搬运流程拆解 | - | 待前置草稿点发后补预填 | `2026-12-16` 早班补修成片复测通过 |',
+      ]),
+      'utf8'
+    );
+    const r3 = importLedger(db, cfg, { sourcePath: ledgerPath, todayStr: today });
+    assert.equal(r3.created, 0);
+    assert.equal(db.prepare('SELECT COUNT(*) AS c FROM works WHERE review_archived = 0').get().c, 2);
+    const rowBPub = db.prepare('SELECT status, url FROM works WHERE id = ?').get(biliId);
+    assert.equal(rowBPub.status, 'published');
+    assert.equal(rowBPub.url, 'https://www.bilibili.com/video/BV1DEMO0001');
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('W416-13: 强成片证据合并（标题微差+成片/已派单同线+成片）、多候选歧义拒绝合并并告警、已发布历史不动、一次性审计合并与后续跳转幂等', async () => {
+  const env = await createTestEnv();
+  try {
+    const { tmpDir, cfg, app } = env;
+    const db = app.ctx.db;
+    const now = Date.now();
+    const today = '2026-12-16';
+
+    fs.mkdirSync(path.join(cfg.asset_root, '视频成片'), { recursive: true });
+    fs.writeFileSync(path.join(cfg.asset_root, '视频成片', 'minor-w416.mp4'), 'mp4', 'utf8');
+    fs.writeFileSync(path.join(cfg.asset_root, '视频成片', 'shared-w416.mp4'), 'mp4', 'utf8');
+
+    const ins = db.prepare(
+      `INSERT INTO works(
+        id, ext_key, platform, line, title, status, plan_date,
+        video_path, published_at, url, notes_raw, dispatched_at, dispatched_to,
+        version, created_by, created_at, updated_at
+      ) VALUES (?, ?, ?, 'C', ?, ?, '2026-12-16', ?, ?, ?, ?, ?, '🎬视频剪辑', ?, 'growth', ?, ?)`
+    );
+
+    // 1) 标题微差 + 共享强成片 video_path → 强证据命中，应合并关联
+    const minorDiffId = 'wk_01M9W41600000000000000M1';
+    ins.run(minorDiffId, 'w3-2026-12-16-bili-minor', 'bilibili', '示例微差主稿：全流程实机演练展示', 'drafting', '视频成片/minor-w416.mp4', null, null, '', now, 2, now, now);
+
+    // 2) 已派单同业务线槽位 + 共享同一成片 video_path（改拟题后成片不变）→ 强证据合并关联
+    const pathMatchId = 'wk_01M9W41600000000000000M2';
+    ins.run(pathMatchId, 'w3-2026-12-16-ch-path', 'channels', '示例旧拟题：完全不同的临时标题', 'drafting', '视频成片/shared-w416.mp4', null, null, '', now, 3, now, now);
+
+    // 3) 多候选歧义：同日同平台两条精确同名未发布作品 → 拒绝自动合并并告警
+    const ambigA = 'wk_01M9W41600000000000000A1';
+    const ambigB = 'wk_01M9W41600000000000000A2';
+    ins.run(ambigA, 'w3-2026-12-16-xhs-a', 'xhs_note', '示例歧义主稿：多渠道协作图文指南', 'drafting', null, null, null, '', now, 2, now, now);
+    ins.run(ambigB, 'w3-2026-12-16-xhs-b', 'xhs_note', '示例歧义主稿：多渠道协作图文指南', 'drafting', null, null, null, '', now, 2, now, now);
+
+    // 4) 已发布历史作品：即使同日同平台同名也绝不触碰
+    const pubUpdatedAt = now - 99999;
+    const liveHistId = 'wk_01M9W41600000000000000L1';
+    ins.run(liveHistId, 'w3-2026-12-16-zh-live', 'zhihu_article', '示例已发历史稿：绝不触碰验证', 'published', null, now - 50000, 'https://zhuanlan.zhihu.com/p/66000001', '原上线备注', now, 5, now - 50000, pubUpdatedAt);
+
+    const ledgerPath = path.join(tmpDir, 'ledger-w416-edge.md');
+    fs.writeFileSync(
+      ledgerPath,
+      makeLedgerMd([
+        '| 2026-12-16 | B站 | C端 | 示例微差主稿：全流程实机演练展 | `视频成片/minor-w416.mp4` | 草稿就绪 | 标题少一字且共享成片匹配 |',
+        '| 2026-12-16 | 微信视频号 | C端 | 示例改名后终稿标题：路径指纹关联 | `视频成片/shared-w416.mp4` | 草稿就绪 | 已派单同线且共享视频路径匹配 |',
+        '| 2026-12-16 | 小红书（图文） | C端 | 示例歧义主稿：多渠道协作图文指南 | - | 草稿就绪 | 存在双候选应告警不合并 |',
+        '| 2026-12-16 | 知乎专栏 | C端 | 示例已发历史稿：绝不触碰验证 | - | 待制作 | 历史已发稿不得被修改 |',
+      ]),
+      'utf8'
+    );
+
+    const rep = importLedger(db, cfg, { sourcePath: ledgerPath, todayStr: today });
+    assert.deepEqual(rep.merged_ids.sort(), [minorDiffId, pathMatchId].sort());
+    assert.equal(db.prepare('SELECT status FROM works WHERE id = ?').get(minorDiffId).status, 'awaiting_publish');
+    assert.equal(db.prepare('SELECT status FROM works WHERE id = ?').get(pathMatchId).status, 'awaiting_publish');
+
+    // 歧义拒绝合并并告警
+    assert.equal(rep.merge_ambiguous.length, 1);
+    assert.deepEqual(rep.merge_ambiguous[0].candidate_ids.sort(), [ambigA, ambigB].sort());
+    assert.ok(rep.warnings.some((w) => w.detail.includes('存在歧义，已跳过自动合并')));
+    assert.equal(db.prepare('SELECT status FROM works WHERE id = ?').get(ambigA).status, 'drafting');
+    assert.equal(db.prepare('SELECT status FROM works WHERE id = ?').get(ambigB).status, 'drafting');
+
+    // 已发布历史作品纹丝不动
+    const liveRow = db.prepare('SELECT status, notes_raw, updated_at FROM works WHERE id = ?').get(liveHistId);
+    assert.equal(liveRow.status, 'published');
+    assert.equal(liveRow.notes_raw, '原上线备注');
+    assert.equal(liveRow.updated_at, pubUpdatedAt);
+
+    // 5) 历史已并存重复对的一次性审计合并（mergeDuplicateWorkIntoCanonical）+ 后续导入自动跳转幂等
+    const canonPairId = 'wk_01M9W41600000000000000P1';
+    const dupLedgerPath = path.join(tmpDir, 'ledger-w416-pair.md');
+    fs.writeFileSync(
+      dupLedgerPath,
+      makeLedgerMd([
+        '| 2026-12-16 | 抖音 | B端 | 示例历史重复对：一次性合并验证 | - | 草稿就绪 | `17:33` 台账草稿箱备注 |',
+      ]),
+      'utf8'
+    );
+    const seedDup = importLedger(db, cfg, { sourcePath: dupLedgerPath, todayStr: today });
+    const dupId = seedDup.created_ids[0];
+    // 再插入历史并存的 w3 主作品（带 native_chapters 与派单）
+    db.prepare(
+      `INSERT INTO works(
+        id, ext_key, platform, line, title, desc_text, status, plan_date,
+        native_chapters_path, dispatched_at, dispatched_to, notes_raw, version, created_by, created_at, updated_at
+      ) VALUES (?, 'w3-2026-12-16-pair', 'douyin', 'B', '示例历史重复对：一次性合并验证', '保留简介', 'drafting', '2026-12-16', '视频成片/ch.json', ?, '🎬视频剪辑', '原排期备注', 4, 'growth', ?, ?)`
+    ).run(canonPairId, now, now, now);
+
+    // dryRun 零写盘
+    const dryMerge = mergeDuplicateWorkIntoCanonical(db, { canonicalId: canonPairId, duplicateId: dupId, dryRun: true, todayStr: today });
+    assert.equal(dryMerge.merged, true);
+    assert.equal(db.prepare('SELECT review_archived FROM works WHERE id = ?').get(dupId).review_archived, 0);
+
+    // 正式一次性合并
+    const realMerge = mergeDuplicateWorkIntoCanonical(db, { canonicalId: canonPairId, duplicateId: dupId, todayStr: today });
+    assert.equal(realMerge.merged, true);
+    assert.equal(realMerge.next_status, 'awaiting_publish');
+    const canonAfter = db.prepare('SELECT * FROM works WHERE id = ?').get(canonPairId);
+    const dupAfter = db.prepare('SELECT * FROM works WHERE id = ?').get(dupId);
+    assert.equal(canonAfter.ext_key, 'w3-2026-12-16-pair');
+    assert.equal(canonAfter.status, 'awaiting_publish');
+    assert.equal(canonAfter.native_chapters_path, '视频成片/ch.json');
+    assert.equal(canonAfter.desc_text, '保留简介');
+    assert.ok(canonAfter.notes_raw.includes('原排期备注') && canonAfter.notes_raw.includes('17:33'));
+    assert.equal(dupAfter.review_archived, 1);
+    assert.equal(JSON.parse(dupAfter.ledger_cells_json).merged_into_work_id, canonPairId);
+
+    // 重复调用合并幂等
+    const secondMerge = mergeDuplicateWorkIntoCanonical(db, { canonicalId: canonPairId, duplicateId: dupId, todayStr: today });
+    assert.equal(secondMerge.merged, false);
+    assert.equal(secondMerge.already_merged, true);
+
+    // 后续再次导入同一台账：自动跳转到主作品，绝不复活已归档重复记录，且导出只出现 1 次
+    const reImp = importLedger(db, cfg, { sourcePath: dupLedgerPath, todayStr: today });
+    assert.equal(reImp.created, 0);
+    assert.equal(db.prepare('SELECT review_archived FROM works WHERE id = ?').get(dupId).review_archived, 1);
+    const expPair = exportLedger(db, cfg, { writeSource: false, sourcePath: dupLedgerPath });
+    assert.equal((fs.readFileSync(expPair.path, 'utf8').match(/示例历史重复对：一次性合并验证/g) || []).length, 1);
+
+    // 严禁归并已上线作品
+    assert.throws(
+      () => mergeDuplicateWorkIntoCanonical(db, { canonicalId: canonPairId, duplicateId: liveHistId, todayStr: today }),
+      /已上线/
+    );
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('W422-14 (P1-1 + P2-2 + P2-7): 弱证据（共享封面/文案、近似标题、加长版、短标题、无派单无关视频）绝不自动误并；修坏行后反查归并既有 ledger 行；保留重复侧未解析素材', async () => {
+  const env = await createTestEnv();
+  try {
+    const { tmpDir, cfg, app } = env;
+    const db = app.ctx.db;
+    const now = Date.now();
+    const today = '2026-12-16';
+
+    // 1) 直接测 findCanonicalWorkForLedgerRow 各项负例与正例
+    const baseCandidate = {
+      id: 'wk_cand_1',
+      platform: 'bilibili',
+      plan_date: today,
+      line: 'C',
+      title: '示例早报 12-16 深度解读',
+      status: 'drafting',
+      review_archived: 0,
+      cover_path: '视觉海报/template-cover.png',
+      copy_path: '文案稿/shared-outline.md',
+      video_path: null,
+      native_chapters_path: null,
+      dispatched_at: null,
+      dispatched_to: null,
+    };
+
+    // 仅共享 cover_path 且不同题 → 绝不合并
+    const rCover = findCanonicalWorkForLedgerRow([baseCandidate], new Set(), {
+      planDate: today,
+      platform: 'bilibili',
+      line: 'C',
+      title: '示例早报 12-16 快讯速览',
+      assets: { cover_path: '视觉海报/template-cover.png' },
+    });
+    assert.equal(rCover.status, 'none');
+
+    // 仅共享 copy_path 且不同题 → 绝不合并
+    const rCopy = findCanonicalWorkForLedgerRow([baseCandidate], new Set(), {
+      planDate: today,
+      platform: 'bilibili',
+      line: 'C',
+      title: '示例早报 12-16 快讯速览',
+      assets: { copy_path: '文案稿/shared-outline.md' },
+    });
+    assert.equal(rCopy.status, 'none');
+
+    // 高相似标题（「实测」vs「实战」）即使叠共享封面也不得自动合并，仅给建议
+    const simCandidate = {
+      ...baseCandidate,
+      id: 'wk_cand_sim',
+      title: '示例工具工作流实测',
+    };
+    const rSim = findCanonicalWorkForLedgerRow([simCandidate], new Set(), {
+      planDate: today,
+      platform: 'bilibili',
+      line: 'C',
+      title: '示例工具工作流实战',
+      assets: { cover_path: '视觉海报/template-cover.png' },
+    });
+    assert.equal(rSim.status, 'suggest');
+    assert.equal(rSim.match, null);
+    assert.equal(rSim.suggestions.length, 1);
+
+    // 包含/加长版标题不得自动合并，仅给建议
+    const rExt = findCanonicalWorkForLedgerRow([simCandidate], new Set(), {
+      planDate: today,
+      platform: 'bilibili',
+      line: 'C',
+      title: '示例工具工作流实测加长版',
+      assets: {},
+    });
+    assert.equal(rExt.status, 'suggest');
+    assert.equal(rExt.match, null);
+
+    // 2–3 字短标题无强成片证据不按标题合并；叠加共享成片后才合并
+    const shortCand = {
+      ...baseCandidate,
+      id: 'wk_cand_short',
+      title: '周报',
+      video_path: '视频成片/weekly.mp4',
+    };
+    const rShortNoMedia = findCanonicalWorkForLedgerRow([shortCand], new Set(), {
+      planDate: today,
+      platform: 'bilibili',
+      line: 'C',
+      title: '周报',
+      assets: {},
+    });
+    assert.equal(rShortNoMedia.status, 'none');
+    const rShortWithMedia = findCanonicalWorkForLedgerRow([shortCand], new Set(), {
+      planDate: today,
+      platform: 'bilibili',
+      line: 'C',
+      title: '周报',
+      assets: { video_path: '视频成片/weekly.mp4' },
+    });
+    assert.equal(rShortWithMedia.status, 'unique');
+
+    // 未派单且不同业务线 + 标题完全无关，即使共享 video_path 也只给建议不自动合并
+    const unDispatchedVidCand = {
+      ...baseCandidate,
+      id: 'wk_cand_vid_unrelated',
+      line: 'B',
+      title: '示例选题甲：后端压测记录',
+      video_path: '视频成片/same-render.mp4',
+      dispatched_at: null,
+      dispatched_to: null,
+    };
+    const rVidUnrelated = findCanonicalWorkForLedgerRow([unDispatchedVidCand], new Set(), {
+      planDate: today,
+      platform: 'bilibili',
+      line: 'C',
+      title: '示例选题乙：封面配色教程',
+      assets: { video_path: '视频成片/same-render.mp4' },
+    });
+    assert.equal(rVidUnrelated.status, 'suggest');
+    assert.equal(rVidUnrelated.match, null);
+
+    // 2) 端到端 importLedger 验证弱证据不误并（各自独立保留）
+    fs.mkdirSync(path.join(cfg.asset_root, '视觉海报'), { recursive: true });
+    fs.writeFileSync(path.join(cfg.asset_root, '视觉海报', 'tpl-cover.png'), 'png', 'utf8');
+    db.prepare(
+      `INSERT INTO works(
+        id, ext_key, platform, line, title, status, plan_date, cover_path, version, created_by, created_at, updated_at
+      ) VALUES ('wk_w422_neg1', 'w3-2026-12-16-neg1', 'bilibili', 'C', '示例工具工作流实测', 'drafting', '2026-12-16', '视觉海报/tpl-cover.png', 2, 'growth', ?, ?)`
+    ).run(now, now);
+
+    const negLedger = path.join(tmpDir, 'ledger-w422-neg.md');
+    fs.writeFileSync(
+      negLedger,
+      makeLedgerMd([
+        '| 2026-12-16 | B站 | C端 | 示例工具工作流实战 | `视觉海报/tpl-cover.png` | 草稿就绪 | 近似不同题不得误并 |',
+        '| 2026-12-16 | B站 | C端 | 示例工具工作流实测加长版 | - | 草稿就绪 | 加长版不得误并 |',
+      ]),
+      'utf8'
+    );
+    const negRep = importLedger(db, cfg, { sourcePath: negLedger, todayStr: today });
+    assert.equal(negRep.merged, 0, '弱证据近似标题与加长版绝不可自动合并');
+    assert.equal(negRep.created, 2);
+    assert.equal(negRep.merge_suggestions.length, 2, '弱证据应记入 merge_suggestions 供人工确认');
+    assert.equal(db.prepare("SELECT status FROM works WHERE id = 'wk_w422_neg1'").get().status, 'drafting');
+
+    // 3) P2-2 + P2-7：首次导入含解析坏行 → 合法行先被建为 ledger:* 重复行；修复坏行后再导入，自动反查归并既有 ledger 行并保留未解析素材
+    const canonP22Id = 'wk_w422_p22_canon';
+    db.prepare(
+      `INSERT INTO works(
+        id, ext_key, platform, line, title, status, plan_date,
+        copy_path, native_chapters_path, assets_unresolved_json,
+        dispatched_at, dispatched_to, version, created_by, created_at, updated_at
+      ) VALUES (?, 'w3-2026-12-16-p22', 'douyin', 'C', '示例修坏行后反查归并验证', 'drafting', '2026-12-16',
+        '文案稿/existing-copy.md', '视频成片/p22-ch.json', '["缺失/canon-missing.png"]', ?, '🎬视频剪辑', 3, 'growth', ?, ?)`
+    ).run(canonP22Id, now, now, now);
+
+    const badThenFixedLedger = path.join(tmpDir, 'ledger-w422-p22.md');
+    fs.writeFileSync(
+      badThenFixedLedger,
+      makeLedgerMd([
+        '| 2026-12-16 | 抖音 | C端 | 示例修坏行后反查归并验证 | `缺失/dup-missing.mp4` | 草稿就绪 | 首轮含坏行先落为 ledger 行 |',
+        '| 2026-12-16 | 未知错误平台 | C端 | 故意制造的坏平台行 | - | 待制作 | 触发 parse_failed |',
+      ]),
+      'utf8'
+    );
+    const rBad = importLedger(db, cfg, { sourcePath: badThenFixedLedger, todayStr: today });
+    assert.equal(rBad.parse_failed, true);
+    assert.equal(rBad.merged, 0);
+    assert.equal(rBad.created, 1);
+    const createdDupId = rBad.created_ids[0];
+    assert.equal(
+      db.prepare("SELECT COUNT(*) AS n FROM works WHERE platform = 'douyin' AND review_archived = 0").get().n,
+      2,
+      '含坏行首轮存在 2 条活跃抖音作品'
+    );
+
+    // 移除坏行：先 dryRun 验证零写盘且能预告 merged=1，再正式导入完成自动归并
+    fs.writeFileSync(
+      badThenFixedLedger,
+      makeLedgerMd([
+        '| 2026-12-16 | 抖音 | C端 | 示例修坏行后反查归并验证 | `缺失/dup-missing.mp4` | 草稿就绪 | 首轮含坏行先落为 ledger 行 |',
+      ]),
+      'utf8'
+    );
+    const rDryFix = importLedger(db, cfg, { sourcePath: badThenFixedLedger, dryRun: true, todayStr: today });
+    assert.equal(rDryFix.parse_failed, false);
+    assert.equal(rDryFix.merged, 1);
+    assert.deepEqual(rDryFix.merged_ids, [canonP22Id]);
+    assert.equal(db.prepare('SELECT review_archived FROM works WHERE id = ?').get(createdDupId).review_archived, 0);
+
+    const rFix = importLedger(db, cfg, { sourcePath: badThenFixedLedger, todayStr: today });
+    assert.equal(rFix.parse_failed, false);
+    assert.equal(rFix.merged, 1);
+    assert.deepEqual(rFix.merged_ids, [canonP22Id]);
+    assert.equal(
+      db.prepare("SELECT COUNT(*) AS n FROM works WHERE platform = 'douyin' AND review_archived = 0").get().n,
+      1,
+      '修坏行重导后自动归并既有 ledger 行，活跃抖音作品收敛为 1 条'
+    );
+    const canonP22After = db.prepare('SELECT * FROM works WHERE id = ?').get(canonP22Id);
+    const dupP22After = db.prepare('SELECT * FROM works WHERE id = ?').get(createdDupId);
+    assert.equal(canonP22After.status, 'awaiting_publish');
+    assert.equal(canonP22After.native_chapters_path, '视频成片/p22-ch.json');
+    assert.equal(dupP22After.review_archived, 1);
+    assert.equal(JSON.parse(dupP22After.ledger_cells_json).merged_into_work_id, canonP22Id);
+    const unresolvedAfter = JSON.parse(canonP22After.assets_unresolved_json);
+    assert.ok(unresolvedAfter.includes('缺失/canon-missing.png'), '主作品原有未解析素材应保留');
+    assert.ok(unresolvedAfter.includes('缺失/dup-missing.mp4'), 'P2-7：重复侧真实未解析素材不得被丢弃');
+
+    // 再次重导保持严格幂等
+    const rFixAgain = importLedger(db, cfg, { sourcePath: badThenFixedLedger, todayStr: today });
+    assert.equal(rFixAgain.created, 0);
+    assert.equal(rFixAgain.merged, 0);
+    assert.equal(rFixAgain.updated, 0);
+  } finally {
+    await env.cleanup();
+  }
+});
+
+test('W422-15 (P1-2 + P2-1 + P2-3): 手动合并同题与改指护栏、metric_samples 全字段含 favorites/shares 迁移与冲突确定性合并、qa/kb_outbox/leads 外键全迁移', async () => {
+  const env = await createTestEnv();
+  try {
+    const { app } = env;
+    const db = app.ctx.db;
+    const now = Date.now();
+    const today = '2026-12-16';
+
+    const insWork = db.prepare(
+      `INSERT INTO works(
+        id, ext_key, platform, line, title, status, plan_date,
+        notes_raw, version, created_by, created_at, updated_at
+      ) VALUES (?, ?, 'bilibili', 'C', ?, ?, ?, '', ?, ?, ?, ?)`
+    );
+
+    const canon1 = 'wk_w422_m_canon1';
+    const canon2 = 'wk_w422_m_canon2';
+    const unrelatedDup = 'wk_w422_m_unrel';
+    const nonLedgerDup = 'wk_w422_m_nonledg';
+    const dupZero = 'wk_w422_m_dup0';
+    const dupRich = 'wk_w422_m_duprich';
+
+    insWork.run(canon1, 'w3-2026-12-16-m1', '示例指标外键合并主作品甲', 'drafting', today, 4, 'growth', now, now);
+    insWork.run(canon2, 'w3-2026-12-16-m2', '示例指标外键合并主作品乙', 'drafting', today, 4, 'growth', now, now);
+    insWork.run(unrelatedDup, 'ledger:w422unrel', '完全无关的另一期视频题目', 'awaiting_publish', today, 1, 'import', now, now);
+    insWork.run(nonLedgerDup, 'w3-2026-12-16-nonledg', '示例指标外键合并主作品甲', 'drafting', today, 2, 'growth', now, now);
+    insWork.run(dupZero, 'ledger:w422zero', '示例指标外键合并主作品乙', 'awaiting_publish', today, 1, 'import', now, now);
+    insWork.run(dupRich, 'ledger:w422rich', '示例指标外键合并主作品甲', 'awaiting_publish', today, 1, 'import', now, now);
+
+    // P2-1 护栏 1：不同题拒绝合并（409），force 但理由过短拒绝（400）
+    assert.throws(
+      () => mergeDuplicateWorkIntoCanonical(db, { canonicalId: canon1, duplicateId: unrelatedDup, todayStr: today }),
+      (err) => err.code === 'CONFLICT' && err.status === 409
+    );
+    assert.throws(
+      () => mergeDuplicateWorkIntoCanonical(db, { canonicalId: canon1, duplicateId: unrelatedDup, force: true, reason: '短', todayStr: today }),
+      (err) => err.code === 'INVALID_REQUEST' && err.status === 400
+    );
+
+    // P2-1 护栏 2：非 ledger:* 重复侧默认拒绝（409）
+    assert.throws(
+      () => mergeDuplicateWorkIntoCanonical(db, { canonicalId: canon1, duplicateId: nonLedgerDup, todayStr: today }),
+      (err) => err.code === 'CONFLICT' && err.status === 409
+    );
+
+    // Case A：0 样本 / 0 外键的合并
+    const resZero = mergeDuplicateWorkIntoCanonical(db, { canonicalId: canon2, duplicateId: dupZero, todayStr: today });
+    assert.equal(resZero.merged, true);
+    assert.deepEqual(resZero.migration, {
+      metric_samples_moved: 0,
+      metric_samples_merged: 0,
+      qa_questions_moved: 0,
+      kb_outbox_moved: 0,
+      leads_moved: 0,
+    });
+
+    // P2-1 护栏 3：已合并到 canon2 的 dupZero 绝不允许被改指到 canon1（必须报 409）
+    assert.throws(
+      () => mergeDuplicateWorkIntoCanonical(db, { canonicalId: canon1, duplicateId: dupZero, todayStr: today }),
+      (err) => err.code === 'CONFLICT' && err.status === 409 && /已合并到其他主作品/.test(err.message)
+    );
+    assert.equal(
+      JSON.parse(db.prepare('SELECT ledger_cells_json FROM works WHERE id = ?').get(dupZero).ledger_cells_json).merged_into_work_id,
+      canon2,
+      '改指被拒后原 merged_into_work_id 不得被篡改'
+    );
+
+    // Case B：为 dupRich 与 canon1 插入 metric_samples（含无冲突样本、同 sampled_at dup 较新冲突、同 sampled_at canon 较新冲突）
+    const insMetric = db.prepare(
+      `INSERT INTO metric_samples(
+        work_id, sampled_at, views, likes, comments, favorites, shares,
+        completion_rate, bounce_2s_rate, extra_json, source, created_by, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'bot', 'test', ?)`
+    );
+    const tsUnique = now - 7200_000;
+    const tsDupNewer = now - 3600_000;
+    const tsCanonNewer = now - 1800_000;
+
+    // 无冲突样本（dup 独占，含 favorites=7, shares=5）
+    insMetric.run(dupRich, tsUnique, 100, 12, 3, 7, 5, 0.45, 0.12, '{"from":"dup"}', now - 1000);
+    // 同 sampled_at 冲突 1：canon 较旧且 favorites=NULL，dup 较新且 favorites=9, shares=8
+    insMetric.run(canon1, tsDupNewer, 50, 4, 1, null, 3, 0.30, null, '{"keep":"c","v":1}', now - 2000);
+    insMetric.run(dupRich, tsDupNewer, 80, 6, 2, 9, 8, null, 0.15, '{"v":2,"add":"d"}', now - 500);
+    // 同 sampled_at 冲突 2：canon 较新且有值，dup 较旧仅补齐 canon 缺失的 shares=11
+    insMetric.run(canon1, tsCanonNewer, 200, 20, 5, 14, null, 0.60, 0.08, '{"winner":"canon"}', now - 100);
+    insMetric.run(dupRich, tsCanonNewer, 150, 15, 2, 10, 11, 0.50, 0.10, '{"winner":"dup","dupOnly":1}', now - 3000);
+
+    // Case C：插入 qa_questions、kb_outbox、leads 外键指向 dupRich
+    db.prepare(
+      `INSERT INTO qa_questions(
+        question_id, title, url, keyword, followers, views, answers, ratio, blue_ocean_score,
+        pool, round, status, answer_work_id, checked_at, created_at, updated_at
+      ) VALUES ('987654321', '示例问答标题', 'https://www.zhihu.com/question/987654321', '效率', 100, 5000, 10, 50, 80,
+        'main', 1, 'drafting', ?, ?, ?, ?)`
+    ).run(dupRich, now, now, now);
+    db.prepare(
+      `INSERT INTO kb_outbox(work_id, op, payload_json, idem_key, state, attempts, next_try_at, created_at, updated_at)
+       VALUES (?, 'workflow_patch', '{"k":1}', 'idem-w422-ob-1', 'pending', 0, ?, ?, ?)`
+    ).run(dupRich, now, now, now);
+    db.prepare(
+      `INSERT INTO leads(
+        id, ext_key, work_id, platform, kind, author_display, content, intent, intent_score,
+        suggested_reply, status, captured_at, created_by, created_at, updated_at
+      ) VALUES ('lead_w422_1', 'lead:w422:1', ?, 'bilibili', 'comment', '示例读者', '请问流程怎么配', 'other', 80,
+        '已整理步骤', 'new', ?, 'test', ?, ?)`
+    ).run(dupRich, now, now, now);
+
+    const resRich = mergeDuplicateWorkIntoCanonical(db, { canonicalId: canon1, duplicateId: dupRich, todayStr: today });
+    assert.equal(resRich.merged, true);
+    assert.deepEqual(resRich.migration, {
+      metric_samples_moved: 1,
+      metric_samples_merged: 2,
+      qa_questions_moved: 1,
+      kb_outbox_moved: 1,
+      leads_moved: 1,
+    });
+
+    // 重复侧不再残留 metric_samples / qa / kb_outbox / leads
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM metric_samples WHERE work_id = ?').get(dupRich).n, 0);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM qa_questions WHERE answer_work_id = ?').get(dupRich).n, 0);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM kb_outbox WHERE work_id = ?').get(dupRich).n, 0);
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM leads WHERE work_id = ?').get(dupRich).n, 0);
+
+    // 主作品样本完整保留 favorites/shares 及确定性冲突结果
+    const mUnique = db.prepare('SELECT * FROM metric_samples WHERE work_id = ? AND sampled_at = ?').get(canon1, tsUnique);
+    assert.equal(mUnique.views, 100);
+    assert.equal(mUnique.favorites, 7, 'favorites 必须完整迁移');
+    assert.equal(mUnique.shares, 5, 'shares 必须完整迁移');
+    assert.equal(mUnique.completion_rate, 0.45);
+
+    const mDupNewer = db.prepare('SELECT * FROM metric_samples WHERE work_id = ? AND sampled_at = ?').get(canon1, tsDupNewer);
+    assert.equal(mDupNewer.views, 80, 'dup 较新时取 dup 数值');
+    assert.equal(mDupNewer.favorites, 9, '主作品 NULL 字段由 dup 补齐');
+    assert.equal(mDupNewer.shares, 8);
+    assert.equal(mDupNewer.completion_rate, 0.30, 'dup 为 NULL 时保留主作品原有非空值');
+    assert.equal(mDupNewer.bounce_2s_rate, 0.15);
+    assert.deepEqual(JSON.parse(mDupNewer.extra_json), { keep: 'c', v: 2, add: 'd' });
+
+    const mCanonNewer = db.prepare('SELECT * FROM metric_samples WHERE work_id = ? AND sampled_at = ?').get(canon1, tsCanonNewer);
+    assert.equal(mCanonNewer.views, 200, 'canon 较新时保留 canon 数值');
+    assert.equal(mCanonNewer.favorites, 14);
+    assert.equal(mCanonNewer.shares, 11, 'canon 为 NULL 的 shares 由 dup 补齐');
+    assert.deepEqual(JSON.parse(mCanonNewer.extra_json), { winner: 'canon', dupOnly: 1 });
+
+    // qa / kb_outbox / leads 全迁移到 canon1，外键检查零异常
+    assert.equal(db.prepare("SELECT answer_work_id FROM qa_questions WHERE question_id = '987654321'").get().answer_work_id, canon1);
+    assert.equal(db.prepare("SELECT work_id FROM kb_outbox WHERE idem_key = 'idem-w422-ob-1'").get().work_id, canon1);
+    assert.equal(db.prepare("SELECT work_id FROM leads WHERE id = 'lead_w422_1'").get().work_id, canon1);
+    assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+
+    // 审计日志包含完整 migration 统计
+    const auditRow = db
+      .prepare("SELECT detail_json FROM audit_logs WHERE action = 'merge_duplicate_work' AND target_id = ? ORDER BY id DESC LIMIT 1")
+      .get(canon1);
+    assert.ok(auditRow);
+    assert.deepEqual(JSON.parse(auditRow.detail_json).migration, resRich.migration);
   } finally {
     await env.cleanup();
   }

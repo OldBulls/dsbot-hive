@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import { isHttpOrHttpsUrl } from '../public/components/format.js';
 import { readFrontendFile } from './helpers/frontend-sources.mjs';
 
-const SHALLOW_TITLE = '0基础，教你“弯道超车”做出电影感AI视频！！';
+const SHALLOW_TITLE = '示例零基础教程：快速搭建个人工作流笔记模板';
 const SHALLOW_BODY = [
   `# ${SHALLOW_TITLE}`,
   '',
@@ -14,7 +14,7 @@ const SHALLOW_BODY = [
   '## AI 提炼（自动生成）',
   '<!-- kb:auto:start -->',
   '<!-- kb:sub:ai_extract:start -->',
-  '- 文章定位为零基础教程，目标是教读者做出电影感 AI 视频。（L27–L27）',
+  '- 文章定位为零基础教程，目标是教读者快速搭建个人工作流笔记模板。（L27–L27）',
   '<!-- kb:sub:ai_extract:end -->',
   '<!-- kb:auto:end -->',
 ].join('\n');
@@ -128,7 +128,7 @@ test('W254-3: 空壳详情不再显示「内容摘要」占位话与「AI 提炼
   const api = createHarness();
   const doc = {
     title: SHALLOW_TITLE,
-    summary: '该文标题表明其面向零基础读者，讲解如何通过“弯道超车”的方式制作电影感 AI 视频。除标题外，当前源内容未提供更多正文信息。',
+    summary: '该文标题表明其面向零基础读者，讲解如何快速搭建个人工作流笔记模板。除标题外，当前源内容未提供更多正文信息。',
     body: SHALLOW_BODY,
     tags: [],
   };

@@ -34,7 +34,7 @@ test('W256-1: 公众号占位规则：草稿已推送(platform_ref 有值) → p
 
     const baseWork = {
       platform: 'wechat_mp',
-      title: '500 学员网课交付账单拆解：不买断网校、不装加密壳，把流量费砍掉八成还管住搬空',
+      title: '示例公众号长文：图文占位符与本地素材配图自动合规检测演示',
       wechat_html_path: htmlRel,
       assets_json: JSON.stringify(assets),
     };
@@ -67,7 +67,7 @@ test('W256-2: POST /api/works/:id/fix-compliance 重跑合规，草稿已推送�
     ).run(
       wid,
       'ext:' + wid,
-      '500 学员网课交付账单拆解：不买断网校、不装加密壳，把流量费砍掉八成还管住搬空',
+      '示例公众号长文：图文占位符与本地素材配图自动合规检测演示',
       htmlRel,
       JSON.stringify(assets),
       now,
@@ -117,7 +117,7 @@ test('W256-4: Bot PATCH 写入 platform_ref 后会立刻自动重跑合规（占
     ).run(
       wid,
       'ext:' + wid,
-      '500 学员网课交付账单拆解：不买断网校、不装加密壳，把流量费砍掉八成还管住搬空',
+      '示例公众号长文：图文占位符与本地素材配图自动合规检测演示',
       htmlRel,
       JSON.stringify(assets),
       now,

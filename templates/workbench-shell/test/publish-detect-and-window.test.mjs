@@ -69,7 +69,7 @@ test('W197-2 ledger re-import one-way protection: published works never downgrad
         '',
         '| 日期 | 平台 | 变现线 | 标题 | 本地素材路径 | 状态 | 备注 |',
         '|---|---|---|---|---|---|---|',
-        `| 2026-12-14 | B站 | C端 | 300G资料别再人肉翻了！用MCP免下载直读PDF和PPT实机演示 |  | ${statusText} | ${noteText} |`,
+        `| 2026-12-14 | B站 | C端 | 示例视频：本地文档目录智能检索与结构化整理演练 |  | ${statusText} | ${noteText} |`,
         '',
       ].join('\n');
 
@@ -199,7 +199,7 @@ test('W197-4 matching algorithm handles L1 question_id, L2 normalized/multi-entr
     {
       id: 'w_dy',
       platform: 'douyin',
-      title: '300页PDF别再拖进网页AI了，免下载3秒标页码',
+      title: '示例短片：长文档本地秒级检索并自动标注页码',
       plan_date: today,
     },
     {
@@ -230,7 +230,7 @@ test('W197-4 matching algorithm handles L1 question_id, L2 normalized/multi-entr
     },
     {
       platform: 'douyin',
-      title: '300页PDF别拖进网页AI了，免下载3秒直标页码 #AI神器 #效率',
+      title: '示例短片：长文档本地秒级检索自动标页码 #效率工具 #示例',
       url: 'https://www.douyin.com/video/74480011223344',
       platform_ref: '74480011223344',
       published_at: now - 900 * 1000,

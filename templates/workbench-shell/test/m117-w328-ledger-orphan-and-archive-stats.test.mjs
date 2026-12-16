@@ -60,7 +60,7 @@ test('W328-1: 旧标题导入 → 改标题/改素材再导入：稳定身份原
     fs.writeFileSync(
       ledgerPath,
       makeLedgerMd([
-        '| 2026-12-15 | 微信视频号 | C端 | 一人管六个渠道不靠死扛 | `视觉海报/shared-cover.jpg` | 已发布 | `2026-12-15 18:23` 发布 |',
+        '| 2026-12-15 | 微信视频号 | C端 | 示例短片：多平台同步排期实操 | `视觉海报/shared-cover.jpg` | 已发布 | `2026-12-15 18:23` 发布 |',
       ]),
       'utf8'
     );
@@ -84,7 +84,7 @@ test('W328-1: 旧标题导入 → 改标题/改素材再导入：稳定身份原
     const allRows = db.prepare('SELECT id, title, status, compliance_level, review_archived FROM works').all();
     assert.equal(allRows.length, 1, '原地重键后全库仍只有 1 条记录，无孤儿占位');
     assert.equal(allRows[0].id, origId);
-    assert.equal(allRows[0].title, '一人管六个渠道不靠死扛');
+    assert.equal(allRows[0].title, '示例短片：多平台同步排期实操');
     assert.equal(allRows[0].status, 'published');
     assert.equal(allRows[0].compliance_level, 'unchecked', '重键后清空过期红灯，交由自动合规重检');
 
