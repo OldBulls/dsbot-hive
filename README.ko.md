@@ -283,6 +283,7 @@ Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-p
 | **품질 게이트** | 독립 감사 흐름, 릴리스 전 체크리스트, UI 시각 검수 규칙 |
 | **직접 녹음 음성 클로닝(선택)** | 10~15초 참고 음성을 녹음해 로컬 클론 음성을 내레이션에 연결하는 방법은 [`references/23-voice-cloning-optional-guide.md`](references/23-voice-cloning-optional-guide.md) 참고(선택 사항, 미설치해도 기본 환경에 영향 없음) |
 | **커버 템플릿 라이브러리(선택)** | 본인 브랜드에 맞춘 3~5종 커버 마스터 구축과 크로스 플랫폼 `wb.mjs cover` CLI(90/10 기본 분기·순환 선택·헤드리스 렌더링·우수 커버 템플릿화) 가이드는 [`references/24-cover-template-library-guide.md`](references/24-cover-template-library-guide.md) 참고(선택 사항, 제작자 템플릿·샘플 이미지 미포함) |
+| **영상 QA 게이트 및 컴포넌트 라이브러리(선택)** | 내장 `video-render-audio-qa` 출고 품질 게이트 SOP([`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)) 및 상업적 호환 순수 텍스트 컴포넌트 라이브러리 `templates/video-components/`(실기 렌더링 검증 12종 + Apache-2.0 샷 카드 157장) |
 
 <details>
 <summary><b>시행착오로 얻은 규칙</b></summary>
@@ -301,8 +302,8 @@ Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-p
 ```
 dsbot-hive/
 ├── SKILL.md                  # 진입점: 라우팅 표, 상황별 분책 로드
-├── references/               # 38개 분책(각 150줄 이하, 장문 절단 방지)
-├── templates/                # 워크벤치 템플릿, Vault 골격, Bot 명부, 스케줄 레시피
+├── references/               # 39개 분책(각 150줄 이하, 장문 절단 방지)
+├── templates/                # 워크벤치 템플릿, Vault 골격, Bot 명부, 스케줄 레시피, 영상 컴포넌트 라이브러리
 ├── scripts/                  # 환경 탐지, 백업, 상태 점검, 릴리스 게이트
 ├── docs/images/              # README 이미지
 └── CHANGELOG.md              # 버전 이력과 호환성

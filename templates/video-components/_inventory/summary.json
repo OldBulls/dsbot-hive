@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-16",
+  "libraryRoot": "视频组件库",
+  "totalsBySource": {
+    "director-cut-studio-original": {
+      "license": "MIT",
+      "inventoriedItems": 22,
+      "breakdown": "12 静音机制卡（已单向镜像至 original/）+ 4 叙事结构 + 4 视觉皮肤 + 2 零依赖 .mjs 原语（后 10 项驻留于已安装的正式技能目录 director-cut-studio/assets/，不在 original/ 内）",
+      "mirroredInOriginalDir": 12,
+      "residingInInstalledSkillOnly": 10,
+      "importedOrReady": 22,
+      "excluded": 0
+    },
+    "video-shotcraft": {
+      "commit": "a05b9b1",
+      "license": "Apache-2.0",
+      "inventoriedItems": 498,
+      "breakdown": "124 镜头卡 + 12 lib源码(7组件+5 helpers，3个需适配项已全部在 adapted/ 完成封装验真) + 231 demo参考源码(最终分诊定性为参考源码，不再作为待适配库组件计数) + 11 参考文档 + 31 Ink Press 模板文本(22 src+9配置文档，已有参数化骨架并完成 placeholder 与 production 真实素材验证) | 排除 49 demo媒体 + 40 template媒体/锁文件",
+      "importedReadyDirect": 144,
+      "importedNeedsAdaptationOrProdMedia": 34,
+      "importedReferenceOnlyDemos": 231,
+      "totalImportedTextFiles": 409,
+      "excludedBinaryOrLock": 89
+    },
+    "muzhi-video-studio": {
+      "commit": "03d0800",
+      "license": "MIT（自研原语与 knowledge-pilot）+ Apache-2.0（转引 ShotCraft 增量卡）",
+      "inventoriedVisualAssets": 172,
+      "breakdown": "7 语义动作原语(3 个纯 TS 几何函数可直接复用 + 4 个 React 原语均已在 adapted/muzhi-semantic-actions 完成皮肤化封装与真实渲染验真) + 157 ShotCraft全卡(124重叠不重复导入 + 33唯一增量导入 vendor/muzhi-shotcraft) + 8 knowledge-pilot竖屏模板源码(1080×1920 皮肤化三件套已在 adapted/muzhi-knowledge-pilot 真实渲染验真)",
+      "importedIncrementalShotCards": 33,
+      "importedSemanticActions": 7,
+      "importedKnowledgePilotFiles": 8,
+      "skippedOverlapShotCards": 124,
+      "nonVisualOrMediaExcluded": "4 skills + 38 scripts + 41 流程文档模板 + 6 极简示例 + 1 PNG 风格板 + 11 showcase 媒体文件"
+    },
+    "adapted-library-components": {
+      "license": "按子目录严格保留上游原许可（MIT / Apache-2.0 / 双许可，绝不改标）",
+      "familiesCount": 6,
+      "catalogedComponentsCount": 12,
+      "totalFilesInAdaptedDir": 53,
+      "renderVerifiedComponents": 12,
+      "placeholderRenderVerifiedComponents": 0,
+      "breakdown": "全部 12 条 adapted 组件均已完成库外真实渲染与审帧验证（ready-render-verified = 12，placeholder-only = 0）：P0-1 竖屏三件套(3) + P0-2 语义原语全四件(4) + P0-4 实机推近(1) + P0-5 数字与字幕(2) + P1 3D 桌面舞台(1) + P0-3 Ink Press 参数化骨架(1，placeholder 与 production 均已验证；production 为 36.224s/1080p，真实 2x/4x 截图 + live-layout.json + 6 个 CC0 音效素材［5 种入片，tick 未用］)"
+    },
+    "orencut": {
+      "commit": "1d0a291",
+      "license": "混装（MIT + Apache-2.0 + MPL-2.0 + PolyForm Noncommercial 1.0.0）",
+      "inventoriedItems": 51,
+      "breakdown": "50 mode:clip + 1 mode:counter(#27)；其中 12 项(#38–#49)已从 video-shotcraft 原源收录、1 项(#51)为 PolyForm-NC 禁商、2 项(#37/#50)含未授权原片、3 项(#34–#36)仅参考、33 项(#01–#33)为预烘焙死视频/底片",
+      "imported": 0,
+      "statusBreakdown": {
+        "不导入-预烘焙": 33,
+        "仅参考": 3,
+        "不导入-许可": 3,
+        "已导入-上游已收录(不重复导入)": 12
+      }
+    },
+    "FredTalk": {
+      "commit": "61064de",
+      "license": "MIT（仅第一方工具/模板）+ 未清权快照/受限字体/GPL-3.0 音效",
+      "inventoriedLibraryItems": 432,
+      "breakdown": "403 components + 10 clips + 19 remakes（全量 432 项不导入-许可）；另评估 4 组第一方 MIT 模板/规范（暂不导入，仅记录评估）",
+      "imported": 0
+    },
+    "hypit": {
+      "commit": "11ddf34",
+      "license": "Modified Apache-2.0（1(a)/(b)/(c) 禁止多租户与商业再分发）",
+      "inventoriedPackages": 90,
+      "breakdown": "90 个包 + 7 示例文件 + 13 篇指南（全部不导入-许可，零字节复制，仅作思想参考）",
+      "imported": 0
+    },
+    "ultimatevocalremovergui": {
+      "commit": "d0b7d2a",
+      "license": "MIT 外壳 + GPL-3.0/GPL-2.0+ 依赖 + 128 未清权/5 CC BY-NC 模型 + 名称/Logo 禁借用",
+      "inventoriedItems": 34,
+      "breakdown": "14 项 Audio Tools + 20 个网络架构目录（覆盖 158 个模型条目）；全部不导入-领域不符与许可限制，仅作外部可选音频工具",
+      "imported": 0
+    }
+  },
+  "inventoryFiles": [
+    "_inventory/summary.json",
+    "_inventory/director-cut-studio-original.json",
+    "_inventory/video-shotcraft.json",
+    "_inventory/muzhi-video-studio.json",
+    "_inventory/orencut.json",
+    "_inventory/fredtalk.json",
+    "_inventory/hypit.json",
+    "_inventory/uvr6.json"
+  ]
+}

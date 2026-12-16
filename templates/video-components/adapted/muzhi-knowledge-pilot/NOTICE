@@ -1,0 +1,18 @@
+NOTICE — adapted/muzhi-knowledge-pilot (P0-1)
+
+Upstream Source:
+  Repository: https://github.com/JasperMZ-Zcy/muzhi-video-studio.git
+  Commit:     03d0800513237f4a5ca40302ca5cb1218adf4024
+  Files:      plugins/muzhi-video-studio/assets/shotcraft/templates/knowledge-pilot/src/*
+  License:    MIT — Copyright (c) 2026 牧之远见（JasperMZ-Zcy）
+
+Referenced Motion Mechanisms Attribution:
+  LayeredQuestionCard, TimelineProgress and ConditionComparison were originally
+  authored by 牧之远见 with motion-mechanism inspiration from Vincentwei1021/video-shotcraft
+  (MultiplaneReal, TimelineTravel, UnitDotSwarmRegroupV2), licensed under Apache License 2.0,
+  Copyright 2026 Wei Yihao.
+
+Adaptations (2026-12-16):
+  Adapted by OldBulls for 1080x1920 vertical production, 4-skin token binding,
+  20:9 fullscreen safe zones (bottom >= 380px), and <= 14-char single-line Chinese
+  subtitle enforcement. Original MIT license and upstream attribution are preserved verbatim.

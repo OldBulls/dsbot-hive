@@ -8,7 +8,7 @@
 面向口播与实机宣传片，它不替代底层渲染器，而是充当**导演编排与硬门禁中枢**，覆盖从开题到待审草稿的关键卡点：
 
 1. **只读环境探测**：开工前先摸清 Node、Python、FFmpeg、浏览器与本机已装协作技能，默认走 `$0` 纯本机保底，不静默联网装大包。
-2. **诚实项目状态机**：固定推进 `brief → breakdown → plan → keyframes → render → audio_qa → draft_ready`，严格区分「脚本通过（`technical_passed`）」与「人工拍板（`human_approved`）」，止步于 `draft_ready`，**绝不代点公开发布**。
+2. **诚实项目状态机**：固定推进 `brief → breakdown → plan → keyframes → render → audio_qa → draft_ready`，严格分离 `technical_passed`（脚本技术校验通过）、`human_approved`（人工审看批准）与 `delivery_ready`（真实人工终审后才可交付手动发布；未获 `draft_ready --human-approved` 前恒为 `false`），止步于 `draft_ready`，**绝不代点公开发布**。
 3. **参考片拆解合规校验**：校验参考视频拆解的词级锚点、节奏结构和原创改编方案（`adapt_plan`），避免直接搬运原片素材或复刻受限片段。
 4. **组件 Top-3 许可选型门禁**：强制核查口播段落 100% 覆盖，其中 `parametric-code` 段必须按观众可见动作登记至少 3 个候选与具体取舍理由，其余 5 类非参数化真源路由（`real_capture`、`official_evidence`、`sourced_chart`、`real_footage`、`optional_gen_media`）豁免候选数量要求但仍须写清 `visible_action` 并通过关键帧验真；同时拦截无授权纯大字 PPT 退化、校验商用许可白名单（拦 `PolyForm-NC` / `CC-BY-NC` / `GPL` / 未清权项）及整期去重上限。
 5. **真实关键帧与接缝验真**：规划段中帧与段间切点抽帧清单，用真实文案与实机素材出帧后校验图片魔数头与 SHA-256 指纹，防止用概念生图或旧图冒充。
@@ -22,7 +22,7 @@
 | 脚本 | 核心职责与常用子命令 |
 |---|---|
 | `scripts/env-probe.mjs` | 只读探测本机运行环境、FFmpeg、Python 语音兼容度与协作技能（`--json`） |
-| `scripts/project-ctl.mjs` | 项目初始化（`init`）、显式锁定四层风格（`lock-style`）、按证据推进状态（`advance`）、交付前隐私边界自检（`verify-boundary`） |
+| `scripts/project-ctl.mjs` | 项目初始化（`init`）、显式锁定四层风格（`lock-style`）、Express 直出授权（`authorize-direct`）、按证据推进状态（`advance`，支持 `--express-direct` / `--human-approved`）、交付前隐私边界自检（`verify-boundary`） |
 | `scripts/ref-breakdown.mjs` | 参考片拆解模板生成（`init`）、原创改编合规校验（`validate`）、导出审阅版 Markdown（`export-md`） |
 | `scripts/component-gate.mjs` | 分镜规划（`check --stage plan`）与真实关键帧阶段（`check --stage keyframes`）的选型、去重与许可硬门禁 |
 | `scripts/keyframe-manifest.mjs` | 关键帧与接缝抽帧计划（`plan --include-seams`）、魔数头与 SHA-256 校验（`verify`）、可选 FFmpeg 审片网格图（`sheet`） |
@@ -35,8 +35,13 @@
 
 | 档位 | 适用片型 | 门禁与人工拍板节奏 |
 |---|---|---|
-| **Express 快产档** | `60–90s` 日更竖屏口播、观点快评、痛点拆解 | 全部底线门禁照常执行；文稿已锁且明确要求「直接出片」时可直达 `draft_ready`，否则在 `keyframes` 集中审图确认 1 次 |
-| **Flagship 精品档** | `2–8min` 深度横屏实机演示、产品发布片、待沉淀模板母片 | 强制两道人工拍板：① 文稿与 L1–L4 风格锁确认；② 边听母钟原声切片边审真实关键帧与接缝，高风险镜头先做动态试片 |
+| **Express 快产档** | `60–90s` 日更竖屏口播、观点快评、痛点拆解 | 全部底线门禁照常执行；默认在 `keyframes` 人工审图 1 次 + `draft_ready` 终审。仅当文稿已锁且本人明确要求「直接出片」时，才可显式授权走直出技术推进（见下方说明），不伪造 `human_approved` |
+| **Flagship 精品档** | `2–8min` 深度横屏实机演示、产品发布片、待沉淀模板母片 | 强制两道人工拍板（**一律拒绝直出授权**，含防 JSON 篡改校验）：① 文稿与 L1–L4 风格锁确认；② 边听母钟原声切片边审真实关键帧与接缝，高风险镜头先做动态试片 |
+
+- **Express 显式直出授权（`express_direct_auth`，默认关闭）**：
+  - 仅限 `tier=express` 项目；须先运行 `node <dcs>/scripts/project-ctl.mjs authorize-direct --dir <proj> --script-locked --direct-note "<用户明确要求直接出片的指令依据>" --json`（或在 `advance` 中显式附带 `--express-direct --script-locked --direct-note "<用户指令>"`）写入可审计授权记录；
+  - 授权后仅允许在 `keyframes.technical_passed === true` 时跳过关键帧人工停顿，依序跑完 `render → audio_qa → draft_ready` 全部技术与 `verify-boundary` 隐私门禁（绝不跳过证据/渲染/音频/隐私检查，且各阶段 `human_approved` 保持真实 `false`）；
+  - **终审底线**：直出抵达 `draft_ready` 时 **`delivery_ready` 仍为 `false`**；必须待本人完整审看成片与音画后显式执行 `advance --to draft_ready --human-approved`，`delivery_ready` 方置为 `true`（同时如实保留 `keyframes.human_approved === false`）。
 
 > **母钟铁律**：未拿到真实录音/配音与词级时间轴前，最高只做到 `keyframes` 静态审看，严禁按估算语速硬渲整片；支持将高表现定制镜头脱敏参数化后沉淀为本地可复用模板。
 
@@ -50,7 +55,13 @@
 - **`kelip-edit`**（A 类 MIT）：负责口播词级挂靠帧、呼吸停顿与画面提前量，产出 `plan.json` / `plan.md`。
 - **`video-shotcraft`**（A 类 Apache-2.0）：提供产品宣传片镜头配方卡与真实页面运镜参考。
 - **`hyperframes`**（C 类自装，Apache-2.0） / **`remotion`**（B 类自装，商用规模须按原协议购授权）：负责把同一份导演板与风格 Tokens 逐帧渲染成 MP4（轻量 HTML/CSS 优先 `hyperframes`，复杂多轨/3D 选 `remotion`）。
-- **`earshot`**（可选听审）：成片输出后做逐句监听、无偏发音复查与响度/混音复核（干净配音或安静录音严禁默认走人声分轨，防止损伤齿音）。
+- **`video-render-audio-qa` SOP**（见 `references/27-video-render-audio-qa.md`，内置按需可选门禁；采纳后须全量执行）：覆盖声线生产基线不改参、无偏盲转（`initial_prompt=None`）、100% 逐句四项监听与响度/真峰值实测并附《逐句监听结果表》（默认走 `ffmpeg ebur128` + 本人耳机逐句听审兜底，`earshot` 为可选外部工具、不随包/不锁表/无公开许可，未装绝不阻塞交付；缺表严禁上传草稿箱），以及 20:9 安全区 DOM 与单行字幕校验（本版不随包分发脚本，由 Bot 按分册 27 契约在项目临时目录生成脚本实跑并留档；干净配音或安静录音严禁默认走人声分轨，防止损伤齿音）。
+
+### 配套商业合规视频组件库（`templates/video-components/`）
+
+- 随 `dsbot-hive` 安装与增量升级同步下发至 `<技能目录>/templates/video-components/`（约 2.3 MB 纯文本，零二进制媒体、零私有信息，完整保留原 `MIT` / `Apache-2.0` `LICENSE`、`NOTICE` 与 `SOURCE.md`），内置 `catalog.json`（42 条可门禁组件，含 6 大件族 12 个已完成单测与真机渲染验真的 `adapted/` 组件 + 157 张 Apache-2.0 镜头配方卡）。
+- **部署与联动**：将该目录复制到你的视频工作区（如 `<工作目录>/video-components/`）即可直接传入选型门禁：`node <dcs>/scripts/component-gate.mjs check --manifest <project-dir>/storyboard-manifest.json --stage plan --catalog <工作区组件库>/catalog.json --json`。
+- **体量与许可边界**：体量较大的 231 份 `video-shotcraft` 参考 `demos/` 未随包打包（需参考时跑 `node <技能目录>/scripts/install-skills.mjs --only video-shotcraft` 获取）；`OrenCut` / `FredTalk` / `Hypit` / `UVR6` 因许可或预烘焙形态阻断严禁入库（详见组件库内 `README.md` 与 `INVENTORY.md`）。
 
 ---
 

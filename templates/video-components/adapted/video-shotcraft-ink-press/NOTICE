@@ -1,0 +1,20 @@
+NOTICE — adapted/video-shotcraft-ink-press (P0-3)
+
+Upstream Source:
+  Repository: https://github.com/Vincentwei1021/video-shotcraft
+  Commit:     a05b9b1bd88404db8608b97ee55fb20e5b506db2
+  Files:      vendor/video-shotcraft/template/src/aifl/Main.tsx
+              vendor/video-shotcraft/template/src/aifl/PaperTitleCard.tsx
+              vendor/video-shotcraft/template/src/Root.tsx
+  License:    Apache License, Version 2.0 (see LICENSE)
+  Copyright:  Copyright 2026 Wei Yihao
+
+Adaptations (2026-12-16 by OldBulls):
+  Derived under Apache License 2.0 (NOT relicensed to MIT):
+  - Replaced hardcoded English brand ("AI Foundation Lab"), hardcoded captions, and
+    dangling Mixkit audio paths with parameterized InkPressPromoConfig and automatic
+    10-shot timeline shifting;
+  - Added strict landscape <=20-char single-line Chinese subtitle checks via SafeSubtitleBar;
+  - Added explicit NeutralPlaceholderStage wireframe mode (zero fabricated product UI
+    or screenshots) and mandatory mediaSlots validation before entering production mode.
+  - Zero binary screenshots, audio files, or restricted fonts included.

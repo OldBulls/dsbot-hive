@@ -21,6 +21,21 @@
 | 2.0.0 | 第 1 期（2.0 大版本） | ✅ 兼容 1.3.x 进度（自动迁移） | 2.0 七阶段引导 / 报错自愈 / 无外置存储单机闭环 / 通用密钥文件 / 灵感池门禁 / 建队与定时任务模板 / 2.0 工作台母版与离线静态演示 |
 | 2.1.0 | 第 1 期（2.1 小版本） | ✅ 兼容 2.0.x 进度 | 新增 A 类可选技能 `director-cut-studio`（独立 MIT 公开仓）与分册 25；锁表 A 类 11→12、总 30→31、分册 36→37 |
 | 2.2.0 | 第 1 期（2.2 小版本） | ✅ 兼容 2.1.x / 2.0.x 进度 | 新增封面模板引擎 CLI（90/10 分流）、定时任务心跳看门狗、多平台粉丝快照通用 CLI 与分册 26、小红书反「推广其他平台」经验分册及老用户增量升级热修；分册 37→38 |
+| 2.2.1 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.0 / 2.1.x / 2.0.x 进度 | 新增视频出片硬门禁 SOP 分册 27（`video-render-audio-qa`）、商业合规视频组件库模板（`templates/video-components/`）及 `director-cut-studio` Express 直出授权口径同步；分册 38→39 |
+
+## [2.2.1] - 2026-12-16
+
+### 新增（视频出片硬门禁 SOP 分册 27 + 合规视频组件库模板）
+
+- **新增内置出片硬门禁分册 `references/27-video-render-audio-qa.md`（分册 38 → 39）**：将本项目自研 `video-render-audio-qa` 可选 SOP（不采纳不受约束，采纳后全量执行）通用化并去私有化后随 `dsbot-hive` 同步下发（本版不随包分发校验脚本，由 Bot 按契约在项目临时目录现写并实跑脚本、随交付物留档命令与原始输出，并补齐前置环境与缺失降级及诚实标注底线），完整覆盖：① 声线生产基线不改参（明确 `A0` 采样参数仅限本地克隆音色，真人实录/其他 TTS 锁各自基线）与 `display_text`/`tts_text` 严格双轨隔离；② 时间戳对齐与 `initial_prompt=None` 无偏发音盲转强制分离（含拉丁词独立英文切片校验与拦截后三选一闭环）；③ 100% 逐句四项监听与响度/真峰值实测双路径等价交付（默认走 `ffmpeg ebur128` 实测 `-14.6 LUFS / ≤ -4.0 dBTP` + 创作者本人耳机逐句听审，不产生/不伪造 `p_real` 且不阻塞交付；已装可选外部工具 `earshot` 时可用其测 `measure/realness`），全环境强制附《逐句监听结果表》（缺表严禁上传草稿箱）；④ 20:9 全面屏安全区 DOM 校验、100% 单行零孤字字幕与纯净原生章节规范；同步挂入 `SKILL.md`、`references/25-director-cut-studio.md`、`references/16-skill-attachment-matrix.md`、`references/05-skills-and-plugins-catalog.md` 与四语 `README*.md`。
+- **新增商业合规视频组件库模板 `templates/video-components/`（约 2.3 MB 纯文本，零二进制媒体，经 `sync.manifest.json` `hive:templates/**` 白名单投影）**：
+  - **已打包内容（100% `MIT` / `Apache-2.0`，完整保留原 `LICENSE` / `NOTICE` / `ATTRIBUTION.md` / `SOURCE.md`）**：`catalog.json`（42 条兼容 `director-cut-studio` `component-gate.mjs --catalog` 的组件索引）、`original/`（12 张自研 MIT 静音机制卡镜像）、`adapted/`（6 大件族 12 个已完成单测与库外真实渲染验真的成品组件 + 4 皮肤与 20:9 安全区底座 + `tests/adapted.test.mjs` 10/10 通过）、`vendor/muzhi-semantic-actions/`（MIT，7 语义原语）、`vendor/muzhi-knowledge-pilot/`（MIT + ShotCraft Apache-2.0 署名，8 份竖屏科普源码）、`vendor/muzhi-shotcraft/`（Apache-2.0，33 张唯一增量镜头配方卡）、`vendor/video-shotcraft/{LICENSE,README-LICENSE-NOTES.md,SOURCE.md,assets/,references/,template/}`（Apache-2.0，124 张镜头配方卡 + 11 篇规范 + 7 组件 5 helpers + 31 份 Ink Press 纯文本源码），以及 `README.md`、`INVENTORY.md`、`ADAPTATION-QUEUE.md`、`_inventory/summary.json`。
+  - **跳过不打包内容与原因**：① `vendor/video-shotcraft/demos/`（231 份参考源码，约 3.0 MB，占原库体积 52%）：原库已定性为 `reference-only-non-library` 且含示例品牌，学员按需通过已入锁表的 A 类技能 `node <技能目录>/scripts/install-skills.mjs --only video-shotcraft` 从上游仓库自行获取；② `_inventory/` 其余 7 份逐仓库原始调研 JSON（约 612 KB）：仅保留 8 KB `summary.json` 与中文总览 `INVENTORY.md` 控体积；③ `OrenCut`（51 项）、`FredTalk`（432 项）、`Hypit`（90 包）、`Ultimate Vocal Remover 6`（14 工具 / 158 模型）：因 `Modified Apache-2.0` / `PolyForm-NC` / `GPL-3.0` / `MPL-2.0` / 未清权商业字体或预烘焙死视频限制，**严禁打包，零文件入库**（仅留合规说明与洁净替代指引）。
+- **同步 `director-cut-studio` Express 直出显式授权与诚实交付边界（W374）**：同步更新 `references/25-director-cut-studio.md`，明确 `project-ctl.mjs` 的 `technical_passed` / `human_approved` / `delivery_ready` 三态分离、`authorize-direct --script-locked --direct-note`（或 `advance --express-direct`）可审计直出授权规则、Flagship 档一律拒绝直出（含防 JSON 篡改校验），以及直出抵达 `draft_ready` 后 `delivery_ready` 仍保持 `false`、必须经本人完整审看后显式执行 `--human-approved` 方可交付手动发布的铁律；独立公开仓 `OldBulls/director-cut-studio` 已同步推送 commit `ba410831698411a6ca09a6bbf015c4d4c0184ac5` 并按实测 GitHub codeload tarball 刷新 `SKILL.lock` 校验和（`44c04183debb17b4e17e7056a9012d3643c8af3d9999f8ba9efe06087ac19e69`）。
+
+### 兼容
+
+- 纯文档与新增独立模板目录（`templateVersions.videoComponents = 2.2.1`），不改任何既有脚本接口、状态字段与工作台模板（`workbenchShell` / `workbenchDemo` 保持 `2.0.0`），已同步更新 `SKILL.lock` 中 `director-cut-studio` 锁定提交（`ba41083`）与实测 codeload SHA-256；完全兼容 `2.2.0` / `2.1.x` / `2.0.x` 旧进度，增量升级后即获分册 27、`templates/video-components/` 与最新 `director-cut-studio` 口径。
 
 ## [2.2.0] - 2026-12-16
 

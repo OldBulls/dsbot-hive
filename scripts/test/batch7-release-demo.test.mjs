@@ -16,7 +16,7 @@ const SHELL_DIR = path.join(REPO_ROOT, 'templates', 'workbench-shell');
 
 test('batch7: versions.manifest.json 与 CHANGELOG 已同步 workbenchDemo=2.0.0', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'versions.manifest.json'), 'utf8'));
-  assert.equal(manifest.skillVersion, '2.2.0');
+  assert.equal(manifest.skillVersion, '2.2.1');
   assert.equal(manifest.templateVersions?.workbenchShell, '2.0.0');
   assert.equal(manifest.templateVersions?.workbenchDemo, '2.0.0');
 

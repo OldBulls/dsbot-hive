@@ -406,8 +406,8 @@
       "id": "director-cut-studio",
       "displayName": "director-cut-studio 导演级视频工坊（视频导演编排与质量门禁）",
       "upstream": "https://github.com/OldBulls/director-cut-studio",
-      "pinnedCommitSha": "08e11d2cf3beafa4752b189a27df40a35f7f0f0c",
-      "tarballSha256": "91c18806b277f81b39e06137e7324f7d80e11a848aba1285c30a6f3f4fb6ea60",
+      "pinnedCommitSha": "ba410831698411a6ca09a6bbf015c4d4c0184ac5",
+      "tarballSha256": "44c04183debb17b4e17e7056a9012d3643c8af3d9999f8ba9efe06087ac19e69",
       "verifiedBy": "git ls-remote HEAD + codeload tarball sha256",
       "license": {
         "spdx": "MIT",

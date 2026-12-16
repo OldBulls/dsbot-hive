@@ -1,0 +1,21 @@
+NOTICE — adapted/video-shotcraft-3d (P1)
+
+Upstream Source:
+  Repository: https://github.com/Vincentwei1021/video-shotcraft
+  Commit:     a05b9b1bd88404db8608b97ee55fb20e5b506db2
+  Files:      vendor/video-shotcraft/assets/lib/FlatPanel.tsx
+              vendor/video-shotcraft/assets/lib/helpers/camera.tsx
+              vendor/video-shotcraft/assets/lib/helpers/shake.ts
+              vendor/video-shotcraft/assets/lib/helpers/motion.ts
+  License:    Apache License, Version 2.0 (see LICENSE)
+  Copyright:  Copyright 2026 Wei Yihao
+
+Adaptations (2026-12-16 by OldBulls):
+  Derived under Apache License 2.0 (NOT relicensed to MIT):
+  - Extracted pure-TS deterministic 3D camera rig math (`stage3d-math.ts`) referencing
+    untouched upstream `helpers/shake.ts`, eliminating mutable vector drift across
+    repeated `useFrame` ticks and adding landscape/vertical preset camera rigs;
+  - Wrapped untouched upstream `FlatPanel.tsx` inside `<ThreeCanvas>` (`DeskCardStage3D.tsx`)
+    with 4 director-cut-studio skin lighting presets, deterministic `delayRender` texture
+    loading (plus optional neutral programmatic canvas card for media-free tests),
+    top header badge, and optional SafeSubtitleBar single-line Chinese subtitle overlay.

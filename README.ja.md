@@ -285,6 +285,7 @@ Bot リスト一番上の星付きクジラが **Main Bot** です。[`reference
 | **品質ゲート** | 独立監査フロー、リリース前チェックリスト、UI 視覚検収ルール |
 | **自作クローン音声（任意）** | 10〜15 秒の参考音声を録音し、ローカル音声クローンをナレーションに組み込む手順は [`references/23-voice-cloning-optional-guide.md`](references/23-voice-cloning-optional-guide.md) を参照（任意導入、未導入でも基盤はそのまま稼働） |
 | **カバーテンプレート庫（任意）** | 自社ブランド向けの 3〜5 種のカバー雛形を構築し、クロスプラットフォーム `wb.mjs cover` CLI（90/10 既定振り分け・ローテーション・ヘッドレス描画・好成績カバーのテンプレ化）で運用するガイドは [`references/24-cover-template-library-guide.md`](references/24-cover-template-library-guide.md) を参照（任意導入、作者の素材・作例画像は同梱しません） |
+| **動画 QA ゲート＆コンポーネント庫（任意）** | 内蔵 `video-render-audio-qa` 出稿品質ゲート SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）および商用準拠テキストコンポーネント庫 `templates/video-components/`（実機検証済み 12 件 + Apache-2.0 ショットカード 157 枚） |
 
 <details>
 <summary><b>失敗から得たルール</b></summary>
@@ -303,8 +304,8 @@ Bot リスト一番上の星付きクジラが **Main Bot** です。[`reference
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：ルーティング表、状況別に分冊を読み込む
-├── references/               # 38 分冊（各 150 行以内、長文切れ防止）
-├── templates/                # ワークベンチ雛形、Vault 骨格、Bot 名簿、スケジュール配方
+├── references/               # 39 分冊（各 150 行以内、長文切れ防止）
+├── templates/                # ワークベンチ雛形、Vault 骨格、Bot 名簿、スケジュール配方、動画コンポーネント庫
 ├── scripts/                  # 環境調査、バックアップ、ヘルスチェック、リリースゲート
 ├── docs/images/              # README 用画像
 └── CHANGELOG.md              # バージョン履歴と互換性

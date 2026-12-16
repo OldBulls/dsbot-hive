@@ -20,6 +20,7 @@
 | 产品宣传片、镜头卡与音效对齐 | `video-shotcraft` | **A** | 🎨视觉设计 |
 | 口播剪辑决策（切点、画面提前量、plan.json） | `kelip-edit`（第三方 MIT，须署名） | **A** | 🎬视频剪辑 |
 | 视频导演编排与质量门禁（参考片拆解、导演板、组件许可选型与真实关键帧验真） | `director-cut-studio`（独立公开仓 MIT，见 `references/25`） | **A** | 🎬视频剪辑（协同 🎨视觉设计、📝爆款文案、💡增长策划、📚知识管家） |
+| 视频出片音频与安全区硬门禁（可选 SOP；采纳后须全量执行：声线基线不改参、无偏盲转、100% 逐句监听表、20:9 安全区与单行字幕） | `video-render-audio-qa` SOP（本项目自研，内置于 `references/27`，无随包校验脚本由 Bot 按契约临时生成实跑；默认走 `ffmpeg ebur128` + 本人耳机听审兜底，不依赖可选 `earshot`；配套 `templates/video-components/` 合规组件库） | **内置** | 🎬视频剪辑（协同 📝爆款文案、🎨视觉设计、📡社媒运营） |
 | 网页剪藏进知识库 | `obsidian-clipper`（浏览器扩展） | **B** | 📚知识管家（浏览器侧） |
 | 操控浏览器、复用登录态做扫码取 ID / 采集 / 预填 | `ego-browser`（ego-lite） | **B** | 📡社媒运营、🎯知乎增长 |
 | SEO / 营销心理学结构 | `marketing-copy-psychology`（合集仓，`SKILL.lock` 标 `autoInstall: false`） | **B** | 📝爆款文案、💡增长策划 |
@@ -27,7 +28,7 @@
 | 商业诊断、内容方法论与选题/合规工具箱 | `dbskill`（自定义条款 NOASSERTION，禁再分发；**可明确授权后由主 Bot 从官方源协助安装**） | **B** | 💡增长策划、📝爆款文案、📚知识管家 |
 | 代码逐帧渲染视频（React / HTML） | `remotion`（B，商用按原协议）/ `hyperframes`（C，自装） | **B / C** | 🎬视频剪辑 |
 | 视频抽帧与字幕拆解 | 直接用本机 `yt-dlp` + `ffmpeg`（已随阶段 3 装好）；`watch` / `yt-dlp-watch` 无公开上游，列为 **C 类可选** | **C** | 📚知识管家、📝爆款文案 |
-| 音效素材 / 音频听审 / 音效设计 | `sfxmint`（免费 CC0 API）/ `earshot` / `sound-effects` | **B** | 🎬视频剪辑 |
+| 音效素材 / 音频听审 / 音效设计 | `sfxmint`（免费 CC0 API）/ `earshot`（可选外部工具，不随包、不锁表、无公开许可；未装时分册 27 走 `ffmpeg` + 人工听审兜底）/ `sound-effects` | **B** | 🎬视频剪辑 |
 | 工程纪律 / 软件逆向 / 多会话容量治理 | `engineering-discipline` / `reverse-engineer-anything` / `session-resource-governor` | **C** | 💻全栈研发 / 按需 |
 
 ## 三、B / C 类怎么装（全部不阻塞底座搭建）
@@ -41,7 +42,7 @@
 | `marketing-copy-psychology` | 上游 `coreyhaines31/marketingskills`（MIT 合集仓） | `SKILL.lock` 已标 `autoInstall: false`，按需单选所需子目录自行参考 |
 | `remotion` | `remotion-dev/remotion` | 个人免费，商业规模按原协议购买授权（仅官方渠道自装） |
 | `watch` / `yt-dlp-watch` / `hyperframes` | 无公开锁表上游，不随 `--all` 自动拉取 | 缺省不影响建队；日常看片/抽字幕直接用阶段 3 装好的 `yt-dlp` + `ffmpeg` |
-| `sfxmint` / `earshot` / `sound-effects` | 各自官方渠道 | 遵守各自原许可（无公开锁表或仅 API 接入，不走授权代装） |
+| `sfxmint` / `earshot` / `sound-effects` | `sfxmint` 走官网 API；`earshot` / `sound-effects` 无公开许可与锁表上游，仅可自行了解 | 均不随包、不走授权代装；未装 `earshot` 时 `references/27` 默认走 `ffmpeg ebur128` + 本人耳机听审兜底，绝不阻塞交付 |
 
 ## 四、2.0 分清两件事：本机技能 vs DS Bot 共享能力（别混）
 

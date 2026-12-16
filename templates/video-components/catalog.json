@@ -1,0 +1,2612 @@
+{
+  "schemaVersion": 1,
+  "catalogId": "long-term-video-component-library",
+  "name": "长期视频组件与镜头机制总库",
+  "version": "0.4.1",
+  "updatedAt": "2026-12-16",
+  "sources": {
+    "director-cut-studio-original": {
+      "type": "first-party-skill-mirror",
+      "skillSource": "installed-skill:director-cut-studio/assets/",
+      "license": "MIT",
+      "attribution": "Copyright (c) 2026 OldBulls",
+      "localMirror": "original/director-cut-studio-mechanisms.mirror.json",
+      "originalDirScope": "original/ 目录当前仅含 12 张静音动效机制卡单向镜像与 README（共 2 文件）；4 套叙事结构、4 套皮肤 Tokens 与 2 个 .mjs 原语均驻留于已安装的正式技能目录 director-cut-studio/assets/",
+      "mechanismCount": 12,
+      "primitiveMjsCount": 2,
+      "studentExportEligible": true
+    },
+    "video-shotcraft": {
+      "type": "upstream-vendor-import",
+      "repo": "https://github.com/Vincentwei1021/video-shotcraft",
+      "commit": "a05b9b1bd88404db8608b97ee55fb20e5b506db2",
+      "commitShort": "a05b9b1",
+      "license": "Apache-2.0",
+      "attribution": "Copyright 2026 Wei Yihao",
+      "vendorDir": "vendor/video-shotcraft",
+      "libComponentCount": 7,
+      "libTotalTextFiles": 12,
+      "shotCardCount": 124,
+      "shotCardCategories": {
+        "camera": 10,
+        "data": 5,
+        "effects": 15,
+        "interaction": 11,
+        "opening": 11,
+        "outro": 6,
+        "rhythm": 8,
+        "transition": 15,
+        "typography": 22,
+        "ui-entrance": 21
+      },
+      "shotCardsDir": "vendor/video-shotcraft/references/shots",
+      "demosTextFileCount": 231,
+      "demosReadiness": "reference-only-non-library",
+      "demosTriageNote": "全部 231 份 demos/**（152 份 10 类参考场景 + 71 份 _legacy + 6 份 _fixtures + 2 份元数据）已最终分诊定性为参考源码，不再作为待适配库组件计数。",
+      "demosBrandNotice": "vendor/video-shotcraft/demos/** 仍含 ShotCraft 示例品牌（_fixtures/Brand.tsx、Fixtures.tsx）与演示文案；示例品牌仅作参考，使用前必须替换，不得当可直接上线成品，且不得删除原 Apache-2.0 许可与署名注释。",
+      "referenceDocCount": 11,
+      "repeatableShotCardIndexHint": "find vendor/video-shotcraft/references/shots -mindepth 2 -maxdepth 2 -name '*.md' | sort",
+      "studentExportEligible": true,
+      "templateDir": "vendor/video-shotcraft/template",
+      "templateSrcFileCount": 22,
+      "templateOtherTextFileCount": 9,
+      "templateTotalTextFileCount": 31,
+      "templateExcludedMediaOrLockCount": 40,
+      "totalFilesInVendorDir": 413
+    },
+    "muzhi-semantic-actions": {
+      "type": "upstream-vendor-import",
+      "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+      "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+      "commitShort": "03d0800",
+      "license": "MIT",
+      "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）",
+      "vendorDir": "vendor/muzhi-semantic-actions",
+      "primitiveCount": 7,
+      "studentExportEligible": true
+    },
+    "excluded-reference-only-repos": [
+      {
+        "name": "Hypit",
+        "repo": "https://github.com/hypit-ai/hypit",
+        "status": "reference-only-zero-import",
+        "reason": "Modified Apache-2.0 附加第 1(a)/(b)/(c) 条禁止多租户与任何商业获利打包再分发"
+      },
+      {
+        "name": "FredTalk",
+        "repo": "https://github.com/njrhts2kvv-star/FredTalk",
+        "status": "reference-only-zero-import",
+        "reason": "快照工程标为 authorization:not-established，含 PolyForm-NC、GPL-3.0 快门音效及禁止单独再分发的商业字体"
+      },
+      {
+        "name": "OrenCut",
+        "repo": "https://github.com/OrenFang/orencut",
+        "status": "reference-only-zero-import",
+        "reason": "50/51 为预烘焙死 MP4 叠标题框而非参数化源码，#51 为 PolyForm-NC 禁商，含 MPL-2.0 库与第三方品牌画面"
+      },
+      {
+        "name": "Ultimate Vocal Remover 6",
+        "repo": "https://github.com/Anjok07/ultimatevocalremovergui",
+        "status": "external-optional-tool-only",
+        "reason": "音频分轨桌面/CLI 工具而非视觉组件，名称/Logo 禁借用，含 GPL-3.0 依赖与未清权/NC 社区模型"
+      }
+    ],
+    "muzhi-shotcraft": {
+      "type": "upstream-vendor-import-incremental",
+      "intermediateRepo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+      "intermediateCommit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+      "upstreamShotcraftRepo": "https://github.com/Vincentwei1021/video-shotcraft",
+      "upstreamShotcraftCommit": "5f047c7cfe10d6616fe59160a750fcfaea510b2e",
+      "license": "Apache-2.0",
+      "attribution": "Copyright 2026 Wei Yihao",
+      "vendorDir": "vendor/muzhi-shotcraft",
+      "uniqueIncrementalShotCardCount": 33,
+      "skippedOverlapWithVideoShotcraftCount": 124,
+      "incrementalIndexPath": "vendor/muzhi-shotcraft/incremental-index.json",
+      "totalFilesInVendorDir": 37,
+      "studentExportEligible": true
+    },
+    "muzhi-knowledge-pilot": {
+      "type": "upstream-vendor-import",
+      "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+      "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+      "commitShort": "03d0800",
+      "license": "MIT",
+      "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）",
+      "mechanismAttribution": "Adapted from video-shotcraft mechanisms (Apache-2.0, Copyright 2026 Wei Yihao)",
+      "vendorDir": "vendor/muzhi-knowledge-pilot",
+      "sourceFileCount": 8,
+      "totalFilesInVendorDir": 11,
+      "studentExportEligible": true
+    },
+    "adapted": {
+      "type": "adapted-derived-components",
+      "dir": "adapted",
+      "verificationDoc": "adapted/VERIFICATION.md",
+      "testSuite": "adapted/tests/adapted.test.mjs",
+      "candidatesCompleted": [
+        "P0-1",
+        "P0-2 (all 4 primitives)",
+        "P0-3 (production+placeholder render verified)",
+        "P0-4",
+        "P0-5",
+        "P1-3D"
+      ],
+      "licensePolicy": "Strictly preserves each upstream license (MIT / Apache-2.0 / dual Apache-2.0+MIT); never relicenses Apache-2.0 as MIT.",
+      "catalogedComponentsCount": 12,
+      "renderVerifiedComponentsCount": 12,
+      "placeholderRenderVerifiedComponentsCount": 0,
+      "totalFilesInAdaptedDir": 53,
+      "binaryMediaIncluded": 0
+    }
+  },
+  "imports": [
+    {
+      "batchId": "2026-12-16-shotcraft-apache2",
+      "targetDir": "vendor/video-shotcraft",
+      "license": "Apache-2.0",
+      "filesCount": 382,
+      "binaryMediaIncluded": 0
+    },
+    {
+      "batchId": "2026-12-16-muzhi-semantic-mit",
+      "targetDir": "vendor/muzhi-semantic-actions",
+      "license": "MIT",
+      "filesCount": 11,
+      "binaryMediaIncluded": 0
+    },
+    {
+      "batchId": "2026-12-16-dcs-original-mirror",
+      "targetDir": "original",
+      "license": "MIT",
+      "filesCount": 2,
+      "binaryMediaIncluded": 0
+    },
+    {
+      "batchId": "2026-12-16-shotcraft-template-apache2",
+      "targetDir": "vendor/video-shotcraft/template",
+      "license": "Apache-2.0",
+      "filesCount": 31,
+      "binaryMediaIncluded": 0,
+      "excludedCount": 40
+    },
+    {
+      "batchId": "2026-12-16-muzhi-shotcraft-inc33-apache2",
+      "targetDir": "vendor/muzhi-shotcraft",
+      "license": "Apache-2.0",
+      "filesCount": 37,
+      "binaryMediaIncluded": 0,
+      "skippedOverlapCards": 124
+    },
+    {
+      "batchId": "2026-12-16-muzhi-knowledge-pilot-mit",
+      "targetDir": "vendor/muzhi-knowledge-pilot",
+      "license": "MIT",
+      "filesCount": 11,
+      "binaryMediaIncluded": 0
+    },
+    {
+      "batchId": "2026-12-16-adapted-round1-p0",
+      "targetDir": "adapted",
+      "license": "Per-directory upstream MIT / Apache-2.0 preserved",
+      "filesCount": 45,
+      "binaryMediaIncluded": 0
+    },
+    {
+      "batchId": "2026-12-16-adapted-round2-render-verified-and-3d",
+      "targetDir": "adapted",
+      "license": "Per-directory upstream MIT / Apache-2.0 preserved (video-shotcraft-3d strictly Apache-2.0)",
+      "filesAdded": 8,
+      "totalFilesInAdaptedDir": 53,
+      "binaryMediaIncluded": 0
+    }
+  ],
+  "components": [
+    {
+      "id": "metric-ledger-roll",
+      "name": "账单滚数差额卡",
+      "group": "数字滚数与账单",
+      "mode": "parametric-code",
+      "audio": false,
+      "description": "展示基准数值、实际损耗或新方案数值的减速滚动落定，并同步点亮差额倍率或节省比例徽章，适合成本算账与效率暴击开场。",
+      "motionNotes": "0.45 秒平滑减速滚至目标整数无回弹抖动，落定后点亮差额胶囊并保持至少 1.0 秒稳定阅读窗；容器按最宽数字预留固定槽宽防裁切。",
+      "inputs": {
+        "headline": {
+          "type": "string",
+          "required": true,
+          "maxChars": 16,
+          "example": "500人实战课隐性流量账"
+        },
+        "primaryValue": {
+          "type": "number",
+          "required": true,
+          "example": 21000
+        },
+        "unit": {
+          "type": "string",
+          "required": true,
+          "maxChars": 4,
+          "example": "元"
+        },
+        "deltaBadge": {
+          "type": "string",
+          "required": false,
+          "maxChars": 12,
+          "example": "抽走 14% 流水"
+        },
+        "footnote": {
+          "type": "string",
+          "required": false,
+          "maxChars": 22,
+          "example": "按人均 60GB 高清回看流量实测"
+        }
+      },
+      "compatibleSkins": [
+        "alert-ledger",
+        "obsidian-terminal",
+        "warm-editorial",
+        "clean-product-glass"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "repo": "skill:director-cut-studio",
+        "commit": "v0.1.0",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "inspiredBy": "original synthesis",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "100% 自研 MIT 纯文本资产，可直接随学员 2.0 技能包分发"
+        }
+      },
+      "readiness": "ready-spec-and-primitive",
+      "sourcePath": "original/director-cut-studio-mechanisms.mirror.json#metric-ledger-roll",
+      "runtimeDeps": []
+    },
+    {
+      "id": "dual-state-compare",
+      "name": "双态并排对比板",
+      "group": "双态反差对比",
+      "mode": "parametric-code",
+      "audio": false,
+      "description": "在同一画布通过左右或上下双栏并排呈现旧做法痛点与新机制收益，随口播先后点亮，适合误区纠偏与权限分流讲解。",
+      "motionNotes": "左栏（旧态）先到位并在讲完痛点后适度降暗，右栏（新态）随后滑入点亮状态主色，两栏尺寸与内边距严格对称，落定后维持同屏阅读窗。",
+      "inputs": {
+        "topicTitle": {
+          "type": "string",
+          "required": true,
+          "maxChars": 16,
+          "example": "课程资料分目录权限策略"
+        },
+        "leftLabel": {
+          "type": "string",
+          "required": true,
+          "maxChars": 10,
+          "example": "正课视频目录"
+        },
+        "leftPoint": {
+          "type": "string",
+          "required": true,
+          "maxChars": 18,
+          "example": "关闭转存 · 仅限端内流畅直看"
+        },
+        "rightLabel": {
+          "type": "string",
+          "required": true,
+          "maxChars": 10,
+          "example": "配套课件目录"
+        },
+        "rightPoint": {
+          "type": "string",
+          "required": true,
+          "maxChars": 18,
+          "example": "开放保存 · 练习源码一键带走"
+        }
+      },
+      "compatibleSkins": [
+        "alert-ledger",
+        "clean-product-glass",
+        "warm-editorial",
+        "obsidian-terminal"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "repo": "skill:director-cut-studio",
+        "commit": "v0.1.0",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "inspiredBy": "original synthesis",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "100% 自研 MIT 纯文本资产，可直接随学员 2.0 技能包分发"
+        }
+      },
+      "readiness": "ready-spec-and-primitive",
+      "sourcePath": "original/director-cut-studio-mechanisms.mirror.json#dual-state-compare",
+      "runtimeDeps": []
+    },
+    {
+      "id": "list-to-canvas-flow",
+      "name": "列表展开为画布",
+      "group": "列表展开与画布移交",
+      "mode": "parametric-code",
+      "audio": false,
+      "description": "先呈现全局条目列表建立上下文，随口播锚点将当前命中行平滑抽离并放大展开为右侧或中央详情画布，保持空间连续性。",
+      "motionNotes": "未选中行降为 45% 不透明度退居侧边，目标行在 0.5 秒内保持圆角与标题连续插值扩展为主详情卡，避免生硬切镜重置视线。",
+      "inputs": {
+        "listTitle": {
+          "type": "string",
+          "required": true,
+          "maxChars": 14,
+          "example": "四类高频故障排查"
+        },
+        "items": {
+          "type": "array<string>",
+          "required": true,
+          "maxItems": 5,
+          "itemMaxChars": 14,
+          "example": [
+            "虚拟环境软链失效",
+            "解释器版本超上限",
+            "端口占用冲突"
+          ]
+        },
+        "activeIndex": {
+          "type": "integer",
+          "required": true,
+          "example": 0
+        },
+        "detailBody": {
+          "type": "string",
+          "required": true,
+          "maxChars": 36,
+          "example": "升级系统包管理器后旧路径断链，须执行真实进程探针校验可用性。"
+        }
+      },
+      "compatibleSkins": [
+        "warm-editorial",
+        "clean-product-glass",
+        "obsidian-terminal",
+        "alert-ledger"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "repo": "skill:director-cut-studio",
+        "commit": "v0.1.0",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "inspiredBy": "original synthesis",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "100% 自研 MIT 纯文本资产，可直接随学员 2.0 技能包分发"
+        }
+      },
+      "readiness": "ready-spec",
+      "sourcePath": "original/director-cut-studio-mechanisms.mirror.json#list-to-canvas-flow",
+      "runtimeDeps": []
+    },
+    {
+      "id": "interface-spotlight-focus",
+      "name": "真实界面聚光推近",
+      "group": "真实界面聚光推近",
+      "mode": "parametric-code",
+      "audio": false,
+      "description": "在高清真实产品界面截图上压暗非焦点背景区域，对准当前口播讲解的控件开出高清聚光窗口并挂载简短说明签。",
+      "motionNotes": "先展示 0.6 秒完整界面建立产品归属感，随后 0.55 秒平滑推近至 1.8 倍并开启 60% 暗角蒙版；切换下一焦点前旧聚光与标签须先退位。",
+      "inputs": {
+        "screenshotPath": {
+          "type": "string",
+          "required": true,
+          "example": "media/workbench-overview-4k.png"
+        },
+        "focusRectNormalized": {
+          "type": "object",
+          "required": true,
+          "example": {
+            "x": 0.18,
+            "y": 0.24,
+            "w": 0.46,
+            "h": 0.22
+          }
+        },
+        "calloutText": {
+          "type": "string",
+          "required": true,
+          "maxChars": 16,
+          "example": "独立文件夹权限开关"
+        },
+        "zoomScale": {
+          "type": "number",
+          "required": false,
+          "example": 1.85
+        }
+      },
+      "compatibleSkins": [
+        "clean-product-glass",
+        "obsidian-terminal",
+        "warm-editorial",
+        "alert-ledger"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "repo": "skill:director-cut-studio",
+        "commit": "v0.1.0",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "inspiredBy": "original synthesis",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "100% 自研 MIT 纯文本资产，可直接随学员 2.0 技能包分发"
+        }
+      },
+      "readiness": "ready-spec",
+      "sourcePath": "original/director-cut-studio-mechanisms.mirror.json#interface-spotlight-focus",
+      "runtimeDeps": []
+    },
+    {
+      "id": "multi-doc-stream-hub",
+      "name": "多源资料汇流中枢",
+      "group": "多资料流汇聚",
+      "mode": "parametric-code",
+      "audio": false,
+      "description": "将多张不同格式的文档卡片（报告、演示稿备注、多表数据）沿轨迹线汇入中央处理节点，再输出带页码与行号的结构化核验结果。",
+      "motionNotes": "左侧三张来源卡按 0.2 秒错峰入场，脉冲光线沿连线进入中枢节点后右侧结果卡展开；全程严禁堆叠超过 4 个主模块。",
+      "inputs": {
+        "sourceCards": {
+          "type": "array<string>",
+          "required": true,
+          "maxItems": 4,
+          "itemMaxChars": 14,
+          "example": [
+            "200页行业PDF",
+            "带底部备注PPTX",
+            "多工作表XLSX"
+          ]
+        },
+        "hubLabel": {
+          "type": "string",
+          "required": true,
+          "maxChars": 12,
+          "example": "免下载直读中枢"
+        },
+        "outputSummary": {
+          "type": "string",
+          "required": true,
+          "maxChars": 24,
+          "example": "精确返回页码、隐藏讲稿与跨表差异行"
+        }
+      },
+      "compatibleSkins": [
+        "obsidian-terminal",
+        "clean-product-glass",
+        "warm-editorial",
+        "alert-ledger"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "repo": "skill:director-cut-studio",
+        "commit": "v0.1.0",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "inspiredBy": "original synthesis",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "100% 自研 MIT 纯文本资产，可直接随学员 2.0 技能包分发"
+        }
+      },
+      "readiness": "ready-spec",
+      "sourcePath": "original/director-cut-studio-mechanisms.mirror.json#multi-doc-stream-hub",
+      "runtimeDeps": []
+    },
+    {
+      "id": "step-checklist-tick",
+      "name": "步骤清单逐条勾选",
+      "group": "步骤清单打勾",
+      "mode": "parametric-code",
+      "audio": false,
+      "description": "在同一张居中清单卡内逐行点亮操作步骤或验收条目并完成勾选状态切换，适合方法总结与一屏可截图实操卡。",
+      "motionNotes": "未讲到的行保持低对比灰态占位，讲到对应序号时文字升亮且左侧勾选框在 0.25 秒内完成描边落定，全部完成后整卡停稳至少 1.5 秒。",
+      "inputs": {
+        "cardTitle": {
+          "type": "string",
+          "required": true,
+          "maxChars": 16,
+          "example": "上线前四道必过自检"
+        },
+        "steps": {
+          "type": "array<string>",
+          "required": true,
+          "maxItems": 5,
+          "itemMaxChars": 18,
+          "example": [
+            "无偏盲转核对专有名词发音",
+            "录屏逐秒排查凭证与私有路径",
+            "验证单行字幕零孤字与安全区"
+          ]
+        },
+        "completedCount": {
+          "type": "integer",
+          "required": true,
+          "example": 3
+        }
+      },
+      "compatibleSkins": [
+        "warm-editorial",
+        "clean-product-glass",
+        "obsidian-terminal",
+        "alert-ledger"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "repo": "skill:director-cut-studio",
+        "commit": "v0.1.0",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "inspiredBy": "original synthesis",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "100% 自研 MIT 纯文本资产，可直接随学员 2.0 技能包分发"
+        }
+      },
+      "readiness": "ready-spec",
+      "sourcePath": "original/director-cut-studio-mechanisms.mirror.json#step-checklist-tick",
+      "runtimeDeps": []
+    },
+    {
+      "id": "terminal-command-trace",
+      "name": "终端指令实机回显",
+      "group": "终端与代码指令输入",
+      "mode": "parametric-code",
+      "audio": false,
+      "description": "以真实比例等宽终端面板呈现命令行逐段键入、状态退出码徽章与精简关键输出行，适合工具安装、门禁校验与自动化演示。",
+      "motionNotes": "指令行随口播短语分块快速上屏（不逐字母慢敲拖沓），回车后 0.2 秒弹出结构化输出摘要与绿色通过徽章；超过 4 行自动上滚保留最新关键行。",
+      "inputs": {
+        "windowTitle": {
+          "type": "string",
+          "required": false,
+          "maxChars": 20,
+          "example": "local-gate-check"
+        },
+        "commandLine": {
+          "type": "string",
+          "required": true,
+          "maxChars": 54,
+          "example": "node scripts/component-gate.mjs check --stage plan"
+        },
+        "outputLines": {
+          "type": "array<string>",
+          "required": true,
+          "maxItems": 4,
+          "itemMaxChars": 48,
+          "example": [
+            "[PASS] 口播片段覆盖率 100%",
+            "[PASS] Top-3 候选理由与商业许可核验通过"
+          ]
+        },
+        "exitCodeBadge": {
+          "type": "string",
+          "required": false,
+          "maxChars": 10,
+          "example": "EXIT 0"
+        }
+      },
+      "compatibleSkins": [
+        "obsidian-terminal",
+        "clean-product-glass",
+        "alert-ledger",
+        "warm-editorial"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "repo": "skill:director-cut-studio",
+        "commit": "v0.1.0",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "inspiredBy": "original synthesis",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "100% 自研 MIT 纯文本资产，可直接随学员 2.0 技能包分发"
+        }
+      },
+      "readiness": "ready-spec",
+      "sourcePath": "original/director-cut-studio-mechanisms.mirror.json#terminal-command-trace",
+      "runtimeDeps": []
+    },
+    {
+      "id": "verdict-pill-banner",
+      "name": "结论胶囊条",
+      "group": "结论胶囊收束",
+      "mode": "parametric-code",
+      "audio": false,
+      "description": "在复杂背景或段落收尾处叠合半透明柔焦底衬并居中落定高辨识度结论胶囊，用于锚定金句判断与整片收口。",
+      "motionNotes": "若底层为画面素材则先在 0.25 秒内升起局部毛玻璃压暗层，胶囊以无过冲曲线从 0.94 倍平滑落定至 1.0 倍并居中停稳，禁止贴边遮挡字幕区。",
+      "inputs": {
+        "verdictText": {
+          "type": "string",
+          "required": true,
+          "maxChars": 18,
+          "example": "技术校验通过不等于人工审片批准"
+        },
+        "subTag": {
+          "type": "string",
+          "required": false,
+          "maxChars": 12,
+          "example": "核心状态原则"
+        },
+        "useBackdropBlur": {
+          "type": "boolean",
+          "required": false,
+          "example": true
+        }
+      },
+      "compatibleSkins": [
+        "warm-editorial",
+        "obsidian-terminal",
+        "alert-ledger",
+        "clean-product-glass"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "repo": "skill:director-cut-studio",
+        "commit": "v0.1.0",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "inspiredBy": "original synthesis",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "100% 自研 MIT 纯文本资产，可直接随学员 2.0 技能包分发"
+        }
+      },
+      "readiness": "ready-spec",
+      "sourcePath": "original/director-cut-studio-mechanisms.mirror.json#verdict-pill-banner",
+      "runtimeDeps": []
+    },
+    {
+      "id": "evidence-quote-card",
+      "name": "证据引用卡片",
+      "group": "证据出处引用卡",
+      "mode": "parametric-code",
+      "audio": false,
+      "description": "展示来自真实规范文档、测试报告或公开条款的原文摘录，附带明确文档来源标签与毛刷重点划线，杜绝伪造官方网页。",
+      "motionNotes": "卡片落定后停顿 0.2 秒，随后暖色或主色高亮笔刷从左至右匀速划过核心短语（耗时 0.45 秒），划线状态保持至本句口播结束。",
+      "inputs": {
+        "sourceLabel": {
+          "type": "string",
+          "required": true,
+          "maxChars": 22,
+          "example": "来源：公开许可证条款第 1(b) 节"
+        },
+        "quoteExcerpt": {
+          "type": "string",
+          "required": true,
+          "maxChars": 44,
+          "example": "未经书面授权，不得将受限组件随商业收费教学包向第三方分发。"
+        },
+        "highlightPhrase": {
+          "type": "string",
+          "required": true,
+          "maxChars": 18,
+          "example": "不得将受限组件随商业收费教学包"
+        }
+      },
+      "compatibleSkins": [
+        "warm-editorial",
+        "obsidian-terminal",
+        "clean-product-glass",
+        "alert-ledger"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "repo": "skill:director-cut-studio",
+        "commit": "v0.1.0",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "inspiredBy": "original synthesis",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "100% 自研 MIT 纯文本资产，可直接随学员 2.0 技能包分发"
+        }
+      },
+      "readiness": "ready-spec",
+      "sourcePath": "original/director-cut-studio-mechanisms.mirror.json#evidence-quote-card",
+      "runtimeDeps": []
+    },
+    {
+      "id": "milestone-ladder-track",
+      "name": "阶梯演进时间轨",
+      "group": "时间轴与阶梯演进",
+      "mode": "parametric-code",
+      "audio": false,
+      "description": "用横向或竖向进度节点展示阶段排期、版本演进或体量跨度，随讲解推进当前激活节点并显示对应阶段指标。",
+      "motionNotes": "连接轨道按当前激活节点比例平滑延伸，历史节点收缩为已达成小圆点，当前节点放大显示阶段卡片，单屏节点数控制在 3 至 5 个。",
+      "inputs": {
+        "trackTitle": {
+          "type": "string",
+          "required": true,
+          "maxChars": 16,
+          "example": "成片交付前四道阶段门"
+        },
+        "milestones": {
+          "type": "array<string>",
+          "required": true,
+          "maxItems": 5,
+          "itemMaxChars": 12,
+          "example": [
+            "锁稿锁母钟",
+            "候选选型门",
+            "关键帧验真",
+            "听审进草稿"
+          ]
+        },
+        "activeStep": {
+          "type": "integer",
+          "required": true,
+          "example": 2
+        },
+        "activeNote": {
+          "type": "string",
+          "required": false,
+          "maxChars": 20,
+          "example": "带入本期真实文案与接缝抽帧核验"
+        }
+      },
+      "compatibleSkins": [
+        "clean-product-glass",
+        "warm-editorial",
+        "obsidian-terminal",
+        "alert-ledger"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "repo": "skill:director-cut-studio",
+        "commit": "v0.1.0",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "inspiredBy": "original synthesis",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "100% 自研 MIT 纯文本资产，可直接随学员 2.0 技能包分发"
+        }
+      },
+      "readiness": "ready-spec",
+      "sourcePath": "original/director-cut-studio-mechanisms.mirror.json#milestone-ladder-track",
+      "runtimeDeps": []
+    },
+    {
+      "id": "clean-chapter-divider",
+      "name": "纯净章节转场卡",
+      "group": "章节转场卡",
+      "mode": "parametric-code",
+      "audio": false,
+      "description": "在中长视频自然段落切分处出现 1.4 至 1.8 秒的简洁序号与章节主标题过渡页，随后退场绝不留顶部常驻黑框。",
+      "motionNotes": "仅在段落切分瞬间短暂承接，标题清晰可读至少 0.9 秒后随下一段首对象入场平滑退位；章节时码同步写入平台原生章节文件而非画内进度条。",
+      "inputs": {
+        "chapterIndex": {
+          "type": "string",
+          "required": true,
+          "maxChars": 6,
+          "example": "PART 02"
+        },
+        "chapterTitle": {
+          "type": "string",
+          "required": true,
+          "maxChars": 14,
+          "example": "多格式免下载直读实测"
+        },
+        "chapterHook": {
+          "type": "string",
+          "required": false,
+          "maxChars": 20,
+          "example": "同一次会话核对报告页码与表格差异"
+        }
+      },
+      "compatibleSkins": [
+        "obsidian-terminal",
+        "warm-editorial",
+        "clean-product-glass",
+        "alert-ledger"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "repo": "skill:director-cut-studio",
+        "commit": "v0.1.0",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "inspiredBy": "original synthesis",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "100% 自研 MIT 纯文本资产，可直接随学员 2.0 技能包分发"
+        }
+      },
+      "readiness": "ready-spec",
+      "sourcePath": "original/director-cut-studio-mechanisms.mirror.json#clean-chapter-divider",
+      "runtimeDeps": []
+    },
+    {
+      "id": "capture-zoom-cursor-cue",
+      "name": "录屏局部推近与光标提示",
+      "group": "录屏局部放大与光标演出",
+      "mode": "parametric-code",
+      "audio": false,
+      "description": "对已通过凭证安全扫描的真实软件录屏区间进行 1.6 至 2.4 倍局部镜头跟随，并在点击或复制瞬间叠加清晰光标涟漪与状态反馈签。",
+      "motionNotes": "每次镜头推近在 0.55 秒内到位并停稳阅读，单次连续平移不超过 1.4 秒、纯滚动不超过 2.0 秒；严禁整窗原样缩小干播导致文字低于 24 像素。",
+      "inputs": {
+        "clipPath": {
+          "type": "string",
+          "required": true,
+          "example": "media/clean-demo-capture.mp4"
+        },
+        "safeRangeSec": {
+          "type": "array<number>",
+          "required": true,
+          "example": [
+            4.2,
+            11.8
+          ]
+        },
+        "targetPointNormalized": {
+          "type": "object",
+          "required": true,
+          "example": {
+            "x": 0.64,
+            "y": 0.38
+          }
+        },
+        "zoomScale": {
+          "type": "number",
+          "required": true,
+          "example": 2
+        },
+        "actionBadge": {
+          "type": "string",
+          "required": false,
+          "maxChars": 12,
+          "example": "点击复制脱敏配置"
+        }
+      },
+      "compatibleSkins": [
+        "clean-product-glass",
+        "obsidian-terminal",
+        "warm-editorial",
+        "alert-ledger"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "repo": "skill:director-cut-studio",
+        "commit": "v0.1.0",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "inspiredBy": "original synthesis",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "100% 自研 MIT 纯文本资产，可直接随学员 2.0 技能包分发"
+        }
+      },
+      "readiness": "ready-spec",
+      "sourcePath": "original/director-cut-studio-mechanisms.mirror.json#capture-zoom-cursor-cue",
+      "runtimeDeps": []
+    },
+    {
+      "id": "shotcraft-page-cam",
+      "name": "2.5D/3D 高清页面漫游相机（PageCam）",
+      "group": "真实界面聚光推近",
+      "mode": "remotion-component",
+      "readiness": "ready-with-remotion",
+      "audio": false,
+      "sourcePath": "vendor/video-shotcraft/assets/lib/PageCam.tsx",
+      "sha256": "1679bfc0c15973d5a51f6b600ae17d4d8c06c2fa3f8513e5110f9d0b9b3271de",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "在 2x 全页真实截图上按关键帧序列执行平滑平移、缩放、可选三维倾角与景深遮罩，是真实软件界面镜头的基础底座。",
+      "inputs": {
+        "src": {
+          "type": "string",
+          "required": true,
+          "example": "textures/live/page-2x.png"
+        },
+        "pageH": {
+          "type": "number",
+          "required": true,
+          "example": 2400
+        },
+        "keys": {
+          "type": "array<CamKey>",
+          "required": true,
+          "example": [
+            {
+              "frame": 0,
+              "cx": 960,
+              "cy": 540,
+              "zoom": 1
+            }
+          ]
+        }
+      },
+      "license": "Apache-2.0",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/Vincentwei1021/video-shotcraft",
+        "commit": "a05b9b1bd88404db8608b97ee55fb20e5b506db2",
+        "license": "Apache-2.0",
+        "attribution": "Copyright 2026 Wei Yihao",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "须随附 Apache-2.0 LICENSE 与版权署名，并提醒 Remotion >3 人团队商业授权边界"
+        }
+      }
+    },
+    {
+      "id": "shotcraft-clip-card",
+      "name": "实机视频圆角卡片主角容器（ClipCard）",
+      "group": "录屏局部放大与光标演出",
+      "mode": "remotion-component",
+      "readiness": "ready-with-remotion",
+      "audio": false,
+      "sourcePath": "vendor/video-shotcraft/assets/lib/ClipCard.tsx",
+      "sha256": "3532788285cfe52fef4e836979832054c41885b238f4055fd84b40c8de44670b",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "将外部实拍或实机录屏片段封装为带圆角、题注与无缝交叉淡化循环的卡片主角，供各类运镜骨架直接驱动。",
+      "inputs": {
+        "src": {
+          "type": "string",
+          "required": true,
+          "example": "clips/clean-demo.mp4"
+        },
+        "size": {
+          "type": "number",
+          "required": false,
+          "example": 560
+        },
+        "durationInFrames": {
+          "type": "integer",
+          "required": true,
+          "example": 120
+        }
+      },
+      "license": "Apache-2.0",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/Vincentwei1021/video-shotcraft",
+        "commit": "a05b9b1bd88404db8608b97ee55fb20e5b506db2",
+        "license": "Apache-2.0",
+        "attribution": "Copyright 2026 Wei Yihao",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "须随附 Apache-2.0 LICENSE 与版权署名"
+        }
+      }
+    },
+    {
+      "id": "shotcraft-digit-roll",
+      "name": "里程表式等宽数字滚轮（DigitRoll）",
+      "group": "数字滚数与账单",
+      "mode": "remotion-component",
+      "readiness": "ready-with-remotion",
+      "audio": false,
+      "sourcePath": "vendor/video-shotcraft/assets/lib/DigitRoll.tsx",
+      "sha256": "aeb03c74d481a238dcd413af3054c264f9b4f91d5c745620e10a361fa4cbc20b",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "按字符错峰纵向滚过一整条数字带后精准落定在目标数值，支持等宽对齐防抖动。",
+      "inputs": {
+        "value": {
+          "type": "string",
+          "required": true,
+          "example": "21,000"
+        },
+        "delay": {
+          "type": "integer",
+          "required": false,
+          "example": 0
+        },
+        "fontSize": {
+          "type": "number",
+          "required": false,
+          "example": 64
+        }
+      },
+      "license": "Apache-2.0",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/Vincentwei1021/video-shotcraft",
+        "commit": "a05b9b1bd88404db8608b97ee55fb20e5b506db2",
+        "license": "Apache-2.0",
+        "attribution": "Copyright 2026 Wei Yihao",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "须随附 Apache-2.0 LICENSE 与版权署名"
+        }
+      }
+    },
+    {
+      "id": "shotcraft-flash-cut",
+      "name": "暖白高光快切遮罩（FlashCut）",
+      "group": "章节转场卡",
+      "mode": "remotion-component",
+      "readiness": "ready-with-remotion",
+      "audio": false,
+      "sourcePath": "vendor/video-shotcraft/assets/lib/FlashCut.tsx",
+      "sha256": "2e8d9e6319f99970be839f05bc869467b3d580aaa40809efb04b5dc02dd84c7f",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "在硬切点叠加短促柔和的径向高光闪白过渡，适合快节奏三连切与亮场镜头衔接。",
+      "inputs": {
+        "duration": {
+          "type": "integer",
+          "required": false,
+          "example": 10
+        }
+      },
+      "license": "Apache-2.0",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/Vincentwei1021/video-shotcraft",
+        "commit": "a05b9b1bd88404db8608b97ee55fb20e5b506db2",
+        "license": "Apache-2.0",
+        "attribution": "Copyright 2026 Wei Yihao",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "须随附 Apache-2.0 LICENSE 与版权署名"
+        }
+      }
+    },
+    {
+      "id": "shotcraft-caption-strip",
+      "name": "底栏等宽信息字幕条（Caption）",
+      "group": "结论胶囊收束",
+      "mode": "remotion-component",
+      "readiness": "adaptation-required",
+      "audio": false,
+      "sourcePath": "vendor/video-shotcraft/assets/lib/Caption.tsx",
+      "sha256": "e5be094d9c4321296da5078e51a83147aa39e4d95c95dccc2bf53b9f7d280d04",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "带前置色块与首尾 8 帧淡入淡出的极简信息条；注意默认 22px 仅作装饰角标，用作主解说字幕时须按小屏可读规范放大至 56px 档。",
+      "inputs": {
+        "text": {
+          "type": "string",
+          "required": true,
+          "example": "LIVE DOCUMENT VERIFICATION"
+        },
+        "duration": {
+          "type": "integer",
+          "required": true,
+          "example": 90
+        }
+      },
+      "license": "Apache-2.0",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/Vincentwei1021/video-shotcraft",
+        "commit": "a05b9b1bd88404db8608b97ee55fb20e5b506db2",
+        "license": "Apache-2.0",
+        "attribution": "Copyright 2026 Wei Yihao",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "须随附 Apache-2.0 LICENSE 与版权署名"
+        }
+      },
+      "supersededBy": "adapted-p0-5-safe-subtitle-bar",
+      "readinessNote": "上游原始未皮肤化原语本身需适配，通用适配已清零并由已真实渲染验真的 adapted-p0-5-safe-subtitle-bar（adapted/video-shotcraft-hud/src/SafeSubtitleBar.tsx）替代；日常出片直接选用该 adapted 条目。"
+    },
+    {
+      "id": "shotcraft-vertical-ticker",
+      "name": "3D 透视多列无限滚动墙（VerticalTicker）",
+      "group": "列表展开与画布移交",
+      "mode": "remotion-component",
+      "readiness": "ready-with-remotion",
+      "audio": false,
+      "sourcePath": "vendor/video-shotcraft/assets/lib/VerticalTicker.tsx",
+      "sha256": "e4f90b838559beae465c6bb08736c00097bb0107d6dd4a378f64308e2acf1bae",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "支持仰角透视与上下渐变雾化遮罩的多列反向无缝循环卡片瀑布墙，已修正奇偶间距跳变。",
+      "inputs": {
+        "columns": {
+          "type": "array<TickerColumn>",
+          "required": true,
+          "example": []
+        },
+        "tiltDeg": {
+          "type": "number",
+          "required": false,
+          "example": 18
+        }
+      },
+      "license": "Apache-2.0",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/Vincentwei1021/video-shotcraft",
+        "commit": "a05b9b1bd88404db8608b97ee55fb20e5b506db2",
+        "license": "Apache-2.0",
+        "attribution": "Copyright 2026 Wei Yihao",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "须随附 Apache-2.0 LICENSE 与版权署名"
+        }
+      }
+    },
+    {
+      "id": "shotcraft-flat-panel-3d",
+      "name": "3D 桌面接触影平铺面板（FlatPanel）",
+      "group": "真实界面聚光推近",
+      "mode": "remotion-component",
+      "readiness": "adaptation-required",
+      "audio": false,
+      "sourcePath": "vendor/video-shotcraft/assets/lib/FlatPanel.tsx",
+      "sha256": "e5dff9388d24376db383873ce8ce32e3264ab5ef35c959733fbc568efef6acdd",
+      "runtimeDeps": [
+        "remotion",
+        "react",
+        "three",
+        "@react-three/fiber",
+        "@remotion/three"
+      ],
+      "description": "在 Three.js 三维空间中渲染带柔和径向接触阴影的 UI 纹理卡片平面，适合侧斜环绕与立体堆叠特写。",
+      "inputs": {
+        "width": {
+          "type": "number",
+          "required": true,
+          "example": 3.2
+        },
+        "height": {
+          "type": "number",
+          "required": true,
+          "example": 1.8
+        },
+        "yaw": {
+          "type": "number",
+          "required": false,
+          "example": 0.15
+        }
+      },
+      "license": "Apache-2.0",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/Vincentwei1021/video-shotcraft",
+        "commit": "a05b9b1bd88404db8608b97ee55fb20e5b506db2",
+        "license": "Apache-2.0",
+        "attribution": "Copyright 2026 Wei Yihao",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "须随附 Apache-2.0 LICENSE 与署名，并声明额外依赖 three 生态包"
+        }
+      },
+      "supersededBy": "adapted-p1-shotcraft-3d-desk-card",
+      "readinessNote": "上游原始未皮肤化原语本身需适配，通用适配已清零并由已真实渲染验真的 adapted-p1-shotcraft-3d-desk-card（adapted/video-shotcraft-3d/src/DeskCardStage3D.tsx）替代；日常出片直接选用该 adapted 条目。"
+    },
+    {
+      "id": "muzhi-row-canvas-transfer",
+      "name": "列表行同物飞入画布原语（RowCanvasTransfer）",
+      "group": "列表展开与画布移交",
+      "mode": "react-semantic-primitive",
+      "readiness": "adaptation-required",
+      "audio": false,
+      "sourcePath": "vendor/muzhi-semantic-actions/src/RowCanvasTransfer.tsx",
+      "sha256": "4e9166f220dfcddfd1b9fef819c14586ab3564921695bbf7f258359ca9358513",
+      "runtimeDeps": [
+        "react"
+      ],
+      "description": "保证列表槽位与目标展开画布在迁移全程共享唯一对象实例与弧线轨迹，需接入项目皮肤与具体卡片视图。",
+      "inputs": {
+        "frame": {
+          "type": "integer",
+          "required": true,
+          "example": 18
+        },
+        "items": {
+          "type": "array<object>",
+          "required": true,
+          "example": []
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留上游原始 MIT 版权与许可声明，需配合 React 工程封装皮肤"
+        }
+      },
+      "supersededBy": "adapted-p0-2-list-to-canvas-flow",
+      "readinessNote": "上游原始未皮肤化原语本身需适配，通用适配已清零并由已真实渲染验真的 adapted-p0-2-list-to-canvas-flow（adapted/muzhi-semantic-actions/src/ListToCanvasFlow.tsx）替代；日常出片直接选用该 adapted 条目。"
+    },
+    {
+      "id": "muzhi-focus-handoff",
+      "name": "新旧焦点景深交棒原语（FocusHandoff）",
+      "group": "真实界面聚光推近",
+      "mode": "react-semantic-primitive",
+      "readiness": "adaptation-required",
+      "audio": false,
+      "sourcePath": "vendor/muzhi-semantic-actions/src/FocusHandoff.tsx",
+      "sha256": "7fde3b3c6043316dd680036cb6e956907b0306bc7ed6931f760d1ab97c13de61",
+      "runtimeDeps": [
+        "react"
+      ],
+      "description": "严格编排旧焦点退场虚化与新焦点入场停读的帧序状态机，防止两层标注同屏打架。",
+      "inputs": {
+        "frame": {
+          "type": "integer",
+          "required": true,
+          "example": 24
+        },
+        "timeline": {
+          "type": "object",
+          "required": true,
+          "example": {
+            "holdEnd": 15,
+            "handoffEnd": 30
+          }
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留上游原始 MIT 版权与许可声明"
+        }
+      },
+      "supersededBy": "adapted-p0-2-focus-handoff-stage",
+      "readinessNote": "上游原始未皮肤化原语本身需适配，通用适配已清零并由已真实渲染验真的 adapted-p0-2-focus-handoff-stage（adapted/muzhi-semantic-actions/src/FocusHandoffStage.tsx）替代；日常出片直接选用该 adapted 条目。"
+    },
+    {
+      "id": "muzhi-polar-contour-morph",
+      "name": "星形闭合轮廓极坐标形变原语（PolarContourMorph）",
+      "group": "双态反差对比",
+      "mode": "react-semantic-primitive",
+      "readiness": "adaptation-required",
+      "audio": false,
+      "sourcePath": "vendor/muzhi-semantic-actions/src/PolarContourMorph.tsx",
+      "sha256": "4a4ac12c6af394b540cf24f2d717114a51ac356cf9773d774335907a0c68c22f",
+      "runtimeDeps": [
+        "react"
+      ],
+      "description": "在等角度正半径采样约束下实现两个闭合星形能力雷达或区域轮廓的平滑 SVG 形变。",
+      "inputs": {
+        "samplesA": {
+          "type": "array<number>",
+          "required": true,
+          "example": [
+            80,
+            95,
+            70,
+            88
+          ]
+        },
+        "samplesB": {
+          "type": "array<number>",
+          "required": true,
+          "example": [
+            110,
+            105,
+            115,
+            108
+          ]
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留上游原始 MIT 版权与许可声明"
+        }
+      },
+      "supersededBy": "adapted-p0-2-polar-contour-morph",
+      "readinessNote": "上游原始未皮肤化原语本身需适配，通用适配已清零并由已真实渲染验真的 adapted-p0-2-polar-contour-morph（adapted/muzhi-semantic-actions/src/PolarContourMorphStage.tsx）替代；日常出片直接选用该 adapted 条目。"
+    },
+    {
+      "id": "muzhi-count-particle-fill",
+      "name": "有单位离散颗粒筑柱原语（CountParticleFill）",
+      "group": "数字滚数与账单",
+      "mode": "react-semantic-primitive",
+      "readiness": "adaptation-required",
+      "audio": false,
+      "sourcePath": "vendor/muzhi-semantic-actions/src/CountParticleFill.tsx",
+      "sha256": "ee3d02f3a837654471e8a417a5e5ddb4a7221f667b77053ec50c6829c95c1745",
+      "runtimeDeps": [
+        "react"
+      ],
+      "description": "按严格可整除的单位代表量驱动最多 200 颗离散颗粒落体筑柱，直观展现人数或样本量级差距。",
+      "inputs": {
+        "particleValue": {
+          "type": "integer",
+          "required": true,
+          "example": 10
+        },
+        "unit": {
+          "type": "string",
+          "required": true,
+          "example": "人"
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留上游原始 MIT 版权与许可声明"
+        }
+      },
+      "supersededBy": "adapted-p0-2-count-particle-fill",
+      "readinessNote": "上游原始未皮肤化原语本身需适配，通用适配已清零并由已真实渲染验真的 adapted-p0-2-count-particle-fill（adapted/muzhi-semantic-actions/src/CountParticleFillStage.tsx）替代；日常出片直接选用该 adapted 条目。"
+    },
+    {
+      "id": "muzhi-scene-coordinate",
+      "name": "同世界相机推近与滚动制动纯函数（SceneCoordinate）",
+      "group": "录屏局部放大与光标演出",
+      "mode": "ts-geometry-helper",
+      "readiness": "ready-pure-logic",
+      "readinessNote": "纯逻辑/几何函数（零运行时依赖）可直接 import 复用；绑定皮肤封装成具体视觉组件需适配（示例见 adapted/shotcraft-x-muzhi-capture/）。",
+      "audio": false,
+      "sourcePath": "vendor/muzhi-semantic-actions/src/SceneCoordinate.ts",
+      "sha256": "9c76278320403c939f81d5070d04ef4df69a0367b0bed50e1e3c893b1a004dfb",
+      "runtimeDeps": [],
+      "description": "提供 cameraAt 与 scrollBrakeAt 纯数学计算，保证推近过程中光标逆缩放尺寸恒定且滚动按上限平滑刹停。纯逻辑/几何函数可直接复用，绑定皮肤封装成具体视觉组件需适配。",
+      "inputs": {
+        "frame": {
+          "type": "integer",
+          "required": true,
+          "example": 30
+        },
+        "targetBox": {
+          "type": "object",
+          "required": true,
+          "example": {
+            "x": 240,
+            "y": 180,
+            "w": 640,
+            "h": 360
+          }
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留上游原始 MIT 版权与许可声明"
+        }
+      }
+    },
+    {
+      "id": "muzhi-chart-geometry",
+      "name": "堆叠分母守恒与折线读数同步纯函数（ChartGeometry）",
+      "group": "数字滚数与账单",
+      "mode": "ts-geometry-helper",
+      "readiness": "ready-pure-logic",
+      "readinessNote": "纯逻辑/几何函数（零运行时依赖）可直接 import 复用；绑定皮肤封装成具体视觉图表组件需适配。",
+      "audio": false,
+      "sourcePath": "vendor/muzhi-semantic-actions/src/ChartGeometry.ts",
+      "sha256": "022b7b406cd4535dff9c1bde57492891a9f3d961c27667fafdbc45033c377ff8",
+      "runtimeDeps": [],
+      "description": "校验堆叠图总和守恒并使生长中折线的已绘路径、端点圆标与数值读数共享同一精确插值状态。纯逻辑/几何函数可直接复用，绑定皮肤封装成具体视觉组件需适配。",
+      "inputs": {
+        "series": {
+          "type": "array<number>",
+          "required": true,
+          "example": [
+            12,
+            30,
+            58
+          ]
+        },
+        "progress": {
+          "type": "number",
+          "required": true,
+          "example": 0.75
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留上游原始 MIT 版权与许可声明"
+        }
+      }
+    },
+    {
+      "id": "muzhi-path-arc",
+      "name": "三次贝塞尔弧长与时间映射纯函数（PathArc）",
+      "group": "多资料流汇聚",
+      "mode": "ts-geometry-helper",
+      "readiness": "ready-pure-logic",
+      "readinessNote": "纯逻辑/几何函数（零运行时依赖）可直接 import 复用；绑定皮肤封装成具体视觉动效组件需适配。",
+      "audio": false,
+      "sourcePath": "vendor/muzhi-semantic-actions/src/PathArc.ts",
+      "sha256": "6fd5c66ac8d1f44308479b5a4b3a779b555605b9d9e40f9fb2fa1826fbd192bd",
+      "runtimeDeps": [],
+      "description": "从四个有限控制点计算三次贝塞尔飞行轨迹的坐标位置与近似累计弧长比例，用于卡片汇流连线动画。纯逻辑/几何函数可直接复用，绑定皮肤封装成具体视觉组件需适配。",
+      "inputs": {
+        "controlPoints": {
+          "type": "array<object>",
+          "required": true,
+          "example": []
+        },
+        "t": {
+          "type": "number",
+          "required": true,
+          "example": 0.5
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留上游原始 MIT 版权与许可声明"
+        }
+      }
+    },
+    {
+      "id": "shotcraft-ink-press-template",
+      "name": "Ink Press 纸墨产品宣传片模板源码（Main）",
+      "group": "真实界面聚光推近",
+      "mode": "remotion-template",
+      "readiness": "adaptation-required",
+      "audio": false,
+      "sourcePath": "vendor/video-shotcraft/template/src/aifl/Main.tsx",
+      "sha256": "8cae93951c2563b5977a6fd153fd80924c8b4694fc7edaff71ea699bf4ea0041",
+      "runtimeDeps": [
+        "remotion",
+        "react",
+        "react-dom"
+      ],
+      "description": "36.2s（1085 帧 @ 30fps）完整 16:9 产品宣传片多场景骨架与多主题配色模板；媒体不随库，且源码保留上游示例品牌与英文演示文案（仅作参考，使用前必须替换，不得当可直接上线成品，替换时不得删除原 Apache-2.0 许可与署名注释）。须按 template/TEMPLATE.md 替换真实 2x/4x 截图、live-layout.json、中文文案与 CC0 音效（参数化去品牌骨架另见 adapted/video-shotcraft-ink-press/）。",
+      "inputs": {
+        "theme": {
+          "type": "string",
+          "required": false,
+          "example": "ink-press"
+        },
+        "colors": {
+          "type": "object",
+          "required": false,
+          "example": {
+            "accent": "#955905",
+            "surface": "#f2eee6"
+          }
+        },
+        "bgm": {
+          "type": "boolean",
+          "required": false,
+          "example": false
+        }
+      },
+      "license": "Apache-2.0",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/Vincentwei1021/video-shotcraft",
+        "commit": "a05b9b1bd88404db8608b97ee55fb20e5b506db2",
+        "license": "Apache-2.0",
+        "attribution": "Copyright 2026 Wei Yihao",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "须保留 Apache-2.0 LICENSE 与版权署名，提醒 Remotion >3 人商业授权边界，且须按 TEMPLATE.md 自行替换真实截图与合规音效"
+        }
+      },
+      "supersededBy": "adapted-p0-3-ink-press-parameterized",
+      "readinessNote": "上游原始未皮肤化原语本身需适配，通用适配已清零并由已真实渲染验真的 adapted-p0-3-ink-press-parameterized（adapted/video-shotcraft-ink-press/src/ParameterizedInkPressPromo.tsx）替代；日常出片直接选用该 adapted 条目。"
+    },
+    {
+      "id": "muzhi-pilot-layered-question-card",
+      "name": "竖屏三层视差问题拆解卡（LayeredQuestionCard）",
+      "group": "列表展开与画布移交",
+      "mode": "remotion-component",
+      "readiness": "adaptation-required",
+      "audio": false,
+      "sourcePath": "vendor/muzhi-knowledge-pilot/src/LayeredQuestionCard.tsx",
+      "sha256": "b72a155fc909c451a2fba949b88f620e0fac1aa18131462fcf18917058a58efd",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "9:16 竖屏三层克制视差问题拆解卡（零媒体、零受限字体）；默认预览画幅 720×1280，正式出片建议等比升至 1080×1920 并绑定我方皮肤 Tokens 与 20:9 安全区。",
+      "inputs": {
+        "eyebrow": {
+          "type": "string",
+          "required": true,
+          "example": "知识解释 / 先拆问题"
+        },
+        "title": {
+          "type": "string",
+          "required": true,
+          "example": "先明确：真正要判断什么？"
+        },
+        "lead": {
+          "type": "string",
+          "required": true,
+          "example": "把模糊问题改写成可核对条件"
+        },
+        "prompts": {
+          "type": "array<string>",
+          "required": true,
+          "example": [
+            "目标是什么？",
+            "当前条件？",
+            "缺哪条证据？"
+          ]
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）",
+        "inspiredBy": "video-shotcraft MultiplaneReal (Apache-2.0)",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留上游 MIT 许可与 Apache-2.0 机制署名，需宿主 React/Remotion 运行时"
+        }
+      },
+      "supersededBy": "adapted-p0-1-layered-question-1080",
+      "readinessNote": "上游原始未皮肤化原语本身需适配，通用适配已清零并由已真实渲染验真的 adapted-p0-1-layered-question-1080（adapted/muzhi-knowledge-pilot/src/LayeredQuestionCard1080.tsx）替代；日常出片直接选用该 adapted 条目。"
+    },
+    {
+      "id": "muzhi-pilot-timeline-progress",
+      "name": "竖屏三阶段垂直推进时间轴（TimelineProgress）",
+      "group": "时间轴与阶梯演进",
+      "mode": "remotion-component",
+      "readiness": "adaptation-required",
+      "audio": false,
+      "sourcePath": "vendor/muzhi-knowledge-pilot/src/TimelineProgress.tsx",
+      "sha256": "22368802c191613fd47646861572c4b9fbe4630dc0789b148a86ace9f0d5a3d3",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "9:16 竖屏三步顺序推进垂直时间轴与阅读游标（零媒体、零受限字体）；默认 720×1280，正式出片需升至 1080×1920 并换入真实步骤与我方皮肤 Tokens。",
+      "inputs": {
+        "eyebrow": {
+          "type": "string",
+          "required": true,
+          "example": "阶段推进"
+        },
+        "title": {
+          "type": "string",
+          "required": true,
+          "example": "按顺序推进，不跳步"
+        },
+        "steps": {
+          "type": "array<object>",
+          "required": true,
+          "example": [
+            {
+              "index": "01",
+              "title": "明确问题",
+              "detail": "写清可回答目标"
+            }
+          ]
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）",
+        "inspiredBy": "video-shotcraft TimelineTravel (Apache-2.0)",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留上游 MIT 许可与 Apache-2.0 机制署名，需宿主 React/Remotion 运行时"
+        }
+      },
+      "supersededBy": "adapted-p0-1-timeline-progress-1080",
+      "readinessNote": "上游原始未皮肤化原语本身需适配，通用适配已清零并由已真实渲染验真的 adapted-p0-1-timeline-progress-1080（adapted/muzhi-knowledge-pilot/src/TimelineProgress1080.tsx）替代；日常出片直接选用该 adapted 条目。"
+    },
+    {
+      "id": "muzhi-pilot-condition-comparison",
+      "name": "竖屏双栏条件对照与分群示意（ConditionComparison）",
+      "group": "双态反差对比",
+      "mode": "remotion-component",
+      "readiness": "adaptation-required",
+      "audio": false,
+      "sourcePath": "vendor/muzhi-knowledge-pilot/src/ConditionComparison.tsx",
+      "sha256": "6dc22751a1a2155b1b8fefbdfc4c1dc07833929b953d20867b57177b94ab29a1",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "9:16 竖屏双栏条件对照加 24 点离散分群示意与底部结论条（零媒体、零受限字体）；默认 720×1280，正式出片需升至 1080×1920 并替换为真实条件对照内容。",
+      "inputs": {
+        "eyebrow": {
+          "type": "string",
+          "required": true,
+          "example": "条件对照"
+        },
+        "title": {
+          "type": "string",
+          "required": true,
+          "example": "先确认是否同一口径"
+        },
+        "left": {
+          "type": "object",
+          "required": true,
+          "example": {
+            "label": "旧方案",
+            "prompts": [
+              "口径A"
+            ]
+          }
+        },
+        "right": {
+          "type": "object",
+          "required": true,
+          "example": {
+            "label": "新方案",
+            "prompts": [
+              "口径B"
+            ]
+          }
+        },
+        "evidenceLine": {
+          "type": "string",
+          "required": true,
+          "example": "先对照条件，再下结论"
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "upstream-vendor-import",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）",
+        "inspiredBy": "video-shotcraft UnitDotSwarmRegroupV2 (Apache-2.0)",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留上游 MIT 许可与 Apache-2.0 机制署名，需宿主 React/Remotion 运行时"
+        }
+      },
+      "supersededBy": "adapted-p0-1-condition-comparison-1080",
+      "readinessNote": "上游原始未皮肤化原语本身需适配，通用适配已清零并由已真实渲染验真的 adapted-p0-1-condition-comparison-1080（adapted/muzhi-knowledge-pilot/src/ConditionComparison1080.tsx）替代；日常出片直接选用该 adapted 条目。"
+    },
+    {
+      "id": "adapted-p0-1-layered-question-1080",
+      "name": "[P0-1] 1080×1920 竖屏三层视差问题拆解卡（LayeredQuestionCard1080）",
+      "group": "列表展开与画布移交",
+      "mode": "remotion-adapted-component",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "strictTsc": true,
+        "renderStill": true,
+        "renderMp4": true,
+        "visualInspected": true
+      },
+      "audio": false,
+      "sourcePath": "adapted/muzhi-knowledge-pilot/src/LayeredQuestionCard1080.tsx",
+      "sha256": "ea9be8431087472439132ff33d1c068a635480fd83abc03f927fe0bb0f436368",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "P0-1 适配件：升级至 1080×1920 竖屏、绑定 4 套 director-cut-studio 皮肤 Tokens、内建 20:9 安全区（底栏 ≥380px）与 ≤14 字单行中文字幕门禁。",
+      "inputs": {
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "example": "alert-ledger"
+        },
+        "eyebrow": {
+          "type": "string",
+          "required": true,
+          "example": "第一步 · 先拆口径"
+        },
+        "title": {
+          "type": "string",
+          "required": true,
+          "example": "同样做视频，成本差在哪？"
+        },
+        "lead": {
+          "type": "string",
+          "required": true,
+          "example": "把模糊感受拆成可核对条件"
+        },
+        "prompts": {
+          "type": "array<string>",
+          "required": true,
+          "example": [
+            "是不是同一画幅？",
+            "有没有真机证据？"
+          ]
+        },
+        "subtitle": {
+          "type": "string",
+          "required": false,
+          "example": "先把判断条件拆清楚"
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "adapted-from-vendor",
+        "upstreamPath": "vendor/muzhi-knowledge-pilot/src/LayeredQuestionCard.tsx",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）; inspired by video-shotcraft MultiplaneReal (Apache-2.0, Copyright 2026 Wei Yihao)",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留 MIT LICENSE 与 NOTICE 中的上游及机制署名"
+        }
+      }
+    },
+    {
+      "id": "adapted-p0-1-timeline-progress-1080",
+      "name": "[P0-1] 1080×1920 竖屏三阶段垂直推进时间轴（TimelineProgress1080）",
+      "group": "时间轴与阶梯演进",
+      "mode": "remotion-adapted-component",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "strictTsc": true,
+        "renderStill": true,
+        "renderMp4": false,
+        "visualInspected": true
+      },
+      "audio": false,
+      "sourcePath": "adapted/muzhi-knowledge-pilot/src/TimelineProgress1080.tsx",
+      "sha256": "f3431b62238ec69399baf8829870fe830be0036e6ccd8724fa0c665510b36a34",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "P0-1 适配件：1080×1920 竖屏三步顺序推进垂直时间轴，按 20:9 安全区动态计算步距，绑定 4 套皮肤与 ≤14 字单行字幕。",
+      "inputs": {
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "example": "warm-editorial"
+        },
+        "eyebrow": {
+          "type": "string",
+          "required": true,
+          "example": "阶段推进"
+        },
+        "title": {
+          "type": "string",
+          "required": true,
+          "example": "按顺序核对，不跳步"
+        },
+        "steps": {
+          "type": "array<object>",
+          "required": true,
+          "example": [
+            {
+              "index": "01",
+              "title": "明确问题",
+              "detail": "先定判断口径"
+            }
+          ]
+        },
+        "subtitle": {
+          "type": "string",
+          "required": false,
+          "example": "每一步都有对应证据"
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "adapted-from-vendor",
+        "upstreamPath": "vendor/muzhi-knowledge-pilot/src/TimelineProgress.tsx",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）; inspired by video-shotcraft TimelineTravel (Apache-2.0, Copyright 2026 Wei Yihao)",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留 MIT LICENSE 与 NOTICE 中的上游及机制署名"
+        }
+      }
+    },
+    {
+      "id": "adapted-p0-1-condition-comparison-1080",
+      "name": "[P0-1] 1080×1920 竖屏双栏条件对照与分群示意（ConditionComparison1080）",
+      "group": "双态反差对比",
+      "mode": "remotion-adapted-component",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "strictTsc": true,
+        "renderStill": true,
+        "renderMp4": false,
+        "visualInspected": true
+      },
+      "audio": false,
+      "sourcePath": "adapted/muzhi-knowledge-pilot/src/ConditionComparison1080.tsx",
+      "sha256": "6535ee5f9f2e011e5540624f03670b0bc33892229a5ae5d3ae7fcb34b3c543d3",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "P0-1 适配件：1080×1920 竖屏双栏条件对照 + 24 点离散分群 + 底部证据条，绑定 4 套皮肤与 20:9 安全区。",
+      "inputs": {
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "example": "clean-product-glass"
+        },
+        "eyebrow": {
+          "type": "string",
+          "required": true,
+          "example": "条件对照"
+        },
+        "title": {
+          "type": "string",
+          "required": true,
+          "example": "比较之前，先确认同口径"
+        },
+        "left": {
+          "type": "object",
+          "required": true,
+          "example": {
+            "label": "旧做法",
+            "prompts": [
+              "口径混乱"
+            ]
+          }
+        },
+        "right": {
+          "type": "object",
+          "required": true,
+          "example": {
+            "label": "新方案",
+            "prompts": [
+              "逐项可核"
+            ]
+          }
+        },
+        "evidenceLine": {
+          "type": "string",
+          "required": true,
+          "example": "先对照条件再落结论"
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "adapted-from-vendor",
+        "upstreamPath": "vendor/muzhi-knowledge-pilot/src/ConditionComparison.tsx",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）; inspired by video-shotcraft UnitDotSwarmRegroupV2 (Apache-2.0, Copyright 2026 Wei Yihao)",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留 MIT LICENSE 与 NOTICE 中的上游及机制署名"
+        }
+      }
+    },
+    {
+      "id": "adapted-p0-2-list-to-canvas-flow",
+      "name": "[P0-2] 皮肤化列表展开画布组件（ListToCanvasFlow）",
+      "group": "列表展开与画布移交",
+      "mode": "react-adapted-component",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "strictTsc": true,
+        "renderStill": true,
+        "renderMp4": true,
+        "visualInspected": true
+      },
+      "audio": false,
+      "sourcePath": "adapted/muzhi-semantic-actions/src/ListToCanvasFlow.tsx",
+      "sha256": "e1d83bb053444f548be40f4f50ee29a44e9482aaff9940f1c31b19371eb50671",
+      "runtimeDeps": [
+        "react"
+      ],
+      "description": "P0-2 适配件：原样包裹 RowCanvasTransfer，补齐横竖屏安全区自动槽位计算与 4 套皮肤卡片壳，直接落地 list-to-canvas-flow。",
+      "inputs": {
+        "frame": {
+          "type": "integer",
+          "required": true,
+          "example": 24
+        },
+        "listTitle": {
+          "type": "string",
+          "required": true,
+          "example": "三类高频故障排查"
+        },
+        "items": {
+          "type": "array<object>",
+          "required": true,
+          "example": [
+            {
+              "id": "a",
+              "label": "软链失效",
+              "detailBody": "执行探针核验"
+            }
+          ]
+        },
+        "orientation": {
+          "type": "string",
+          "required": false,
+          "example": "landscape"
+        },
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "example": "obsidian-terminal"
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "adapted-from-vendor",
+        "upstreamPath": "vendor/muzhi-semantic-actions/src/RowCanvasTransfer.tsx",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留 MIT LICENSE 与 NOTICE"
+        }
+      }
+    },
+    {
+      "id": "adapted-p0-2-focus-handoff-stage",
+      "name": "[P0-2] 皮肤化有序焦点交棒舞台（FocusHandoffStage）",
+      "group": "真实界面聚光推近",
+      "mode": "react-adapted-component",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "strictTsc": true,
+        "renderStill": true,
+        "renderMp4": false,
+        "visualInspected": true
+      },
+      "audio": false,
+      "sourcePath": "adapted/muzhi-semantic-actions/src/FocusHandoffStage.tsx",
+      "sha256": "a7b389e8c722c46c7c7cc8cdc53281dc58bccd702a8c6ed8e4654b0602088363",
+      "runtimeDeps": [
+        "react"
+      ],
+      "description": "P0-2 适配件：原样包裹 FocusHandoff，强制旧焦点退暗离场后再锁新焦点并留足 >=0.85s 停读窗，附带 4 套皮肤卡片渲染。",
+      "inputs": {
+        "frame": {
+          "type": "integer",
+          "required": true,
+          "example": 40
+        },
+        "from": {
+          "type": "object",
+          "required": true,
+          "example": {
+            "id": "old",
+            "title": "旧焦点卡片"
+          }
+        },
+        "to": {
+          "type": "object",
+          "required": true,
+          "example": {
+            "id": "new",
+            "title": "新焦点卡片"
+          }
+        },
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "example": "clean-product-glass"
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "adapted-from-vendor",
+        "upstreamPath": "vendor/muzhi-semantic-actions/src/FocusHandoff.tsx",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留 MIT LICENSE 与 NOTICE"
+        }
+      }
+    },
+    {
+      "id": "adapted-p0-4-product-capture-cam",
+      "name": "[P0-4] 高清实机推近与凭证安全裁切通用件（ProductCaptureCam）",
+      "group": "录屏局部放大与光标演出",
+      "mode": "remotion-adapted-component",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "strictTsc": true,
+        "renderStill": true,
+        "renderMp4": true,
+        "visualInspected": true,
+        "mediaModesVerified": [
+          "screenshot",
+          "video-safeRangeSec"
+        ]
+      },
+      "audio": false,
+      "sourcePath": "adapted/shotcraft-x-muzhi-capture/src/ProductCaptureCam.tsx",
+      "sha256": "dbfc5c3fbe399bfcba00bc7f1538aa9129643f39c4483898eecacea6214c7893",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "P0-4 适配件：融合 PageCam 布局级 CSS zoom 与 SceneCoordinate 滚动制动/逆缩放光标，强制 safeRangeSec 凭证物理裁切与实心脱敏遮罩（严格保留 Apache-2.0 + MIT 双许可）。",
+      "inputs": {
+        "mediaType": {
+          "type": "string",
+          "required": true,
+          "example": "video"
+        },
+        "src": {
+          "type": "string",
+          "required": true,
+          "example": "captures/clean-demo.mp4"
+        },
+        "mediaWidth": {
+          "type": "number",
+          "required": true,
+          "example": 1920
+        },
+        "mediaHeight": {
+          "type": "number",
+          "required": true,
+          "example": 1080
+        },
+        "safeRangeSec": {
+          "type": "array<number>",
+          "required": false,
+          "example": [
+            4.2,
+            11.8
+          ]
+        },
+        "keys": {
+          "type": "array<object>",
+          "required": true,
+          "example": [
+            {
+              "frame": 0,
+              "cx": 960,
+              "cy": 540,
+              "zoom": 1
+            }
+          ]
+        }
+      },
+      "license": "Apache-2.0",
+      "provenance": {
+        "origin": "adapted-from-vendor-combined",
+        "upstreamPaths": [
+          "vendor/video-shotcraft/assets/lib/PageCam.tsx (Apache-2.0, a05b9b1)",
+          "vendor/muzhi-semantic-actions/src/SceneCoordinate.ts (MIT, 03d0800)"
+        ],
+        "license": "Apache-2.0",
+        "attribution": "Copyright 2026 Wei Yihao (Apache-2.0) + Copyright (c) 2026 牧之远见（JasperMZ-Zcy）(MIT)",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "必须同时保留 LICENSE-APACHE-2.0、LICENSE-MIT 与 NOTICE，严禁改标 MIT"
+        }
+      }
+    },
+    {
+      "id": "adapted-p0-5-metric-digit-hero",
+      "name": "[P0-5] 皮肤化数字滚轮暴击卡（MetricDigitHero）",
+      "group": "数字滚数与账单",
+      "mode": "remotion-adapted-component",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "strictTsc": true,
+        "renderStill": true,
+        "renderMp4": true,
+        "visualInspected": true
+      },
+      "audio": false,
+      "sourcePath": "adapted/video-shotcraft-hud/src/MetricDigitHero.tsx",
+      "sha256": "209068f6c93f75114f99e4e291dc01c186344f229e57cab0ea06761ce0cfacca",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "P0-5 适配件：基于 DigitRoll.tsx（Apache-2.0）衍生，绑定 4 套皮肤、中文单位后缀、差额胶囊（danger/safe/accent）与 >=1.0s 停读预算校验。",
+      "inputs": {
+        "headline": {
+          "type": "string",
+          "required": true,
+          "example": "500人实战课隐性流量账"
+        },
+        "value": {
+          "type": "string",
+          "required": true,
+          "example": "21,000"
+        },
+        "unit": {
+          "type": "string",
+          "required": false,
+          "example": "元"
+        },
+        "deltaBadge": {
+          "type": "string",
+          "required": false,
+          "example": "抽走 14% 流水"
+        },
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "example": "alert-ledger"
+        }
+      },
+      "license": "Apache-2.0",
+      "provenance": {
+        "origin": "adapted-from-vendor",
+        "upstreamPath": "vendor/video-shotcraft/assets/lib/DigitRoll.tsx",
+        "repo": "https://github.com/Vincentwei1021/video-shotcraft",
+        "commit": "a05b9b1bd88404db8608b97ee55fb20e5b506db2",
+        "license": "Apache-2.0",
+        "attribution": "Copyright 2026 Wei Yihao",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "严格保留 Apache-2.0 LICENSE、NOTICE 与文件改动说明，严禁改标 MIT"
+        }
+      }
+    },
+    {
+      "id": "adapted-p0-5-safe-subtitle-bar",
+      "name": "[P0-5] 双模式合规单行字幕条（SafeSubtitleBar）",
+      "group": "结论胶囊收束",
+      "mode": "remotion-adapted-component",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "strictTsc": true,
+        "renderStill": true,
+        "renderMp4": true,
+        "visualInspected": true
+      },
+      "audio": false,
+      "sourcePath": "adapted/video-shotcraft-hud/src/SafeSubtitleBar.tsx",
+      "sha256": "38d61b6351e8bfdc703f540373d4ff7820479fd454faa8f5a4464f0180ce5bc7",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "P0-5 适配件：基于 Caption.tsx（Apache-2.0）衍生，支持 56px 主字幕（竖屏 ≤14 字 + 20:9 安全区 / 横屏 ≤20 字，去尾标点禁换行）与 22px 信息角标双模式。",
+      "inputs": {
+        "text": {
+          "type": "string",
+          "required": true,
+          "example": "先算清这笔隐性流量账"
+        },
+        "durationFrames": {
+          "type": "integer",
+          "required": true,
+          "example": 90
+        },
+        "mode": {
+          "type": "string",
+          "required": false,
+          "example": "subtitle"
+        },
+        "orientation": {
+          "type": "string",
+          "required": false,
+          "example": "vertical"
+        },
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "example": "alert-ledger"
+        }
+      },
+      "license": "Apache-2.0",
+      "provenance": {
+        "origin": "adapted-from-vendor",
+        "upstreamPath": "vendor/video-shotcraft/assets/lib/Caption.tsx",
+        "repo": "https://github.com/Vincentwei1021/video-shotcraft",
+        "commit": "a05b9b1bd88404db8608b97ee55fb20e5b506db2",
+        "license": "Apache-2.0",
+        "attribution": "Copyright 2026 Wei Yihao",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "严格保留 Apache-2.0 LICENSE、NOTICE 与文件改动说明，严禁改标 MIT"
+        }
+      }
+    },
+    {
+      "id": "adapted-p0-3-ink-press-parameterized",
+      "name": "[P0-3] Ink Press 参数化 10 段产品宣传骨架（ParameterizedInkPressPromo）",
+      "group": "真实界面聚光推近",
+      "mode": "remotion-adapted-template",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "strictTsc": true,
+        "renderStill": true,
+        "renderMp4": true,
+        "visualInspected": true,
+        "modeVerified": "placeholder+production",
+        "productionModeVerified": true,
+        "productionModePendingAssets": [],
+        "productionNotes": "2026-12-16 库外生产工程（视频成片/2026-12-16-InkPress生产验证/）：真实工作台 2x 整页 ×4 + 4x hero + live-layout.json + 6 个 CC0 音效素材（5 种入片，tick 未用）；1920×1080/30fps/1085 帧、36.224s 成片；真实片尾品牌卡。"
+      },
+      "audio": false,
+      "sourcePath": "adapted/video-shotcraft-ink-press/src/ParameterizedInkPressPromo.tsx",
+      "sha256": "20450be9a1df598a9fbac080e9cb18c23f2a0c9b1851d778e419f24f54956e38",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "P0-3 适配件：基于 Ink Press Main.tsx（Apache-2.0）完成去品牌与配置驱动改造，支持 10 段帧号自动重排、中性线框占位与 production 真实素材门禁；placeholder 与 production 均已真实渲染验证。production 模式使用真实 2x 全页截图、4x hero、live-layout.json 与可选 CC0 音效；开场 4x hero 按 layout 弹出、片尾为真实品牌卡。中段实机镜头为真实全页截图轻微推近，未全量移植原版 2.5D live 场景动画。",
+      "inputs": {
+        "config": {
+          "type": "object",
+          "required": true,
+          "example": "adapted/video-shotcraft-ink-press/src/example-neutral-config.json"
+        }
+      },
+      "license": "Apache-2.0",
+      "provenance": {
+        "origin": "adapted-from-vendor",
+        "upstreamPath": "vendor/video-shotcraft/template/src/aifl/Main.tsx",
+        "repo": "https://github.com/Vincentwei1021/video-shotcraft",
+        "commit": "a05b9b1bd88404db8608b97ee55fb20e5b506db2",
+        "license": "Apache-2.0",
+        "attribution": "Copyright 2026 Wei Yihao",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "严格保留 Apache-2.0 LICENSE、NOTICE 与改动说明；正式出片须替换真实脱敏截图与合规音效"
+        }
+      }
+    },
+    {
+      "id": "adapted-p0-2-polar-contour-morph",
+      "name": "[P0-2] 皮肤化星形极坐标轮廓形变舞台（PolarContourMorphStage）",
+      "group": "双态反差对比",
+      "mode": "react-adapted-component",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "strictTsc": true,
+        "renderStill": true,
+        "renderMp4": true,
+        "visualInspected": true
+      },
+      "audio": false,
+      "sourcePath": "adapted/muzhi-semantic-actions/src/PolarContourMorphStage.tsx",
+      "sha256": "c1020a2ce7e3aacd3573002c4a4f4109a4f8b14bc67de714be9b3636d6d7a1e8",
+      "runtimeDeps": [
+        "react"
+      ],
+      "description": "P0-2 适配件：原样包裹 PolarContourMorph，新增 3-16 维能力得分 64 采样重采样、4 套皮肤舞台、同心参考环、轴标签与横竖屏安全区单行字幕；已通过库外真实 PNG/MP4 渲染验真。",
+      "inputs": {
+        "frame": {
+          "type": "integer",
+          "required": true,
+          "example": 68
+        },
+        "title": {
+          "type": "string",
+          "required": true,
+          "example": "手工拼片 vs 组件库闭环能力轮廓"
+        },
+        "fromLabel": {
+          "type": "string",
+          "required": true,
+          "example": "旧做法"
+        },
+        "toLabel": {
+          "type": "string",
+          "required": true,
+          "example": "新方案"
+        },
+        "fromScores": {
+          "type": "array<number>",
+          "required": false,
+          "example": [
+            0.35,
+            0.52,
+            0.28,
+            0.46,
+            0.24,
+            0.42
+          ]
+        },
+        "toScores": {
+          "type": "array<number>",
+          "required": false,
+          "example": [
+            0.96,
+            0.8,
+            0.94,
+            0.76,
+            0.92,
+            0.86
+          ]
+        },
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "example": "obsidian-terminal"
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "adapted-from-vendor",
+        "upstreamPath": "vendor/muzhi-semantic-actions/src/PolarContourMorph.tsx",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留 MIT LICENSE 与 NOTICE"
+        }
+      }
+    },
+    {
+      "id": "adapted-p0-2-count-particle-fill",
+      "name": "[P0-2] 皮肤化单位离散颗粒筑柱舞台（CountParticleFillStage）",
+      "group": "数字滚数与账单",
+      "mode": "react-adapted-component",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "strictTsc": true,
+        "renderStill": true,
+        "renderMp4": false,
+        "visualInspected": true
+      },
+      "audio": false,
+      "sourcePath": "adapted/muzhi-semantic-actions/src/CountParticleFillStage.tsx",
+      "sha256": "7e97280aeca784204bf39738de1403e8e8d3d6cbce3edbad3dcd90f9469a8fc1",
+      "runtimeDeps": [
+        "react"
+      ],
+      "description": "P0-2 适配件：原样包裹 CountParticleFill，严格保留整除单位颗粒与 measured 数据校验；dataStatus=measured 时必须提供工程相对 sourcePath 与 64 位 SHA-256（仅做格式校验，不在渲染时读取/比对源文件，UI 不声称已核验来源）。已补齐 4 套皮肤外壳、来源徽章、横竖屏 20:9 安全区与单行中文字幕；已通过真实 PNG 静帧审图。",
+      "inputs": {
+        "frame": {
+          "type": "integer",
+          "required": true,
+          "example": 70
+        },
+        "title": {
+          "type": "string",
+          "required": true,
+          "example": "三种视频生产方式的月度返工耗时对比"
+        },
+        "columns": {
+          "type": "array<object>",
+          "required": true,
+          "example": [
+            {
+              "id": "manual",
+              "label": "纯手工重剪",
+              "value": 22
+            }
+          ]
+        },
+        "particleValue": {
+          "type": "integer",
+          "required": true,
+          "example": 2
+        },
+        "unit": {
+          "type": "string",
+          "required": true,
+          "example": "小时"
+        },
+        "basis": {
+          "type": "string",
+          "required": true,
+          "example": "每粒代表 2 小时返工耗时"
+        },
+        "dataStatus": {
+          "type": "string",
+          "required": true,
+          "example": "illustrative"
+        },
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "example": "alert-ledger"
+        }
+      },
+      "license": "MIT",
+      "provenance": {
+        "origin": "adapted-from-vendor",
+        "upstreamPath": "vendor/muzhi-semantic-actions/src/CountParticleFill.tsx",
+        "repo": "https://github.com/JasperMZ-Zcy/muzhi-video-studio.git",
+        "commit": "03d0800513237f4a5ca40302ca5cb1218adf4024",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 牧之远见（JasperMZ-Zcy）",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留 MIT LICENSE 与 NOTICE"
+        }
+      }
+    },
+    {
+      "id": "adapted-p1-shotcraft-3d-desk-card",
+      "name": "[P1] 3D 桌面接触影卡片舞台（DeskCardStage3D）",
+      "group": "真实界面聚光推近",
+      "mode": "remotion-adapted-3d-component",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "strictTsc": true,
+        "renderStill": true,
+        "renderMp4": true,
+        "visualInspected": true,
+        "webglRendererVerified": "macOS arm64 ANGLE WebGL (chrome-headless-shell)"
+      },
+      "audio": false,
+      "sourcePath": "adapted/video-shotcraft-3d/src/DeskCardStage3D.tsx",
+      "sha256": "4843168ec0b8c2aac8e8b16c8bacf60cd1f4404d5fc4fb19604ea0107ac29a60",
+      "runtimeDeps": [
+        "remotion",
+        "react",
+        "three",
+        "@react-three/fiber",
+        "@remotion/three"
+      ],
+      "optionalPeerDeps": [
+        "three",
+        "@types/three",
+        "@react-three/fiber",
+        "@remotion/three"
+      ],
+      "description": "P1 适配件：在 Remotion <ThreeCanvas> 中原样包裹 FlatPanel 并结合无副作用 3D 关键帧相机与手持微漂移（Apache-2.0，绝不改标 MIT），内置 4 套皮肤三维灯光、new Image() + delayRender 贴图提交（含卸载/换图句柄安全清理）与单行中文字幕；已通过真实双 2x 截图 3D PNG/MP4 渲染验真。",
+      "inputs": {
+        "cards": {
+          "type": "array<DeskCardSpec>",
+          "required": true,
+          "example": [
+            {
+              "id": "main",
+              "textureSrc": "captures/pc-01-overview-1440x900.png",
+              "aspectRatio": 1.6,
+              "width": 3.1
+            }
+          ]
+        },
+        "cameraPreset": {
+          "type": "string",
+          "required": false,
+          "example": "hero-glide"
+        },
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "example": "warm-editorial"
+        },
+        "subtitle": {
+          "type": "string",
+          "required": false,
+          "example": "三维桌面卡片真实贴图与运镜验证"
+        }
+      },
+      "license": "Apache-2.0",
+      "provenance": {
+        "origin": "adapted-from-vendor",
+        "upstreamPaths": [
+          "vendor/video-shotcraft/assets/lib/FlatPanel.tsx",
+          "vendor/video-shotcraft/assets/lib/helpers/camera.tsx",
+          "vendor/video-shotcraft/assets/lib/helpers/shake.ts",
+          "vendor/video-shotcraft/assets/lib/helpers/motion.ts"
+        ],
+        "repo": "https://github.com/Vincentwei1021/video-shotcraft",
+        "commit": "a05b9b1bd88404db8608b97ee55fb20e5b506db2",
+        "license": "Apache-2.0",
+        "attribution": "Copyright 2026 Wei Yihao",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "严格保留 Apache-2.0 LICENSE、NOTICE 与文件改动说明，严禁改标 MIT；声明可选 Three.js 生态 Peer 依赖与 Remotion >3 人团队商业授权边界"
+        }
+      }
+    }
+  ],
+  "inventory": {
+    "overviewDoc": "INVENTORY.md",
+    "summaryJson": "_inventory/summary.json",
+    "adaptationQueueDoc": "ADAPTATION-QUEUE.md"
+  }
+}

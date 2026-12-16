@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "mode": "placeholder",
+  "skinId": "warm-editorial",
+  "fps": 30,
+  "brand": {
+    "name": "示例产品工作台（待替换）",
+    "kicker": "PRODUCT WORKFLOW DEMO",
+    "tagline": "真实产品截图替换后出片 · 中性结构占位"
+  },
+  "shotDurations": {
+    "morning": 220,
+    "card1": 55,
+    "table": 190,
+    "macro": 100,
+    "card2": 55,
+    "chart": 105,
+    "cardWbr": 50,
+    "wbr": 110,
+    "card3": 55,
+    "outro": 145
+  },
+  "titleCards": {
+    "card1": {
+      "text": "核心流程，收进*同一块*工作台"
+    },
+    "card2": {
+      "text": "关键指标与证据，*同屏*核对",
+      "sub": "项已核验条目",
+      "subDigits": "12"
+    },
+    "cardWbr": {
+      "text": "每次改动，自动汇总进*周报*"
+    },
+    "card3": {
+      "text": "同一口径，*零返工*交付"
+    }
+  },
+  "captions": [
+    {
+      "shotId": "morning",
+      "offsetFrames": 90,
+      "durationFrames": 44,
+      "text": "全景总览与主角卡片聚光"
+    },
+    {
+      "shotId": "table",
+      "offsetFrames": 40,
+      "durationFrames": 52,
+      "text": "列表发牌展开与关键词筛选"
+    },
+    {
+      "shotId": "macro",
+      "offsetFrames": 12,
+      "durationFrames": 64,
+      "text": "详情页关键条目逐行落定"
+    },
+    {
+      "shotId": "chart",
+      "offsetFrames": 12,
+      "durationFrames": 68,
+      "text": "数据队列堆叠与计数确认"
+    },
+    {
+      "shotId": "wbr",
+      "offsetFrames": 14,
+      "durationFrames": 72,
+      "text": "复盘文档自动汇总与归档"
+    }
+  ],
+  "mediaSlots": {
+    "projectsFull": "",
+    "detailFull": "",
+    "papersFull": "",
+    "wbrFull": "",
+    "heroCard4x": "",
+    "layoutJson": ""
+  },
+  "audio": {
+    "sfxEnabled": false,
+    "bgmEnabled": false,
+    "sfxCues": []
+  }
+}

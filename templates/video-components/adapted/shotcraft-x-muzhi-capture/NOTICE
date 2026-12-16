@@ -1,0 +1,22 @@
+NOTICE — adapted/shotcraft-x-muzhi-capture (P0-4)
+
+This adapted component combines work from two permissively licensed upstream sources.
+The combined derivative work is distributed under the Apache License, Version 2.0,
+while preserving all original copyright and license notices of both upstream sources.
+
+1. PageCam layout-level CSS zoom camera:
+   Upstream:  https://github.com/Vincentwei1021/video-shotcraft (Commit a05b9b1)
+   File:      vendor/video-shotcraft/assets/lib/PageCam.tsx
+   License:   Apache License 2.0 (see LICENSE-APACHE-2.0)
+   Copyright: Copyright 2026 Wei Yihao
+
+2. SceneCoordinate camera & scroll-brake geometry:
+   Upstream:  https://github.com/JasperMZ-Zcy/muzhi-video-studio.git (Commit 03d0800)
+   File:      vendor/muzhi-semantic-actions/src/SceneCoordinate.ts
+   License:   MIT License (see LICENSE-MIT)
+   Copyright: Copyright (c) 2026 牧之远见（JasperMZ-Zcy）
+
+Adaptations (2026-12-16 by OldBulls):
+  Combined layout-level CSS zoom framing with inverse-scaled cursor sizing,
+  bounded scroll braking, 4-skin token callouts, opaque credential redaction masks,
+  and strict safeRangeSec video source clipping. No upstream media or fonts included.

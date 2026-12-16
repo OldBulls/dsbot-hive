@@ -1,0 +1,17 @@
+NOTICE — adapted/video-shotcraft-hud (P0-5)
+
+Upstream Source:
+  Repository: https://github.com/Vincentwei1021/video-shotcraft
+  Commit:     a05b9b1bd88404db8608b97ee55fb20e5b506db2
+  Files:      vendor/video-shotcraft/assets/lib/DigitRoll.tsx
+              vendor/video-shotcraft/assets/lib/Caption.tsx
+  License:    Apache License, Version 2.0 (see LICENSE)
+  Copyright:  Copyright 2026 Wei Yihao
+
+Adaptations (2026-12-16 by OldBulls):
+  Derived under Apache License 2.0 (NOT relicensed to MIT):
+  - Bound DigitRoll to director-cut-studio 4 skin tokens, added Chinese unit suffix,
+    delta pill badge, and >= 1.0s post-settle reading hold check (MetricDigitHero.tsx);
+  - Upgraded Caption into dual-mode SafeSubtitleBar.tsx supporting both original 22px
+    info-strip (`badge`) and 56px main Chinese subtitle (`subtitle`) with 20:9 safe zone
+    and strict <=14-char (vertical) / <=20-char (landscape) single-line guards.

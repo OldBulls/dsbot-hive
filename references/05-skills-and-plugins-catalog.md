@@ -60,9 +60,7 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 - **什么时候用**：开新项目、整理旧项目、把长文或对话拆成项目文档、接手别人留下的项目。
 - **安装**：解包后整目录复制到 `~/.agents/skills/better-notes/`（含 `REFERENCE.md` 命名词表）。
 
-### 3. 产品内置技能（随宿主发布，无需锁表）
-
-文档查询、插件开发、维护诊断、问题上报等随安装包发布，版本跟宿主走。
+- **产品内置技能（随宿主发布，无需锁表）**：文档查询、插件开发、维护诊断、问题上报等随安装包发布，版本跟宿主走。
 
 ## 四、选装（optional · 许可清晰 · 可自动安装）
 
@@ -70,6 +68,7 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 |---|---|---|---|
 | `video-shotcraft` | Apache-2.0 | 用真实页面与镜头卡做产品宣传片、音效对齐 | 商用可打包，**须保留 LICENSE / NOTICE 与版权声明** |
 | `director-cut-studio` | **MIT** | 视频导演编排、参考片拆解、组件许可选型与真实关键帧门禁（见 `references/25`） | MIT 纯文本可商用打包，保留 LICENSE |
+| `video-render-audio-qa`（内置 SOP） | **MIT**（本项目自研） | 口播/知识视频出片可选硬门禁（声线基线不改参、无偏盲转、100% 逐句监听表、20:9 安全区与单行字幕，见 `references/27`） | 内置规范无随包脚本（由 Bot 按契约临时生成实跑）；默认走 `ffmpeg` + 人工听审兜底，不依赖可选 `earshot`；随包附合规组件库 |
 | `finesse-brief` | **MIT** | 把一句话需求变成可施工的工作台规格 | `optional-dev`，做网页/后台前用 |
 | `finesse-ui` | **MIT** | 高完成度 Web / 移动端 / 后台界面 | `optional-dev`，复制时保留 LICENSE |
 | `marketing-copy-psychology` | **MIT**（改编自上游） | 软文转化与营销心理学结构 | `optional-growth`，**须保留上游 MIT 声明与改编说明** |
@@ -94,7 +93,7 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 | `lieflat-less-ai-tone` | CC BY-NC 4.0 | 禁止商用分发，付费社群属商业用途；只能引导自行安装并署名 |
 | `ego-browser` | 第三方产品 ego-lite | 无 LICENSE 声明，只给官网 https://lite.ego.app/ 引导 |
 | `remotion` | 非标准开源 | 商用规模超限需购买授权，禁止随意再分发 |
-| `earshot` / `sound-effects` / `engineering-discipline` / `reverse-engineer-anything` | 无 LICENSE 声明 | 未明示授权视为保留权利；只在文档提一句可自行了解 |
+| `earshot` / `sound-effects` / `engineering-discipline` / `reverse-engineer-anything` | 无 LICENSE 声明 | 不随包、不锁表、未明示授权视为保留权利，仅可自行了解；其中 `earshot` 为可选外部工具，未装时分册 27 走 `ffmpeg ebur128` + 本人耳机听审兜底，绝不阻塞交付 |
 | `sfxmint` | 第三方**免费 CC0 音效素材库**（https://sfxmint.com，非音乐生成、不做人声） | 按描述检索音效并返回可热链的 MP3/WAV；无密钥每日 20 查 5 下，注册后 100 查 20 下；走 API 不适合打包，需时自行接入 |
 | `session-resource-governor` | 作者自研（改编自智码） | 面向多会话并发构建治理，学员单项目场景用不到 |
 

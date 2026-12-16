@@ -1,0 +1,19 @@
+NOTICE — adapted/muzhi-semantic-actions (P0-2)
+
+Upstream Source:
+  Repository: https://github.com/JasperMZ-Zcy/muzhi-video-studio.git
+  Commit:     03d0800513237f4a5ca40302ca5cb1218adf4024
+  Files:      vendor/muzhi-semantic-actions/src/RowCanvasTransfer.tsx
+              vendor/muzhi-semantic-actions/src/FocusHandoff.tsx
+              vendor/muzhi-semantic-actions/src/PolarContourMorph.tsx
+              vendor/muzhi-semantic-actions/src/CountParticleFill.tsx
+  License:    MIT — Copyright (c) 2026 牧之远见（JasperMZ-Zcy）
+
+Adaptations (2026-12-16 by OldBulls):
+  Wrapped all four unmodified upstream semantic-action primitives (RowCanvasTransfer,
+  FocusHandoff, PolarContourMorph, and CountParticleFill) as ListToCanvasFlow,
+  FocusHandoffStage, PolarContourMorphStage, and CountParticleFillStage with
+  director-cut-studio 4-skin shells, automatic horizontal/vertical 20:9 safe-zone
+  layout geometry, dark-skin scoped SVG frame styling, 64-sample polar score resampling,
+  measured-source SHA-256 format-check badge, and optional <=14/<=20-char single-line
+  Chinese subtitle overlays. Original MIT license is preserved verbatim (see LICENSE).
