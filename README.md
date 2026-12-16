@@ -301,7 +301,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 | **质量门禁** | 独立审计流程、发版前自检清单、UI 视觉验收规范 |
 | **自录克隆音色（可选）** | 自己录 10–15 秒参考音并在本机配置克隆音色用于口播配音，详见 [`references/23-voice-cloning-optional-guide.md`](references/23-voice-cloning-optional-guide.md)（可选进阶；不装不影响底座与日常使用） |
 | **封面模板库（可选）** | 围绕自己的产品与品牌建 3–5 套封面母版，内置跨平台 `wb.mjs cover` 引擎支持 90/10 默认分流、动态轮换、无头渲染与高表现重点稿沉淀，详见 [`references/24-cover-template-library-guide.md`](references/24-cover-template-library-guide.md)（可选进阶；不随包提供任何作者模板或示例图） |
-| **视频出片门禁与合规组件库（可选）** | 内置 `video-render-audio-qa` 出片硬门禁 SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）与商业合规纯文本组件库 `templates/video-components/`（12 个真机渲染验真组件 + 157 张 Apache-2.0 镜头配方卡，配 `director-cut-studio` 联动） |
+| **视频出片门禁、只读推荐与深看飞轮（可选）** | 内置 `video-render-audio-qa` 出片硬门禁 SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、产品七拍 A/B-Roll 只读推荐与 L0 离线深看飞轮指南（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）及商业合规纯文本组件库 `templates/video-components/`（42 条 `v0.5.0` 组件 + 157 张 Apache-2.0 镜头卡索引，配 `director-cut-studio` 联动） |
 
 <details>
 <summary><b>展开：几条踩坑换来的规矩</b></summary>
@@ -320,7 +320,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：路由表，按场景加载对应分册
-├── references/               # 39 篇分册（每篇 ≤150 行，防长文截断）
+├── references/               # 40 篇分册（每篇 ≤150 行，防长文截断）
 ├── templates/                # 工作台母版、知识库骨架、Bot 花名册、定时任务配方、合规视频组件库
 ├── scripts/                  # 环境探测、备份、巡检、发版门禁、生图能力探测
 ├── docs/images/              # README 配图

@@ -49,9 +49,10 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 | 创作专项规范 | `references/04j-platform-visual-specs.md`；`13-image-generation-capability.md`；`04k-zhihu-anti-ai-rules.md`；`21-inspiration-pool-gates.md` | 生图能力探测与平台视觉规格、知乎防折叠、灵感池防污染与准入门禁 |
 | 自录音色（可选） | `references/23-voice-cloning-optional-guide.md` | 自己录参考音并配置本地克隆音色（可选进阶；不装不影响底座与日常使用） |
 | 封面模板库（可选） | `references/24-cover-template-library-guide.md` | 围绕自有品牌建封面模板库，经 `wb.mjs cover` 按 90/10 分流与轮换动态选型渲染及重点稿沉淀（可选；零内置作者素材） |
-| 视频导演编排与质量门禁（可选） | `references/25-director-cut-studio.md` | 参考片拆解、导演板与关键帧验真、组件许可选型（配 `templates/video-components/` 合规组件库）与模板沉淀（可选；最高到本地成片与待审草稿，不代发布） |
+| 视频导演编排与质量门禁（可选） | `references/25-director-cut-studio.md` | 参考片拆解、导演板与关键帧验真、双模式组件门禁（配 `templates/video-components/` 42+157 官方白名单组件库）与直调状态机（可选；最高到本地待审草稿，不代发布） |
 | 多平台粉丝快照采集（可选） | `references/26-follower-snapshot-guide.md` | 登录后用 ego-lite 采集多平台真实粉丝数，经工作台跨平台 CLI 写入「粉丝增长」看板（不预建定时任务、零 Token 暴露） |
 | 视频出片音频与安全区门禁（可选） | `references/27-video-render-audio-qa.md` | 内置可选 SOP（采纳即全量执行，无随包脚本由 Bot 按契约生成临时脚本实跑留档）：声线基线不改参、无偏盲转、100% 逐句监听表（`earshot` 可选、未装走 `ffmpeg` + 人工听审兜底）、20:9 安全区与单行字幕、原生章节及组件库用法 |
+| 产品七拍 A/B-Roll 与视频深看飞轮（可选） | `references/28-video-flywheel-and-ab-roll-guide.md` | 42 组件（`v0.5.0`）+ 157 镜头卡索引只读 Top-3 推荐、产品简报与七拍 A/B-Roll 证据门禁、`flywheel-digest` L0 离线深看拆片与双端哈希同步体检 |
 | 前端与项目前检 | `references/10-frontend-html-mobile-rules.md`；`11-mobile-foldable-and-pwa-guide.md`；`04f-github-and-workspace-permissions.md` | H5/PWA 布局红线、五形态审图、Git/GitHub 与工作目录规范 |
 | 报错自愈 / 升级 | `references/19-self-heal.md`；`15-script-troubleshooting.md`；`20-update-prompt.md`；`08-incremental-upgrade.md`；`07-error-codes-and-evolution.md` | 5 类高频自愈、六类脚本排障、1.x→2.0 与 2.0.x 增量升级 |
 | 实战经验库 | `references/17-playbook/README.md`；`references/17-playbook/platforms/xiaohongshu.md` | 平台红线（小红书反「推广其他平台」违规自查、知乎养号、视频号采集）、知识库与 DS Bot 运行时差异（`dsbot/env-and-secrets.md`、`sessions-and-schedules.md`） |

@@ -287,7 +287,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 | **Quality gates** | Independent audit flow, pre-release checklist, UI visual acceptance rules |
 | **Voice cloning (optional)** | Record 10–15 s of clean reference speech and configure a local cloned voice for narration — see [`references/23-voice-cloning-optional-guide.md`](references/23-voice-cloning-optional-guide.md) (optional; skipping it does not affect the base stack) |
 | **Cover template library (optional)** | Build 3–5 cover masters for your own brand with the cross-platform `wb.mjs cover` CLI (90/10 default routing, rotation, headless rendering, and template promotion) — see [`references/24-cover-template-library-guide.md`](references/24-cover-template-library-guide.md) (optional; ships no author templates or sample images) |
-| **Video QA gate & component library (optional)** | Built-in `video-render-audio-qa` hard QA SOP ([`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)) and license-clean pure-text component library `templates/video-components/` (12 render-verified components + 157 Apache-2.0 shot cards, ready for `director-cut-studio`) |
+| **Video QA gate, recommender & flywheel (optional)** | Built-in `video-render-audio-qa` hard QA SOP ([`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)), product 7-beat A/B-Roll read-only recommender & L0 offline flywheel guide ([`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)), and license-clean pure-text component library `templates/video-components/` (42 `v0.5.0` components + 157 Apache-2.0 shot-card index, ready for `director-cut-studio`) |
 
 <details>
 <summary><b>Lessons paid for in pain</b></summary>
@@ -306,7 +306,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 ```
 dsbot-hive/
 ├── SKILL.md                  # entry: routing table, loads references per scenario
-├── references/               # 39 chapters (each ≤150 lines, prevents truncation)
+├── references/               # 40 chapters (each ≤150 lines, prevents truncation)
 ├── templates/                # workbench templates, vault skeleton, bot roster, schedules, video components
 ├── scripts/                  # env probe, backup, health check, release gate, image-gen probe
 ├── docs/images/              # README images

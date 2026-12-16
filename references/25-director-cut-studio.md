@@ -15,16 +15,18 @@
 
 ---
 
-## 二、五大内置脚本与统一退出码
+## 二、内置脚本与统一退出码
 
 所有脚本仅依赖 Node.js `>= 22.19` 内置模块（`<dcs>` 为本机已装的 `director-cut-studio` 目录）：
 
 | 脚本 | 核心职责与常用子命令 |
 |---|---|
-| `scripts/env-probe.mjs` | 只读探测本机运行环境、FFmpeg、Python 语音兼容度与协作技能（`--json`） |
-| `scripts/project-ctl.mjs` | 项目初始化（`init`）、显式锁定四层风格（`lock-style`）、Express 直出授权（`authorize-direct`）、按证据推进状态（`advance`，支持 `--express-direct` / `--human-approved`）、交付前隐私边界自检（`verify-boundary`） |
-| `scripts/ref-breakdown.mjs` | 参考片拆解模板生成（`init`）、原创改编合规校验（`validate`）、导出审阅版 Markdown（`export-md`） |
-| `scripts/component-gate.mjs` | 分镜规划（`check --stage plan`）与真实关键帧阶段（`check --stage keyframes`）的选型、去重与许可硬门禁 |
+| `scripts/env-probe.mjs` | 只读探测本机运行环境、FFmpeg、Python 语音兼容度、飞轮 L0/L1 就绪态与协作技能（`--json`） |
+| `scripts/project-ctl.mjs` | 项目初始化（`init`，含 `--content-kind` / `--product-brief`）、显式风格锁（`lock-style`）、Express 直出授权（`authorize-direct`）、直调门禁的状态推进（`advance`）与交付前边界自检（`verify-boundary`） |
+| `scripts/ref-breakdown.mjs` | 参考片拆解模板生成（`init`）、含 14 维 `craft_anatomy` 的合规校验（`validate`）、导出审阅版 Markdown（`export-md`） |
+| `scripts/flywheel-digest.mjs` | 零内置 HTTP 调用的三源离线深看拆片（`obsidian-folder / exported-kb-json / direct-input`），配阶段 A/B 地址守卫与 `150MiB/30min/300MiB` 硬配额 |
+| `scripts/component-recommender.mjs` | 由产品简报与词级时间轴生成分镜需求单（`build-brief`），基于官方 42 + 157 资产执行确定性 Top-3 只读推荐（`recommend`） |
+| `scripts/component-gate.mjs` | 七步硬门禁（必填官方 `--catalog` 哈希白名单；默认 `--mode product-ab-roll` 验简报/磁盘证据/许可等值与 Apache 署名；纯知识口播传 `--mode legacy-knowledge`；全局关闭 `custom-authored`） |
 | `scripts/keyframe-manifest.mjs` | 关键帧与接缝抽帧计划（`plan --include-seams`）、魔数头与 SHA-256 校验（`verify`）、可选 FFmpeg 审片网格图（`sheet`） |
 
 **统一退出码**：`0` = 门禁通过；`1` = 门禁拦截（需按返回项整改）；`2` = 参数或 JSON 格式非法；`3` = 缺少可选外部工具（例如未装 `ffmpeg` 时无法生成网格图）。
@@ -43,7 +45,7 @@
   - 授权后仅允许在 `keyframes.technical_passed === true` 时跳过关键帧人工停顿，依序跑完 `render → audio_qa → draft_ready` 全部技术与 `verify-boundary` 隐私门禁（绝不跳过证据/渲染/音频/隐私检查，且各阶段 `human_approved` 保持真实 `false`）；
   - **终审底线**：直出抵达 `draft_ready` 时 **`delivery_ready` 仍为 `false`**；必须待本人完整审看成片与音画后显式执行 `advance --to draft_ready --human-approved`，`delivery_ready` 方置为 `true`（同时如实保留 `keyframes.human_approved === false`）。
 
-> **母钟铁律**：未拿到真实录音/配音与词级时间轴前，最高只做到 `keyframes` 静态审看，严禁按估算语速硬渲整片；支持将高表现定制镜头脱敏参数化后沉淀为本地可复用模板。
+> **母钟铁律**：未拿到真实录音/配音与词级时间轴前，最高只做到 `keyframes` 静态审看，严禁按估算语速硬渲整片；Phase 1 所有门禁与推荐仅消费经官方 Canonical JSON SHA-256 白名单验真的静态资产（不含候选代码生成或外部扩展目录）。
 
 ---
 
@@ -59,9 +61,9 @@
 
 ### 配套商业合规视频组件库（`templates/video-components/`）
 
-- 随 `dsbot-hive` 安装与增量升级同步下发至 `<技能目录>/templates/video-components/`（约 2.3 MB 纯文本，零二进制媒体、零私有信息，完整保留原 `MIT` / `Apache-2.0` `LICENSE`、`NOTICE` 与 `SOURCE.md`），内置 `catalog.json`（42 条可门禁组件，含 6 大件族 12 个已完成单测与真机渲染验真的 `adapted/` 组件 + 157 张 Apache-2.0 镜头配方卡）。
-- **部署与联动**：将该目录复制到你的视频工作区（如 `<工作目录>/video-components/`）即可直接传入选型门禁：`node <dcs>/scripts/component-gate.mjs check --manifest <project-dir>/storyboard-manifest.json --stage plan --catalog <工作区组件库>/catalog.json --json`。
-- **体量与许可边界**：体量较大的 231 份 `video-shotcraft` 参考 `demos/` 未随包打包（需参考时跑 `node <技能目录>/scripts/install-skills.mjs --only video-shotcraft` 获取）；`OrenCut` / `FredTalk` / `Hypit` / `UVR6` 因许可或预烘焙形态阻断严禁入库（详见组件库内 `README.md` 与 `INVENTORY.md`）。
+- 随 `dsbot-hive 2.3.0` 安装与增量升级同步下发至 `<技能目录>/templates/video-components/`（**304** 个纯文本文件，零二进制媒体、零私有明细，完整保留原 `MIT` / `Apache-2.0` `LICENSE`、`NOTICE`、`SOURCE.md` 与 `_inventory/summary.json`），内置 **`catalog.json`（`v0.5.0`，42 条均含 10 键 `recommendProfile`）+ `shot-cards-index.json`（157 张 Apache-2.0 镜头卡确定性索引）+ `shot-cards-overrides.json` + `sequence-recipes.json`**。
+- **部署与联动**：详见 `references/28-video-flywheel-and-ab-roll-guide.md`。产品口播走默认 `product-ab-roll` 模式（传入官方 42 目录 + 157 索引 + `--product-brief`）；纯知识口播显式传 `--mode legacy-knowledge` 与内置 12 目录或官方 42 目录。
+- **体量与许可边界**：体量较大的 231 份 `video-shotcraft` 参考 `demos/` 与 7 份私有盘点明细未随公开包打包；`OrenCut` / `FredTalk` / `Hypit` / `UVR6` 因许可或预烘焙形态阻断严禁入库（详见组件库内 `README.md` 与 `INVENTORY.md`）。
 
 ---
 

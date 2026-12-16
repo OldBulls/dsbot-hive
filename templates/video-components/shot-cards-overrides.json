@@ -1,0 +1,74 @@
+{
+  "shotcard:beat-cut-moves": {
+    "componentRole": "sequence-grammar"
+  },
+  "shotcard:montage-rhythm-moves": {
+    "componentRole": "sequence-grammar"
+  },
+  "shotcard:rhythm-interrupt-moves": {
+    "componentRole": "sequence-grammar"
+  },
+  "shotcard:trailer-grammar-moves": {
+    "componentRole": "sequence-grammar"
+  },
+  "shotcard:before-after-slider-scrub": {
+    "requiredAssets": [
+      "before_screenshot",
+      "after_screenshot"
+    ],
+    "relationalAction": "before_after_split_or_scrub",
+    "dedupScope": "unique-structure"
+  },
+  "shotcard:theme-switch-moves": {
+    "requiredAssets": [
+      "before_screenshot",
+      "after_screenshot"
+    ],
+    "relationalAction": "before_after_split_or_scrub",
+    "dedupScope": "unique-structure"
+  },
+  "shotcard:scroll-brake-moves": {
+    "requiredAssets": [
+      "product_screenshot"
+    ]
+  },
+  "shotcard:spotlight-sweep-moves": {
+    "requiredAssets": [
+      "product_screenshot"
+    ]
+  },
+  "shotcard:scanline-annotate-focus": {
+    "requiredAssets": [
+      "product_screenshot"
+    ]
+  },
+  "shotcard:scan-bracket-sweep": {
+    "requiredAssets": [
+      "product_screenshot"
+    ]
+  },
+  "shotcard:page-waterfall-wall": {
+    "requiredAssets": [
+      "product_screenshot"
+    ]
+  },
+  "shotcard:spotlight-hero-card": {
+    "requiredAssets": [
+      "product_screenshot"
+    ]
+  },
+  "shotcard:voice-waveform-live": {
+    "rollCompatibility": [
+      "a_roll_anchor",
+      "a_roll_overlay",
+      "b_roll_proof"
+    ]
+  },
+  "shotcard:glass-pill-dictation-typing": {
+    "rollCompatibility": [
+      "a_roll_anchor",
+      "a_roll_overlay",
+      "b_roll_proof"
+    ]
+  }
+}

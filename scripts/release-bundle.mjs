@@ -331,6 +331,20 @@ function checkManifestValidation() {
     }
   }
 
+  // 校验视频组件库 42×10 键 recommendProfile 与 157 镜头卡索引
+  const vcDir = path.join(REPO_ROOT, 'templates', 'video-components');
+  const buildShotScript = path.join(REPO_ROOT, 'scripts', 'build-shot-index.mjs');
+  if (fs.existsSync(path.join(vcDir, 'catalog.json')) && fs.existsSync(buildShotScript)) {
+    const vcVerify = spawnSync(
+      process.execPath,
+      [buildShotScript, '--verify', '--verify-catalog', '--vc-dir', vcDir],
+      { encoding: 'utf8', windowsHide: true }
+    );
+    if (vcVerify.status !== 0) {
+      errors.push(`视频组件库 42/157 校验未通过：${(vcVerify.stderr || vcVerify.stdout || '').trim()}`);
+    }
+  }
+
   return {
     ok: errors.length === 0,
     skillVersion: manifest?.skillVersion || '',

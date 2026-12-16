@@ -26,6 +26,25 @@
 | 2.2.3 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.2 / 2.2.1 / 2.2.0 / 2.1.x / 2.0.x 进度 | 学员可见文档与 CLI 输出全面清除 `core5` / `full11` 英文代号，统一改用中文术语「5 人核心团队」与「11 人完整团队」并兼容 `--roster-tier 5|11`；分册仍 39 |
 | 2.2.4 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.3 / 2.2.2 / 2.2.1 / 2.2.0 / 2.1.x / 2.0.x 进度 | 工作台新增台账自动对账机制（`auto_reconcile_works`：无歧义强证据转已发、`[0, +14]` 窗口防连载串台、在产硬保护与正向证据作废、解析坏行失败关闭、`待核缺账` 显式提示不隐藏逾期、合并旧单篇防重复导出）及实战经验分册 `workbench/ledger-reconcile-and-overdue.md`；分册仍 39 |
 | 2.2.5 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.4 / 2.2.3 / 2.2.2 / 2.2.1 / 2.2.0 / 2.1.x / 2.0.x 进度 | 工作台台账导入新增强证据去重归并（`findCanonicalWorkForLedgerRow` 防排期/台账同题双份、弱证据仅建议不误并、修坏行后自动收敛既有 `ledger:*` 重复行）与一次性审计合并（`mergeDuplicateWorkIntoCanonical` 含全字段 `metric_samples` 与 `qa_questions`/`kb_outbox`/`leads` 外键迁移），同步清除公开仓 7 份旧文件中的 8 处真实业务标题残留（52 标题扫描 0 命中）；分册仍 39 |
+| 2.3.0 | 第 1 期（2.3 小版本） | ✅ 兼容 2.2.x / 2.1.x / 2.0.x 进度 | Phase 1 视频组件只读推荐与参考片深看飞轮：`templates/video-components/catalog.json` 升 `0.5.0`（42 条补齐 10 键 `recommendProfile`）、新增 `scripts/build-shot-index.mjs` 与 157 张镜头卡索引 `shot-cards-index.json` / `shot-cards-overrides.json` / `sequence-recipes.json`（公开组件库 301→304 文件，保留 `_inventory/summary.json`）、新增分册 28 与双端哈希只读体检（`upgrade-audit.mjs`）；分册 39→40 |
+
+## [2.3.0] - 2026-12-16
+
+### 新增与增强（Phase 1 视频组件只读推荐、产品七拍 A/B-Roll 与参考片深看飞轮同步）
+
+- **官方合规视频组件库升级（`templates/video-components/`，模板版本 `2.2.1 → 2.3.0`，公开文件 `301 → 304`）**：
+  - `catalog.json` 升至 `v0.5.0`：42 条组件（29 MIT + 13 Apache-2.0）全部补齐统一 10 键 `recommendProfile`（仅 `clean-chapter-divider` 为 `transition`，其余 41 条为 `segment-scene`；3D 透视组件锁定 `engines: ["remotion"]` 与 `hostPipPolicy: "force_hidden_dense"`）；
+  - 新增 `scripts/build-shot-index.mjs`、`templates/video-components/shot-cards-overrides.json`（14 条受控覆写）、`templates/video-components/shot-cards-index.json`（157 张 Apache-2.0 镜头卡确定性索引：本卡配方章节 `extractOwnRecipeBody` 3D 判定精确 `35` 真 3D / `122` 平面 + 18 张 3D slug 保底 + `148/4/5` 三分支时长解析 + 常量署名 `Copyright 2026 Wei Yihao` + 4 张 `sequence-grammar`）与 `templates/video-components/sequence-recipes.json`；
+  - 保留公开 `_inventory/summary.json`，私有 `sync.manifest.json` 增补 7 条私有盘点文件与 22 条二进制/候选过滤规则，`scripts/build-public.mjs` 新增断言 `6g` 验证 304 文件与 42+157 资产完整性。
+- **学员指引、双端哈希体检与回归测试**：
+  - 新增分册 `references/28-video-flywheel-and-ab-roll-guide.md`（≤150 行），同步更新 `references/25-director-cut-studio.md`、`SKILL.md` 与四语 `README*.md`（分册计数 `39 → 40`）；
+  - `scripts/upgrade-audit.mjs` 新增只读 `checkVideoFlywheelAssetSync()` 检查项，核对 42 目录 / 157 索引 Canonical JSON SHA-256 与本机已装 `director-cut-studio` 白名单一致性；
+  - 新增 `scripts/test/video-flywheel-sync.test.mjs` 验证隔离真实投影、304 文件脱敏扫描与双端哈希同步检测；新增 `.gitattributes` 锁定 JSON/MJS/MD 为 LF 换行。
+- **明确边界**：本版严格限定为 Phase 1 纯只读检索、离线深看拆解与静态分镜门禁，不含候选代码生成、扩展外部目录或自动公开发布。
+
+### 兼容
+
+- 不新增破坏性数据库迁移；`workbenchShell` / `workbenchDemo` 模板版本保持 `2.0.0`，`templateVersions.videoComponents` 升至 `2.3.0`，顶层 `references/*.md` 分册数 `39 → 40`，完全兼容 `2.2.5` 及所有 2.x 旧进度。
 
 ## [2.2.5] - 2026-12-16
 

@@ -26,7 +26,7 @@ const CLI_SKILL_TARGETS = [
 ];
 
 const TEXT_EXTS = new Set(['.md', '.txt', '.js', '.mjs', '.cjs', '.ts', '.py', '.sh', '.ps1', '.json', '.yml', '.yaml', '.toml']);
-const ALLOWED_EXTENSIONLESS_FILES = new Set(['LICENSE', 'NOTICE', 'README', 'CHANGELOG', '.gitignore', '.gitkeep']);
+const ALLOWED_EXTENSIONLESS_FILES = new Set(['LICENSE', 'NOTICE', 'README', 'CHANGELOG', '.gitignore', '.gitkeep', '.gitattributes']);
 
 function loadLock() {
   if (!fs.existsSync(LOCK_PATH)) {

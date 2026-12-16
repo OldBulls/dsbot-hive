@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "version": "1.0.0",
+  "description": "多镜头节奏与串镜组合配方（引用已入库 42 组件与 157 镜头卡 canonicalId，仅用于 Phase 1 编排参考，不包含代码生成或渲染器逻辑）",
+  "recipes": [
+    {
+      "id": "product-ab-roll-60s-beat-cut",
+      "name": "60 秒产品痛点到实证 A/B-Roll 节拍串镜",
+      "grammarCardId": "shotcard:beat-cut-moves",
+      "structureId": "product-value-ab-roll",
+      "targetDurationSec": 60,
+      "aspectRatios": ["9:16", "16:9"],
+      "beats": [
+        {
+          "beatId": "pain_hook",
+          "rollRole": "a_roll_anchor",
+          "preferredIds": ["shotcard:voice-waveform-live", "verdict-pill-banner"]
+        },
+        {
+          "beatId": "status_quo_cost",
+          "rollRole": "b_roll_proof",
+          "preferredIds": ["metric-ledger-roll", "adapted-p0-5-metric-digit-hero"]
+        },
+        {
+          "beatId": "alternatives_fail",
+          "rollRole": "a_roll_anchor",
+          "preferredIds": ["dual-state-compare", "adapted-p0-1-condition-comparison-1080"]
+        },
+        {
+          "beatId": "capability_turn",
+          "rollRole": "ab_bridge",
+          "preferredIds": ["adapted-p0-2-list-to-canvas-flow", "shotcard:scanline-annotate-focus"]
+        },
+        {
+          "beatId": "live_proof",
+          "rollRole": "b_roll_proof",
+          "preferredIds": ["adapted-p0-4-product-capture-cam", "shotcard:before-after-slider-scrub"]
+        },
+        {
+          "beatId": "why_this_differentiator",
+          "rollRole": "ab_bridge",
+          "preferredIds": ["adapted-p0-2-focus-handoff-stage", "evidence-quote-card"]
+        },
+        {
+          "beatId": "cta",
+          "rollRole": "a_roll_anchor",
+          "preferredIds": ["step-checklist-tick", "verdict-pill-banner"]
+        }
+      ],
+      "constraints": {
+        "maxConsecutiveBRollSegments": 3,
+        "maxConsecutiveBRollSec": 18.0,
+        "forbidThreeLayerTextDup": true
+      }
+    },
+    {
+      "id": "feature-montage-proof-burst",
+      "name": "多证据快切蒙太奇串镜",
+      "grammarCardId": "shotcard:montage-rhythm-moves",
+      "structureId": "product-value-ab-roll",
+      "targetDurationSec": 45,
+      "aspectRatios": ["9:16", "16:9"],
+      "beats": [
+        {
+          "beatId": "pain_hook",
+          "rollRole": "a_roll_anchor",
+          "preferredIds": ["shotcard:glass-pill-dictation-typing", "verdict-pill-banner"]
+        },
+        {
+          "beatId": "capability_turn",
+          "rollRole": "ab_bridge",
+          "preferredIds": ["shotcard:scroll-brake-moves", "list-to-canvas-flow"]
+        },
+        {
+          "beatId": "live_proof",
+          "rollRole": "b_roll_proof",
+          "preferredIds": ["shotcard:spotlight-sweep-moves", "shotcard:theme-switch-moves"]
+        },
+        {
+          "beatId": "cta",
+          "rollRole": "a_roll_anchor",
+          "preferredIds": ["step-checklist-tick"]
+        }
+      ],
+      "constraints": {
+        "maxConsecutiveBRollSegments": 3,
+        "maxConsecutiveBRollSec": 18.0,
+        "forbidThreeLayerTextDup": true
+      }
+    },
+    {
+      "id": "contrast-interrupt-pivot",
+      "name": "反常识节奏打断转折串镜",
+      "grammarCardId": "shotcard:rhythm-interrupt-moves",
+      "structureId": "product-value-ab-roll",
+      "targetDurationSec": 60,
+      "aspectRatios": ["9:16", "16:9"],
+      "beats": [
+        {
+          "beatId": "pain_hook",
+          "rollRole": "a_roll_anchor",
+          "preferredIds": ["verdict-pill-banner"]
+        },
+        {
+          "beatId": "alternatives_fail",
+          "rollRole": "a_roll_anchor",
+          "preferredIds": ["dual-state-compare", "evidence-quote-card"]
+        },
+        {
+          "beatId": "live_proof",
+          "rollRole": "b_roll_proof",
+          "preferredIds": ["adapted-p0-4-product-capture-cam", "shotcard:scan-bracket-sweep"]
+        },
+        {
+          "beatId": "cta",
+          "rollRole": "a_roll_anchor",
+          "preferredIds": ["step-checklist-tick"]
+        }
+      ],
+      "constraints": {
+        "maxConsecutiveBRollSegments": 3,
+        "maxConsecutiveBRollSec": 18.0,
+        "forbidThreeLayerTextDup": true
+      }
+    },
+    {
+      "id": "flagship-launch-trailer-cadence",
+      "name": "横屏实机首发预告能量弧串镜",
+      "grammarCardId": "shotcard:trailer-grammar-moves",
+      "structureId": "product-value-ab-roll",
+      "targetDurationSec": 90,
+      "aspectRatios": ["16:9"],
+      "beats": [
+        {
+          "beatId": "pain_hook",
+          "rollRole": "a_roll_anchor",
+          "preferredIds": ["shotcard:orbit-ring-title-open", "verdict-pill-banner"]
+        },
+        {
+          "beatId": "status_quo_cost",
+          "rollRole": "b_roll_proof",
+          "preferredIds": ["adapted-p0-5-metric-digit-hero", "metric-ledger-roll"]
+        },
+        {
+          "beatId": "capability_turn",
+          "rollRole": "ab_bridge",
+          "preferredIds": ["clean-chapter-divider", "shotcard:spotlight-hero-card"]
+        },
+        {
+          "beatId": "live_proof",
+          "rollRole": "b_roll_proof",
+          "preferredIds": ["adapted-p0-4-product-capture-cam", "shotcard:page-waterfall-wall"]
+        },
+        {
+          "beatId": "cta",
+          "rollRole": "a_roll_anchor",
+          "preferredIds": ["step-checklist-tick"]
+        }
+      ],
+      "constraints": {
+        "maxConsecutiveBRollSegments": 3,
+        "maxConsecutiveBRollSec": 18.0,
+        "forbidThreeLayerTextDup": true
+      }
+    }
+  ]
+}
