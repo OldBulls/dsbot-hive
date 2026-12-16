@@ -754,7 +754,7 @@ export async function runUpgradeAudit({
     {
       item: '角色 Bot 分组与侧栏顺序对齐（1→2→3）',
       tool: 'list_bots + update_bot',
-      criteria: `主助理不分组；角色 Bot 按 ${sectionOrderText || '1️⃣人知识库 → 2️⃣内容小组 → 3️⃣研发小组'} 归组（core5 仅 1️⃣人知识库 与 3️⃣研发小组，不建空组）`,
+      criteria: `主助理不分组；角色 Bot 按 ${sectionOrderText || '1️⃣人知识库 → 2️⃣研发小组 → 3️⃣内容小组'} 归组（core5 仅 1️⃣人知识库 与 2️⃣研发小组，不建空组）`,
       action: '按 references/20-update-prompt.md 第 4 步仅调 update_bot(bot=..., section=...) 对齐，不改名/不改指令；顺序不对提示用户在侧栏用「上移分组/下移分组」调整',
     },
     {

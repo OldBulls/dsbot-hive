@@ -293,9 +293,16 @@ test('W322-3: upgrade-audit 只读体检准确检出老版本缺项/误装/假�
     assert.equal(byId(auditBefore, 'runtimeAndCompat').status, 'ok');
     const mainBotCheck = byId(auditBefore, 'mainBotVerification');
     assert.equal(mainBotCheck.status, 'needsMainBot');
-    assert.ok(mainBotCheck.evidence.expectedSections.some((s) => s.name === '1️⃣人知识库'));
-    assert.ok(mainBotCheck.evidence.expectedSections.some((s) => s.name === '2️⃣内容小组'));
-    assert.ok(mainBotCheck.evidence.expectedSections.some((s) => s.name === '3️⃣研发小组'));
+    assert.deepEqual(
+      mainBotCheck.evidence.expectedSections.map((s) => s.name),
+      ['1️⃣人知识库', '2️⃣研发小组', '3️⃣内容小组']
+    );
+    const secItem = (mainBotCheck.evidence.items || []).find((i) => String(i.item || '').includes('分组'));
+    assert.ok(secItem, 'mainBotVerification 必须包含分组对齐核对项');
+    assert.match(secItem.criteria, /1️⃣人知识库.*2️⃣研发小组.*3️⃣内容小组/);
+    assert.match(secItem.criteria, /core5 仅 1️⃣人知识库 与 2️⃣研发小组/);
+    assert.equal(secItem.criteria.includes('2️⃣内容小组'), false);
+    assert.equal(secItem.criteria.includes('3️⃣研发小组'), false);
 
     // 确认只读：playbookDir 仍不存在，未改盘
     assert.equal(fs.existsSync(playbookDir), false);

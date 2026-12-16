@@ -1,5 +1,5 @@
 {
-  "skillVersion": "2.2.1",
+  "skillVersion": "2.2.2",
   "updatedAt": "2026-12-16",
   "workbenchSchema": {
     "current": 2,
@@ -86,7 +86,7 @@
     "videoComponents": "2.2.1",
     "webClipperDefault": "1.3.6"
   },
-  "botRosterVersion": "3.0.0",
+  "botRosterVersion": "3.0.1",
   "skillLockRevision": "2026-12-16",
   "upgradeOrder": [
     "P0-backup-and-preflight",

@@ -1,6 +1,6 @@
 {
   "$schema": "https://dsbot-hive.local/schema/bot-roster.v1.json",
-  "rosterVersion": "3.0.0",
+  "rosterVersion": "3.0.1",
   "syncPolicy": {
     "default": "private",
     "rosterFilter": "drop-private-and-undeclared"
@@ -19,7 +19,20 @@
     },
     {
       "order": 2,
-      "name": "2️⃣内容小组",
+      "name": "2️⃣研发小组",
+      "tiers": [
+        "core5",
+        "full11"
+      ],
+      "botIds": [
+        "architect",
+        "developer",
+        "auditor"
+      ]
+    },
+    {
+      "order": 3,
+      "name": "3️⃣内容小组",
       "tiers": [
         "full11"
       ],
@@ -31,27 +44,14 @@
         "social-ops",
         "zhihu"
       ]
-    },
-    {
-      "order": 3,
-      "name": "3️⃣研发小组",
-      "tiers": [
-        "core5",
-        "full11"
-      ],
-      "botIds": [
-        "architect",
-        "developer",
-        "auditor"
-      ]
     }
   ],
   "sectionPolicy": {
     "unsectionedBotIds": [
       "chief"
     ],
-    "createOrderRule": "DS Bot 侧栏新分组按首次出现顺序追加：新建或同步分组时必须严格按 sections 顺序（1️⃣人知识库 → 2️⃣内容小组 → 3️⃣研发小组）及组内 botIds 顺序逐个传 section；主助理不传 section，保持顶部未分组。",
-    "core5Rule": "选择 5 Bot 核心档（core5）时只建 1️⃣人知识库（1 位：📚知识管家）与 3️⃣研发小组（3 位：📐系统架构、💻全栈研发、🚨对抗审计），不要为未启用的内容 Bot 建空的 2️⃣内容小组。"
+    "createOrderRule": "DS Bot 侧栏新分组按首次出现顺序追加：新建或同步分组时必须严格按 sections 顺序（1️⃣人知识库 → 2️⃣研发小组 → 3️⃣内容小组）及组内 botIds 顺序逐个传 section；主助理不传 section，保持顶部未分组。",
+    "core5Rule": "选择 5 Bot 核心档（core5）时只建 1️⃣人知识库（1 位：📚知识管家）与 2️⃣研发小组（3 位：📐系统架构、💻全栈研发、🚨对抗审计），不要为未启用的内容 Bot 建空的 3️⃣内容小组。"
   },
   "namingConvention": {
     "pattern": "[1 个 Emoji][2 字领域][2 字职能]",
@@ -120,7 +120,7 @@
           "id": "architect",
           "workbenchBotName": "architect",
           "name": "📐系统架构",
-          "section": "3️⃣研发小组",
+          "section": "2️⃣研发小组",
           "sync": "public",
           "renameable": false,
           "emojiSuggested": "📐",
@@ -142,7 +142,7 @@
           "id": "developer",
           "workbenchBotName": "developer",
           "name": "💻全栈研发",
-          "section": "3️⃣研发小组",
+          "section": "2️⃣研发小组",
           "sync": "public",
           "renameable": false,
           "emojiSuggested": "💻",
@@ -164,7 +164,7 @@
           "id": "auditor",
           "workbenchBotName": "auditor",
           "name": "🚨对抗审计",
-          "section": "3️⃣研发小组",
+          "section": "2️⃣研发小组",
           "sync": "public",
           "renameable": false,
           "emojiSuggested": "🚨",
@@ -218,7 +218,7 @@
           "id": "growth-strategy",
           "workbenchBotName": "growth",
           "name": "💡增长策划",
-          "section": "2️⃣内容小组",
+          "section": "3️⃣内容小组",
           "sync": "public",
           "renameable": false,
           "emojiSuggested": "💡",
@@ -240,7 +240,7 @@
           "id": "copywriter",
           "workbenchBotName": "copywriter",
           "name": "📝爆款文案",
-          "section": "2️⃣内容小组",
+          "section": "3️⃣内容小组",
           "sync": "public",
           "renameable": false,
           "emojiSuggested": "📝",
@@ -263,7 +263,7 @@
           "id": "visual",
           "workbenchBotName": "visual",
           "name": "🎨视觉设计",
-          "section": "2️⃣内容小组",
+          "section": "3️⃣内容小组",
           "sync": "public",
           "renameable": false,
           "emojiSuggested": "🎨",
@@ -285,7 +285,7 @@
           "id": "video",
           "workbenchBotName": "video",
           "name": "🎬视频剪辑",
-          "section": "2️⃣内容小组",
+          "section": "3️⃣内容小组",
           "sync": "public",
           "renameable": false,
           "emojiSuggested": "🎬",
@@ -309,7 +309,7 @@
           "id": "social-ops",
           "workbenchBotName": "social_ops",
           "name": "📡社媒运营",
-          "section": "2️⃣内容小组",
+          "section": "3️⃣内容小组",
           "sync": "public",
           "renameable": false,
           "emojiSuggested": "📡",
@@ -329,7 +329,7 @@
           "id": "zhihu",
           "workbenchBotName": "qa_growth",
           "name": "🎯知乎增长",
-          "section": "2️⃣内容小组",
+          "section": "3️⃣内容小组",
           "sync": "public",
           "renameable": false,
           "emojiSuggested": "🎯",

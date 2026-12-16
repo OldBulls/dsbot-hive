@@ -55,7 +55,7 @@
 【进度 5/7 · 建 Bot 团队（支持 5 Bot 核心档 / 11 Bot 完整档）】（`s5-team`）
 1. 先用 `list_bot_models` 确认至少有 1 个可用模型；再问我选 **5 Bot 核心档（`core5`：主助理+架构+研发+审计+知识管家，8GB 机友好）** 还是 **11 Bot 完整档（`full11`：含 6 位内容增长，推荐）**。
 2. 先把 `<技能目录>/templates/team-memory-starter.md` 一次性写进团队记忆（保留「十一、经验沉淀」）。
-3. 读 `<技能目录>/templates/bot-roster.json` 的 `sections` 与 `tiers`，按所选档位**严格按分组顺序 `1️⃣人知识库` → `2️⃣内容小组` → `3️⃣研发小组`（及组内 `botIds` 顺序）依次调 `create_bot` 并传入准确 `section` 名**（含 keycap 数字 emoji 且无空格；主助理不传 `section` 保持顶部未分组；选 `core5` 时只建 `1️⃣人知识库`［📚知识管家］与 `3️⃣研发小组`［📐系统架构、💻全栈研发、🚨对抗审计］，**严禁为未启用的内容 Bot 建空的 `2️⃣内容小组`**）。指令按 `sharedDoctrine.text`（含「首轮只发一句自我介绍、禁调 `ask_user` 弹卡」）+ 角色段 + 个性化拼接；`work_dir` 统一设为 `<总工作目录>`；有不同厂家模型时把 `🚨对抗审计` 分配给异构厂家。本机技能已全局自动发现不用逐个挂；仅共享能力（如 `xpan-mcp`）用 `attach_capability` 挂载。
+3. 读 `<技能目录>/templates/bot-roster.json` 的 `sections` 与 `tiers`，按所选档位**严格按分组顺序 `1️⃣人知识库` → `2️⃣研发小组` → `3️⃣内容小组`（及组内 `botIds` 顺序）依次调 `create_bot` 并传入准确 `section` 名**（含 keycap 数字 emoji 且无空格；主助理不传 `section` 保持顶部未分组；选 `core5` 时只建 `1️⃣人知识库`［📚知识管家］与 `2️⃣研发小组`［📐系统架构、💻全栈研发、🚨对抗审计］，**严禁为未启用的内容 Bot 建空的 `3️⃣内容小组`**）。指令按 `sharedDoctrine.text`（含「首轮只发一句自我介绍、禁调 `ask_user` 弹卡」）+ 角色段 + 个性化拼接；`work_dir` 统一设为 `<总工作目录>`；有不同厂家模型时把 `🚨对抗审计` 分配给异构厂家。本机技能已全局自动发现不用逐个挂；仅共享能力（如 `xpan-mcp`）用 `attach_capability` 挂载。
 4. 建完先用 `list_bots` 核对每个角色 Bot 的 `section` 分组归属与自上而下 1→2→3 顺序并回报；再给出真实最短改权路径请我手动设权：**在左侧列表逐个点开新建 Bot → 展开右侧「详情」抽屉（或进 `设置 → Team（团队） → Bots → 点具体 Bot`）→ 权限选「完全权限」**。我回「好了」后用 `list_bots` 复核并将结果写入 `~/.dsbot-hive/evidence-s5.json`，运行：
    `node <技能目录>/scripts/state-ctl.mjs verify-and-advance --step s5-team --roster-tier <core5|full11> --evidence ~/.dsbot-hive/evidence-s5.json`
 

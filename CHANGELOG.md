@@ -22,6 +22,19 @@
 | 2.1.0 | 第 1 期（2.1 小版本） | ✅ 兼容 2.0.x 进度 | 新增 A 类可选技能 `director-cut-studio`（独立 MIT 公开仓）与分册 25；锁表 A 类 11→12、总 30→31、分册 36→37 |
 | 2.2.0 | 第 1 期（2.2 小版本） | ✅ 兼容 2.1.x / 2.0.x 进度 | 新增封面模板引擎 CLI（90/10 分流）、定时任务心跳看门狗、多平台粉丝快照通用 CLI 与分册 26、小红书反「推广其他平台」经验分册及老用户增量升级热修；分册 37→38 |
 | 2.2.1 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.0 / 2.1.x / 2.0.x 进度 | 新增视频出片硬门禁 SOP 分册 27（`video-render-audio-qa`）、商业合规视频组件库模板（`templates/video-components/`）及 `director-cut-studio` Express 直出授权口径同步；分册 38→39 |
+| 2.2.2 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.1 / 2.2.0 / 2.1.x / 2.0.x 进度 | 对齐 DS Bot 侧栏分组新顺序与名称（`1️⃣人知识库` → `2️⃣研发小组` → `3️⃣内容小组`，`core5` 仅前两组无空组），同步花名册（`3.0.1`）、新装/升级文档、只读体检与回归测试；分册仍 39 |
+
+## [2.2.2] - 2026-12-16
+
+### 变更（DS Bot 侧栏分组顺序与名称对齐）
+
+- **花名册 `templates/bot-roster.json`（`rosterVersion` `3.0.0` → `3.0.1`，同步 `versions.manifest.json` `botRosterVersion: 3.0.1`）**：将 `sections` 顺序与名称统一对齐为 **`1️⃣人知识库`**（1 位：`📚知识管家`）→ **`2️⃣研发小组`**（3 位：`📐系统架构`、`💻全栈研发`、`🚨对抗审计`）→ **`3️⃣内容小组`**（6 位：`💡增长策划`、`📝爆款文案`、`🎨视觉设计`、`🎬视频剪辑`、`📡社媒运营`、`🎯知乎增长`），主助理不分组；`core5` 档位仅建第 1、2 组（`1️⃣人知识库` 与 `2️⃣研发小组`），严禁建空的 `3️⃣内容小组`，`full11` 再追加第 3 组。
+- **新装与升级文档同步**：同步更新 `references/14-team-bootstrap-execution.md`、`references/18-install-v2-stages.md`、`references/18b-prompt-stage2.md`、`references/20-update-prompt.md` 与 `references/08-incremental-upgrade.md`，清零旧分组名 `2️⃣内容小组` / `3️⃣研发小组`。
+- **只读体检与回归测试**：更新 `scripts/upgrade-audit.mjs` 的分组兜底顺序与 `core5` 文案，增强 `scripts/test/w316-install-rectification.test.mjs` 与 `scripts/test/w322-playbook-and-audit.test.mjs` 对新顺序、`core5` 无空组及旧串清零的回归断言。
+
+### 兼容
+
+- 纯花名册分组布局、文档与测试对齐更新，不改 `SKILL.lock`、工作台模板（`workbenchShell` / `workbenchDemo` 保持 `2.0.0`）、视频组件库模板（`videoComponents` 保持 `2.2.1`）与分册数量（仍 39 篇）；完全兼容 `2.2.1` / `2.2.0` / `2.1.x` / `2.0.x` 旧进度，老用户升级后按 `references/20-update-prompt.md` 第 4 步同步分组即可。
 
 ## [2.2.1] - 2026-12-16
 

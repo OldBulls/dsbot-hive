@@ -1289,27 +1289,34 @@ test('W316-15: W321 横幅 SVG 胶囊居中对齐 + bot-roster 分组布局（1�
 
   // 2. templates/bot-roster.json 有序分组 sections 与每角色 section 字段契约
   const roster = JSON.parse(readRepo('templates/bot-roster.json'));
+  assert.equal(roster.rosterVersion, '3.0.1', 'bot-roster.json 的 rosterVersion 应为 3.0.1');
   assert.ok(Array.isArray(roster.sections), 'bot-roster.json 必须包含顶层 sections 数组');
   assert.deepEqual(
+    roster.sections.map((s) => s.order),
+    [1, 2, 3],
+    'sections order 必须为 [1, 2, 3]'
+  );
+  assert.deepEqual(
     roster.sections.map((s) => s.name),
-    ['1️⃣人知识库', '2️⃣内容小组', '3️⃣研发小组'],
+    ['1️⃣人知识库', '2️⃣研发小组', '3️⃣内容小组'],
     'sections 分组名与自上而下顺序必须逐字一致（含 keycap 数字 emoji 且无空格）'
   );
   assert.deepEqual(roster.sections[0].botIds, ['curator']);
-  assert.deepEqual(roster.sections[1].botIds, ['growth-strategy', 'copywriter', 'visual', 'video', 'social-ops', 'zhihu']);
-  assert.deepEqual(roster.sections[2].botIds, ['architect', 'developer', 'auditor']);
+  assert.deepEqual(roster.sections[1].botIds, ['architect', 'developer', 'auditor']);
+  assert.deepEqual(roster.sections[2].botIds, ['growth-strategy', 'copywriter', 'visual', 'video', 'social-ops', 'zhihu']);
 
-  // core5 与 full11 档位分组差异：core5 仅 1️⃣人知识库（1）与 3️⃣研发小组（3），不建空 2️⃣内容小组
+  // core5 与 full11 档位分组差异：core5 仅 1️⃣人知识库（1）与 2️⃣研发小组（3），不建空 3️⃣内容小组
   const core5Sections = roster.sections.filter((s) => Array.isArray(s.tiers) && s.tiers.includes('core5'));
   const full11Sections = roster.sections.filter((s) => Array.isArray(s.tiers) && s.tiers.includes('full11'));
   assert.deepEqual(
     core5Sections.map((s) => s.name),
-    ['1️⃣人知识库', '3️⃣研发小组'],
-    'core5 档不得包含空的 2️⃣内容小组'
+    ['1️⃣人知识库', '2️⃣研发小组'],
+    'core5 档不得包含空的 3️⃣内容小组'
   );
+  assert.equal(core5Sections.some((s) => s.name === '3️⃣内容小组'), false, 'core5 不得出现 3️⃣内容小组');
   assert.deepEqual(
     full11Sections.map((s) => s.name),
-    ['1️⃣人知识库', '2️⃣内容小组', '3️⃣研发小组']
+    ['1️⃣人知识库', '2️⃣研发小组', '3️⃣内容小组']
   );
 
   // chief 不在任何分组且无 section 字段；其余 10 位角色 Bot 的 section 字段与所属分组完全一致
@@ -1326,7 +1333,7 @@ test('W316-15: W321 横幅 SVG 胶囊居中对齐 + bot-roster 分组布局（1�
   }
   assert.deepEqual(roster.sectionPolicy?.unsectionedBotIds, ['chief']);
 
-  // 3. 新装（14 / 18 / 18b）与老用户升级（20 / 08）文档契约防回归
+  // 3. 新装（14 / 18 / 18b）与老用户升级（20 / 08）文档及巡检脚本契约防回归（含旧串清零与新顺序校验）
   const mustHaveExactSections = [
     'references/14-team-bootstrap-execution.md',
     'references/18-install-v2-stages.md',
@@ -1334,11 +1341,17 @@ test('W316-15: W321 横幅 SVG 胶囊居中对齐 + bot-roster 分组布局（1�
     'references/20-update-prompt.md',
     'references/08-incremental-upgrade.md',
   ];
-  for (const rel of mustHaveExactSections) {
+  for (const rel of [...mustHaveExactSections, 'templates/bot-roster.json', 'scripts/upgrade-audit.mjs']) {
     const doc = readRepo(rel);
-    assert.match(doc, /1️⃣人知识库/, `${rel} 必须包含原文分组名 1️⃣人知识库`);
-    assert.match(doc, /2️⃣内容小组/, `${rel} 必须包含原文分组名 2️⃣内容小组`);
-    assert.match(doc, /3️⃣研发小组/, `${rel} 必须包含原文分组名 3️⃣研发小组`);
+    assert.equal(doc.includes('2️⃣内容小组'), false, `${rel} 不得残留旧分组名 2️⃣内容小组`);
+    assert.equal(doc.includes('3️⃣研发小组'), false, `${rel} 不得残留旧分组名 3️⃣研发小组`);
+    const i1 = doc.indexOf('1️⃣人知识库');
+    const i2 = doc.indexOf('2️⃣研发小组');
+    const i3 = doc.indexOf('3️⃣内容小组');
+    assert.ok(i1 >= 0, `${rel} 必须包含原文分组名 1️⃣人知识库`);
+    assert.ok(i2 >= 0, `${rel} 必须包含原文分组名 2️⃣研发小组`);
+    assert.ok(i3 >= 0, `${rel} 必须包含原文分组名 3️⃣内容小组`);
+    assert.ok(i1 < i2 && i2 < i3, `${rel} 分组首次出现顺序必须为 1️⃣人知识库 → 2️⃣研发小组 → 3️⃣内容小组`);
   }
 
   for (const rel of ['references/14-team-bootstrap-execution.md', 'references/18b-prompt-stage2.md']) {

@@ -21,14 +21,14 @@
 
 ### 3.1 建 Bot 顺序与侧栏分组布局（严格按 1→2→3 顺序，不要并行）
 
-DS Bot 侧栏新分组按首次出现顺序追加，**必须严格按 `bot-roster.json` 的 `sections` 顺序（`1️⃣人知识库` → `2️⃣内容小组` → `3️⃣研发小组`）及组内顺序逐个创建并传准确 `section`**；主助理不传 `section`（置顶不分组）；`core5` 档只建第 1、3 组，**严禁为未启用的内容 Bot 建空的 `2️⃣内容小组`**。
+DS Bot 侧栏新分组按首次出现顺序追加，**必须严格按 `bot-roster.json` 的 `sections` 顺序（`1️⃣人知识库` → `2️⃣研发小组` → `3️⃣内容小组`）及组内顺序逐个创建并传准确 `section`**；主助理不传 `section`（置顶不分组）；`core5` 档只建第 1、2 组，**严禁为未启用的内容 Bot 建空的 `3️⃣内容小组`**。
 
 | 顺位 | 侧栏分组（`section` 原文） | 角色（组内顺序） | 模型槽位 | 权限建议 | 档位 |
 |---|---|---|---|---|---|
 | 0 | *不分组（顶部）* | `{{主助理}}`（总协调） | controller | 完全权限 | core5 / full11 |
 | 1 | `1️⃣人知识库`（1 位） | `📚知识管家` | executor | 完全权限 | core5 / full11 |
-| 2 | `2️⃣内容小组`（6 位） | `💡增长策划`、`📝爆款文案`、`🎨视觉设计`、`🎬视频剪辑`、`📡社媒运营`、`🎯知乎增长` | 以 roster 为准 | 完全权限 | 仅 full11 |
-| 3 | `3️⃣研发小组`（3 位） | `📐系统架构`、`💻全栈研发`、`🚨对抗审计` | controller / executor / auditor | 完全权限 | core5 / full11 |
+| 2 | `2️⃣研发小组`（3 位） | `📐系统架构`、`💻全栈研发`、`🚨对抗审计` | controller / executor / auditor | 完全权限 | core5 / full11 |
+| 3 | `3️⃣内容小组`（6 位） | `💡增长策划`、`📝爆款文案`、`🎨视觉设计`、`🎬视频剪辑`、`📡社媒运营`、`🎯知乎增长` | 以 roster 为准 | 完全权限 | 仅 full11 |
 
 ### 3.2 单个 Bot 的调用模板
 
@@ -36,14 +36,14 @@ DS Bot 侧栏新分组按首次出现顺序追加，**必须严格按 `bot-roste
 create_bot(
   name:  "💻全栈研发",
   role:  "实现与施工",
-  section: "3️⃣研发小组",
+  section: "2️⃣研发小组",
   instructions: "<sharedDoctrine.text + 该角色的 instructions + 用户填写项，见下方拼装规则>",
   model: "<按槽位选，见第五节>",
   work_dir: "<项目目录绝对路径>"
 )
 ```
 
-**关键**：① 非主助理必传 `section`（逐字取自 `bot-roster.json` 的 `1️⃣人知识库` / `2️⃣内容小组` / `3️⃣研发小组`，含 keycap 数字 emoji 且无空格；主助理不传 `section`）；② `instructions` 按三层拼装，**顺序不能变、一个字都别改写**：`sharedDoctrine.text`（含「首轮打招呼严禁调 `ask_user` 弹卡」）→ 该角色的 `instructions` → `personalization` 称呼与总工作目录（`~/ai-team` / `D:\ai-team`），所有 Bot `work_dir` 统一设为总工作目录并对齐 `workbenchBotName`。
+**关键**：① 非主助理必传 `section`（逐字取自 `bot-roster.json` 的 `1️⃣人知识库` / `2️⃣研发小组` / `3️⃣内容小组`，含 keycap 数字 emoji 且无空格；主助理不传 `section`）；② `instructions` 按三层拼装，**顺序不能变、一个字都别改写**：`sharedDoctrine.text`（含「首轮打招呼严禁调 `ask_user` 弹卡」）→ 该角色的 `instructions` → `personalization` 称呼与总工作目录（`~/ai-team` / `D:\ai-team`），所有 Bot `work_dir` 统一设为总工作目录并对齐 `workbenchBotName`。
 
 ### 3.3 每建一个就地核对（不许攒到最后一起查）
 
@@ -87,7 +87,7 @@ create_group(
 
 ## 六、验收清单
 
-- [ ] Bot 数量与分组布局符合 `bot-roster.json`（主助理置顶不分组；角色 Bot 按 `1️⃣人知识库` → `2️⃣内容小组` → `3️⃣研发小组` 归组排序，`core5` 无空的 `2️⃣内容小组`）
+- [ ] Bot 数量与分组布局符合 `bot-roster.json`（主助理置顶不分组；角色 Bot 按 `1️⃣人知识库` → `2️⃣研发小组` → `3️⃣内容小组` 归组排序，`core5` 无空的 `3️⃣内容小组`）
 - [ ] 每个 Bot 的名字、Emoji、角色标签完整
 - [ ] 模型按槽位落位，没有空槽
 - [ ] 权限按建议设好：**按所选档位全部「完全权限」**（`core5` 共 5 位 / `full11` 共 11 位，含主助理；只读/只审的边界靠指令约束）
