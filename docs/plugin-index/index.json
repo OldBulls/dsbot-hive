@@ -89,12 +89,12 @@
       },
       "versions": [
         {
-          "version": "2.2.0",
-          "publishTimestamp": 1797391279,
+          "version": "2.2.1",
+          "publishTimestamp": 1797398698,
           "source": {
             "type": "git",
             "url": "https://github.com/OldBulls/dsbot-hive",
-            "commit": "13edaa840f65e54e7dd7092afaae832c9781a519"
+            "commit": "cb9b0f9a733cc8d25a309be7c26fdd2d2207541b"
           },
           "engines": {
             "dsh": ">=0.3.0-rc.2"
