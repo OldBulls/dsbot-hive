@@ -20,8 +20,11 @@
 
 ## 二、硬门禁 A：时间戳对齐与无偏发音盲转强制分离
 
+> 先按分册 29 检查环境。默认 `large-v3` 需要至少 16 GiB 内存和 8 GiB 可用磁盘。首次缺少模型时，先征得授权再下载（约 2.9 GB）并预热。若暂无大模型缓存，用户可明确选择已就绪的 `small` 临时盲转，例如 `node scripts/local-transcribe.mjs run "口播.wav" --engine faster-whisper --language zh --model small --json`。缺少小模型时也要先获准下载，不自动降级。
+>
+> 用 `scripts/local-transcribe.mjs` 先做本地逐字稿。用 `--engine faster-whisper --language zh` 和切片后的 `--language en` 可分别提供盲转原文。分段时间戳不能用于词级定位，切片、词边界验证、逐句比对和听审仍须单独完成。
 > **常见漏检根因**：把完整台词塞进 Whisper 的 `initial_prompt`，会让解码器按提示词强行“脑补”，把成片里实际读错的词（如 `Claude→Cloud`、`Cursor→Curtain`、`Agent→一阵`、`Excel→一个塞尔`）误转写回正确拼写。
-> **执行与留档契约**：本版 `dsbot-hive` **不随包分发盲转脚本**；Bot 必须按本节契约在**项目临时目录**现写并实跑临时验证脚本，将**完整执行命令、原始 stdout/stderr 输出与逐句比对结论**随交付物留档。
+> **执行与留档契约**：本版 `dsbot-hive` **不随包分发全套盲转验收脚本**；Bot 必须按本节契约在**项目临时目录**现写并实跑临时验证脚本，将**完整执行命令、原始 stdout/stderr 输出与逐句比对结论**随交付物留档。
 
 1. **职责彻底拆开**：
    - **时间戳对齐**：允许使用带原稿文本的强制对齐或字符投影，仅用于计算词级起止时间，严禁作为发音准度验收依据。
@@ -82,7 +85,7 @@
 
 - **脚本执行与留档原则**：本版仅内置规范与组件库，**不随包提供 Gate A / Gate C 现成脚本**；Bot 须按第二节、第四节契约在项目临时目录生成临时脚本并真实运行，把命令、原始 stdout/stderr 输出、`ffmpeg ebur128` 结果与《逐句监听结果表》一并留档。
 - **各门禁真实前置环境与缺失降级（严禁将未验项伪标「通过」）**：
-  - **Gate A 前置**：Python `3.11/3.12` + `faster-whisper`（`pip install faster-whisper`）+ `ffmpeg`；缺失时无法跑无偏盲转，降级为创作者逐句人工核对，并在交付汇报中显式标注 **`Gate A 未验（缺环境）/待补`**，须本人显式复核拍板。
+  - **Gate A 前置**：Python `3.11/3.12` + `faster-whisper`（优先按分册 29 复用或安装隔离环境）+ `ffmpeg`；缺失时无法跑无偏盲转，降级为创作者逐句人工核对，并在交付汇报中显式标注 **`Gate A 未验（缺环境）/待补`**，须本人显式复核拍板。
   - **Gate B 前置**：`ffmpeg`（macOS `brew install ffmpeg` / Windows `winget install Gyan.FFmpeg` / Linux `apt install ffmpeg`）+ 创作者本人耳机逐句听审；`earshot` 为可选外部工具（不随包、不锁表、无公开许可），未装绝不阻塞；若本机连 `ffmpeg` 也缺失，须显式标注 **`响度与真峰值未测（缺 ffmpeg）/待补`**，严禁目测填数。
   - **Gate C 前置**：本机无头 Chrome / Chromium / Edge（探测与跨平台安装指引同工作台 `wb.mjs cover doctor`，支持 `WB_CHROME_PATH` 覆盖）；缺失时降级为渲染后关键帧与全句字幕人工目检，显式标注 **`Gate C 未跑无头 DOM 校验/待补`** 并交本人复核。
   - **诚实底线**：任何依赖缺失均须如实标 `未验/待补`、交创作者本人审阅决定，**严禁把未验证结果标为通过，严禁伪造 `p_real`、LUFS 或 DOM 校验结论**。

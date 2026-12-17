@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { probeOptionalTranscription } from './lib/paths.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -271,6 +272,7 @@ function collectProbe(checkDocsDir = '') {
 
   return {
     mode: 'probe',
+    localTranscription: probeOptionalTranscription(),
     timestampUtc: new Date().toISOString(),
     system: {
       os: process.platform,
@@ -392,6 +394,7 @@ function runUpgradeDiff(stateFile) {
 
   return {
     mode: 'upgrade-diff',
+    localTranscription: probe.localTranscription,
     timestampUtc: new Date().toISOString(),
     homeHash: HOME_HASH,
     targetSkillVersion: manifest.skillVersion,

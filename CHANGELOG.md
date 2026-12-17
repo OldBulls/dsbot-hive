@@ -29,6 +29,14 @@
 | 2.3.0 | 第 1 期（2.3 小版本） | ✅ 兼容 2.2.x / 2.1.x / 2.0.x 进度 | Phase 1 视频组件只读推荐与参考片深看飞轮：`templates/video-components/catalog.json` 升 `0.5.0`（42 条补齐 10 键 `recommendProfile`）、新增 `scripts/build-shot-index.mjs` 与 157 张镜头卡索引 `shot-cards-index.json` / `shot-cards-overrides.json` / `sequence-recipes.json`（公开组件库 301→304 文件，保留 `_inventory/summary.json`）、新增分册 28 与双端哈希只读体检（`upgrade-audit.mjs`）；分册 39→40 |
 | 2.4.0 | 第 1 期（2.4 小版本） | ✅ 兼容 2.3.x / 2.2.x / 2.1.x / 2.0.x 进度 | 官方视频组件库新增 4 个自编 MIT 通用 Remotion 动效组件（`original/neo-editorial-flow/`：`CardWallBackdrop` / `NodeConvergeFlow` / `BigNumberHighlight` / `StepPillProgress`，配 9:16 & 16:9 纯中性示例与单测）：`catalog.json` 升 `0.6.0`（42→46 条：33 MIT + 13 Apache-2.0，全量 10 键 `recommendProfile` 与 34 项文件 SHA-256 校验）、公开组件库 304→316 文件、157 张镜头卡不变，同步双端哈希白名单（配 `director-cut-studio v0.3.0`）；分册仍 40 |
 | 2.5.0 | 第 1 期（2.5 小版本） | ✅ 兼容 2.0.x 至 2.4.x 进度 | 新增通用生图路由与代码配图兜底 |
+| 2.6.0 | 第 1 期（2.6 小版本） | ✅ 兼容 2.0.x 至 2.5.x 进度 | 新增多平台授权素材获取与本地视频转写，分册增至 41 |
+
+## [2.6.0] - 2026-12-18
+
+- 体检、升级检查和升级复核增加只读本地转写报告。优先复用已有环境与缓存，配置不足可继续使用字幕和抽帧。
+- 新增 `scripts/local-transcribe.mjs` 和分册 29。经同意可安装独立的 WhisperX 环境并预热 large-v3，生成分段时间戳和逐字稿。默认模型约 2.9 GB，至少需要 16 GiB 内存和 8 GiB 可用磁盘，small 仅供显式选择。
+- 分册 28 新增 `scripts/fetch-ego-media.mjs`。根据平台优先获取字幕或音频，支持本地导入。仅处理获准作品，不读取或导出登录信息。有效的 `audioPath` 可直接交给分册 29 转写，字幕和转写不能代替画面审查。
+- 角色模板 3.3.0 为知识库策展、文案和视频制作角色合并素材与转写指令，视觉角色增加授权视频入口。不改变既有工作台和第三方技能锁表，无需安装 watch。
 
 ## [2.5.0] - 2026-12-18
 

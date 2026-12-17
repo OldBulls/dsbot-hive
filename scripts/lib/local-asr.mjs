@@ -1,0 +1,425 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+export const engines = ['whisperx', 'faster-whisper', 'whisper'];
+export const defaultModel = 'large-v3';
+export const models = [defaultModel, 'small'];
+const distributions = ['whisperx', 'faster-whisper', 'openai-whisper'];
+const worker = fileURLToPath(new URL('./local-asr.py', import.meta.url));
+const home = os.homedir();
+const data = path.join(home, '.dsbot-hive', 'transcription');
+const venv = path.join(data, 'venv');
+const absolute = (p) => (p && path.isAbsolute(p) ? p : undefined);
+const cache = absolute(process.env.XDG_CACHE_HOME) || path.join(home, '.cache');
+const hub =
+  absolute(process.env.HF_HUB_CACHE) ||
+  absolute(process.env.HUGGINGFACE_HUB_CACHE) ||
+  path.join(absolute(process.env.HF_HOME) || path.join(cache, 'huggingface'), 'hub');
+const pt = path.join(cache, 'whisper');
+const dirs = (process.env.PATH || '').split(path.delimiter).filter(absolute);
+if (process.platform === 'darwin') {
+  for (const d of [
+    '/opt/homebrew/bin',
+    '/usr/local/bin',
+    '/opt/homebrew/opt/python@3.12/bin',
+    '/usr/local/opt/python@3.12/bin',
+  ])
+    if (!dirs.includes(d)) dirs.push(d);
+}
+const win = process.platform === 'win32';
+function file(p) {
+  try {
+    return fs.statSync(p, { throwIfNoEntry: false })?.isFile() === true;
+  } catch {
+    return false;
+  }
+}
+export function interpreter(root, windows = win) {
+  return windows ? path.win32.join(root, 'Scripts', 'python.exe') : path.posix.join(root, 'bin', 'python');
+}
+
+// No shell, no dotenv, no inherited service credentials or arbitrary Python paths.
+export function childEnv(env, online = false) {
+  const keep = [
+    'HOME',
+    'USERPROFILE',
+    'APPDATA',
+    'LOCALAPPDATA',
+    'SYSTEMROOT',
+    'WINDIR',
+    'TMP',
+    'TEMP',
+    'TMPDIR',
+    'LANG',
+    'LC_ALL',
+    'PROGRAMDATA',
+    'PROGRAMFILES',
+    'XDG_CACHE_HOME',
+    'HF_HOME',
+    'TORCH_HOME',
+  ];
+  const out = Object.fromEntries(Object.entries(env).filter(([k]) => keep.includes(k.toUpperCase())));
+  if (online) {
+    for (const k of ['SSL_CERT_FILE', 'REQUESTS_CA_BUNDLE']) if (absolute(env[k]) && file(env[k])) out[k] = env[k];
+    for (const k of ['HTTP_PROXY', 'HTTPS_PROXY']) {
+      if (!env[k]) continue;
+      const proxy = new URL(env[k]);
+      if (
+        !['http:', 'https:'].includes(proxy.protocol) ||
+        proxy.username ||
+        proxy.password ||
+        proxy.pathname !== '/' ||
+        proxy.search ||
+        proxy.hash
+      )
+        throw new Error('unsupported proxy');
+      out[k] = proxy.origin;
+    }
+  }
+  return {
+    ...out,
+    PATH: dirs.join(path.delimiter),
+    HF_HUB_CACHE: hub,
+    ASR_PT_CACHE: pt,
+    HF_HUB_DISABLE_TELEMETRY: '1',
+    HF_HUB_DISABLE_IMPLICIT_TOKEN: '1',
+    PYANNOTE_METRICS_ENABLED: '0',
+    HF_HUB_OFFLINE: online ? '0' : '1',
+    TRANSFORMERS_OFFLINE: online ? '0' : '1',
+    PYTHONUTF8: '1',
+    PYTHONDONTWRITEBYTECODE: '1',
+    PIP_NO_INPUT: '1',
+    PIP_DISABLE_PIP_VERSION_CHECK: '1',
+  };
+}
+function invoke(bin, args, timeout = 4000, online = false, ffmpeg = '') {
+  const result = spawnSync(bin, args, {
+    cwd: home,
+    windowsHide: true,
+    timeout,
+    encoding: 'utf8',
+    maxBuffer: 8 * 1024 * 1024,
+    env: { ...childEnv(process.env, online), ASR_FFMPEG: ffmpeg },
+  });
+  return result.status === 0 && !result.error ? result.stdout.trim() : null;
+}
+const metadata = `
+import sys,json,importlib.metadata as m
+def version(d):
+ try: return m.version(d)
+ except m.PackageNotFoundError: return None
+print(json.dumps([sys.executable,sys.version.split()[0],sys.maxsize>2**32,[version(d) for d in sys.argv[1:]]]))
+`;
+function discover(python) {
+  const found = [],
+    seen = new Set();
+  const inspect = (source, bin, args = []) => {
+    if (!bin || seen.has(bin + args.join()) || /[\\/]WindowsApps[\\/]/i.test(bin) || !file(bin)) return;
+    seen.add(bin + args.join());
+    try {
+      // Safe path (-P) keeps user site packages visible without adding cwd.
+      const raw = invoke(bin, [...args, '-B', '-P', '-c', metadata, ...distributions]);
+      const [exe, version, bits64, versions] = JSON.parse(raw);
+      if (!absolute(exe) || !/^\d+\.\d+\.\d+$/.test(version) || !Array.isArray(versions)) return;
+      if (found.some((p) => p.exe === exe)) return;
+      found.push({
+        source,
+        exe,
+        version,
+        compatible: bits64 === true && /^3\.1[12]\./.test(version),
+        packages: Object.fromEntries(
+          engines.flatMap((e, i) =>
+            versions[i] ? [[e, /^[\d.]+$/.test(versions[i]) ? versions[i] : '已安装']] : [],
+          ),
+        ),
+      });
+    } catch {
+      /* Missing, old or broken interpreters are never selected. */
+    }
+  };
+  if (python) {
+    inspect('指定', python);
+    return found;
+  }
+  inspect('底座', interpreter(venv));
+  for (const root of new Set([cache, path.join(home, '.cache')])) {
+    inspect('watch', interpreter(path.join(root, 'watch', 'whisperx-venv')));
+  }
+  for (const root of [process.env.VIRTUAL_ENV, process.env.CONDA_PREFIX].filter(absolute))
+    inspect('当前环境', interpreter(root));
+  for (const dir of new Set(dirs)) {
+    if (win) for (const arg of ['-3.12', '-3.11']) inspect('系统', path.join(dir, 'py.exe'), [arg]);
+    for (const cmd of ['python3.12', 'python3.11', 'python3', 'python'])
+      inspect('系统', path.join(dir, win ? cmd + '.exe' : cmd));
+  }
+  return found;
+}
+
+export function cacheStatus(hubDir, ptDir, name) {
+  const repo = path.join(hubDir, 'models--Systran--faster-whisper-' + name);
+  const ref = path.join(repo, 'refs', 'main');
+  let rev = '';
+  if (file(ref) && fs.statSync(ref).size <= 100) rev = fs.readFileSync(ref, 'utf8').trim();
+  const snapshot = path.join(repo, 'snapshots', rev);
+  // Reject empty files, interrupted downloads and placeholder caches before importing a model.
+  const substantial = (p) =>
+    file(p) && fs.statSync(p).size >= (name === defaultModel ? 2_000_000_000 : 300_000_000);
+  const jsonFile = (name) => {
+    const p = path.join(snapshot, name);
+    if (!file(p) || fs.statSync(p).size > 16 * 1024 * 1024) return false;
+    try {
+      const value = JSON.parse(fs.readFileSync(p, 'utf8'));
+      return !!value && typeof value === 'object' && Object.keys(value).length > 0;
+    } catch {
+      return false;
+    }
+  };
+  const ct2 =
+    /^[a-f0-9]{40}$/.test(rev) &&
+    substantial(path.join(snapshot, 'model.bin')) &&
+    ['tokenizer.json', 'config.json'].every(jsonFile);
+  return { whisperx: ct2, 'faster-whisper': ct2, whisper: substantial(path.join(ptDir, name + '.pt')) };
+}
+function free(dir) {
+  while (!fs.existsSync(dir) && dir !== path.dirname(dir)) dir = path.dirname(dir);
+  try {
+    const s = fs.statfsSync(dir);
+    return Math.floor(((s.bavail * s.bsize) / 2 ** 30) * 10) / 10;
+  } catch {
+    return null;
+  }
+}
+export function hardware({ platform, arch, cores, ram, disk }, large = true) {
+  const issues = [],
+    minRam = large ? 16 : 8,
+    minDisk = large ? 8 : 5;
+  if (!['darwin', 'win32', 'linux'].includes(platform) || !['arm64', 'x64'].includes(arch))
+    issues.push('需要受支持的 64 位系统和处理器');
+  if (!(cores >= 2)) issues.push('需要至少 2 个逻辑核');
+  if (!(ram >= minRam)) issues.push('需要内存至少 ' + minRam + ' GiB');
+  if (!Number.isFinite(disk)) issues.push('无法确认可用磁盘空间');
+  else if (disk < minDisk) issues.push('需要可用磁盘至少 ' + minDisk + ' GiB');
+  return issues;
+}
+export function decide(machine, environments, cached, ffmpeg, engine = 'auto', model = defaultModel) {
+  const issues = hardware(machine, model === 'large-v3');
+  const compatible = environments.filter((p) => p.compatible);
+  if (!compatible.length) issues.push('请安装 64 位 Python 3.11 或 3.12，或指定已有解释器');
+  if (!ffmpeg) issues.push('请安装 FFmpeg 并确认 ffmpeg -version 可用');
+  const choices = (engine === 'auto' ? engines : [engine]).flatMap((e) =>
+    compatible.filter((p) => p.packages[e]).map((p) => ({ engine: e, python: p, cached: !!cached[e] })),
+  );
+  choices.sort((a, b) => Number(b.cached) - Number(a.cached));
+  const selected = choices[0] || { engine: engine === 'auto' ? 'whisperx' : engine, python: compatible[0] };
+  const installed = Boolean(selected.python?.packages[selected.engine]);
+  if (!installed && selected.engine !== 'whisperx') issues.push('指定引擎未安装，请改用自动选择或指定已有环境');
+  const eligible = !issues.length;
+  return {
+    selected,
+    choices,
+    issues,
+    eligible,
+    installed,
+    readyToTry: eligible && installed && !!selected.cached,
+  };
+}
+
+export function inspectLocal({ python, engine = 'auto', model = defaultModel } = {}) {
+  const environments = discover(python);
+  const ffmpeg = dirs
+    .map((d) => path.join(d, win ? 'ffmpeg.exe' : 'ffmpeg'))
+    .find((bin) => file(bin) && invoke(bin, ['-version'])?.startsWith('ffmpeg version'));
+  const caches = Object.fromEntries(models.map((m) => [m, cacheStatus(hub, pt, m)]));
+  const machine = {
+    platform: process.platform,
+    arch: process.arch,
+    cores: os.cpus().length,
+    ram: Math.floor((os.totalmem() / 2 ** 30) * 10) / 10,
+    disk: free(data),
+  };
+  const plan = decide(machine, environments, caches[model], ffmpeg, engine, model);
+  const cacheDisk = free(plan.selected.engine === 'whisper' ? pt : hub);
+  machine.disk = cacheDisk === null || machine.disk === null ? null : Math.min(cacheDisk, machine.disk);
+  const final = decide(machine, environments, caches[model], ffmpeg, engine, model);
+  const { eligible, installed, issues, readyToTry, selected } = final;
+  const detail =
+    model === defaultModel
+      ? '默认 large-v3 模型约 2.9 GB，硬件门槛更高，需至少 16 GiB 内存和 8 GiB 可用磁盘。'
+      : '本次使用可选的 small。';
+  const guidance =
+    detail +
+    (!eligible
+      ? '默认关闭。' + issues.join('。') + '。可继续用字幕、抽帧或手工听审。'
+      : readyToTry
+        ? '已发现缓存，默认按需启用，请用短片实测。'
+        : '等待授权。' +
+          (installed ? '复用已有环境并预热模型。' : '创建独立环境并安装 WhisperX，依赖需另占空间。') +
+          (model === 'small' ? '首次完整下载约 1.5 GB，部分平台更多。' : '') +
+          '见分册 29。');
+  const report = {
+    machine,
+    ffmpeg: !!ffmpeg,
+    python: environments.map(({ exe, ...safe }) => safe),
+    caches,
+    model,
+    engine: selected.engine,
+    source: selected.python?.source || null,
+    eligible,
+    installed,
+    readyToTry,
+    issues,
+    guidance,
+    nextAction: !eligible ? 'skip' : readyToTry ? 'try-offline' : 'ask',
+  };
+  return { report, plan: final, ffmpeg };
+}
+export function probeLocal() {
+  try {
+    return inspectLocal().report;
+  } catch {
+    return {
+      eligible: false,
+      readyToTry: false,
+      guidance: '探测失败，默认关闭。请检查用户目录和缓存读取权限，见分册 29。',
+    };
+  }
+}
+
+function privateDir(dir) {
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { mode: 0o700 });
+  if (!fs.lstatSync(dir).isDirectory()) throw new Error('unsafe directory');
+}
+function prepare() {
+  privateDir(path.dirname(data));
+  privateDir(data);
+}
+export function installSteps(platform, src, root) {
+  const dest = interpreter(root, platform === 'win32');
+  const pip = ['-I', '-m', 'pip', '--isolated', 'install', '--no-input', '--no-cache-dir', '--only-binary=:all:'];
+  const steps = [[src, ['-I', '-m', 'venv', root]]];
+  if (platform === 'linux' || platform === 'win32') {
+    steps.push([
+      dest,
+      [
+        ...pip,
+        '--index-url',
+        'https://download.pytorch.org/whl/cpu',
+        'torch==2.8.0',
+        'torchvision==0.23.0',
+        'torchaudio==2.8.0',
+      ],
+    ]);
+  }
+  steps.push([dest, [...pip, 'whisperx==3.8.6', 'faster-whisper==1.2.1', 'transformers==4.57.6']]);
+  return steps;
+}
+
+function install(python) {
+  prepare();
+  const marker = path.join(venv, '.hive-managed');
+  if (!fs.existsSync(venv)) {
+    privateDir(venv);
+    fs.writeFileSync(marker, '1', { flag: 'wx', mode: 0o600 });
+  }
+  if (!fs.lstatSync(venv).isDirectory() || !fs.lstatSync(marker).isFile()) return null;
+  for (const [bin, args] of installSteps(process.platform, python.exe, venv)) {
+    if (invoke(bin, args, 1200000, true) === null) return null;
+  }
+  return { source: '底座', exe: interpreter(venv) };
+}
+
+function recognize(choice, opts, ffmpeg, action) {
+  const args = ['-B', '-P', worker, choice.engine, opts.model, opts.language, action];
+  if (action === 'run') args.push(path.resolve(opts.input));
+  const result = invoke(choice.python.exe, args, 3600000, action === 'download', ffmpeg);
+  const payload = result?.split(/\r?\n/).findLast((s) => s.startsWith('ASR_RESULT='));
+  if (!payload) return null;
+  try {
+    const rows = JSON.parse(payload.slice('ASR_RESULT='.length));
+    if (
+      !Array.isArray(rows) ||
+      !rows.every(
+        (s) =>
+          Number.isFinite(s.start) &&
+          s.start >= 0 &&
+          Number.isFinite(s.end) &&
+          s.end > s.start &&
+          typeof s.text === 'string' &&
+          s.text.trim(),
+      )
+    )
+      return null;
+    return rows.map(({ start, end, text }) => ({ start, end, text }));
+  } catch {
+    return null;
+  }
+}
+
+export function execute(opts, context, deps = {}) {
+  const { report, plan, ffmpeg } = context;
+  const fail = (guidance) => ({ ...report, ok: false, enabled: false, guidance });
+  if (opts.action === 'probe') return { ...report, ok: true };
+  if (!plan.eligible) return fail(report.guidance);
+  const large = opts.model === defaultModel;
+  const run = opts.action === 'run';
+  if (!plan.readyToTry && (run || !opts.yes)) return fail(report.guidance + '获得下载许可后再执行 setup --yes。');
+  let candidates = plan.choices.filter((c) => c.cached);
+  let action = run ? 'run' : 'warm';
+  if (!plan.readyToTry) {
+    deps.notice?.(
+      large
+        ? '为本地转写准备 large-v3，模型约 2.9 GB，依赖需另占空间。'
+        : '为本地转写准备 small，首次完整下载约 1.5 GB，部分平台更多。',
+    );
+    action = 'download';
+    let choice = plan.selected;
+    if (!plan.installed) {
+      let python;
+      try {
+        python = (deps.install || install)(choice.python);
+      } catch {
+        /* report a controlled error below */
+      }
+      if (!python) return fail('安装失败。检查网络、写入权限、Python 虚拟环境组件和平台兼容性，按分册 29 重试。');
+      choice = { ...choice, python };
+    }
+    candidates = [choice];
+  }
+  for (const c of candidates) {
+    let segments;
+    try {
+      segments = (deps.recognize || recognize)(c, opts, ffmpeg, action);
+    } catch {
+      return fail('请检查网络代理、证书和写入权限，按分册 29 处理。');
+    }
+    if (!segments) continue;
+    if (run && !segments.length) return fail('未识别到有效语音，请检查音轨和语言，换一段清晰口播重试。');
+    return {
+      ok: true,
+      enabled: true,
+      verified: run,
+      engine: c.engine,
+      source: c.python.source,
+      model: opts.model,
+      language: opts.language,
+      ...(run ? { segments } : {}),
+      guidance:
+        '本地转写已开启，' +
+        c.engine +
+        ' / ' +
+        opts.model +
+        (large ? '（模型约 2.9 GB）。' : '（首次完整安装约 1.5 GB，依平台而异）。') +
+        (run ? '已识别语音，请对照原声检查错字。' : '预热成功，请用清晰短片验证。'),
+    };
+  }
+  return fail(
+    action === 'download'
+      ? '模型预热失败。请核对网络、许可、磁盘和依赖，再按分册 29 重试。'
+      : run
+        ? '本地转写失败。请检查音轨、时长（上限 30 分钟）、依赖及模型缓存。'
+        : '离线加载失败。请按分册 29 切换到独立缓存，获准后重新下载。',
+  );
+}

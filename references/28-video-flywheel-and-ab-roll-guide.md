@@ -56,6 +56,42 @@ node <dcs>/scripts/component-gate.mjs check \
 
 ## 三、参考片深看飞轮（L0 离线拆片 + 14 维审美笔记）
 
+### 先取得自己有权使用的参考素材
+
+把一条作品分享链接交给助手，仅处理有权下载和分析的内容。需要登录的平台先在 ego-lite 中自行登录。无需调整开关、重启或导出登录信息。助手在技能根目录运行，分享口令里只放一个链接。
+
+```bash
+node scripts/fetch-ego-media.mjs "作品分享链接" --out "参考素材" --json
+node scripts/fetch-ego-media.mjs "视频详情页链接" --media audio --json
+node scripts/fetch-ego-media.mjs "视频详情页链接" --media video --json
+node scripts/fetch-ego-media.mjs --file "已获授权的原片.mp4" --json
+node scripts/fetch-ego-media.mjs --file "已有字幕.srt" --json
+```
+
+| 平台 | 默认优先顺序 | 无结果时 |
+|---|---|---|
+| 哔哩哔哩、YouTube | 用 yt-dlp 取公开中英文字幕，再尝试音轨 | 尝试 ego-lite 作品页 |
+| 抖音 | ego-lite 作品页的独立音频，其次从允许下载的视频提取音轨 | 导入官方导出文件，不调用抖音提取器 |
+| 小红书、微博 | ego-lite 作品页取音频 | 无可用资源时尝试 yt-dlp 公开字幕、音频 |
+| 快手、公众号、视频号 | ego-lite 单条作品页取音频 | 无视频、仅应用内播放时导入原件 |
+| 其他平台 | 已适配的 Vimeo 公开视频走字幕、音频、页面 | 未识别的域名返回 unknown，不打开陌生网址，用 --file 导入 |
+
+1. 短链自动升级到 HTTPS，按识别出的目标平台选路。支持常见的分享短链，最多检查四跳。无法识别时请在浏览器中打开单条作品，改发详情页链接。不要公开带参数的链接。
+2. 默认自动选择。指定 --media audio 跳过字幕。指定 --media video 同时保存视频和音频，分轨素材用独立音频文件。页面模式要求当前作品卡片明确允许下载，且能确认媒体属于该播放器。仅有分段流、无法确认归属或存在多播放器时，请使用平台提供的导出功能。
+3. 登录、验证或明确拒绝时停止，不换通道绕过。按 nextStep 操作，必要时由本人在 ego-lite 完成验证。没有浏览器时可从 https://lite.ego.app/ 安装，或使用已有文件。按分册 05 核对 yt-dlp，按阶段 3 安装 FFmpeg 并确认 ffmpeg 和 ffprobe 均可执行。只用字幕无需 FFmpeg，无需安装 watch。
+4. 仅当 ok 为真且 audioPath 或 subtitlePath 至少一项指向已校验文件时继续。另有 platform、method、status、title、author、duration（秒）、videoPath。缺失或疑似敏感的显示字段留空。file 和 bytes 对应主要输出，失败时路径为空，退出码为 1。整份结果只在本机使用。
+5. 支持单个音视频文件不超过 150 MiB、30 分钟，字幕为 5 MiB 以内带时间轴的 VTT 或 SRT。结果另存到 --out 下的新目录，省略时存系统临时目录。中间文件用完即删。按 lifecycle 清理结果，不删除原件。类 Unix 系统目录权限 0700、文件 0600，Windows 请使用个人目录。
+6. 公开下载工具可沿用无账号密码的代理及本地证书设置。短链解析和浏览器使用各自的网络设置。需要认证代理时请由管理员配置，或用 --file 导入授权文件，不要在对话里发送凭据。
+7. 有字幕就先检查正文和时间轴。需要转写时，先按分册 29 探测并确认环境可用。仅在 `ok=true` 且 `audioPath` 有值时，把该路径作为独立参数传给 `scripts/local-transcribe.mjs`。只有字幕时直接核对 `subtitlePath`，如需听审，另用 `--media audio` 取音频。环境未就绪时保留音频，不自动下载或切换模型。
+
+```bash
+node scripts/local-transcribe.mjs run "返回的音频文件路径" --json
+```
+
+### 拆解与留档
+
+本地样片缺字幕时，按分册 29 生成带时间戳的逐字稿辅助定位，再按以下流程抽帧、检查关键画面。逐字稿不能代替视觉审查。
+
 收藏夹或参考视频拆解统一通过 `<dcs>/scripts/flywheel-digest.mjs` 执行（零内置 HTTP 客户端，支持 `obsidian-folder` 默认扫描 `30_Sources/`、`exported-kb-json` 离线过滤内部文档及 `direct-input` 本地样片/公开链接）：
 
 - **安全与配额底线**：阶段 A 首跳 URL/DNS 预检 + 阶段 B 落地媒体直链复核（拦截私网/环回/CGNAT/`::ffff:` 映射地址）；单文件 `<= 150 MiB`、时长 `<= 30 分钟`、临时目录 `<= 300 MiB`、抽帧 `<= 48` 张（宽 `<= 1024px`）；无 Shell 子进程执行，临时帧在系统临时目录阅后即焚，锁死 `rights.media_reused = false`。

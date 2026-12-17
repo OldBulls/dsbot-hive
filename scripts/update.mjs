@@ -24,7 +24,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { installWorkbench, SKILL_ROOT } from './install-workbench.mjs';
 import { upgrade as upgradeIncremental, timestamp as upgradeTimestamp } from './upgrade-workbench.mjs';
 import { migrateV1AutomationToWorks } from './migrations/v1-automation-to-works.mjs';
-import { detectPluginCompatibility } from './lib/paths.mjs';
+import { detectPluginCompatibility, probeOptionalTranscription } from './lib/paths.mjs';
 import { rescuePlaybooksFromSkill } from './playbook-merge.mjs';
 
 const DEFAULT_BACKUP_ROOT = path.join(os.homedir(), '.dsbot-hive', 'backups');
@@ -1097,6 +1097,7 @@ export function checkUpdates({
   );
 
   return {
+    localTranscription: probeOptionalTranscription(),
     ok: pluginCompatibility.ok,
     blocked: !pluginCompatibility.ok,
     blocking: pluginCompatibility.blocking,

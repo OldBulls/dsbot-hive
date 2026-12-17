@@ -287,6 +287,8 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 | **Quality gates** | Independent audit flow, pre-release checklist, UI visual acceptance rules |
 | **Voice cloning (optional)** | Record 10–15 s of clean reference speech and configure a local cloned voice for narration — see [`references/23-voice-cloning-optional-guide.md`](references/23-voice-cloning-optional-guide.md) (optional; skipping it does not affect the base stack) |
 | **Cover template library (optional)** | Build 3–5 cover masters for your own brand with the cross-platform `wb.mjs cover` CLI (90/10 default routing, rotation, headless rendering, and template promotion) — see [`references/24-cover-template-library-guide.md`](references/24-cover-template-library-guide.md) (optional; ships no author templates or sample images) |
+| **Video sources across platforms (2.6.0)** | Pass a link to a video you have permission to use to [`scripts/fetch-ego-media.mjs`](scripts/fetch-ego-media.mjs). It selects a method for each platform to retrieve subtitles or audio. You can also import a local file. See [chapter 28](references/28-video-flywheel-and-ab-roll-guide.md). |
+| **Local transcription (optional)** | Use [`scripts/local-transcribe.mjs`](scripts/local-transcribe.mjs) to check your setup and transcribe audio with timestamps. The default model is `large-v3` (about 2.9 GB). Downloads require your approval. See [chapter 29](references/29-local-transcription.md) for setup and a test run. |
 | **Video QA gate, recommender & flywheel (optional)** | Built-in `video-render-audio-qa` hard QA SOP ([`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)), product 7-beat A/B-Roll read-only recommender & L0 offline flywheel guide ([`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)), and license-clean pure-text component library `templates/video-components/` (46 `v0.6.0` components + 157 Apache-2.0 shot-card index, ready for `director-cut-studio`) |
 
 <details>
@@ -306,7 +308,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 ```
 dsbot-hive/
 ├── SKILL.md                  # entry: routing table, loads references per scenario
-├── references/               # 40 chapters (each ≤150 lines, prevents truncation)
+├── references/               # 41 chapters (each ≤150 lines, prevents truncation)
 ├── templates/                # workbench templates, vault skeleton, bot roster, schedules, video components
 ├── scripts/                  # env probe, backup, health check, release gate, image-gen probe
 ├── docs/images/              # README images

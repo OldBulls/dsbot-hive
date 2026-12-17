@@ -33,6 +33,7 @@
 【进度 3/7 · 装依赖 + 技能 + Obsidian 知识库初始化与回绑】（`s3-deps`）
 1. **先确保可用 `git`**（阶段 0 若发现 Windows 僵尸 Git 先重装可用 Git），再按 `18` 第 3 节装齐：Obsidian、ego-lite、FFmpeg、yt-dlp、按需 `restic`（Windows 非 C 盘统一传 `--location "D:\tools\<包名>"`，每完成 1–2 项报一行进度）。
 2. 运行 `node <技能目录>/scripts/install-skills.mjs --all` 装齐 A 类白名单本机技能（自动跳过付费排除项与受限项，并执行隔离区静态安全扫描）。
+   - 本地视频转写按分册 29 查看 `localTranscription`（安装完 FFmpeg 后重跑 `node <技能目录>/scripts/local-transcribe.mjs probe --json`）。默认 large-v3 约 2.9 GB，硬件门槛更高，不自动改用 small。达标且已有缓存直接预热试转，缺包或模型先说明体积与用途，征得同意后再自动安装。未达标或暂缓均不阻断底座。
    - **装完 A 类后主动告知受限/可选 Skill（一张简短卡片，绝不强装）**：运行 `node <技能目录>/scripts/install-skills.mjs --list` 查看受限清单（含 `dbskill`［自定义条款、禁再分发，主用 `💡增长策划 / 📝爆款文案 / 📚知识管家`］与 `lieflat-less-ai-tone`［CC BY-NC 4.0、非商用须署名 `shiujan`，主用 `📝爆款文案`］），用简短一段告诉我各自许可、官方来源与主用 Bot，并原样附上：**「不打包 ≠ 不推荐：这些可选 Skill 需经你明确授权并安装后，才能体验完整功能（与作者本机一致）；不装不影响底座搭建与日常使用。」**
    - 我说「不需要/先不装」就记下不再反复提；若我明确说「帮我装 xxx」，你必须先展示该项许可摘要并等我确认同意，再运行 `node <技能目录>/scripts/install-skills.mjs --install-restricted <名称或来源id> --user-authorized` 从官方上游装到我本机 `~/.agents/skills/`（严禁未获同意加 `--user-authorized`，严禁把受限文件塞进任何分享/教学包；安装成功后告知落点、主用 Bot 并提示「已授权安装后可体验完整功能」与仅限本机个人使用）。
 3. **一键铺齐 Obsidian 知识库骨架、私密库与模板并回绑工作台**：

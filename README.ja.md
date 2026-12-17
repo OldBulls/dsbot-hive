@@ -285,6 +285,8 @@ Bot リスト一番上の星付きクジラが **Main Bot** です。[`reference
 | **品質ゲート** | 独立監査フロー、リリース前チェックリスト、UI 視覚検収ルール |
 | **自作クローン音声（任意）** | 10〜15 秒の参考音声を録音し、ローカル音声クローンをナレーションに組み込む手順は [`references/23-voice-cloning-optional-guide.md`](references/23-voice-cloning-optional-guide.md) を参照（任意導入、未導入でも基盤はそのまま稼働） |
 | **カバーテンプレート庫（任意）** | 自社ブランド向けの 3〜5 種のカバー雛形を構築し、クロスプラットフォーム `wb.mjs cover` CLI（90/10 既定振り分け・ローテーション・ヘッドレス描画・好成績カバーのテンプレ化）で運用するガイドは [`references/24-cover-template-library-guide.md`](references/24-cover-template-library-guide.md) を参照（任意導入、作者の素材・作例画像は同梱しません） |
+| **複数のプラットフォームから動画素材を取得（2.6.0）** | 利用許可のある動画のリンクを [`scripts/fetch-ego-media.mjs`](scripts/fetch-ego-media.mjs) に渡すと、プラットフォームに応じた方法で字幕または音声を取得します。ローカルファイルも取り込めます。詳しくは[分冊 28](references/28-video-flywheel-and-ab-roll-guide.md)をご覧ください。 |
+| **ローカル文字起こし（任意）** | [`scripts/local-transcribe.mjs`](scripts/local-transcribe.mjs) で環境を確認し、音声をタイムスタンプ付きで文字に起こします。標準モデルは `large-v3`（約 2.9 GB）です。ダウンロードには事前の許可が必要です。設定と動作確認は[分冊 29](references/29-local-transcription.md)をご覧ください。 |
 | **動画 QA ゲート・読取専用推薦＆深掘りフライホイール（任意）** | 内蔵 `video-render-audio-qa` 出稿品質ゲート SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、製品 7 拍 A/B-Roll 推薦＆L0 オフライン深掘りガイド（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）および商用準拠コンポーネント庫 `templates/video-components/`（46 件 `v0.6.0` + Apache-2.0 ショットカード索引 157 枚） |
 
 <details>
@@ -304,7 +306,7 @@ Bot リスト一番上の星付きクジラが **Main Bot** です。[`reference
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：ルーティング表、状況別に分冊を読み込む
-├── references/               # 40 分冊（各 150 行以内、長文切れ防止）
+├── references/               # 41 分冊（各 150 行以内、長文切れ防止）
 ├── templates/                # ワークベンチ雛形、Vault 骨格、Bot 名簿、スケジュール配方、動画コンポーネント庫
 ├── scripts/                  # 環境調査、バックアップ、ヘルスチェック、リリースゲート
 ├── docs/images/              # README 用画像

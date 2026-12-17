@@ -7,9 +7,26 @@
  * - 系统盘（Windows C 盘）：默认拒绝，用户明确确认时可传 acceptSystemDrive
  */
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+
+// checkUpdates 保持同步。仅在请求探测报告时加载可选模块，避免残缺安装阻断体检。
+const loadModule = createRequire(import.meta.url);
+export function probeOptionalTranscription() {
+  try {
+    return loadModule('./local-asr.mjs').probeLocal();
+  } catch {
+    return {
+      eligible: false,
+      readyToTry: false,
+      enabled: false,
+      nextAction: 'skip',
+      guidance: '本地转写已关闭。scripts/lib/local-asr.mjs 缺失或无法加载，请更新或修复底座后重新体检。期间可使用已有字幕。',
+    };
+  }
+}
 
 export function escapeXml(str) {
   return String(str ?? '')

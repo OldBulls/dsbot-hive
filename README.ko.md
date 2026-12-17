@@ -283,6 +283,8 @@ Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-p
 | **품질 게이트** | 독립 감사 흐름, 릴리스 전 체크리스트, UI 시각 검수 규칙 |
 | **직접 녹음 음성 클로닝(선택)** | 10~15초 참고 음성을 녹음해 로컬 클론 음성을 내레이션에 연결하는 방법은 [`references/23-voice-cloning-optional-guide.md`](references/23-voice-cloning-optional-guide.md) 참고(선택 사항, 미설치해도 기본 환경에 영향 없음) |
 | **커버 템플릿 라이브러리(선택)** | 본인 브랜드에 맞춘 3~5종 커버 마스터 구축과 크로스 플랫폼 `wb.mjs cover` CLI(90/10 기본 분기·순환 선택·헤드리스 렌더링·우수 커버 템플릿화) 가이드는 [`references/24-cover-template-library-guide.md`](references/24-cover-template-library-guide.md) 참고(선택 사항, 제작자 템플릿·샘플 이미지 미포함) |
+| **여러 플랫폼에서 영상 자료 가져오기(2.6.0)** | 사용 허가를 받은 영상의 링크를 [`scripts/fetch-ego-media.mjs`](scripts/fetch-ego-media.mjs)에 전달하면 플랫폼에 맞는 방식으로 자막이나 오디오를 가져옵니다. 로컬 파일도 불러올 수 있습니다. 자세한 내용은 [분책 28](references/28-video-flywheel-and-ab-roll-guide.md)을 참고하세요. |
+| **로컬 음성 전사(선택)** | [`scripts/local-transcribe.mjs`](scripts/local-transcribe.mjs)로 실행 환경을 확인하고 오디오를 시간 정보가 포함된 텍스트로 변환합니다. 기본 모델은 `large-v3`(약 2.9 GB)이며 다운로드 전에 사용자 승인이 필요합니다. 설정과 시험 실행 방법은 [분책 29](references/29-local-transcription.md)를 참고하세요. |
 | **영상 QA 게이트·읽기 전용 추천 및 플라이휠(선택)** | 내장 `video-render-audio-qa` 출고 품질 게이트 SOP([`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)), 제품 7박 A/B-Roll 추천 및 L0 오프라인 분석 가이드([`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)) 및 상업적 호환 컴포넌트 라이브러리 `templates/video-components/`(46종 `v0.6.0` + Apache-2.0 샷 카드 인덱스 157장) |
 
 <details>
@@ -302,7 +304,7 @@ Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-p
 ```
 dsbot-hive/
 ├── SKILL.md                  # 진입점: 라우팅 표, 상황별 분책 로드
-├── references/               # 40개 분책(각 150줄 이하, 장문 절단 방지)
+├── references/               # 41개 분책(각 150줄 이하, 장문 절단 방지)
 ├── templates/                # 워크벤치 템플릿, Vault 골격, Bot 명부, 스케줄 레시피, 영상 컴포넌트 라이브러리
 ├── scripts/                  # 환경 탐지, 백업, 상태 점검, 릴리스 게이트
 ├── docs/images/              # README 이미지

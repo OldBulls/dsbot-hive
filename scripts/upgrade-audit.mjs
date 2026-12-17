@@ -26,6 +26,7 @@ import {
   detectDshHostVersion,
   detectDualSkillCopies,
   detectPluginCompatibility,
+  probeOptionalTranscription,
 } from './lib/paths.mjs';
 import { normalizeCompletedSteps } from './preflight.mjs';
 import { decide, readSkillManifest } from './update.mjs';
@@ -42,6 +43,9 @@ const REQUIRED_SKILL_FILES = [
   'references/17-playbook/README.md',
   'references/18-install-v2-stages.md',
   'references/20-update-prompt.md',
+  'scripts/fetch-ego-media.mjs',
+  'scripts/lib/ego-media-page.mjs',
+  'scripts/lib/public-media.mjs',
   'scripts/preflight.mjs',
   'scripts/state-ctl.mjs',
   'scripts/install-skills.mjs',
@@ -51,6 +55,10 @@ const REQUIRED_SKILL_FILES = [
   'scripts/secret.mjs',
   'scripts/playbook-merge.mjs',
   'scripts/upgrade-audit.mjs',
+  'scripts/local-transcribe.mjs',
+  'scripts/lib/local-asr.mjs',
+  'scripts/lib/local-asr.py',
+  'references/29-local-transcription.md',
 ];
 
 const REQUIRED_VAULT_DIRS = [
@@ -1068,7 +1076,11 @@ export async function runUpgradeAudit({
     }
   }
 
+  // Optional capability. Missing speech tools never block the base upgrade.
+  const localTranscription = probeOptionalTranscription();
+  lines.push('本地视频转写（可选） ' + localTranscription.guidance);
   return {
+    localTranscription,
     ok: summary.missing === 0 && summary.misconfigured === 0 && summary.needsGuide === 0,
     readOnly: true,
     auditKind: 'upgrade-audit',
