@@ -88,7 +88,7 @@ node "<总工作目录>/workbench/bin/wb.mjs" cover stats --days 30
 
 ## 四、平台尺寸、适配与动态选择规则
 
-1. **六平台 12 项规格对齐**：完整像素尺寸以 `wb.mjs cover specs` 与 `04j-platform-visual-specs.md` 为准；不同比例间应按版式骨架重排（调换行、主视觉与安全区），**严禁把单张图硬裁套用全部平台**；使用自适应降级版式时引擎会标记 `needs_visual_review: true` 提醒人工目检。
+1. **先核对模板，再核对发布槽。** `wb.mjs cover specs` 列出六平台 12 项本地模板预设。发布尺寸与安全区见[分册 04j](04j-platform-visual-specs.md)。比例不一致时要重排换行、主视觉与安全区，**严禁把单张图硬裁套用全部平台**。遇到 `needs_visual_review: true` 必须人工目检。
 2. **动态选型顺序**：先过滤 `status: "active"` 且支持目标平台的风格 → 同平台近期（默认 2–3 篇）避开重复 `id` 且相邻不撞同 `mood` → 命中疲劳上限（`fatigueGuard`）降权 → 按 `topicTags` / `audiences` / `density` 匹配度与近期使用更少者排序；无可用模板时必须明确报错，绝不静默硬套。
 3. **数据驱动迭代**：按月或季度结合已发布作品真实点击/完读/互动数据，淘汰低效母版（置为 `deprecated`）并补入新方向。
 

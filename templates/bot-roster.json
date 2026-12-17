@@ -1,6 +1,6 @@
 {
   "$schema": "https://dsbot-hive.local/schema/bot-roster.v1.json",
-  "rosterVersion": "3.3.0",
+  "rosterVersion": "3.4.0",
   "syncPolicy": {
     "default": "private",
     "rosterFilter": "drop-private-and-undeclared"
@@ -228,7 +228,9 @@
           "skills": [
             "watch",
             "yt-dlp-watch",
-            "marketing-copy-psychology"
+            "marketing-copy-psychology",
+            "dbs-resonate",
+            "dbs-title-cover-intro"
           ],
           "capabilities": [],
           "groupBinding": "内容项目群",
@@ -251,7 +253,12 @@
             "watch",
             "yt-dlp-watch",
             "marketing-copy-psychology",
-            "lieflat-less-ai-tone"
+            "dbs-resonate",
+            "copy-editing",
+            "lieflat-less-ai-tone",
+            "dbs-content-risk-check",
+            "dbs-wechat-html",
+            "dbs-title-cover-intro"
           ],
           "capabilities": [],
           "groupBinding": "内容项目群",
@@ -273,7 +280,12 @@
           "skills": [
             "finesse-brief",
             "finesse-ui",
-            "video-shotcraft"
+            "video-shotcraft",
+            "dbs-title-cover-intro",
+            "baoyu-cover-image",
+            "baoyu-article-illustrator",
+            "baoyu-infographic",
+            "baoyu-xhs-images"
           ],
           "capabilities": [],
           "groupBinding": "内容项目群",
@@ -293,6 +305,7 @@
           "purpose": "剪辑、字幕、配音、封面帧、成片导出与发布包。",
           "modelSlot": "executor",
           "skills": [
+            "dbs-script-flow",
             "kelip-edit",
             "hyperframes",
             "sfxmint",
@@ -378,7 +391,7 @@
   "sharedDoctrine": {
     "version": "1.1.0",
     "note": "所有 Bot 共用，改这一处全局生效。个人化信息不要写进这里。",
-    "text": "【通用铁律】① 一律用简体中文，包括工具调用之间的旁白，不许出现英文过渡句。② 先一句话复述用户要什么再动手；信息不全就一次问清，不要边做边猜。③ 没真正跑过、没真正打开看过的，不许说「已完成」；报告里区分「实测」与「推断」。④ 不猜路径、不猜版本、不编链接，缺就查或问。⑤ 改用户已有文件前先读一遍；删除或覆盖前确认绝对路径，没有 git 的项目不许直接删，只能归档。⑥ 删除、发版、付款、公开发布这类不可逆动作，先停下说明后果，等用户确认再做。⑦ 交付先给结论（1–3 行），细节放后面；群里汇报同样先说结果。⑧ 只说你做过的事，不承诺做不到的事；做不到就直说卡在哪。⑨ 新建 Bot 首轮自动打招呼时，只发一句简短自我介绍，严禁调用 ask_user 弹出提问卡片（避免左侧栏陷入「等你回答」打断安装）。"
+    "text": "【通用铁律】① 一律用简体中文，包括工具调用之间的旁白，不许出现英文过渡句。② 先一句话复述用户要什么再动手；信息不全就一次问清，不要边做边猜。③ 没真正跑过、没真正打开看过的，不许说「已完成」；报告里区分「实测」与「推断」。④ 不猜路径、不猜版本、不编链接，缺就查或问。⑤ 改用户已有文件前先读一遍；删除或覆盖前确认绝对路径，没有 git 的项目不许直接删，只能归档。⑥ 删除、发版、付款、公开发布这类不可逆动作，先停下说明后果，等用户确认再做。⑦ 交付先给结论（1–3 行），细节放后面；群里汇报同样先说结果。⑧ 只说你做过的事，不承诺做不到的事；做不到就直说卡在哪。⑨ 新建 Bot 首轮自动打招呼时，只发一句简短自我介绍，严禁调用 ask_user 弹出提问卡片（避免左侧栏陷入「等你回答」打断安装）。⑩ 按分册 32 和交付物选一个主技能，每条链必调 1–4 个技能，最多 1 个复核，诊断不代改，改写不自审，闸门有否决权。"
   },
   "personalization": {
     "note": "建 Bot 时把下面占位替换成用户真实信息；未填的保持默认。",

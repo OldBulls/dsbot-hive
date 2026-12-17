@@ -122,7 +122,7 @@ test('W323-1: --list 清晰列出受限清单、许可与实查官方命令；--
   assert.ok(textList.includes(NOT_BUNDLED_NOTICE));
 
   const cliJson = JSON.parse(execFileSync(process.execPath, [INSTALL_SCRIPT, '--list', '--json'], { encoding: 'utf8' }));
-  assert.equal(cliJson.autoInstallable.length, 12);
+  assert.equal(cliJson.autoInstallable.length, 17);
   assert.equal(cliJson.restrictedAuthorizable.length, 2);
   assert.ok(cliJson.excludedManual.some((e) => e.skill === 'obsidian-headless'));
   assert.equal(cliJson.notBundledNotice, NOT_BUNDLED_NOTICE);
@@ -557,17 +557,17 @@ test('W331-3 (P1-2 / P2-4 / P2-5 / P2-6): win32 官方 CLI 形态与注入白名
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 
-  // 3. P2-5：--list dbskill 计数口径清晰区分锁表列 16 项与上游 39 套，且总计与指定文案不变
+  // 3. P2-5：--list dbskill 计数口径清晰区分锁表列 18 项与上游 40 套，且总计与指定文案不变
   const lock = loadLock(path.join(REPO_ROOT, 'SKILL.lock'));
   const textList = formatList(buildCatalog(lock));
-  assert.match(textList, /锁表列 16 项 \/ 上游 39 套/);
+  assert.match(textList, /锁表列 18 项 \/ 上游 40 套/);
   assert.match(textList, /官方命令 -g --all 会全装/);
-  assert.match(textList, /可自动安装 A 类 12，受限可授权安装 17，付费排除\/仅自行安装 2/);
+  assert.match(textList, /可自动安装 A 类 17，受限可授权安装 19，付费排除\/仅自行安装 2/);
   assert.ok(textList.includes(NOT_BUNDLED_NOTICE));
   const summary = buildRestrictedSummary(lock);
   const dbs = summary.find((s) => s.sourceId === 'dbskill');
-  assert.equal(dbs.listedSkillCount, 16);
-  assert.equal(dbs.upstreamTotalSkills, 39);
+  assert.equal(dbs.listedSkillCount, 18);
+  assert.equal(dbs.upstreamTotalSkills, 40);
 
   // 4. P2-6：16-skill-attachment-matrix.md 明确区分 5 人核心团队（5 位）与 11 人完整团队（11 位）权限清单且 <= 150 行（按实文本行计，末尾换行不计一行）
   const s16 = readRepo('references/16-skill-attachment-matrix.md');

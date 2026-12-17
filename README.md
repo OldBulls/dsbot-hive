@@ -303,6 +303,9 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 | **封面模板库（可选）** | 围绕自己的产品与品牌建 3–5 套封面母版，内置跨平台 `wb.mjs cover` 引擎支持 90/10 默认分流、动态轮换、无头渲染与高表现重点稿沉淀，详见 [`references/24-cover-template-library-guide.md`](references/24-cover-template-library-guide.md)（可选进阶；不随包提供任何作者模板或示例图） |
 | **多平台视频素材（2.6.0）** | 把获准使用的作品链接交给 [`scripts/fetch-ego-media.mjs`](scripts/fetch-ego-media.mjs)，按平台提取字幕或音频。支持本地导入，详见[分册 28](references/28-video-flywheel-and-ab-roll-guide.md)。 |
 | **本地转写（可选）** | 用 [`scripts/local-transcribe.mjs`](scripts/local-transcribe.mjs) 探测环境，再把音频转为带时间戳的文字。默认 `large-v3`（约 2.9 GB），下载前需授权。配置与试转见[分册 29](references/29-local-transcription.md)。 |
+| **内容与配图技能（2.7.0）** | 五项文案审校与配图技能可自动安装，另五项需授权。改稿、封面与口播示例见[分册 30](references/30-content-visual-skill-pack.md)。 |
+| **六平台草稿验真（2.7.0）** | 按[分册 04j](references/04j-platform-visual-specs.md)准备专属封面，按[分册 31](references/31-draft-prefill-and-verify.md)保存草稿、刷新核对图文。由你本人最终审核并发布。 |
+| **同类技能怎么选（2.7.0）** | [分册 32](references/32-skill-collaboration-and-selection.md)用公众号稿件示范分工。只让一个主技能改稿，最多一个技能复核，验收未通过就退回修改。 |
 | **视频出片门禁、只读推荐与深看飞轮（可选）** | 内置 `video-render-audio-qa` 出片硬门禁 SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、产品七拍 A/B-Roll 只读推荐与 L0 离线深看飞轮指南（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）及商业合规纯文本组件库 `templates/video-components/`（46 条 `v0.6.0` 组件 + 157 张 Apache-2.0 镜头卡索引，配 `director-cut-studio` 联动） |
 
 <details>
@@ -322,7 +325,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：路由表，按场景加载对应分册
-├── references/               # 41 篇分册（每篇 ≤150 行，防长文截断）
+├── references/               # 44 篇分册（每篇 ≤150 行，防长文截断）
 ├── templates/                # 工作台母版、知识库骨架、Bot 花名册、定时任务配方、合规视频组件库
 ├── scripts/                  # 环境探测、备份、巡检、发版门禁、生图能力探测
 ├── docs/images/              # README 配图

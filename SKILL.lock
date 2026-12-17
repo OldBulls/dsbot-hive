@@ -17,7 +17,7 @@
   },
   "purpose": "第三方 Skill 供应链锁表：任何外部 Skill 未经本表登记并锁定精确 commit，禁止自动安装（P0-4）。",
   "policy": {
-    "pinRule": "只认 pinnedCommitSha，禁止跟 main / latest / 分支名；SHAS 全部由 `git ls-remote <repo> HEAD` 实查得出，未查到的写入 UNKNOWN-HOLD 且不得安装。",
+    "pinRule": "只认 pinnedCommitSha，禁止跟 main / latest / 分支名；提交标识须核对上游仓库（核验方式见各来源 verifiedBy），未查到的写入 UNKNOWN-HOLD 且不得安装。",
     "verifyRule": "安装前校验 tarballSha256（`curl -L https://codeload.github.com/<owner>/<repo>/tar.gz/<sha>` 后 shasum -a 256），不一致立即中止并隔离。",
     "quarantineRule": "解包先进 quarantine 临时目录跑静态扫描，命中 blockedPatterns 任一即丢弃，不落 ~/.agents/skills。",
     "blockedPatterns": [
@@ -115,11 +115,11 @@
     },
     {
       "id": "dbskill",
-      "displayName": "dbskill 商业诊断 Skills（39 套）",
+      "displayName": "dbskill 商业诊断 Skills（40 套）",
       "upstream": "https://github.com/dontbesilent2025/dbskill",
-      "pinnedCommitSha": "92c6ca84647c452a72e74c77e160448befda6869",
-      "tarballSha256": "440b9e1ced8ea2e59b37f5af1ad235b16fcda720549a627c112f3f03de5f4e1d",
-      "verifiedBy": "git ls-remote HEAD + codeload tarball sha256",
+      "pinnedCommitSha": "785aea3691f542a3f70869f3b588111bd4d1e3d2",
+      "tarballSha256": "0505ee9e58325f621f5c6bfd6f9a2ad4e151740b43b694f70e92929101a302e9",
+      "verifiedBy": "Sigil 核对上游提交，codeload 归档提交标识与 SHA-256 实测，实读 LICENSE",
       "license": {
         "spdx": "NOASSERTION",
         "declaredTerms": "自定义版权与使用条款（版权所有，保留所有权利）",
@@ -145,9 +145,9 @@
           "officialCommandArgs": ["-y", "skills", "add", "dontbesilent2025/dbskill", "-g", "--all"],
           "officialCommandNonInteractive": true,
           "officialInstallUrl": "https://github.com/dontbesilent2025/dbskill#安装详情",
-          "verifiedFrom": "pinned commit 92c6ca84647c452a72e74c77e160448befda6869 README.md §快速开始 / §安装详情 + LICENSE（2026-11-02）",
+          "verifiedFrom": "pinned commit 785aea3691f542a3f70869f3b588111bd4d1e3d2 README.md §快速开始 / §安装详情 + LICENSE（2026-11-02）",
           "directPinnedFetchAllowed": true,
-          "recommendedBots": ["💡增长策划", "📝爆款文案", "📚知识管家"],
+          "recommendedBots": ["💡增长策划", "📝爆款文案", "📚知识管家", "🎨视觉设计", "🎬视频剪辑"],
           "licenseSummary": "自定义版权与使用条款（Copyright © 2026 dontbesilent，NOASSERTION）：允许免费安装并在个人/自有业务及客户服务中使用（可交付产出、不得交付 Skill 文件本身）、本机修改自用；严禁再分发、打包进合集/产品/课程、收费提供或用于训练 AI 模型。",
           "personalUseReminder": "仅限你本机个人或自有业务使用（遵循 dontbesilent 自定义条款），切勿再分发、打包进合集/课程或把 Skill 文件本身交付他人。"
         }
@@ -172,13 +172,15 @@
         { "name": "dbs-learning", "purpose": "学习路径", "group": "optional-growth" },
         { "name": "dbs-plain-writing", "purpose": "去浮夸直白写作", "group": "optional-growth" },
         { "name": "dbs-report", "purpose": "报告成稿", "group": "optional-growth" },
+        { "name": "dbs-resonate", "purpose": "共鸣诊断", "group": "optional-growth" },
+        { "name": "dbs-script-flow", "purpose": "逐字稿逻辑衔接与划走点检查", "group": "optional-growth" },
         { "name": "dbs-title-cover-intro", "purpose": "标题/封面/导语", "group": "optional-growth" },
         { "name": "dbs-wechat-html", "purpose": "公众号排版 HTML", "group": "optional-growth" },
         { "name": "dbs-video-navigation", "purpose": "视频章节导航", "group": "optional-growth" },
         { "name": "dbs-video-extract", "purpose": "视频内容提取", "group": "optional-growth" },
         { "name": "dbs-skill-maker", "purpose": "自制 Skill", "group": "optional-dev" }
       ],
-      "note": "另有 24 套未逐一列名（dbs-action / dbs-ai-check / dbs-benchmark / dbs-chatroom* / dbs-computer-use / dbs-content-value / dbs-decision / dbs-deconstruct / dbs-goal-hold / dbs-good-question / dbs-install-skill / dbs-resonate / dbs-restore / dbs-save / dbs-script-flow / dbs-speak-human / dbs-spread / dbs-standard-answer / dbs-sync-to-dondon / dbs-team-drive / dbs-theory-grounding / dbs-update），清单以锁定 commit 的 skills/ 目录为准。"
+      "note": "v4.5.0 上游共 40 个技能目录（含 dbs 总控），锁表重点列 18 项。另有 22 项未登记（dbs-action / dbs-ai-check / dbs-benchmark / dbs-chatroom / dbs-chatroom-austrian / dbs-computer-use / dbs-content-value / dbs-decision / dbs-deconstruct / dbs-goal-hold / dbs-good-question / dbs-install-skill / dbs-restore / dbs-save / dbs-speak-human / dbs-spread / dbs-standard-answer / dbs-sync-to-dondon / dbs-team-drive / dbs-theory-grounding / dbs-update / dbs-video-info-overlay）。"
     },
     {
       "id": "lieflat-less-ai-tone",
@@ -445,6 +447,102 @@
           "group": "optional-growth"
         }
       ]
+    },
+    {
+      "id": "baoyu-skills",
+      "displayName": "宝玉封面与配图技能",
+      "upstream": "https://github.com/JimLiu/baoyu-skills",
+      "pinnedCommitSha": "bf1ff076e25f8da4a339eb1c8cf03361fea5ea4c",
+      "tarballSha256": "92bb5f57d51296a7fcf6646b7794c17752510f5edc4f4f86272d84f4e52b39df",
+      "verifiedBy": "Sigil 核对上游提交，codeload 归档提交标识与 SHA-256 实测，实读 LICENSE",
+      "license": {
+        "spdx": "MIT",
+        "verifiedFrom": "仓库根目录 LICENSE，Copyright (c) 2026 Jim Liu",
+        "commercialUse": true,
+        "redistribution": true,
+        "note": "再分发须保留版权声明和 MIT 许可全文。"
+      },
+      "groups": [
+        "optional-growth"
+      ],
+      "tier": "按需选装（A 类）",
+      "install": {
+        "method": "按锁定提交取回指定技能子目录，隔离扫描后安装",
+        "targetPathUnix": "~/.agents/skills/<name>/",
+        "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\<name>",
+        "sourceSubPath": "skills/",
+        "autoInstall": true,
+        "distributionAllowed": true
+      },
+      "skills": [
+        {
+          "name": "baoyu-cover-image",
+          "purpose": "文章与视频封面设计",
+          "requires": [
+            "实际生图需可用的图像生成后端。先走 dsbot-hive 分册 13 生图路由，优先使用 Codex 原生 imagegen 或已登录的 codex-cli，不默认使用 baoyu-image-gen 的密钥通道。"
+          ],
+          "group": "optional-growth"
+        },
+        {
+          "name": "baoyu-article-illustrator",
+          "purpose": "正文插图规划与制作",
+          "requires": [
+            "实际生图需可用的图像生成后端。先走 dsbot-hive 分册 13 生图路由，优先使用 Codex 原生 imagegen 或已登录的 codex-cli，不默认使用 baoyu-image-gen 的密钥通道。"
+          ],
+          "group": "optional-growth"
+        },
+        {
+          "name": "baoyu-infographic",
+          "purpose": "信息图与流程可视化",
+          "requires": [
+            "实际生图需可用的图像生成后端。先走 dsbot-hive 分册 13 生图路由，优先使用 Codex 原生 imagegen 或已登录的 codex-cli，不默认使用 baoyu-image-gen 的密钥通道。"
+          ],
+          "group": "optional-growth"
+        },
+        {
+          "name": "baoyu-xhs-images",
+          "purpose": "小红书多页套图",
+          "requires": [
+            "实际生图需可用的图像生成后端。先走 dsbot-hive 分册 13 生图路由，优先使用 Codex 原生 imagegen 或已登录的 codex-cli，不默认使用 baoyu-image-gen 的密钥通道。"
+          ],
+          "group": "optional-growth"
+        }
+      ]
+    },
+    {
+      "id": "marketingskills",
+      "displayName": "营销技能原版审校工具",
+      "upstream": "https://github.com/coreyhaines31/marketingskills",
+      "pinnedCommitSha": "913b9028f33948979784d5fe012f604d42eb9b7c",
+      "tarballSha256": "11e5859f36dd14ae1eaaec9113546ffab12a41ecae52472dc9b11fb6a28646b7",
+      "verifiedBy": "Sigil 核对上游提交，codeload 归档提交标识与 SHA-256 实测，实读 LICENSE",
+      "license": {
+        "spdx": "MIT",
+        "verifiedFrom": "仓库根目录 LICENSE，Copyright (c) 2025 Corey Haines",
+        "commercialUse": true,
+        "redistribution": true,
+        "note": "再分发须保留版权声明和 MIT 许可全文。"
+      },
+      "groups": [
+        "optional-growth"
+      ],
+      "tier": "按需选装（A 类）",
+      "install": {
+        "method": "按锁定提交取回指定技能子目录，隔离扫描后安装",
+        "targetPathUnix": "~/.agents/skills/<name>/",
+        "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\<name>",
+        "sourceSubPath": "skills/",
+        "autoInstall": true,
+        "distributionAllowed": true
+      },
+      "skills": [
+        {
+          "name": "copy-editing",
+          "purpose": "文案审校与数字来源核实（2.2.5）",
+          "requires": [],
+          "group": "optional-growth"
+        }
+      ]
     }
   ],
   "bundledNoLockNeeded": [
@@ -467,12 +565,12 @@
     }
   ],
   "summary": {
-    "sourcesTotal": 10,
-    "autoInstallable": 7,
+    "sourcesTotal": 12,
+    "autoInstallable": 9,
     "restrictedNoBundle": 2,
     "paidExcluded": 1,
     "unknownHold": 0,
     "coreRequiredSources": 2,
-    "optionalSources": 8
+    "optionalSources": 10
   }
 }

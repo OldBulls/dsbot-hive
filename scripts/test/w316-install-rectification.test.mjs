@@ -86,7 +86,7 @@ test('W316-1: 真实 SKILL.lock 白名单与 16 分册 A 类对齐 + 安全扫�
   assert.equal(kelip.installable, true, 'kelip-edit 必须可自动安装');
   assert.equal(kelip.license, 'MIT');
 
-  // 16 分册全部 A 类技能均在真实 SKILL.lock 中可装（2.1.0 新增 director-cut-studio，共 12 项）
+  // 16 分册全部 A 类技能均在真实 SKILL.lock 中可装（2.7.0 增加四项配图与一项文案审校，共 17 项）
   const expectedTierA = [
     'obsidian-markdown',
     'obsidian-bases',
@@ -100,7 +100,13 @@ test('W316-1: 真实 SKILL.lock 白名单与 16 分册 A 类对齐 + 安全扫�
     'video-shotcraft',
     'kelip-edit',
     'director-cut-studio',
+    'baoyu-cover-image',
+    'baoyu-article-illustrator',
+    'baoyu-infographic',
+    'baoyu-xhs-images',
+    'copy-editing',
   ];
+  assert.deepEqual([...byName.values()].filter((entry) => entry.installable).map((entry) => entry.skill).sort(), [...expectedTierA].sort());
   for (const name of expectedTierA) {
     const item = byName.get(name);
     assert.ok(item, `真实 SKILL.lock 缺少 A 类技能：${name}`);
@@ -1297,7 +1303,7 @@ test('W316-15: W321 横幅 SVG 胶囊居中对齐 + bot-roster 分组布局（1�
 
   // 2. templates/bot-roster.json 有序分组 sections 与每角色 section 字段契约
   const roster = JSON.parse(readRepo('templates/bot-roster.json'));
-  assert.equal(roster.rosterVersion, '3.3.0', 'bot-roster.json 的 rosterVersion 应为 3.3.0');
+  assert.equal(roster.rosterVersion, '3.4.0', 'bot-roster.json 的 rosterVersion 应为 3.4.0');
   assert.ok(Array.isArray(roster.sections), 'bot-roster.json 必须包含顶层 sections 数组');
   assert.deepEqual(
     roster.sections.map((s) => s.order),

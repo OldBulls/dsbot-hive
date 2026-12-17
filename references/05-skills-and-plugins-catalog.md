@@ -2,7 +2,7 @@
 
 ## 一、铁律：锁表之外，一律不装
 
-任何第三方技能/插件，必须先在 `SKILL.lock` 里登记并锁定**精确 commit**，才允许安装。
+任何第三方技能/插件，必须先在 `SKILL.lock` 里登记并锁定**精确 commit**，才允许安装。同类技能先按[分册 32](32-skill-collaboration-and-selection.md)选用，无需全部安装。
 
 - 只认 `pinnedCommitSha`，**禁止**跟 `main` / `latest` / 分支名。
 - 安装前校验 `tarballSha256`，不一致立即中止。
@@ -15,7 +15,7 @@
 
 **真正的安全主闸是这两条，缺一不可：**
 
-1. **`SKILL.lock` 人工审计锁表**：精确 `commit SHA` + `tarball sha256` 双向锁定，SHA 由 `git ls-remote` 实查、许可由人工实读 LICENSE 确认。
+1. **`SKILL.lock` 人工审计锁表**：精确 `commit SHA` + `tarball sha256` 双向锁定，SHA 以官方仓库提交和归档标识核对、许可由人工实读 LICENSE 确认。
 2. **非白名单扩展名拒收**：只收 `.md` / `.json` / `.js` / `.mjs` / `.sh` / `.ps1` / `.py` / `.txt` / 图片等已知类型；出现 `.exe` / `.dll` / `.so` / `.dylib` / `.bat` / `.scr` / `.jar` / `.bin` / 无后缀可执行文件 → **一律拒收，不进候选**。
 
 流程固定四步：
@@ -71,7 +71,8 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 | `video-render-audio-qa`（内置 SOP） | **MIT**（本项目自研） | 口播/知识视频出片可选硬门禁（声线基线不改参、无偏盲转、100% 逐句监听表、20:9 安全区与单行字幕，见 `references/27`） | 内置规范无随包脚本（由 Bot 按契约临时生成实跑）；默认走 `ffmpeg` + 人工听审兜底，不依赖可选 `earshot`；随包附合规组件库 |
 | `finesse-brief` | **MIT** | 把一句话需求变成可施工的工作台规格 | `optional-dev`，做网页/后台前用 |
 | `finesse-ui` | **MIT** | 高完成度 Web / 移动端 / 后台界面 | `optional-dev`，复制时保留 LICENSE |
-| `marketing-copy-psychology` | **MIT**（改编自上游） | 软文转化与营销心理学结构 | `optional-growth`，**须保留上游 MIT 声明与改编说明** |
+| `marketing-copy-psychology` | **MIT**（改编自上游，B 类手动安装） | 软文转化与营销心理学结构 | `optional-growth`，**须保留上游 MIT 声明与改编说明** |
+| `copy-editing`、`baoyu-cover-image`、`baoyu-article-illustrator`、`baoyu-infographic`、`baoyu-xhs-images` | MIT | 审校、封面、插图、信息图、套图 | A 类自动安装，实际生图须有可用通道，见[分册 30](30-content-visual-skill-pack.md)。上传后按[分册 31](31-draft-prefill-and-verify.md)刷新验真 |
 | `yt-dlp`（可选 CLI） | **Unlicense** | 提取 B站/YouTube 等千站视频字幕、纯音频与元数据 | 需 Python 3.11+；`uv tool install yt-dlp`（或 `brew`/`winget`）；优先 `--skip-download --write-auto-subs` 抽字幕，大视频禁塞热层知识库 |
 | `restic`（可选 CLI） | **BSD-2-Clause** | 加密增量冷备份、快照保留与恢复演练 | 非自动安装；三端包管理器装；口令必须走系统密钥库，禁止写进脚本 |
 | `watch` / `yt-dlp-watch` | **MIT** | 视频抽帧、字幕/音频/元数据提取，配合拉片 | 需 `ffmpeg` + `yt-dlp`；大视频禁塞知识库热层 |
@@ -89,7 +90,7 @@ git clone --depth 1 https://github.com/obsidianmd/obsidian-skills /tmp/obs-verif
 
 | 名称 | 许可 / 性质 | 不打包原因 |
 |---|---|---|
-| `dbskill` | 自定义条款（保留所有权利） | 明确禁止再分发、打包进合集/课程、收费提供与发布修改版 |
+| `dbskill`（锁表重点列 18 项 / 上游 40 套，含总控） | 自定义条款（保留所有权利） | 明确禁止再分发、打包进合集/课程、收费提供与发布修改版 |
 | `lieflat-less-ai-tone` | CC BY-NC 4.0 | 禁止商用分发，付费社群属商业用途；只能引导自行安装并署名 |
 | `ego-browser` | 第三方产品 ego-lite | 无 LICENSE 声明，只给官网 https://lite.ego.app/ 引导 |
 | `remotion` | 非标准开源 | 商用规模超限需购买授权，禁止随意再分发 |

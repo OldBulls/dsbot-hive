@@ -58,7 +58,11 @@ const REQUIRED_SKILL_FILES = [
   'scripts/local-transcribe.mjs',
   'scripts/lib/local-asr.mjs',
   'scripts/lib/local-asr.py',
+  'references/04j-platform-visual-specs.md',
   'references/29-local-transcription.md',
+  'references/30-content-visual-skill-pack.md',
+  'references/31-draft-prefill-and-verify.md',
+  'references/32-skill-collaboration-and-selection.md',
 ];
 
 const REQUIRED_VAULT_DIRS = [
