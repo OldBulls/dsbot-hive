@@ -27,6 +27,21 @@
 | 2.2.4 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.3 / 2.2.2 / 2.2.1 / 2.2.0 / 2.1.x / 2.0.x 进度 | 工作台新增台账自动对账机制（`auto_reconcile_works`：无歧义强证据转已发、`[0, +14]` 窗口防连载串台、在产硬保护与正向证据作废、解析坏行失败关闭、`待核缺账` 显式提示不隐藏逾期、合并旧单篇防重复导出）及实战经验分册 `workbench/ledger-reconcile-and-overdue.md`；分册仍 39 |
 | 2.2.5 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.4 / 2.2.3 / 2.2.2 / 2.2.1 / 2.2.0 / 2.1.x / 2.0.x 进度 | 工作台台账导入新增强证据去重归并（`findCanonicalWorkForLedgerRow` 防排期/台账同题双份、弱证据仅建议不误并、修坏行后自动收敛既有 `ledger:*` 重复行）与一次性审计合并（`mergeDuplicateWorkIntoCanonical` 含全字段 `metric_samples` 与 `qa_questions`/`kb_outbox`/`leads` 外键迁移），同步清除公开仓 7 份旧文件中的 8 处真实业务标题残留（52 标题扫描 0 命中）；分册仍 39 |
 | 2.3.0 | 第 1 期（2.3 小版本） | ✅ 兼容 2.2.x / 2.1.x / 2.0.x 进度 | Phase 1 视频组件只读推荐与参考片深看飞轮：`templates/video-components/catalog.json` 升 `0.5.0`（42 条补齐 10 键 `recommendProfile`）、新增 `scripts/build-shot-index.mjs` 与 157 张镜头卡索引 `shot-cards-index.json` / `shot-cards-overrides.json` / `sequence-recipes.json`（公开组件库 301→304 文件，保留 `_inventory/summary.json`）、新增分册 28 与双端哈希只读体检（`upgrade-audit.mjs`）；分册 39→40 |
+| 2.4.0 | 第 1 期（2.4 小版本） | ✅ 兼容 2.3.x / 2.2.x / 2.1.x / 2.0.x 进度 | 官方视频组件库新增 4 个自编 MIT 通用 Remotion 动效组件（`original/neo-editorial-flow/`：`CardWallBackdrop` / `NodeConvergeFlow` / `BigNumberHighlight` / `StepPillProgress`，配 9:16 & 16:9 纯中性示例与单测）：`catalog.json` 升 `0.6.0`（42→46 条：33 MIT + 13 Apache-2.0，全量 10 键 `recommendProfile` 与 34 项文件 SHA-256 校验）、公开组件库 304→316 文件、157 张镜头卡不变，同步双端哈希白名单（配 `director-cut-studio v0.3.0`）；分册仍 40 |
+
+## [2.4.0] - 2026-12-17
+
+### 新增与增强（官方视频组件库入库 4 个自编 MIT 通用动效组件）
+
+- **官方合规视频组件库升级（`templates/video-components/`，模板版本 `2.3.0 → 2.4.0`，公开文件 `304 → 316`）**：
+  - 新增 `original/neo-editorial-flow/`（12 个纯文本文件，零二进制媒体，MIT `Copyright (c) 2026 OldBulls`）：收录 `CardWallBackdrop`（透视慢滚多卡背景墙，CSS 3D 透视锁 `requires3dPerspective: true` / `force_hidden_dense`）、`NodeConvergeFlow`（2–8 源节点三次贝塞尔汇流拓扑图）、`BigNumberHighlight`（色块大数字高亮卡，含 `hero` / `compact` 与口径小字栏）、`StepPillProgress`（安全区 2–6 步离散流程胶囊条，严禁贴顶黑框章节条），并随附 4 套去品牌皮肤、纯数学布局模块、`9:16` 与 `16:9`「多源日志观测网关」纯中性示例及 `node --test` 单测；
+  - `catalog.json` 升至 `v0.6.0`（42 → **46** 条：33 MIT + 13 Apache-2.0），4 条新组件均按官方 10 键 `recommendProfile` 契约、磁盘 SHA-256 及 `9:16` + `16:9` 真实渲染验真口径登记（`157` 张 Apache-2.0 镜头卡索引与 `sequence-recipes.json` 保持不变）；
+  - `scripts/build-shot-index.mjs`（`verifyCatalog` / `--verify-catalog`）、`scripts/build-public.mjs`（断言 `6g` 验 316 文件与 46×10 键 + 34 项组件文件与 2 项共享 helper SHA-256）、`scripts/release-bundle.mjs`（门禁 4）、`scripts/upgrade-audit.mjs`（`checkVideoFlywheelAssetSync`）及 `scripts/test/video-flywheel-sync.test.mjs` 全面升级至 `v0.6.0` / 46 组件并接入 `original/neo-editorial-flow/tests/components.test.mjs` 与 `adapted/tests/adapted.test.mjs` 自动回归；
+  - 配套 `director-cut-studio v0.3.0` 官方白名单新增 `dsbot-hive-video-components-46`（同时保留 `v0.5.0` 42 目录兼容项），Phase 1 静态资产与手动审片边界保持不变。
+
+### 兼容
+
+- 不新增破坏性数据库迁移；`workbenchShell` / `workbenchDemo` 模板版本保持 `2.0.0`，`templateVersions.videoComponents` 升至 `2.4.0`，顶层 `references/*.md` 分册数保持 `40`，完全兼容 `2.3.0` 及所有 2.x 旧进度。
 
 ## [2.3.0] - 2026-12-16
 

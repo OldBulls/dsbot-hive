@@ -13,7 +13,7 @@ const __dirname = path.dirname(__filename);
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
 
 const TEXT_EXTS = new Set([
-  '.md', '.txt', '.json', '.js', '.mjs', '.cjs', '.ts', '.py',
+  '.md', '.txt', '.json', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.py',
   '.html', '.css', '.svg', '.xml', '.tmpl', '.plist', '.service', '.webmanifest',
   '.sh', '.ps1', '.yml', '.yaml', '.toml', '.env', '.gitignore',
 ]);
@@ -106,7 +106,14 @@ const SECRET_PATTERNS = [
 
 function isTextFile(filePath) {
   const base = path.basename(filePath);
-  if (base === 'SKILL.lock' || base === '.gitignore' || base === '.gitkeep' || base === 'LICENSE') return true;
+  if (
+    base === 'SKILL.lock' ||
+    base === '.gitignore' ||
+    base === '.gitkeep' ||
+    base === 'LICENSE' ||
+    base === 'NOTICE' ||
+    base.startsWith('LICENSE-')
+  ) return true;
   return TEXT_EXTS.has(path.extname(base).toLowerCase());
 }
 

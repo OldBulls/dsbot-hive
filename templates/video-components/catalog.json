@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "catalogId": "long-term-video-component-library",
   "name": "长期视频组件与镜头机制总库",
-  "version": "0.5.0",
-  "updatedAt": "2026-12-16",
+  "version": "0.6.0",
+  "updatedAt": "2026-12-17",
   "sources": {
     "director-cut-studio-original": {
       "type": "first-party-skill-mirror",
@@ -11,9 +11,29 @@
       "license": "MIT",
       "attribution": "Copyright (c) 2026 OldBulls",
       "localMirror": "original/director-cut-studio-mechanisms.mirror.json",
-      "originalDirScope": "original/ 目录当前仅含 12 张静音动效机制卡单向镜像与 README（共 2 文件）；4 套叙事结构、4 套皮肤 Tokens 与 2 个 .mjs 原语均驻留于已安装的正式技能目录 director-cut-studio/assets/",
+      "originalDirScope": "original/ 目录包含 12 张静音动效机制卡单向镜像 + 4 个自编 MIT 通用 Remotion 动效组件（original/neo-editorial-flow/，12 文件）；其余 5 套叙事结构、4 套皮肤 Tokens 与 2 个 .mjs 原语驻留于已安装的正式技能目录 director-cut-studio/assets/",
       "mechanismCount": 12,
       "primitiveMjsCount": 2,
+      "studentExportEligible": true
+    },
+    "original-neo-editorial-flow": {
+      "type": "first-party-original-components",
+      "dir": "original/neo-editorial-flow",
+      "license": "MIT",
+      "attribution": "Copyright (c) 2026 OldBulls",
+      "testSuite": "original/neo-editorial-flow/tests/components.test.mjs",
+      "neutralExample": "original/neo-editorial-flow/examples/NeutralShowcaseDemo.tsx",
+      "catalogedComponentsCount": 4,
+      "selfRenderCheckedCount": 4,
+      "renderVerifiedComponentsCount": 4,
+      "independentAuditStatus": "passed",
+      "independentAuditRef": "W453",
+      "sharedHelperSha256": {
+        "original/neo-editorial-flow/src/flow-math.ts": "9dabfdbe7d4b6b1df470bfa87519d707f64bc1cebb1b71cf1874bf158e9392a7",
+        "original/neo-editorial-flow/src/tokens.ts": "114d5308f88444be3a90e7a7c50af2975f38709052d8179e790145a10144ecbb"
+      },
+      "totalFilesInDir": 12,
+      "binaryMediaIncluded": 0,
       "studentExportEligible": true
     },
     "video-shotcraft": {
@@ -198,6 +218,14 @@
       "license": "Per-directory upstream MIT / Apache-2.0 preserved (video-shotcraft-3d strictly Apache-2.0)",
       "filesAdded": 8,
       "totalFilesInAdaptedDir": 53,
+      "binaryMediaIncluded": 0
+    },
+    {
+      "batchId": "2026-12-17-original-neo-editorial-flow-mit",
+      "targetDir": "original/neo-editorial-flow",
+      "license": "MIT",
+      "filesCount": 12,
+      "catalogedComponentsAdded": 4,
       "binaryMediaIncluded": 0
     }
   ],
@@ -4085,6 +4113,486 @@
           "minBodyFontPx": 24,
           "maxHeadlineChars": 20,
           "maxItems": 4,
+          "safeZone20x9": true,
+          "forbidThreeLayerDup": true,
+          "emitsBgmMuteRanges": false
+        }
+      }
+    },
+    {
+      "id": "original-p1-card-wall-backdrop",
+      "name": "透视慢滚多卡背景墙（CardWallBackdrop）",
+      "group": "空间背景与舞台衬底",
+      "mode": "remotion-component",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "strictTsc": true,
+        "renderStill": true,
+        "renderMp4": true,
+        "visualInspected": true,
+        "independentAuditStatus": "passed",
+        "independentAuditNote": "2026-12-17 W453 独立对抗审计三次复审通过（0 P0 / 0 P1），批准由 pending-independent-audit 转正为 ready-render-verified"
+      },
+      "audio": false,
+      "sourcePath": "original/neo-editorial-flow/src/CardWallBackdrop.tsx",
+      "sha256": "a6e2f605b6b96c293af583731348b65f4b96786d82bb1b67d8745bf21a20cb60",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "满屏多列卡片墙在 CSS 三维轻透视角度下交替缓慢漂移，中心叠加径向磨砂遮罩保护前景大字与数字卡片可读性；支持本地 staticFile()、经魔数头校验的位图 base64 data:image/(png|jpeg|webp|gif|avif) 与本机源 blob: 图片插槽（彻底拒绝远程 http(s) URL 与一切 data:image/svg+xml 保障离线确定性渲染与隐私）、自定义 renderContent 节点或零素材内置中性线框卡，并提供 freezeAtFrame 支持片尾零运动静帧。",
+      "motionNotes": "偶数列与奇数列默认按 ±1.25px/frame 反向视差慢漂（可切换同向或横向），倾角默认 rotateZ=-7.5deg / rotateX=10deg 并使用 CSS perspective(1200px) + preserve-3d；中心阅读区默认叠加 0.86 磨砂遮罩防止背景花屏抢戏；片尾可通过 freezeAtFrame 锁定零运动。",
+      "inputs": {
+        "items": {
+          "type": "array<CardWallItem>",
+          "required": false,
+          "example": [
+            {
+              "id": "slot-1",
+              "label": "概览总表",
+              "tag": "OVERVIEW",
+              "heightPx": 220
+            }
+          ]
+        },
+        "aspect": {
+          "type": "string",
+          "required": false,
+          "example": "9:16"
+        },
+        "columns": {
+          "type": "number",
+          "required": false,
+          "example": 4
+        },
+        "speedPxPerFrame": {
+          "type": "number",
+          "required": false,
+          "example": 1.25
+        },
+        "direction": {
+          "type": "string",
+          "required": false,
+          "example": "alternating"
+        },
+        "blurPx": {
+          "type": "number",
+          "required": false,
+          "example": 0
+        },
+        "veilOpacity": {
+          "type": "number",
+          "required": false,
+          "example": 0.86
+        },
+        "freezeAtFrame": {
+          "type": "number",
+          "required": false,
+          "example": 90
+        }
+      },
+      "compatibleSkins": [
+        "warm-editorial",
+        "clean-product-glass",
+        "obsidian-terminal",
+        "alert-ledger"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "batchId": "2026-12-17-original-neo-editorial-flow-mit",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留 MIT LICENSE 与署名；传入自定义图片时须仅使用用户自有合法截图或海报"
+        }
+      },
+      "recommendProfile": {
+        "componentRole": "segment-scene",
+        "durationSec": {
+          "min": 2,
+          "typical": 5.5,
+          "max": 12
+        },
+        "requiredAssets": [],
+        "engineRequirements": {
+          "engines": [
+            "remotion"
+          ],
+          "requires3dPerspective": true
+        },
+        "supportedBeats": [
+          "pain_hook",
+          "status_quo_cost",
+          "why_this_differentiator",
+          "cta"
+        ],
+        "rollCompatibility": [
+          "a_roll_anchor",
+          "ab_bridge"
+        ],
+        "relationalAction": "perspective_card_wall_drift",
+        "hostPipPolicy": "force_hidden_dense",
+        "dedupScope": "repeatable-carrier",
+        "readabilityAndAudioContract": {
+          "minBodyFontPx": 24,
+          "maxHeadlineChars": 18,
+          "maxItems": 8,
+          "safeZone20x9": true,
+          "forbidThreeLayerDup": true,
+          "emitsBgmMuteRanges": false
+        }
+      }
+    },
+    {
+      "id": "original-p1-node-converge-flow",
+      "name": "多源节点汇流拓扑图（NodeConvergeFlow）",
+      "group": "多资料流汇聚",
+      "mode": "remotion-component",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "strictTsc": true,
+        "renderStill": true,
+        "renderMp4": true,
+        "visualInspected": true,
+        "independentAuditStatus": "passed",
+        "independentAuditNote": "2026-12-17 W453 独立对抗审计三次复审通过（0 P0 / 0 P1），批准由 pending-independent-audit 转正为 ready-render-verified"
+      },
+      "audio": false,
+      "sourcePath": "original/neo-editorial-flow/src/NodeConvergeFlow.tsx",
+      "sha256": "5609dcd6ed69166229b1e0f8889007bde9b70742078803350b052fe8aab58dde",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "支持 2 至 8 个来源节点按弹簧节奏依次弹出，并通过三次贝塞尔曲线与脉冲光点汇入中央中枢节点，汇齐后中枢自动点亮锁定态；支持独立全屏舞台或嵌入卡片容器（inlineStage），适配 9:16 与 16:9。",
+      "motionNotes": "各来源节点按 staggerFrames（默认 5 帧）错峰 spring 弹出，随后沿三次贝塞尔路径绘制连线与脉冲圆点，全节点汇齐后中央中枢切换锁定徽章并保持稳定阅读窗。",
+      "inputs": {
+        "nodes": {
+          "type": "array<FlowSourceNodeInput>",
+          "required": true,
+          "example": [
+            {
+              "id": "svc-order",
+              "label": "订单服务",
+              "subLabel": "核心交易流"
+            },
+            {
+              "id": "svc-pay",
+              "label": "支付网关",
+              "subLabel": "账单回调"
+            }
+          ]
+        },
+        "hub": {
+          "type": "FlowHubConfig",
+          "required": true,
+          "example": {
+            "title": "统一观测网关",
+            "subtitle": "全链路同源",
+            "badgeLocked": "✓ 已汇流"
+          }
+        },
+        "aspect": {
+          "type": "string",
+          "required": false,
+          "example": "9:16"
+        },
+        "staggerFrames": {
+          "type": "number",
+          "required": false,
+          "example": 5
+        },
+        "lineDurationFrames": {
+          "type": "number",
+          "required": false,
+          "example": 18
+        }
+      },
+      "compatibleSkins": [
+        "warm-editorial",
+        "clean-product-glass",
+        "obsidian-terminal",
+        "alert-ledger"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "batchId": "2026-12-17-original-neo-editorial-flow-mit",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留 MIT LICENSE 与署名；自编纯文本源码可直接随技能包分发"
+        }
+      },
+      "recommendProfile": {
+        "componentRole": "segment-scene",
+        "durationSec": {
+          "min": 2.8,
+          "typical": 5.5,
+          "max": 10
+        },
+        "requiredAssets": [],
+        "engineRequirements": {
+          "engines": [
+            "remotion"
+          ],
+          "requires3dPerspective": false
+        },
+        "supportedBeats": [
+          "capability_turn",
+          "why_this_differentiator",
+          "live_proof"
+        ],
+        "rollCompatibility": [
+          "ab_bridge",
+          "b_roll_proof"
+        ],
+        "relationalAction": "multi_node_bezier_convergence",
+        "hostPipPolicy": "force_hidden_dense",
+        "dedupScope": "unique-structure",
+        "readabilityAndAudioContract": {
+          "minBodyFontPx": 24,
+          "maxHeadlineChars": 18,
+          "maxItems": 8,
+          "safeZone20x9": true,
+          "forbidThreeLayerDup": true,
+          "emitsBgmMuteRanges": false
+        }
+      }
+    },
+    {
+      "id": "original-p1-big-number-highlight",
+      "name": "色块大数字高亮卡（BigNumberHighlight）",
+      "group": "数字滚数与账单",
+      "mode": "remotion-component",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "strictTsc": true,
+        "renderStill": true,
+        "renderMp4": true,
+        "visualInspected": true,
+        "independentAuditStatus": "passed",
+        "independentAuditNote": "2026-12-17 W453 独立对抗审计三次复审通过（0 P0 / 0 P1），批准由 pending-independent-audit 转正为 ready-render-verified"
+      },
+      "audio": false,
+      "sourcePath": "original/neo-editorial-flow/src/BigNumberHighlight.tsx",
+      "sha256": "1d76dc7983cefbb0b366216edd3bac4a8a3b2eafadf6c6f4f7be7e40344e2178",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "高对比色块大数字高亮卡片，支持起止滚数动画、落定弹簧盖章缩放、单位与主副标签分层，以及底部诚实口径说明与免责小标签（如估算公式或基准测试口径），提供 hero 大卡与 compact 双联紧凑卡两种形态。",
+      "motionNotes": "数字在 rollDurationFrames（默认 20 帧）内按 easeOutCubic 平滑滚至目标值并采用 tabular-nums 防抖动，达标帧触发色块盖章微弹，随后保持静止阅读窗。",
+      "inputs": {
+        "value": {
+          "type": "number",
+          "required": true,
+          "example": 18
+        },
+        "fromValue": {
+          "type": "number",
+          "required": false,
+          "example": 85
+        },
+        "unit": {
+          "type": "string",
+          "required": true,
+          "maxChars": 8,
+          "example": "ms"
+        },
+        "label": {
+          "type": "string",
+          "required": true,
+          "maxChars": 18,
+          "example": "端到端聚合查询延迟"
+        },
+        "methodologyNote": {
+          "type": "string",
+          "required": false,
+          "maxChars": 28,
+          "example": "口径：6 节点并发 1,000 QPS 基准测试"
+        },
+        "disclaimerTag": {
+          "type": "string",
+          "required": false,
+          "maxChars": 14,
+          "example": "P95 压测口径"
+        },
+        "variant": {
+          "type": "string",
+          "required": false,
+          "example": "hero"
+        }
+      },
+      "compatibleSkins": [
+        "warm-editorial",
+        "clean-product-glass",
+        "obsidian-terminal",
+        "alert-ledger"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "batchId": "2026-12-17-original-neo-editorial-flow-mit",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留 MIT LICENSE 与署名；自编纯文本源码可直接随技能包分发"
+        }
+      },
+      "recommendProfile": {
+        "componentRole": "segment-scene",
+        "durationSec": {
+          "min": 2.2,
+          "typical": 4.8,
+          "max": 10
+        },
+        "requiredAssets": [],
+        "engineRequirements": {
+          "engines": [
+            "remotion"
+          ],
+          "requires3dPerspective": false
+        },
+        "supportedBeats": [
+          "pain_hook",
+          "status_quo_cost",
+          "live_proof",
+          "cta"
+        ],
+        "rollCompatibility": [
+          "a_roll_anchor",
+          "b_roll_proof",
+          "ab_bridge"
+        ],
+        "relationalAction": "color_block_metric_stamp",
+        "hostPipPolicy": "allow_corner",
+        "dedupScope": "repeatable-carrier",
+        "readabilityAndAudioContract": {
+          "minBodyFontPx": 24,
+          "maxHeadlineChars": 18,
+          "maxItems": 3,
+          "safeZone20x9": true,
+          "forbidThreeLayerDup": true,
+          "emitsBgmMuteRanges": false
+        }
+      }
+    },
+    {
+      "id": "original-p1-step-pill-progress",
+      "name": "安全区步骤胶囊指示器（StepPillProgress）",
+      "group": "时间轴与阶梯演进",
+      "mode": "remotion-component",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "strictTsc": true,
+        "renderStill": true,
+        "renderMp4": true,
+        "visualInspected": true,
+        "independentAuditStatus": "passed",
+        "independentAuditNote": "2026-12-17 W453 独立对抗审计三次复审通过（0 P0 / 0 P1），批准由 pending-independent-audit 转正为 ready-render-verified"
+      },
+      "audio": false,
+      "sourcePath": "original/neo-editorial-flow/src/StepPillProgress.tsx",
+      "sha256": "e16e62df8d365d2c2f14f7b6e93297da688c7adaededd993961a06433cd0f2c3",
+      "runtimeDeps": [
+        "remotion",
+        "react"
+      ],
+      "description": "置于 20:9 / 16:9 安全区内的离散流程步骤胶囊条（支持 2–6 步），按当前帧或显式索引高亮「已完成 / 当前步 / 待进入」三种离散状态。仅用于画面内业务流程或论证步骤提示，严禁做成贴顶黑框章节条或连续时间播放进度条。",
+      "motionNotes": "离散状态切换无花哨连续跑条，严格校验 9:16 top>=130px、16:9 top>=56px 安全边距，避免与平台原生章节栏或顶部状态栏撞车。",
+      "inputs": {
+        "steps": {
+          "type": "array<StepPillItem>",
+          "required": true,
+          "example": [
+            {
+              "id": "s1",
+              "code": "01",
+              "label": "多源采集",
+              "startFrame": 0
+            },
+            {
+              "id": "s2",
+              "code": "02",
+              "label": "拓扑汇流",
+              "startFrame": 80
+            },
+            {
+              "id": "s3",
+              "code": "03",
+              "label": "指标收敛",
+              "startFrame": 160
+            }
+          ]
+        },
+        "aspect": {
+          "type": "string",
+          "required": false,
+          "example": "9:16"
+        }
+      },
+      "compatibleSkins": [
+        "warm-editorial",
+        "clean-product-glass",
+        "obsidian-terminal",
+        "alert-ledger"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "batchId": "2026-12-17-original-neo-editorial-flow-mit",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "保留 MIT LICENSE 与署名；自编纯文本源码可直接随技能包分发"
+        }
+      },
+      "recommendProfile": {
+        "componentRole": "segment-scene",
+        "durationSec": {
+          "min": 3,
+          "typical": 12,
+          "max": 30
+        },
+        "requiredAssets": [],
+        "engineRequirements": {
+          "engines": [
+            "remotion"
+          ],
+          "requires3dPerspective": false
+        },
+        "supportedBeats": [
+          "pain_hook",
+          "capability_turn",
+          "live_proof",
+          "cta"
+        ],
+        "rollCompatibility": [
+          "a_roll_anchor",
+          "ab_bridge",
+          "b_roll_proof"
+        ],
+        "relationalAction": "discrete_workflow_step_pill",
+        "hostPipPolicy": "allow_corner",
+        "dedupScope": "repeatable-carrier",
+        "readabilityAndAudioContract": {
+          "minBodyFontPx": 20,
+          "maxHeadlineChars": 8,
+          "maxItems": 6,
           "safeZone20x9": true,
           "forbidThreeLayerDup": true,
           "emitsBgmMuteRanges": false

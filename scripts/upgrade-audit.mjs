@@ -149,7 +149,7 @@ function canonicalFileSha256(filePath, fsMod = fs) {
 }
 
 /**
- * 100% 只读检查：核对本机 templates/video-components/ 42 目录（v0.5.0）与 157 镜头卡索引完整性，
+ * 100% 只读检查：核对本机 templates/video-components/ 46 目录（v0.6.0）与 157 镜头卡索引完整性，
  * 若本机已安装真实 director-cut-studio，进一步交叉核验其 assets/official-catalog-hashes.json 白名单哈希一致性。
  */
 export function checkVideoFlywheelAssetSync({
@@ -172,11 +172,11 @@ export function checkVideoFlywheelAssetSync({
   if (missingFiles.length > 0) {
     return {
       id: 'videoFlywheelSync',
-      title: '视频组件库 42+157 资产与双端哈希同步',
+      title: '视频组件库 46+157 资产与双端哈希同步',
       status: 'missing',
       autoFixable: true,
       detail: `技能目录缺少视频推荐核心资产：${missingFiles.join('、')}`,
-      fix: `先更新 dsbot-hive 至最新 2.3.0+，或运行 node ${quoteArg(path.join(absSkill, 'scripts', 'build-shot-index.mjs'))} 重建镜头卡索引。`,
+      fix: `先更新 dsbot-hive 至最新 2.4.0+，或运行 node ${quoteArg(path.join(absSkill, 'scripts', 'build-shot-index.mjs'))} 重建镜头卡索引。`,
       evidence: { vcDir, missingFiles, syncedWithDcs: false },
     };
   }
@@ -189,7 +189,7 @@ export function checkVideoFlywheelAssetSync({
   } catch (err) {
     return {
       id: 'videoFlywheelSync',
-      title: '视频组件库 42+157 资产与双端哈希同步',
+      title: '视频组件库 46+157 资产与双端哈希同步',
       status: 'misconfigured',
       autoFixable: false,
       detail: `视频组件库 JSON 损坏无法解析：${err.message}`,
@@ -201,14 +201,14 @@ export function checkVideoFlywheelAssetSync({
   const catVersion = String(catInfo.data?.version || '');
   const catCount = Array.isArray(catInfo.data?.components) ? catInfo.data.components.length : 0;
   const idxCount = Array.isArray(idxInfo.data?.items) ? idxInfo.data.items.length : 0;
-  if (catVersion !== '0.5.0' || catCount !== 42 || idxCount !== 157) {
+  if (catVersion !== '0.6.0' || catCount !== 46 || idxCount !== 157) {
     return {
       id: 'videoFlywheelSync',
-      title: '视频组件库 42+157 资产与双端哈希同步',
+      title: '视频组件库 46+157 资产与双端哈希同步',
       status: 'misconfigured',
       autoFixable: true,
-      detail: `视频组件库版本或条目数异常（catalog=${catVersion}/${catCount}条，shot-cards=${idxCount}条，期望 0.5.0/42 与 157）`,
-      fix: `请升级 dsbot-hive 至 2.3.0+ 并运行 node ${quoteArg(path.join(absSkill, 'scripts', 'build-shot-index.mjs'))} --verify。`,
+      detail: `视频组件库版本或条目数异常（catalog=${catVersion}/${catCount}条，shot-cards=${idxCount}条，期望 0.6.0/46 与 157）`,
+      fix: `请升级 dsbot-hive 至 2.4.0+ 并运行 node ${quoteArg(path.join(absSkill, 'scripts', 'build-shot-index.mjs'))} --verify。`,
       evidence: { vcDir, catVersion, catCount, idxCount, syncedWithDcs: false },
     };
   }
@@ -223,10 +223,10 @@ export function checkVideoFlywheelAssetSync({
   if (!resolvedDcs) {
     return {
       id: 'videoFlywheelSync',
-      title: '视频组件库 42+157 资产与双端哈希同步',
+      title: '视频组件库 46+157 资产与双端哈希同步',
       status: 'ok',
       autoFixable: false,
-      detail: `本地 42 组件（v0.5.0）与 157 镜头卡索引齐全；可选技能 director-cut-studio 尚未安装（不影响底座运行）`,
+      detail: `本地 46 组件（v0.6.0）与 157 镜头卡索引齐全；可选技能 director-cut-studio 尚未安装（不影响底座运行）`,
       fix: '',
       evidence: {
         vcDir,
@@ -244,10 +244,10 @@ export function checkVideoFlywheelAssetSync({
     if (!fsMod.existsSync(gateScriptPath)) {
       return {
         id: 'videoFlywheelSync',
-        title: '视频组件库 42+157 资产与双端哈希同步',
+        title: '视频组件库 46+157 资产与双端哈希同步',
         status: 'ok',
         autoFixable: false,
-        detail: `本地 42 组件（v0.5.0）与 157 镜头卡索引齐全（已跳过未展开脚本的 director-cut-studio 目录校验）`,
+        detail: `本地 46 组件（v0.6.0）与 157 镜头卡索引齐全（已跳过未展开脚本的 director-cut-studio 目录校验）`,
         fix: '',
         evidence: {
           vcDir,
@@ -261,10 +261,10 @@ export function checkVideoFlywheelAssetSync({
     }
     return {
       id: 'videoFlywheelSync',
-      title: '视频组件库 42+157 资产与双端哈希同步',
+      title: '视频组件库 46+157 资产与双端哈希同步',
       status: 'misconfigured',
       autoFixable: true,
-      detail: `检测到旧版 director-cut-studio（缺少 assets/official-catalog-hashes.json 白名单），与当前 2.3.0 视频组件库不同步`,
+      detail: `检测到旧版 director-cut-studio（缺少 assets/official-catalog-hashes.json 白名单），与当前 2.4.0 视频组件库不同步`,
       fix: `node ${quoteArg(path.join(absSkill, 'scripts', 'install-skills.mjs'))} --only director-cut-studio --force`,
       evidence: {
         vcDir,
@@ -283,7 +283,7 @@ export function checkVideoFlywheelAssetSync({
   } catch (err) {
     return {
       id: 'videoFlywheelSync',
-      title: '视频组件库 42+157 资产与双端哈希同步',
+      title: '视频组件库 46+157 资产与双端哈希同步',
       status: 'misconfigured',
       autoFixable: true,
       detail: `director-cut-studio 白名单文件损坏：${err.message}`,
@@ -300,7 +300,7 @@ export function checkVideoFlywheelAssetSync({
   if (!catMatched || !idxMatched) {
     return {
       id: 'videoFlywheelSync',
-      title: '视频组件库 42+157 资产与双端哈希同步',
+      title: '视频组件库 46+157 资产与双端哈希同步',
       status: 'misconfigured',
       autoFixable: true,
       detail: `dsbot-hive 视频资产哈希与本机 director-cut-studio 白名单不一致（catalog=${catMatched ? '一致' : '失配'}，shot-index=${idxMatched ? '一致' : '失配'}）`,
@@ -320,10 +320,10 @@ export function checkVideoFlywheelAssetSync({
 
   return {
     id: 'videoFlywheelSync',
-    title: '视频组件库 42+157 资产与双端哈希同步',
+    title: '视频组件库 46+157 资产与双端哈希同步',
     status: 'ok',
     autoFixable: false,
-    detail: `42 组件（v0.5.0）与 157 镜头卡索引 Canonical JSON SHA-256 与 director-cut-studio 白名单 100% 同步`,
+    detail: `46 组件（v0.6.0）与 157 镜头卡索引 Canonical JSON SHA-256 与 director-cut-studio 白名单 100% 同步`,
     fix: '',
     evidence: {
       vcDir,
@@ -957,7 +957,7 @@ export async function runUpgradeAudit({
     },
   });
 
-  // 7.5 视频组件库 42+157 资产与 director-cut-studio 双端哈希只读同步核对
+  // 7.5 视频组件库 46+157 资产（兼容历史 42 目录）与 director-cut-studio 双端哈希只读同步核对
   checks.push(
     checkVideoFlywheelAssetSync({
       skillDir: absSkill,

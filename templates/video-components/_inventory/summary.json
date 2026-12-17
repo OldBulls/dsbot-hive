@@ -1,16 +1,28 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16",
+  "generatedAt": "2026-12-17",
   "libraryRoot": "视频组件库",
   "totalsBySource": {
     "director-cut-studio-original": {
       "license": "MIT",
-      "inventoriedItems": 22,
-      "breakdown": "12 静音机制卡（已单向镜像至 original/）+ 4 叙事结构 + 4 视觉皮肤 + 2 零依赖 .mjs 原语（后 10 项驻留于已安装的正式技能目录 director-cut-studio/assets/，不在 original/ 内）",
+      "inventoriedItems": 23,
+      "breakdown": "12 静音机制卡（已单向镜像至 original/）+ 5 叙事结构 + 4 视觉皮肤 + 2 零依赖 .mjs 原语（后 11 项驻留于已安装的正式技能目录 director-cut-studio/assets/）",
       "mirroredInOriginalDir": 12,
-      "residingInInstalledSkillOnly": 10,
-      "importedOrReady": 22,
+      "residingInInstalledSkillOnly": 11,
+      "importedOrReady": 23,
       "excluded": 0
+    },
+    "original-neo-editorial-flow": {
+      "license": "MIT",
+      "attribution": "Copyright (c) 2026 OldBulls",
+      "catalogedComponentsCount": 4,
+      "selfRenderCheckedComponents": 4,
+      "renderVerifiedComponents": 4,
+      "independentAuditStatus": "passed",
+      "independentAuditRef": "W453",
+      "totalFilesInDir": 12,
+      "binaryMediaIncluded": 0,
+      "breakdown": "4 个自编 MIT 通用 React/Remotion 静音动效组件（CardWallBackdrop / NodeConvergeFlow / BigNumberHighlight / StepPillProgress），配 4 套皮肤、9:16 与 16:9 双画幅纯中性示例、共享 helper SHA-256 完整性校验及 node --test 单测；已完成库外 9:16 + 16:9 真实渲染与审帧验证，并经 2026-12-17 W453 独立对抗审计三次复审通过后正式转正为 ready-render-verified"
     },
     "video-shotcraft": {
       "commit": "a05b9b1",

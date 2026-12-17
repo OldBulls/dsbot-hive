@@ -1,6 +1,6 @@
 # 长期视频组件与镜头机制总库
 
-> **学员版随包分发说明（`dsbot-hive` `templates/video-components/`）**：本目录已随技能包完整内置全部 `MIT` / `Apache-2.0` 商业合规纯文本核心资产（`original/` 12 机制卡、`adapted/` 6 大件族 12 个真机渲染验真组件、`vendor/video-shotcraft/{assets,references,template}` 124 卡与核心源码、`vendor/muzhi-shotcraft/` 33 唯一增量卡、`vendor/muzhi-semantic-actions/`、`vendor/muzhi-knowledge-pilot/`、`catalog.json`、`_inventory/summary.json`、`INVENTORY.md`、`ADAPTATION-QUEUE.md` 及全部原始 `LICENSE`/`NOTICE`/`SOURCE.md`）。为控制发包体量并隔离示例品牌，**本随包版跳过** `vendor/video-shotcraft/demos/`（231 份参考源码，约 3.0 MB；需要时运行 `node <技能目录>/scripts/install-skills.mjs --only video-shotcraft` 按需获取上游仓库）及 `_inventory/` 其余 7 份逐仓库原始调研 JSON（约 612 KB，总览见 `INVENTORY.md` 与 `_inventory/summary.json`）；`OrenCut` / `FredTalk` / `Hypit` / `UVR6` 因许可或预烘焙形态阻断零文件入库。
+> **学员版随包分发说明（`dsbot-hive` `templates/video-components/`）**：本目录已随技能包完整内置全部 `MIT` / `Apache-2.0` 商业合规纯文本核心资产（`original/` 12 机制卡 + `original/neo-editorial-flow/` 4 个自编 MIT 通用组件［已完成单测、严格 `tsc`、`9:16` + `16:9` 实渲并经 W453 独立对抗审计通过转正为 `ready-render-verified`］、`adapted/` 6 大件族 12 个真机渲染验真组件、`vendor/video-shotcraft/{assets,references,template}` 124 卡与核心源码、`vendor/muzhi-shotcraft/` 33 唯一增量卡、`vendor/muzhi-semantic-actions/`、`vendor/muzhi-knowledge-pilot/`、`catalog.json`（`v0.6.0`，46 条）、`shot-cards-index.json`（157 卡）、`shot-cards-overrides.json`、`sequence-recipes.json`、`_inventory/summary.json`、`INVENTORY.md`、`ADAPTATION-QUEUE.md` 及全部原始 `LICENSE`/`NOTICE`/`SOURCE.md`）。为控制发包体量并隔离示例品牌，**本随包版跳过** `vendor/video-shotcraft/demos/`（231 份参考源码，约 3.0 MB；需要时运行 `node <技能目录>/scripts/install-skills.mjs --only video-shotcraft` 按需获取上游仓库）及 `_inventory/` 其余 7 份逐仓库原始调研 JSON（约 612 KB，总览见 `INVENTORY.md` 与 `_inventory/summary.json`）；`OrenCut` / `FredTalk` / `Hypit` / `UVR6` 因许可或预烘焙形态阻断零文件入库。
 
 本目录是面向知识口播与产品宣传片长期积累的**商业合规、纯文本、零二进制媒体**视频组件与镜头配方总库。入库资产严格限定为自研 `MIT` 资产及许可证清晰允许带署名商用的上游纯源码/配方卡（`Apache-2.0` / `MIT`），彻底隔离未清权快照、预烘焙死视频、受限商业字体与 Copyleft 传染素材。
 
@@ -13,7 +13,7 @@
 ├── README.md                              # 总库说明、联动用法与准入治理规范
 ├── INVENTORY.md                           # 七大来源全量清点中文总览（含 157 卡 / 51 OrenCut / 432 FredTalk / 90 Hypit / UVR6）
 ├── ADAPTATION-QUEUE.md                    # 四档可用性分级、已完成适配成果、231 demos 最终分诊与许可阻断说明
-├── catalog.json                           # 统一组件索引（v0.4.1，42 条可门禁组件，含 12 条 ready-render-verified 适配件，兼容 component-gate.mjs）
+├── catalog.json                           # 统一组件索引（v0.6.0，46 条可门禁组件，含 4 条自编 MIT 组件 + 12 条 adapted 适配件，兼容 component-gate.mjs）
 ├── _inventory/                            # 机器可读全量盘点 JSON（按来源拆分 + summary.json，共 8 份）
 ├── adapted/                               # 全量 6 大件族（12 个成品适配组件），严守原许可与署名，全部已做库外真实渲染验真
 │   ├── VERIFICATION.md                    # 纯逻辑单测、严格 tsc、库外 Remotion+Three.js 13 PNG + 7 MP4 真实渲染与审帧修复记录
@@ -25,9 +25,10 @@
 │   ├── video-shotcraft-ink-press/         # [P0-3] Ink Press 参数化骨架 + 中性占位（Apache-2.0；production 真实素材完整成片已验真）
 │   ├── video-shotcraft-3d/                # [P1] DeskCardStage3D（FlatPanel + 3D 相机 + 手持微漂移，Apache-2.0，可选 Three.js Peer 依赖）
 │   └── tests/adapted.test.mjs             # 纯 Node.js 单元测试与合规门禁
-├── original/                              # 12 张自研静音机制卡单向镜像与沉淀入口（MIT；4 结构/4 皮肤/2 原语在正式技能目录）
+├── original/                              # 12 张自研静音机制卡单向镜像 + 4 个自编 MIT 通用 Remotion 组件（original/neo-editorial-flow/）
 │   ├── README.md
-│   └── director-cut-studio-mechanisms.mirror.json
+│   ├── director-cut-studio-mechanisms.mirror.json
+│   └── neo-editorial-flow/                # 4 个自编 MIT 通用组件（CardWallBackdrop / NodeConvergeFlow / BigNumberHighlight / StepPillProgress）+ 纯中性双画幅示例与单测
 └── vendor/                                # 经许可核验的外部开源纯源码与配方文档（保留原始 LICENSE 与署名，绝不修改上游源码）
     ├── video-shotcraft/                   # Apache-2.0（Commit a05b9b1）：124 镜头卡 + 12 lib 源码 + 231 参考 demo + 11 参考 + 31 Ink Press 模板文本
     │   ├── LICENSE
@@ -62,7 +63,7 @@
 | 分区 | 许可证与原始署名 | 核心内容与实测数量 | 可用状态分级 |
 | --- | --- | --- | --- |
 | `adapted/`（6 大件族 · 12 个适配组件） | 严格保留上游原许可（`MIT` / **`Apache-2.0`** / 双署名，绝不改标） | P0-1（3 件）+ P0-2（4 件全覆盖）+ P0-4（实机推近）+ P0-5（数字+字幕）+ P0-3（Ink Press 骨架）+ P1（3D 舞台）+ 共享底座 + 单测与 `VERIFICATION.md` | **已通过库外真实渲染与视觉审帧**（13 张 PNG + 7 段 MP4）；P0-3 `production` 真实素材完整成片亦已通过（库外生产工程：真实 2x/4x 截图 + `live-layout.json` + CC0 音效） |
-| `original/` + 正式技能真源 | `MIT`（`Copyright (c) 2026 OldBulls`） | `original/` **仅含 12 张 L2 静音机制卡单向镜像**；4 套 L1 叙事结构、4 套 L3 皮肤与 2 个零依赖 `.mjs` 原语驻留于已安装的正式技能目录 `director-cut-studio/assets/` | **现在可直接用**（零依赖，可直接随学员 2.0 分发） |
+| `original/` + 正式技能真源 | `MIT`（`Copyright (c) 2026 OldBulls`） | `original/` 含 **12 张 L2 静音机制卡单向镜像 + `original/neo-editorial-flow/` 4 个自编通用 Remotion 动效组件**（12 文件，含 9:16/16:9 纯中性示例与单测）；5 套 L1 叙事结构、4 套 L3 皮肤与 2 个 `.mjs` 原语驻留于正式技能目录 `director-cut-studio/assets/` | **12 机制卡可直接用；4 个新组件已完成单测、严格 `tsc`、`9:16` + `16:9` 实渲，并经 W453 独立对抗审计三次复审通过正式转正为 `ready-render-verified`** |
 | `vendor/video-shotcraft/` | `Apache-2.0`（`Copyright 2026 Wei Yihao`） | 124 张镜头卡、12 份 `assets/lib/`（7 组件 + 5 helpers）、231 份 `demos/` 参考源码、11 篇参考文档、31 份 `template/`（Ink Press 22 `src/**` + 9 配置文档） | 124 卡 + 5 个 2D 组件**可直接用**；`FlatPanel`/`camera`/`Caption` 均已在 `adapted/` 完成封装验真；`template/` 已有参数化骨架 `adapted/video-shotcraft-ink-press/`；**231 份 `demos/` 定性为参考源码，不再作为待适配库组件计数**（`demos/` 与 `template/` 示例品牌仅作参考，使用前必须替换，不得当可直接上线成品，且不得删除原 Apache-2.0 许可与署名注释） |
 | `vendor/muzhi-shotcraft/` | `Apache-2.0`（`Copyright 2026 Wei Yihao`，经 `muzhi@03d0800`） | 与 `a05b9b1` 124 卡去重后的 **33 张唯一增量镜头配方卡** + `incremental-index.json`（合计本库拥有 **157 张** Apache-2.0 镜头卡） | **现在可直接查卡选型**（`ready-spec` 纯文本配方，落地需编码实现） |
 | `vendor/muzhi-knowledge-pilot/` | `MIT`（`Copyright (c) 2026 牧之远见`，保留 Apache-2.0 机制署名） | 8 份 9:16 竖屏知识科普 Remotion 纯源码（原始 720×1280 源件） | 1080×1920 皮肤化成品版已完成并真实渲染验真（见 `adapted/muzhi-knowledge-pilot/`） |
@@ -72,7 +73,7 @@
 ## 3. 与 `director-cut-studio` 门禁及检索的联动方式
 
 1. **直接作为 `--catalog` 传入选型门禁**：
-   根目录 `catalog.json`（`v0.4.1`）的 `components[]`（共 **42 条**：12 条自研机制 + 7 个 ShotCraft lib 组件 + 1 个 Ink Press 原始模板 + 7 个牧之语义原语 + 3 个牧之竖屏原始组件 + **12 个 `adapted/` 工程适配件**）直接兼容 `director-cut-studio`：
+   根目录 `catalog.json`（`v0.6.0`）的 `components[]`（共 **46 条**：12 条自研机制 + **4 个 `original/neo-editorial-flow/` 自编通用 Remotion 组件** + 7 个 ShotCraft lib 组件 + 1 个 Ink Press 原始模板 + 7 个牧之语义原语 + 3 个牧之竖屏原始组件 + **12 个 `adapted/` 工程适配件**）直接兼容 `director-cut-studio`：
    ```bash
    node <director-cut-studio-dir>/scripts/component-gate.mjs check \
      --manifest <project-dir>/storyboard-manifest.json \

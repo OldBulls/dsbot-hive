@@ -1,7 +1,7 @@
 {
   "$schema": "https://dsbot-hive.local/schema/skill-lock.v1.json",
   "lockVersion": "1.0.0",
-  "generatedAt": "2026-12-16",
+  "generatedAt": "2026-12-17",
   "purpose": "第三方 Skill 供应链锁表：任何外部 Skill 未经本表登记并锁定精确 commit，禁止自动安装（P0-4）。",
   "policy": {
     "pinRule": "只认 pinnedCommitSha，禁止跟 main / latest / 分支名；SHAS 全部由 `git ls-remote <repo> HEAD` 实查得出，未查到的写入 UNKNOWN-HOLD 且不得安装。",
@@ -406,8 +406,8 @@
       "id": "director-cut-studio",
       "displayName": "director-cut-studio 导演级视频工坊（视频导演编排与质量门禁）",
       "upstream": "https://github.com/OldBulls/director-cut-studio",
-      "pinnedCommitSha": "77ea42c206d6c8df6a2555d99aa75d5f4f6f40ba",
-      "tarballSha256": "632192fa5c97de379a5ebbf82f2264c937ee8c022b2915c2a377cb2e899dbf17",
+      "pinnedCommitSha": "f85e40afd3fcbb5f89e2905674392347f8771cde",
+      "tarballSha256": "fcb56345651d1f077bd47cc9bc4de1fa6cc157e61cc60e2c79c064b4806950c6",
       "verifiedBy": "git ls-remote HEAD + codeload tarball sha256",
       "license": {
         "spdx": "MIT",

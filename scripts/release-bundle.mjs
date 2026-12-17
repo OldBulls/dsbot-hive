@@ -331,17 +331,34 @@ function checkManifestValidation() {
     }
   }
 
-  // 校验视频组件库 42×10 键 recommendProfile 与 157 镜头卡索引
+  // 校验视频组件库 46×10 键 recommendProfile + 34 项文件 SHA-256 与 157 镜头卡索引
   const vcDir = path.join(REPO_ROOT, 'templates', 'video-components');
   const buildShotScript = path.join(REPO_ROOT, 'scripts', 'build-shot-index.mjs');
   if (fs.existsSync(path.join(vcDir, 'catalog.json')) && fs.existsSync(buildShotScript)) {
     const vcVerify = spawnSync(
       process.execPath,
-      [buildShotScript, '--verify', '--verify-catalog', '--vc-dir', vcDir],
+      [buildShotScript, '--verify', '--verify-catalog', '--vc-dir', vcDir, '--json'],
       { encoding: 'utf8', windowsHide: true }
     );
     if (vcVerify.status !== 0) {
-      errors.push(`视频组件库 42/157 校验未通过：${(vcVerify.stderr || vcVerify.stdout || '').trim()}`);
+      errors.push(`视频组件库 46/157 校验未通过：${(vcVerify.stderr || vcVerify.stdout || '').trim()}`);
+    } else {
+      try {
+        const vp = JSON.parse(vcVerify.stdout || '{}');
+        if (
+          !vp.ok ||
+          vp.catalog?.componentCount !== 46 ||
+          vp.catalog?.shaVerifiedCount !== 34 ||
+          vp.catalog?.helperShaVerifiedCount !== 2 ||
+          vp.itemCount !== 157
+        ) {
+          errors.push(
+            `视频组件库硬计数校验失败（预期 46 组件 / 34 SHA / 2 共享 helper SHA / 157 镜头卡，实际 ${vp.catalog?.componentCount}/${vp.catalog?.shaVerifiedCount}/${vp.catalog?.helperShaVerifiedCount}/${vp.itemCount}）`
+          );
+        }
+      } catch (e) {
+        errors.push(`无法解析 build-shot-index --json 输出：${e.message}`);
+      }
     }
   }
 

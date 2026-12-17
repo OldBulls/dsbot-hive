@@ -1,6 +1,6 @@
 {
-  "skillVersion": "2.3.0",
-  "updatedAt": "2026-12-16",
+  "skillVersion": "2.4.0",
+  "updatedAt": "2026-12-17",
   "workbenchSchema": {
     "current": 2,
     "readable": [
@@ -83,7 +83,7 @@
     "autostart": "1.3.6",
     "kbEngineConfig": "1.3.6",
     "posterStarter": "1.3.6",
-    "videoComponents": "2.3.0",
+    "videoComponents": "2.4.0",
     "webClipperDefault": "1.3.6"
   },
   "botRosterVersion": "3.0.1",

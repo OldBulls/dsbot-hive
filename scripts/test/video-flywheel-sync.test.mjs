@@ -1,11 +1,11 @@
 /**
  * Phase 1 视频组件只读推荐与深看飞轮同步回归测试（scripts/test/video-flywheel-sync.test.mjs）
  *
- * - 验证 42 组件 catalog.json (v0.5.0) + 157 镜头卡 shot-cards-index.json + overrides + sequence-recipes 完整性；
+ * - 验证 46 组件 catalog.json (v0.6.0，含 original/neo-editorial-flow 4 自编 MIT 组件) + 157 镜头卡 shot-cards-index.json + overrides + sequence-recipes 完整性；
  * - 验证 build-shot-index.mjs --verify 双向 3D (35/122)、时长 (148/4/5) 与 14 overrides 全部通过；
- * - 验证 versions.manifest.json (2.3.0) / package.json (2.3.0) / references/28 (<=150 行、零 Phase 2 承诺)；
+ * - 验证 versions.manifest.json (2.4.0) / package.json (2.4.0) / references/28 (<=150 行、零 Phase 2 承诺)；
  * - 验证 upgrade-audit.mjs checkVideoFlywheelAssetSync() 哈希匹配通过与篡改失配报警；
- * - 在私有源仓中执行隔离临时副本的真实非 dry-run build-public.mjs 投影，并对落盘 304 文件执行 sanitize-scan.mjs 断言 0 命中。
+ * - 在私有源仓中执行隔离临时副本的真实非 dry-run build-public.mjs 投影，并对落盘 316 文件执行 sanitize-scan.mjs 断言 0 命中。
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -18,6 +18,7 @@ import {
   OWN_RECIPE_3D_TOKEN_RE,
   KNOWN_3D_SLUGS,
   extractOwnRecipeBody,
+  verifyCatalog,
   verifyCatalog42,
   verifyShotCardsIndex,
 } from '../build-shot-index.mjs';
@@ -42,22 +43,38 @@ function countActualLines(text) {
   return String(text || '').replace(/\r?\n$/, '').split(/\r?\n/).length;
 }
 
-test('video-flywheel-sync: 42 v0.5.0 + 157 索引 + 14 overrides + sequence-recipes + versions 2.3.0 + 分册 28 合规', () => {
+test('video-flywheel-sync: 46 v0.6.0 + 157 索引 + 14 overrides + sequence-recipes + versions 2.4.0 + 分册 28 + 组件单测合规', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
   const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'versions.manifest.json'), 'utf8'));
-  assert.equal(pkg.version, '2.3.0');
-  assert.equal(manifest.skillVersion, '2.3.0');
-  assert.equal(manifest.templateVersions?.videoComponents, '2.3.0');
+  assert.equal(pkg.version, '2.4.0');
+  assert.equal(manifest.skillVersion, '2.4.0');
+  assert.equal(manifest.templateVersions?.videoComponents, '2.4.0');
 
   const cat = JSON.parse(fs.readFileSync(path.join(VC_DIR, 'catalog.json'), 'utf8'));
-  assert.equal(cat.version, '0.5.0');
-  assert.equal(cat.components.length, 42);
+  assert.equal(cat.version, '0.6.0');
+  assert.equal(cat.components.length, 46);
 
-  // 42×10 键 recommendProfile + 唯一 transition + 3D/three 不变量 + Apache 署名自动门禁
-  const catRes = verifyCatalog42({ vcDir: VC_DIR });
+  // 46×10 键 recommendProfile + 34 项组件文件 SHA-256 + 2 项共享 helper SHA-256 + 唯一 transition + 3D/three/CSS-perspective 不变量 + Apache 署名自动门禁
+  const catRes = verifyCatalog({ vcDir: VC_DIR });
   assert.equal(catRes.ok, true, JSON.stringify(catRes.errors));
-  assert.equal(catRes.componentCount, 42);
+  assert.equal(catRes.componentCount, 46);
+  assert.equal(catRes.shaVerifiedCount, 34);
+  assert.equal(catRes.helperShaVerifiedCount, 2);
   assert.deepEqual(catRes.transitionIds, ['clean-chapter-divider']);
+
+  // 运行 original/neo-editorial-flow 与 adapted 两套组件单测
+  const origTestRes = spawnSync(
+    process.execPath,
+    ['--test', path.join(VC_DIR, 'original', 'neo-editorial-flow', 'tests', 'components.test.mjs')],
+    { encoding: 'utf8', windowsHide: true }
+  );
+  assert.equal(origTestRes.status, 0, origTestRes.stdout + origTestRes.stderr);
+  const adaptedTestRes = spawnSync(
+    process.execPath,
+    ['--test', path.join(VC_DIR, 'adapted', 'tests', 'adapted.test.mjs')],
+    { encoding: 'utf8', windowsHide: true }
+  );
+  assert.equal(adaptedTestRes.status, 0, adaptedTestRes.stdout + adaptedTestRes.stderr);
 
   const vres = verifyShotCardsIndex({ vcDir: VC_DIR });
   assert.equal(vres.ok, true, JSON.stringify(vres.errors));
@@ -83,7 +100,7 @@ test('video-flywheel-sync: 42 v0.5.0 + 157 索引 + 14 overrides + sequence-reci
   assert.equal(sharedTrue3d, 35);
   assert.equal(sharedFalse3d, 122);
 
-  // sequence-recipes.json 引用的 ID 均存在于 42+157 中
+  // sequence-recipes.json 引用的 ID 均存在于 46+157 中
   const validIds = new Set([
     ...cat.components.map((c) => c.id),
     ...idx.items.map((x) => x.canonicalId),
@@ -114,7 +131,7 @@ test('video-flywheel-sync: 42 v0.5.0 + 157 索引 + 14 overrides + sequence-reci
   }
 });
 
-test('video-flywheel-sync: verifyCatalog42 拦截 recommendProfile 退化、非法 transition 与 3D 约束破坏', (t) => {
+test('video-flywheel-sync: verifyCatalog 拦截 recommendProfile 退化、非法 transition、缺 SHA-256 与 3D 约束破坏', (t) => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hive-vf-cat42-'));
   t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
   const srcCat = JSON.parse(fs.readFileSync(path.join(VC_DIR, 'catalog.json'), 'utf8'));
@@ -124,7 +141,7 @@ test('video-flywheel-sync: verifyCatalog42 拦截 recommendProfile 退化、非�
   delete missingKey.components[0].recommendProfile.readabilityAndAudioContract;
   const p1 = path.join(tmp, 'cat-missing-key.json');
   fs.writeFileSync(p1, JSON.stringify(missingKey), 'utf8');
-  const r1 = verifyCatalog42({ catalogPath: p1 });
+  const r1 = verifyCatalog({ vcDir: VC_DIR, catalogPath: p1 });
   assert.equal(r1.ok, false);
   assert.ok(r1.errors.some((e) => e.includes('readabilityAndAudioContract')));
 
@@ -134,7 +151,7 @@ test('video-flywheel-sync: verifyCatalog42 拦截 recommendProfile 退化、非�
   nonDivider.recommendProfile.componentRole = 'transition';
   const p2 = path.join(tmp, 'cat-bad-role.json');
   fs.writeFileSync(p2, JSON.stringify(badRole), 'utf8');
-  const r2 = verifyCatalog42({ catalogPath: p2 });
+  const r2 = verifyCatalog({ vcDir: VC_DIR, catalogPath: p2 });
   assert.equal(r2.ok, false);
   assert.ok(r2.errors.some((e) => e.includes('componentRole must be "segment-scene"')));
 
@@ -144,9 +161,58 @@ test('video-flywheel-sync: verifyCatalog42 拦截 recommendProfile 退化、非�
   c3d.recommendProfile.engineRequirements.engines = ['remotion', 'hyperframes'];
   const p3 = path.join(tmp, 'cat-bad-3d.json');
   fs.writeFileSync(p3, JSON.stringify(bad3d), 'utf8');
-  const r3 = verifyCatalog42({ catalogPath: p3 });
+  const r3 = verifyCatalog({ vcDir: VC_DIR, catalogPath: p3 });
   assert.equal(r3.ok, false);
   assert.ok(r3.errors.some((e) => e.includes('requires3dPerspective=true demands engines')));
+
+  // 4) CardWallBackdrop 含 CSS 3D 透视但把 requires3dPerspective 改成 false -> 失败
+  const badCss3d = structuredClone(srcCat);
+  const cw = badCss3d.components.find((c) => c.id === 'original-p1-card-wall-backdrop');
+  cw.recommendProfile.engineRequirements.requires3dPerspective = false;
+  const p4 = path.join(tmp, 'cat-bad-css3d.json');
+  fs.writeFileSync(p4, JSON.stringify(badCss3d), 'utf8');
+  const r4 = verifyCatalog({ vcDir: VC_DIR, catalogPath: p4 });
+  assert.equal(r4.ok, false);
+  assert.ok(r4.errors.some((e) => e.includes('CSS-perspective')));
+
+  // 5) 删掉 file-backed 新组件 sha256 -> 硬拦截（不得以 ok=true 放过）
+  const missingShaNew = structuredClone(srcCat);
+  delete missingShaNew.components.find((c) => c.id === 'original-p1-card-wall-backdrop').sha256;
+  const p5 = path.join(tmp, 'cat-missing-sha-new.json');
+  fs.writeFileSync(p5, JSON.stringify(missingShaNew), 'utf8');
+  const r5 = verifyCatalog({ vcDir: VC_DIR, catalogPath: p5 });
+  assert.equal(r5.ok, false);
+  assert.ok(r5.errors.some((e) => e.includes('missing valid 64-hex sha256')));
+  assert.ok(r5.errors.some((e) => e.includes('Expected 34 verified file-backed sha256')));
+
+  // 6) 删掉任一已有 file-backed 条目 sha256 -> 硬拦截
+  const missingShaAdapted = structuredClone(srcCat);
+  const adaptedEntry = missingShaAdapted.components.find((c) => c.sourcePath?.startsWith('adapted/'));
+  delete adaptedEntry.sha256;
+  const p6 = path.join(tmp, 'cat-missing-sha-adapted.json');
+  fs.writeFileSync(p6, JSON.stringify(missingShaAdapted), 'utf8');
+  const r6 = verifyCatalog({ vcDir: VC_DIR, catalogPath: p6 });
+  assert.equal(r6.ok, false);
+  assert.ok(r6.errors.some((e) => e.includes('missing valid 64-hex sha256')));
+
+  // 7) 篡改或删除共享安全 helper（flow-math.ts）的 sharedHelperSha256 -> 硬拦截
+  const badHelperSha = structuredClone(srcCat);
+  badHelperSha.sources['original-neo-editorial-flow'].sharedHelperSha256['original/neo-editorial-flow/src/flow-math.ts'] =
+    '0'.repeat(64);
+  const p7 = path.join(tmp, 'cat-bad-helper-sha.json');
+  fs.writeFileSync(p7, JSON.stringify(badHelperSha), 'utf8');
+  const r7 = verifyCatalog({ vcDir: VC_DIR, catalogPath: p7 });
+  assert.equal(r7.ok, false);
+  assert.ok(r7.errors.some((e) => e.includes('shared helper sha256 mismatch')));
+
+  const missingHelperSha = structuredClone(srcCat);
+  delete missingHelperSha.sources['original-neo-editorial-flow'].sharedHelperSha256['original/neo-editorial-flow/src/flow-math.ts'];
+  const p8 = path.join(tmp, 'cat-missing-helper-sha.json');
+  fs.writeFileSync(p8, JSON.stringify(missingHelperSha), 'utf8');
+  const r8 = verifyCatalog({ vcDir: VC_DIR, catalogPath: p8 });
+  assert.equal(r8.ok, false);
+  assert.ok(r8.errors.some((e) => e.includes('missing required helper')));
+  assert.equal(verifyCatalog42, verifyCatalog);
 });
 
 test('video-flywheel-sync: checkVideoFlywheelAssetSync 精准核验双端哈希一致与失配拦截', (t) => {
@@ -198,15 +264,16 @@ test('video-flywheel-sync: checkVideoFlywheelAssetSync 精准核验双端哈希�
   assert.equal(outdated.evidence.code, 'DCS_OUTDATED_MISSING_HASH_WHITELIST');
 });
 
-test('video-flywheel-sync: 隔离真实投影（非 dry-run）与 304 文件 sanitize-scan 零命中', (t) => {
+test('video-flywheel-sync: 隔离真实投影（非 dry-run）与 316 文件 sanitize-scan 零命中', (t) => {
   const buildPublicPath = path.join(REPO_ROOT, 'scripts', 'build-public.mjs');
   const isPrivateSource = fs.existsSync(path.join(REPO_ROOT, 'sync.manifest.json')) && fs.existsSync(buildPublicPath);
 
   if (!isPrivateSource) {
-    // 在公开仓直接核验落盘 304 文件与 sanitize-scan
+    // 在公开仓直接核验落盘 316 文件与 sanitize-scan
     const vcFiles = walkFiles(VC_DIR);
-    assert.equal(vcFiles.length, 304, `公开仓 templates/video-components 应精确为 304 文件，实际 ${vcFiles.length}`);
+    assert.equal(vcFiles.length, 316, `公开仓 templates/video-components 应精确为 316 文件，实际 ${vcFiles.length}`);
     assert.ok(fs.existsSync(path.join(VC_DIR, '_inventory', 'summary.json')));
+    assert.ok(fs.existsSync(path.join(VC_DIR, 'original', 'neo-editorial-flow', 'LICENSE')));
     const scan = spawnSync(process.execPath, [SANITIZE_SCRIPT, '--root', VC_DIR, '--json'], {
       encoding: 'utf8',
       windowsHide: true,
@@ -215,7 +282,7 @@ test('video-flywheel-sync: 隔离真实投影（非 dry-run）与 304 文件 san
     return;
   }
 
-  // 在私有源仓：克隆一份隔离临时公开仓 + 隔离备份 baseline，执行真实非 dry-run 投影并复扫 304 文件
+  // 在私有源仓：克隆一份隔离临时公开仓 + 隔离备份 baseline，执行真实非 dry-run 投影并复扫 316 文件
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hive-vf-proj-'));
   const baselinePath = path.join(REPO_ROOT, 'private', 'public-baseline.json');
   const baselineBackup = fs.existsSync(baselinePath) ? fs.readFileSync(baselinePath) : null;
@@ -252,8 +319,9 @@ test('video-flywheel-sync: 隔离真实投影（非 dry-run）与 304 文件 san
 
   const projectedVcDir = path.join(isolatedPublicDir, 'templates', 'video-components');
   const projectedVcFiles = walkFiles(projectedVcDir);
-  assert.equal(projectedVcFiles.length, 304, `真实投影后 templates/video-components 应为 304 文件，实际 ${projectedVcFiles.length}`);
+  assert.equal(projectedVcFiles.length, 316, `真实投影后 templates/video-components 应为 316 文件，实际 ${projectedVcFiles.length}`);
   assert.ok(fs.existsSync(path.join(projectedVcDir, '_inventory', 'summary.json')), '必须保留 _inventory/summary.json');
+  assert.ok(fs.existsSync(path.join(projectedVcDir, 'original', 'neo-editorial-flow', 'LICENSE')), '必须保留自编 MIT 组件 LICENSE');
   for (const privName of [
     'director-cut-studio-original.json',
     'video-shotcraft.json',
@@ -266,12 +334,174 @@ test('video-flywheel-sync: 隔离真实投影（非 dry-run）与 304 文件 san
     assert.equal(fs.existsSync(path.join(projectedVcDir, '_inventory', privName)), false, `私有明细 ${privName} 不得外泄`);
   }
 
-  // 对落盘 304 文件独立再跑一次 sanitize-scan
+  // 确认私有受控验收/发布文档（private/**）绝不进入公开产物
+  assert.equal(fs.existsSync(path.join(isolatedPublicDir, 'private')), false, 'private/ 目录严禁泄露至公开产物');
+  assert.equal(fs.existsSync(path.join(isolatedPublicDir, 'docs', 'plans')), false, 'docs/plans/ 严禁泄露至公开产物');
+
+  // 对落盘 316 文件独立再跑一次 sanitize-scan
   const scanRes = spawnSync(process.execPath, [SANITIZE_SCRIPT, '--root', projectedVcDir, '--json'], {
     encoding: 'utf8',
     windowsHide: true,
   });
-  assert.equal(scanRes.status, 0, `304 文件 sanitize-scan 失败：\n${scanRes.stdout}\n${scanRes.stderr}`);
+  assert.equal(scanRes.status, 0, `316 文件 sanitize-scan 失败：\n${scanRes.stdout}\n${scanRes.stderr}`);
   const parsedScan = JSON.parse(scanRes.stdout);
-  assert.equal(parsedScan.hitCount, 0, `304 文件脱敏扫描必须 0 命中，实际：${JSON.stringify(parsedScan)}`);
+  assert.equal(parsedScan.hitCount, 0, `316 文件脱敏扫描必须 0 命中，实际：${JSON.stringify(parsedScan)}`);
+});
+
+test('video-flywheel-sync: 进程级反例 — 缺 sha / 改 sha / 少组件时 release-bundle 与 build-public 真实进程必退非 0', (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hive-vf-proc-neg-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  const origCatText = fs.readFileSync(path.join(VC_DIR, 'catalog.json'), 'utf8');
+  const origCat = JSON.parse(origCatText);
+  const mutations = [
+    {
+      name: 'missing-sha',
+      expectText: 'missing valid 64-hex sha256',
+      mutate: (c) => {
+        delete c.components.find((x) => x.id === 'original-p1-card-wall-backdrop').sha256;
+      },
+    },
+    {
+      name: 'tampered-sha',
+      expectText: 'sha256 mismatch',
+      mutate: (c) => {
+        c.components.find((x) => x.id === 'original-p1-node-converge-flow').sha256 = '0'.repeat(64);
+      },
+    },
+    {
+      name: 'missing-component',
+      expectText: '46',
+      mutate: (c) => {
+        c.components.pop();
+      },
+    },
+    {
+      name: 'tampered-flow-math-helper-only',
+      expectText: 'shared helper sha256 mismatch',
+      mutateFiles: (rootDir) => {
+        const helperPath = path.join(
+          rootDir,
+          'templates',
+          'video-components',
+          'original',
+          'neo-editorial-flow',
+          'src',
+          'flow-math.ts',
+        );
+        const orig = fs.readFileSync(helperPath, 'utf8');
+        fs.writeFileSync(helperPath, `${orig}\n// tampered-helper-probe\n`, 'utf8');
+        return () => fs.writeFileSync(helperPath, orig, 'utf8');
+      },
+    },
+  ];
+
+  // 1) 真实 release-bundle.mjs --check 进程反例（公私双仓均执行）
+  const rbCopy = path.join(tmp, 'rb-repo');
+  fs.cpSync(REPO_ROOT, rbCopy, {
+    recursive: true,
+    filter: (src) => {
+      const rel = path.relative(REPO_ROOT, src).split(path.sep).join('/');
+      if (!rel) return true;
+      if (
+        rel === '.git' ||
+        rel.startsWith('.git/') ||
+        rel === 'private' ||
+        rel.startsWith('private/') ||
+        rel === 'docs/plans' ||
+        rel.startsWith('docs/plans/') ||
+        rel === 'dist' ||
+        rel.startsWith('dist/') ||
+        rel === 'node_modules' ||
+        rel.startsWith('node_modules/') ||
+        rel === 'templates/video-components/vendor/video-shotcraft/demos' ||
+        rel.startsWith('templates/video-components/vendor/video-shotcraft/demos/')
+      ) {
+        return false;
+      }
+      return true;
+    },
+  });
+  const rbCatPath = path.join(rbCopy, 'templates', 'video-components', 'catalog.json');
+  const rbScript = path.join(rbCopy, 'scripts', 'release-bundle.mjs');
+  for (const m of mutations) {
+    const mutated = structuredClone(origCat);
+    if (m.mutate) m.mutate(mutated);
+    fs.writeFileSync(rbCatPath, JSON.stringify(mutated, null, 2) + '\n', 'utf8');
+    const restore = m.mutateFiles ? m.mutateFiles(rbCopy) : null;
+    try {
+      const res = spawnSync(process.execPath, [rbScript, '--check'], {
+        cwd: rbCopy,
+        encoding: 'utf8',
+        windowsHide: true,
+        timeout: 60_000,
+      });
+      assert.notEqual(res.status, 0, `release-bundle --check 必须在 ${m.name} 时退非 0`);
+      const combined = `${res.stdout}\n${res.stderr}`;
+      assert.ok(combined.includes(m.expectText), `release-bundle (${m.name}) 输出应包含 "${m.expectText}"，实际：${combined.slice(0, 600)}`);
+    } finally {
+      if (restore) restore();
+    }
+  }
+
+  // 2) 真实 build-public.mjs --dry-run 进程反例（仅私有源仓执行）
+  const buildPublicPath = path.join(REPO_ROOT, 'scripts', 'build-public.mjs');
+  const isPrivateSource = fs.existsSync(path.join(REPO_ROOT, 'sync.manifest.json')) && fs.existsSync(buildPublicPath);
+  if (!isPrivateSource) return;
+
+  const bpSrc = path.join(tmp, 'bp-src');
+  fs.cpSync(REPO_ROOT, bpSrc, {
+    recursive: true,
+    filter: (src) => {
+      const rel = path.relative(REPO_ROOT, src).split(path.sep).join('/');
+      if (!rel) return true;
+      if (
+        rel === '.git' ||
+        rel.startsWith('.git/') ||
+        rel === 'docs/plans' ||
+        rel.startsWith('docs/plans/') ||
+        rel === 'dist' ||
+        rel.startsWith('dist/') ||
+        rel === 'node_modules' ||
+        rel.startsWith('node_modules/') ||
+        rel === 'templates/video-components/vendor/video-shotcraft/demos' ||
+        rel.startsWith('templates/video-components/vendor/video-shotcraft/demos/')
+      ) {
+        return false;
+      }
+      return true;
+    },
+  });
+  const buildLocalPath = path.join(REPO_ROOT, 'build.local.json');
+  const buildLocal = fs.existsSync(buildLocalPath) ? JSON.parse(fs.readFileSync(buildLocalPath, 'utf8')) : {};
+  const publicRepoOrigin = buildLocal.PUBLIC_REPO_DIR || buildLocal.publicRepoDir || path.resolve(REPO_ROOT, '..', 'dsbot-hive');
+  const bpPub = path.join(tmp, 'bp-pub');
+  const cloneRes = spawnSync('git', ['clone', '--local', publicRepoOrigin, bpPub], {
+    encoding: 'utf8',
+    windowsHide: true,
+  });
+  assert.equal(cloneRes.status, 0, `git clone 失败：${cloneRes.stderr}`);
+
+  const bpCatPath = path.join(bpSrc, 'templates', 'video-components', 'catalog.json');
+  for (const m of mutations) {
+    const mutated = structuredClone(origCat);
+    if (m.mutate) m.mutate(mutated);
+    fs.writeFileSync(bpCatPath, JSON.stringify(mutated, null, 2) + '\n', 'utf8');
+    const restore = m.mutateFiles ? m.mutateFiles(bpSrc) : null;
+    try {
+      const res = spawnSync(process.execPath, [buildPublicPath, '--out', bpPub, '--dry-run'], {
+        cwd: bpSrc,
+        encoding: 'utf8',
+        windowsHide: true,
+        timeout: 180_000,
+      });
+      assert.equal(res.status, 4, `build-public --dry-run 必须在 ${m.name} 时以退出码 4 拦截，实际 ${res.status}：\n${res.stderr}`);
+      assert.ok(
+        res.stderr.includes('断言 6g 失败') && res.stderr.includes(m.expectText),
+        `build-public (${m.name}) stderr 应命中 6g 与 "${m.expectText}"，实际：${res.stderr.slice(0, 600)}`,
+      );
+    } finally {
+      if (restore) restore();
+    }
+  }
 });

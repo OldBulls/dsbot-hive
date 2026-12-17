@@ -784,33 +784,55 @@ export function verifyShotCardsIndex({ vcDir = DEFAULT_VC_DIR, indexPath = '' } 
   };
 }
 
-export function verifyCatalog42({ vcDir = DEFAULT_VC_DIR, catalogPath = '' } = {}) {
+export const EXPECTED_CATALOG_VERSION = '0.6.0';
+export const EXPECTED_CATALOG_COUNT = 46;
+export const EXPECTED_FILE_SHA_COUNT = 34;
+export const REQUIRED_ORIGINAL_FLOW_IDS = Object.freeze([
+  'original-p1-card-wall-backdrop',
+  'original-p1-node-converge-flow',
+  'original-p1-big-number-highlight',
+  'original-p1-step-pill-progress',
+]);
+export const REQUIRED_ORIGINAL_FLOW_HELPERS = Object.freeze([
+  'original/neo-editorial-flow/src/flow-math.ts',
+  'original/neo-editorial-flow/src/tokens.ts',
+]);
+export const EXPECTED_HELPER_SHA_COUNT = REQUIRED_ORIGINAL_FLOW_HELPERS.length;
+
+export function verifyCatalog({
+  vcDir = DEFAULT_VC_DIR,
+  catalogPath = '',
+  expectedVersion = EXPECTED_CATALOG_VERSION,
+  expectedCount = EXPECTED_CATALOG_COUNT,
+  expectedShaCount = EXPECTED_FILE_SHA_COUNT,
+} = {}) {
   const absVc = path.resolve(vcDir);
   const absCat = catalogPath ? path.resolve(catalogPath) : path.join(absVc, 'catalog.json');
   const errors = [];
 
   if (!fs.existsSync(absCat)) {
-    return { ok: false, version: null, componentCount: 0, transitionIds: [], true3dCount: 0, errors: [`Missing catalog file: ${absCat}`] };
+    return { ok: false, version: null, componentCount: 0, transitionIds: [], true3dCount: 0, shaVerifiedCount: 0, helperShaVerifiedCount: 0, errors: [`Missing catalog file: ${absCat}`] };
   }
 
   let catObj;
   try {
     catObj = JSON.parse(fs.readFileSync(absCat, 'utf8'));
   } catch (err) {
-    return { ok: false, version: null, componentCount: 0, transitionIds: [], true3dCount: 0, errors: [`Invalid JSON in ${absCat}: ${err.message}`] };
+    return { ok: false, version: null, componentCount: 0, transitionIds: [], true3dCount: 0, shaVerifiedCount: 0, helperShaVerifiedCount: 0, errors: [`Invalid JSON in ${absCat}: ${err.message}`] };
   }
 
-  if (catObj.version !== '0.5.0') {
-    errors.push(`Expected catalog.json version "0.5.0", got ${JSON.stringify(catObj.version ?? null)}`);
+  if (catObj.version !== expectedVersion) {
+    errors.push(`Expected catalog.json version "${expectedVersion}", got ${JSON.stringify(catObj.version ?? null)}`);
   }
   const comps = Array.isArray(catObj.components) ? catObj.components : [];
-  if (comps.length !== 42) {
-    errors.push(`Expected 42 catalog components, got ${comps.length}`);
+  if (comps.length !== expectedCount) {
+    errors.push(`Expected ${expectedCount} catalog components, got ${comps.length}`);
   }
 
   const seenIds = new Set();
   const transitionIds = [];
   let true3dCount = 0;
+  let shaVerifiedCount = 0;
 
   for (let i = 0; i < comps.length; i += 1) {
     const comp = comps[i];
@@ -842,13 +864,43 @@ export function verifyCatalog42({ vcDir = DEFAULT_VC_DIR, catalogPath = '' } = {
       transitionIds.push(cid);
     }
 
+    let css3dInOriginal = false;
+    const isFileBacked = Boolean(comp.sourcePath && !String(comp.sourcePath).includes('#'));
+    if (isFileBacked) {
+      const srcAbs = path.join(absVc, comp.sourcePath);
+      if (!fs.existsSync(srcAbs)) {
+        errors.push(`catalog:${cid} sourcePath does not exist on disk: ${comp.sourcePath}`);
+      } else {
+        const rawBuf = fs.readFileSync(srcAbs);
+        if (String(comp.sourcePath).startsWith('original/neo-editorial-flow/src/')) {
+          const srcTxt = rawBuf.toString('utf8');
+          if (/preserve-3d|\bperspective\s*:/.test(srcTxt)) {
+            css3dInOriginal = true;
+          }
+        }
+        if (typeof comp.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(comp.sha256)) {
+          errors.push(`catalog:${cid} file-backed sourcePath "${comp.sourcePath}" missing valid 64-hex sha256`);
+        } else {
+          const diskSha = sha256Buffer(rawBuf);
+          if (diskSha !== comp.sha256) {
+            errors.push(`catalog:${cid} sha256 mismatch on ${comp.sourcePath}`);
+          } else {
+            shaVerifiedCount += 1;
+          }
+        }
+      }
+    } else if (comp.sha256) {
+      errors.push(`catalog:${cid} specifies sha256 without a concrete file-backed sourcePath`);
+    }
+
     const is3dDecl =
+      css3dInOriginal ||
       comp.mode === 'remotion-adapted-3d-component' ||
       (Array.isArray(comp.runtimeDeps) &&
         (comp.runtimeDeps.includes('three') || comp.runtimeDeps.includes('@remotion/three')));
     const actual3d = comp.recommendProfile.engineRequirements.requires3dPerspective;
     if (is3dDecl && actual3d !== true) {
-      errors.push(`catalog:${cid} uses 3D/three runtime but requires3dPerspective !== true`);
+      errors.push(`catalog:${cid} uses 3D/three/CSS-perspective runtime but requires3dPerspective !== true`);
     }
     if (actual3d) true3dCount += 1;
 
@@ -864,15 +916,79 @@ export function verifyCatalog42({ vcDir = DEFAULT_VC_DIR, catalogPath = '' } = {
     errors.push(`Expected sole transition component ["clean-chapter-divider"], got ${JSON.stringify(transitionIds)}`);
   }
 
+  let helperShaVerifiedCount = 0;
+  if (expectedCount === EXPECTED_CATALOG_COUNT) {
+    for (const reqId of REQUIRED_ORIGINAL_FLOW_IDS) {
+      if (!seenIds.has(reqId)) {
+        errors.push(`Missing required original-neo-editorial-flow component: ${reqId}`);
+      }
+    }
+    const helperMap = catObj.sources?.['original-neo-editorial-flow']?.sharedHelperSha256;
+    if (!helperMap || typeof helperMap !== 'object' || Array.isArray(helperMap)) {
+      errors.push('catalog.sources["original-neo-editorial-flow"] missing sharedHelperSha256 map');
+    } else {
+      for (const reqHelper of REQUIRED_ORIGINAL_FLOW_HELPERS) {
+        if (!Object.prototype.hasOwnProperty.call(helperMap, reqHelper)) {
+          errors.push(`sharedHelperSha256 missing required helper: ${reqHelper}`);
+        }
+      }
+      for (const [relHelper, expectedHex] of Object.entries(helperMap)) {
+        if (
+          typeof relHelper !== 'string' ||
+          !relHelper ||
+          relHelper.includes('\\') ||
+          relHelper.includes('..') ||
+          path.isAbsolute(relHelper)
+        ) {
+          errors.push(`sharedHelperSha256 contains invalid relative path: ${JSON.stringify(relHelper)}`);
+          continue;
+        }
+        const absHelper = path.resolve(absVc, relHelper);
+        if (!absHelper.startsWith(absVc + path.sep)) {
+          errors.push(`sharedHelperSha256 path escapes video-components root: ${relHelper}`);
+          continue;
+        }
+        if (!fs.existsSync(absHelper)) {
+          errors.push(`sharedHelperSha256 file does not exist on disk: ${relHelper}`);
+          continue;
+        }
+        if (typeof expectedHex !== 'string' || !/^[a-f0-9]{64}$/.test(expectedHex)) {
+          errors.push(`sharedHelperSha256 entry "${relHelper}" missing valid 64-hex sha256`);
+          continue;
+        }
+        const diskHelperSha = sha256Buffer(fs.readFileSync(absHelper));
+        if (diskHelperSha !== expectedHex) {
+          errors.push(`shared helper sha256 mismatch on ${relHelper}`);
+        } else {
+          helperShaVerifiedCount += 1;
+        }
+      }
+      if (helperShaVerifiedCount < EXPECTED_HELPER_SHA_COUNT) {
+        errors.push(
+          `Expected at least ${EXPECTED_HELPER_SHA_COUNT} verified sharedHelperSha256 entries, got ${helperShaVerifiedCount}`
+        );
+      }
+    }
+  }
+
+  if (expectedShaCount !== null && expectedShaCount !== undefined && shaVerifiedCount !== expectedShaCount) {
+    errors.push(`Expected ${expectedShaCount} verified file-backed sha256 entries, got ${shaVerifiedCount}`);
+  }
+
   return {
     ok: errors.length === 0,
     version: catObj.version || null,
     componentCount: comps.length,
     transitionIds,
     true3dCount,
+    shaVerifiedCount,
+    helperShaVerifiedCount,
     errors,
   };
 }
+
+// Backward-compatible export alias
+export const verifyCatalog42 = verifyCatalog;
 
 function parseCliArgs(argv) {
   const opts = { verify: false, verifyCatalog: false, json: false, vcDir: DEFAULT_VC_DIR, out: '' };
@@ -909,23 +1025,23 @@ if (isDirectCli) {
     const opts = parseCliArgs(process.argv.slice(2));
     const outPath = opts.out ? path.resolve(opts.out) : path.join(path.resolve(opts.vcDir), 'shot-cards-index.json');
     if (opts.verify || opts.verifyCatalog) {
-      const catRes = verifyCatalog42({ vcDir: opts.vcDir });
+      const catRes = verifyCatalog({ vcDir: opts.vcDir });
       const shotRes = opts.verify ? verifyShotCardsIndex({ vcDir: opts.vcDir, indexPath: outPath }) : null;
       const mergedErrors = [...catRes.errors, ...(shotRes ? shotRes.errors : [])];
       const ok = mergedErrors.length === 0;
       const payload = shotRes
-        ? { ...shotRes, ok, catalog42: catRes, errors: mergedErrors }
-        : { ok, catalog42: catRes, errors: mergedErrors };
+        ? { ...shotRes, ok, catalog: catRes, catalog42: catRes, errors: mergedErrors }
+        : { ok, catalog: catRes, catalog42: catRes, errors: mergedErrors };
       if (opts.json) {
         console.log(JSON.stringify(payload, null, 2));
       } else if (ok) {
         if (shotRes) {
           console.log(
-            `OK: verified 42 catalog components + 157 shot cards (3D=${shotRes.true3dCount}, 2D=${shotRes.false3dCount}, duration=${shotRes.branchCounts.seconds}/${shotRes.branchCounts.frames}/${shotRes.branchCounts.fallback})`
+            `OK: verified ${catRes.componentCount} catalog components (v${catRes.version}, sha=${catRes.shaVerifiedCount}, helpers=${catRes.helperShaVerifiedCount}) + 157 shot cards (3D=${shotRes.true3dCount}, 2D=${shotRes.false3dCount}, duration=${shotRes.branchCounts.seconds}/${shotRes.branchCounts.frames}/${shotRes.branchCounts.fallback})`
           );
         } else {
           console.log(
-            `OK: verified 42 catalog components (version=${catRes.version}, 3D=${catRes.true3dCount}, transition=${catRes.transitionIds.join(',')})`
+            `OK: verified ${catRes.componentCount} catalog components (version=${catRes.version}, 3D=${catRes.true3dCount}, sha=${catRes.shaVerifiedCount}, helpers=${catRes.helperShaVerifiedCount}, transition=${catRes.transitionIds.join(',')})`
           );
         }
       } else {

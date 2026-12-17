@@ -40,7 +40,7 @@
 3. **隔离 Remotion 真实渲染与 `ffprobe`/帧差动态核验**：
    - 在库外 QA 工程运行 `node scripts/render-all.mjs` → **13/13 张 PNG 静帧全部通过**、**7/7 段 H.264 MP4（3.05–3.56s）全部通过**且 `ffprobe` 与帧差 MAD（2.99–114.30）均证实真实动态，同时生成 4×4 `contact-sheet.png` 与 `REPORT.md`。
 4. **选型门禁与脱敏联调**：
-   - `director-cut-studio/scripts/component-gate.mjs check --stage plan --catalog catalog.json` → 加载全部 **42 条** 组件通过；
+   - `director-cut-studio/scripts/component-gate.mjs check --stage plan --catalog catalog.json` → 2026-12-16 验收时加载 42 条组件通过；2026-12-17 `catalog.json` 扩容至 `v0.6.0` **46 条**（新增 `original/neo-editorial-flow/` 4 条）后，全部 12 条 `adapted/` 组件及 `adapted/tests/adapted.test.mjs` 仍全量通过；
    - `dsbot-hive/scripts/sanitize-scan.mjs --root "视频组件库"` → `hitCount: 0`。
 
 ---

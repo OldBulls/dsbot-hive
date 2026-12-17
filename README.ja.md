@@ -285,7 +285,7 @@ Bot リスト一番上の星付きクジラが **Main Bot** です。[`reference
 | **品質ゲート** | 独立監査フロー、リリース前チェックリスト、UI 視覚検収ルール |
 | **自作クローン音声（任意）** | 10〜15 秒の参考音声を録音し、ローカル音声クローンをナレーションに組み込む手順は [`references/23-voice-cloning-optional-guide.md`](references/23-voice-cloning-optional-guide.md) を参照（任意導入、未導入でも基盤はそのまま稼働） |
 | **カバーテンプレート庫（任意）** | 自社ブランド向けの 3〜5 種のカバー雛形を構築し、クロスプラットフォーム `wb.mjs cover` CLI（90/10 既定振り分け・ローテーション・ヘッドレス描画・好成績カバーのテンプレ化）で運用するガイドは [`references/24-cover-template-library-guide.md`](references/24-cover-template-library-guide.md) を参照（任意導入、作者の素材・作例画像は同梱しません） |
-| **動画 QA ゲート・読取専用推薦＆深掘りフライホイール（任意）** | 内蔵 `video-render-audio-qa` 出稿品質ゲート SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、製品 7 拍 A/B-Roll 推薦＆L0 オフライン深掘りガイド（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）および商用準拠コンポーネント庫 `templates/video-components/`（42 件 `v0.5.0` + Apache-2.0 ショットカード索引 157 枚） |
+| **動画 QA ゲート・読取専用推薦＆深掘りフライホイール（任意）** | 内蔵 `video-render-audio-qa` 出稿品質ゲート SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、製品 7 拍 A/B-Roll 推薦＆L0 オフライン深掘りガイド（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）および商用準拠コンポーネント庫 `templates/video-components/`（46 件 `v0.6.0` + Apache-2.0 ショットカード索引 157 枚） |
 
 <details>
 <summary><b>失敗から得たルール</b></summary>

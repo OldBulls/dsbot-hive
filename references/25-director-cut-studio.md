@@ -25,7 +25,7 @@
 | `scripts/project-ctl.mjs` | 项目初始化（`init`，含 `--content-kind` / `--product-brief`）、显式风格锁（`lock-style`）、Express 直出授权（`authorize-direct`）、直调门禁的状态推进（`advance`）与交付前边界自检（`verify-boundary`） |
 | `scripts/ref-breakdown.mjs` | 参考片拆解模板生成（`init`）、含 14 维 `craft_anatomy` 的合规校验（`validate`）、导出审阅版 Markdown（`export-md`） |
 | `scripts/flywheel-digest.mjs` | 零内置 HTTP 调用的三源离线深看拆片（`obsidian-folder / exported-kb-json / direct-input`），配阶段 A/B 地址守卫与 `150MiB/30min/300MiB` 硬配额 |
-| `scripts/component-recommender.mjs` | 由产品简报与词级时间轴生成分镜需求单（`build-brief`），基于官方 42 + 157 资产执行确定性 Top-3 只读推荐（`recommend`） |
+| `scripts/component-recommender.mjs` | 由产品简报与词级时间轴生成分镜需求单（`build-brief`），基于官方 46 + 157 资产执行确定性 Top-3 只读推荐（`recommend`） |
 | `scripts/component-gate.mjs` | 七步硬门禁（必填官方 `--catalog` 哈希白名单；默认 `--mode product-ab-roll` 验简报/磁盘证据/许可等值与 Apache 署名；纯知识口播传 `--mode legacy-knowledge`；全局关闭 `custom-authored`） |
 | `scripts/keyframe-manifest.mjs` | 关键帧与接缝抽帧计划（`plan --include-seams`）、魔数头与 SHA-256 校验（`verify`）、可选 FFmpeg 审片网格图（`sheet`） |
 
@@ -61,8 +61,8 @@
 
 ### 配套商业合规视频组件库（`templates/video-components/`）
 
-- 随 `dsbot-hive 2.3.0` 安装与增量升级同步下发至 `<技能目录>/templates/video-components/`（**304** 个纯文本文件，零二进制媒体、零私有明细，完整保留原 `MIT` / `Apache-2.0` `LICENSE`、`NOTICE`、`SOURCE.md` 与 `_inventory/summary.json`），内置 **`catalog.json`（`v0.5.0`，42 条均含 10 键 `recommendProfile`）+ `shot-cards-index.json`（157 张 Apache-2.0 镜头卡确定性索引）+ `shot-cards-overrides.json` + `sequence-recipes.json`**。
-- **部署与联动**：详见 `references/28-video-flywheel-and-ab-roll-guide.md`。产品口播走默认 `product-ab-roll` 模式（传入官方 42 目录 + 157 索引 + `--product-brief`）；纯知识口播显式传 `--mode legacy-knowledge` 与内置 12 目录或官方 42 目录。
+- 随 `dsbot-hive 2.4.0` 安装与增量升级同步下发至 `<技能目录>/templates/video-components/`（**316** 个纯文本文件，零二进制媒体、零私有明细，完整保留原 `MIT` / `Apache-2.0` `LICENSE`、`NOTICE`、`SOURCE.md` 与 `_inventory/summary.json`），内置 **`catalog.json`（`v0.6.0`，46 条均含 10 键 `recommendProfile`，含 `original/neo-editorial-flow/` 4 个原创 MIT 组件）+ `shot-cards-index.json`（157 张 Apache-2.0 镜头卡确定性索引）+ `shot-cards-overrides.json` + `sequence-recipes.json`**。
+- **部署与联动**：详见 `references/28-video-flywheel-and-ab-roll-guide.md`。产品口播走默认 `product-ab-roll` 模式（传入官方 46 目录 + 157 索引 + `--product-brief`）；纯知识口播显式传 `--mode legacy-knowledge` 与内置 12 目录或官方 46 目录。
 - **体量与许可边界**：体量较大的 231 份 `video-shotcraft` 参考 `demos/` 与 7 份私有盘点明细未随公开包打包；`OrenCut` / `FredTalk` / `Hypit` / `UVR6` 因许可或预烘焙形态阻断严禁入库（详见组件库内 `README.md` 与 `INVENTORY.md`）。
 
 ---

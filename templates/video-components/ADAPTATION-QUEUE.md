@@ -8,7 +8,7 @@
 
 | 组件 / 资产集 | 库内相对路径 | 许可证与署名要求 | 依赖前提与最小使用方式 |
 | --- | --- | --- | --- |
-| **自研 12 静音机制卡镜像 + 正式技能真源（4 结构 / 4 皮肤 / 2 `.mjs` 原语）** | `original/director-cut-studio-mechanisms.mirror.json`（**`original/` 仅含 12 机制卡镜像**；其余 4 结构 / 4 皮肤 / 2 原语位于已安装的正式技能目录 `director-cut-studio/assets/`） | `MIT`（`Copyright (c) 2026 OldBulls`，可对内商用及向学员包分发） | **零外部依赖**。`director-cut-studio` 的 `component-gate.mjs --catalog catalog.json` 直接检索；正式技能目录中的 2 个 `.mjs` 原语可直接 `import` 生成确定性 HTML 帧，配合 `HyperFrames` 或浏览器即开即用 |
+| **自研 12 静音机制卡镜像 + 4 个原创 MIT 动效组件 + 正式技能真源（5 结构 / 4 皮肤 / 2 `.mjs` 原语）** | `original/director-cut-studio-mechanisms.mirror.json`（12 机制卡镜像）+ `original/neo-editorial-flow/`（4 个自编 MIT 通用 Remotion 组件，12 文件，已通过库外实渲与 W453 独立对抗审计并转正为 `ready-render-verified`）；其余 5 结构 / 4 皮肤 / 2 原语驻留于已安装的正式技能目录 `director-cut-studio/assets/` | `MIT`（`Copyright (c) 2026 OldBulls`，可对内商用及向学员包分发） | **零外部依赖（组件需 `react + remotion`）**。`director-cut-studio` 的 `component-gate.mjs --catalog catalog.json` 直接检索 46 条目录；正式技能目录中的 2 个 `.mjs` 原语可直接 `import` 生成确定性 HTML 帧，配合 `HyperFrames` 或浏览器即开即用 |
 | **工程化皮肤适配组件库（6 大件族 · 12 个成品组件，已通过真实渲染与审帧）** | [`adapted/`](./adapted/VERIFICATION.md)（P0-1 / P0-2 全四件 / P0-4 / P0-5 / P1 3D 与 P0-3 production 真实素材完整成片均真实渲染通过） | 严格分目录保留原协议（`MIT` / **`Apache-2.0`** / 双许可，绝不改标） | 统一绑定 4 套 `director-cut-studio` 皮肤与 20:9 安全区 / 单行中文字幕门禁；P0-2 仅需 `react`，其余 2D 件需 `react + remotion`，P1 3D 舞台额外可选 `three + @react-three/fiber + @remotion/three` |
 | **ShotCraft 全量 157 张镜头配方卡**（`video-shotcraft@a05b9b1` 124 张 + `muzhi-shotcraft` 去重唯一增量 33 张） | `vendor/video-shotcraft/references/shots/`（124 张）+ `vendor/muzhi-shotcraft/cards/`（33 张） | `Apache-2.0`（保留 `LICENSE` 与 `Copyright 2026 Wei Yihao`） | **零代码依赖**。分镜选型期直接查卡，按卡片参数表与「已知坑」指导 `Remotion` 或 `HyperFrames` 场景编码 |
 | **ShotCraft 5 个 2D/2.5D 核心 Remotion 组件 + 4 个纯函数 helpers**（`PageCam`、`ClipCard`、`DigitRoll`、`FlashCut`、`VerticalTicker` + `motion/rand/shake/test`） | `vendor/video-shotcraft/assets/lib/` | `Apache-2.0`（保留 `LICENSE` 与 `Copyright 2026 Wei Yihao`） | **依赖 `Remotion 4.x + React 19`**。原始底座组件已可直引，皮肤化增强版见 `adapted/` |
@@ -18,7 +18,7 @@
 
 ## 二、第二档：已完成适配交付总表（全部通用可适配候选已清零，均通过真实渲染验真）
 
-> **2026-12-16 完整交付结论**：原计划的全部 P0-1 ~ P0-5 以及剩余可适配项（P0-2 其余 2 个语义原语 `PolarContourMorph` / `CountParticleFill`、P1 3D 舞台 `FlatPanel + camera + shake`）已**全部在 [`adapted/`](./adapted/VERIFICATION.md) 完成源码封装、单测、严格 `tsc` 与库外隔离 Remotion+Three.js 真实渲染验真（13 张 PNG + 7 段 MP4）**，并同步登记进根目录 `catalog.json`（共 **42 条**，含 **12 条** `adapted/` 组件）。**通用可适配组件队列已清零**；P0-3 Ink Press production 亦已用真实 2x/4x 截图、`live-layout.json` 与 CC0 音效完成 36.224s 完整成片验证（中段真实全页截图 + 轻微推近，未全量移植原版 2.5D live 动画；真实素材按业务替换）。
+> **2026-12-16 适配清零 + 2026-12-17 原创组件扩容结论**：原计划的全部 P0-1 ~ P0-5 以及剩余可适配项（P0-2 其余 2 个语义原语 `PolarContourMorph` / `CountParticleFill`、P1 3D 舞台 `FlatPanel + camera + shake`）已**全部在 [`adapted/`](./adapted/VERIFICATION.md) 完成源码封装、单测、严格 `tsc` 与库外隔离 Remotion+Three.js 真实渲染验真（13 张 PNG + 7 段 MP4）**，2026-12-16 交付时登记为 42 条（含 12 条 `adapted/` 组件）；2026-12-17 新增 `original/neo-editorial-flow/` 4 条原创 MIT 组件（经 W453 独立对抗审计三次复审通过正式转正为 `ready-render-verified`）后，根目录 `catalog.json` 升级至 **`v0.6.0`（共 46 条）**。**通用可适配组件队列已清零**；P0-3 Ink Press production 亦已用真实 2x/4x 截图、`live-layout.json` 与 CC0 音效完成 36.224s 完整成片验证（中段真实全页截图 + 轻微推近，未全量移植原版 2.5D live 动画；真实素材按业务替换）。
 
 | 编号 | 适配产出路径与组件 | 上游源码 | 许可 | 真实渲染状态 | 标准化输入 → 输出 |
 | --- | --- | --- | --- | --- | --- |
