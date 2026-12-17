@@ -15,7 +15,7 @@
   - 6 个原语中，原滚数、双态对比随导演技能提供，其余 4 个原语及共用模块位于 `original/primitives/`。
   - 5 套叙事结构蓝图：`assets/structures/*.json`（含通用产品 7 拍 `product-value-ab-roll.json`）→ **驻留技能真源（不在 `original/` 内）**
   - 4 套去品牌视觉皮肤 Tokens：`assets/skins/*.tokens.json` → **驻留技能真源（不在 `original/` 内）**
-- **本目录只读镜像**：`director-cut-studio-mechanisms.mirror.json`（与正式技能 `assets/mechanisms/catalog.json` 一致，SHA-256：`a3da93baec827037ae76cc847729457cc2597d13b6477685201b4448d865e4c0`）仅作为本地组件库总表检索快照，**请勿直接手改镜像文件**；修改机制定义时请先更新已安装正式技能目录中的 `director-cut-studio/assets/mechanisms/catalog.json`，再单向同步至此。
+- **本目录只读镜像**：`director-cut-studio-mechanisms.mirror.json`（与正式技能 `assets/mechanisms/catalog.json` 一致，SHA-256：`7687cd0245ae48547fc7a2eec8c7fbbf12c342079452c554dd86b44aac55f045`）仅作为本地组件库总表检索快照，**请勿直接手改镜像文件**；修改机制定义时请先更新已安装正式技能目录中的 `director-cut-studio/assets/mechanisms/catalog.json`，再单向同步至此。
 
 ## 2. 重点成片新镜头反哺沉淀规范
 

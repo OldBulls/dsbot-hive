@@ -6,7 +6,7 @@
     "version": "0.2.0",
     "mechanisms": 16,
     "sha256": {
-      "original/director-cut-studio-mechanisms.mirror.json": "a3da93baec827037ae76cc847729457cc2597d13b6477685201b4448d865e4c0",
+      "original/director-cut-studio-mechanisms.mirror.json": "7687cd0245ae48547fc7a2eec8c7fbbf12c342079452c554dd86b44aac55f045",
       "original/primitives/LICENSE": "97ce7570593d6368e3891b75ad20e508ebf49d3137a951265ea70530167e6d17",
       "original/primitives/bento-map-hub-navigator.mjs": "929c66a09160b6855ff682b8caf423bf647a76169b959200c9db79a0918faeb3",
       "original/primitives/hook-wall-claim-proof-opener.mjs": "c3dd3796304ba45873ab84d8a7dcd06f5fbe146d3fde14d752e0c80fd4abc8fd",

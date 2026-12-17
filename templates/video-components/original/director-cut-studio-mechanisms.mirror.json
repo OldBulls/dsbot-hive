@@ -823,17 +823,41 @@
       "license": "MIT",
       "provenance": {
         "origin": "cleanroom-authored",
-        "inspiredBy": "2026-12-17 参考片清单 V01–V07 · V04/V01，仅参考编排方法",
+        "inspiredBy": "2026-12-17/02-候选组件清单.md#P0-1 · V04 00:00.0–00:07.5 / 00:30.0 / 01:00.3 / 01:26.6 / 01:50.6 / 02:15.3 / 02:41.0–02:56.0；V01 00:44.7–00:49.4",
         "attribution": "Copyright (c) 2026 OldBulls",
         "containsThirdPartyMedia": false,
         "studentExport": {
           "eligible": true,
           "condition": "原创 MIT，保留署名和许可证"
-        }
+        },
+        "inspirationRef": "2026-12-17/02-候选组件清单.md#P0-1",
+        "referenceNotes": [
+          {
+            "video": "V04",
+            "cues": [
+              "00:00.0–00:07.5",
+              "00:30.0",
+              "01:00.3",
+              "01:26.6",
+              "01:50.6",
+              "02:15.3",
+              "02:41.0–02:56.0"
+            ]
+          },
+          {
+            "video": "V01",
+            "cues": [
+              "00:44.7–00:49.4"
+            ]
+          }
+        ]
       },
       "primitive": "primitives/bento-map-hub-navigator.mjs",
       "sha256": "929c66a09160b6855ff682b8caf423bf647a76169b959200c9db79a0918faeb3",
-      "verification": "已通过独立复审，横竖双画幅中性图形关键帧验证"
+      "verification": "已独立复审通过",
+      "verificationScope": "横竖双画幅中性图形关键帧验证",
+      "skillSource": "installed-skill:director-cut-studio/assets/",
+      "sourcePath": "primitives/bento-map-hub-navigator.mjs"
     },
     {
       "id": "persistent-stepper-workspace",
@@ -999,17 +1023,41 @@
       "license": "MIT",
       "provenance": {
         "origin": "cleanroom-authored",
-        "inspiredBy": "2026-12-17 参考片清单 V01–V07 · V07/V05/V02，仅参考编排方法",
+        "inspiredBy": "2026-12-17/02-候选组件清单.md#P0-2 · V07 00:43.2–01:22.9；V05 01:02.4–01:10.2；V02 00:50.6–01:13.3",
         "attribution": "Copyright (c) 2026 OldBulls",
         "containsThirdPartyMedia": false,
         "studentExport": {
           "eligible": true,
           "condition": "原创 MIT，保留署名和许可证"
-        }
+        },
+        "inspirationRef": "2026-12-17/02-候选组件清单.md#P0-2",
+        "referenceNotes": [
+          {
+            "video": "V07",
+            "cues": [
+              "00:43.2–01:22.9"
+            ]
+          },
+          {
+            "video": "V05",
+            "cues": [
+              "01:02.4–01:10.2"
+            ]
+          },
+          {
+            "video": "V02",
+            "cues": [
+              "00:50.6–01:13.3"
+            ]
+          }
+        ]
       },
       "primitive": "primitives/persistent-stepper-workspace.mjs",
       "sha256": "0e9dea05e9fce1ee77525d09c8a1bb69faf837546a425434d2a70a8b94667d3b",
-      "verification": "已通过独立复审，横竖双画幅中性图形关键帧验证"
+      "verification": "已独立复审通过",
+      "verificationScope": "横竖双画幅中性图形关键帧验证",
+      "skillSource": "installed-skill:director-cut-studio/assets/",
+      "sourcePath": "primitives/persistent-stepper-workspace.mjs"
     },
     {
       "id": "hook-wall-claim-proof-opener",
@@ -1170,17 +1218,41 @@
       "license": "MIT",
       "provenance": {
         "origin": "cleanroom-authored",
-        "inspiredBy": "2026-12-17 参考片清单 V01–V07 · V01/V05/V07，仅参考编排方法",
+        "inspiredBy": "2026-12-17/02-候选组件清单.md#P0-3 · V01 00:00.0–00:11.9；V05 00:00.0–00:08.3；V07 00:00.0–00:07.5",
         "attribution": "Copyright (c) 2026 OldBulls",
         "containsThirdPartyMedia": false,
         "studentExport": {
           "eligible": true,
           "condition": "原创 MIT，保留署名和许可证"
-        }
+        },
+        "inspirationRef": "2026-12-17/02-候选组件清单.md#P0-3",
+        "referenceNotes": [
+          {
+            "video": "V01",
+            "cues": [
+              "00:00.0–00:11.9"
+            ]
+          },
+          {
+            "video": "V05",
+            "cues": [
+              "00:00.0–00:08.3"
+            ]
+          },
+          {
+            "video": "V07",
+            "cues": [
+              "00:00.0–00:07.5"
+            ]
+          }
+        ]
       },
       "primitive": "primitives/hook-wall-claim-proof-opener.mjs",
       "sha256": "c3dd3796304ba45873ab84d8a7dcd06f5fbe146d3fde14d752e0c80fd4abc8fd",
-      "verification": "已通过独立复审，横竖双画幅中性图形关键帧验证"
+      "verification": "已独立复审通过",
+      "verificationScope": "横竖双画幅中性图形关键帧验证",
+      "skillSource": "installed-skill:director-cut-studio/assets/",
+      "sourcePath": "primitives/hook-wall-claim-proof-opener.mjs"
     },
     {
       "id": "human-auto-workload-ledger",
@@ -1375,17 +1447,41 @@
       "license": "MIT",
       "provenance": {
         "origin": "cleanroom-authored",
-        "inspiredBy": "2026-12-17 参考片清单 V01–V07 · V05/V01/V07，仅参考编排方法",
+        "inspiredBy": "2026-12-17/02-候选组件清单.md#P0-4 · V05 00:08.3–00:15.2；V01 00:54.5–01:15.0；V07 00:30.3–00:42.0",
         "attribution": "Copyright (c) 2026 OldBulls",
         "containsThirdPartyMedia": false,
         "studentExport": {
           "eligible": true,
           "condition": "原创 MIT，保留署名和许可证"
-        }
+        },
+        "inspirationRef": "2026-12-17/02-候选组件清单.md#P0-4",
+        "referenceNotes": [
+          {
+            "video": "V05",
+            "cues": [
+              "00:08.3–00:15.2"
+            ]
+          },
+          {
+            "video": "V01",
+            "cues": [
+              "00:54.5–01:15.0"
+            ]
+          },
+          {
+            "video": "V07",
+            "cues": [
+              "00:30.3–00:42.0"
+            ]
+          }
+        ]
       },
       "primitive": "primitives/human-auto-workload-ledger.mjs",
       "sha256": "0d95007509dcaa3d74447d9c543d14850006caa742cf0741b97fb16e4e73377a",
-      "verification": "已通过独立复审，横竖双画幅中性图形关键帧验证"
+      "verification": "已独立复审通过",
+      "verificationScope": "横竖双画幅中性图形关键帧验证",
+      "skillSource": "installed-skill:director-cut-studio/assets/",
+      "sourcePath": "primitives/human-auto-workload-ledger.mjs"
     }
   ],
   "sharedHelperSha256": {
