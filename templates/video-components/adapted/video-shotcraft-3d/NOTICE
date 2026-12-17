@@ -19,3 +19,6 @@ Adaptations (2026-12-16 by OldBulls):
     with 4 director-cut-studio skin lighting presets, deterministic `delayRender` texture
     loading (plus optional neutral programmatic canvas card for media-free tests),
     top header badge, and optional SafeSubtitleBar single-line Chinese subtitle overlay.
+
+2026-12-18 · OldBulls · Apache-2.0
+  相机使用合成帧率和分数帧插值节点，按秒生成低频漂移，移除对上游手持函数的运行时调用。

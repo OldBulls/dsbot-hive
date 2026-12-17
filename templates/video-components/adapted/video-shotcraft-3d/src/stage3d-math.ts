@@ -8,9 +8,9 @@
  * - Extracted zero-WebGL pure TypeScript 3D camera keyframe interpolation, non-mutating
  *   handheld drift composition, aspect-ratio desk card sizing, 4-skin 3D lighting presets,
  *   and horizontal/vertical preset rigs for deterministic testing and Remotion rendering.
+ * Modified 2026-12-18 by OldBulls under Apache-2.0: use time-based drift and subframe knots.
  */
 
-import { handheld } from '../../../vendor/video-shotcraft/assets/lib/helpers/shake.ts';
 import { resolveSkinTokens, type SkinId } from '../../_shared/skins.ts';
 import { clamp, easeInOutCubic, lerp, type AspectOrientation } from '../../_shared/safety.ts';
 
@@ -99,6 +99,8 @@ export function validateCameraKeyframes3D(keyframes: CamKeyframe3D[]): {
 export function evaluateCameraRig3D(options: {
   keyframes: CamKeyframe3D[];
   frame: number;
+  /** Composition frame rate. Legacy direct callers default to 30. */
+  fps?: number;
   shake?: number;
   easing?: (t: number) => number;
 }): EvaluatedCamera3D {
@@ -106,7 +108,13 @@ export function evaluateCameraRig3D(options: {
   if (!check.ok) {
     throw new Error(`CameraRig3DError: ${check.errors.join('；')}`);
   }
-  const { keyframes, frame } = options;
+  const { keyframes, frame, fps = 30 } = options;
+  if (!Number.isFinite(frame)) {
+    throw new Error('CameraRig3DError: frame 必须为有限数');
+  }
+  if (!Number.isFinite(fps) || fps <= 0) {
+    throw new Error('CameraRig3DError: fps 必须为有限正数');
+  }
   const easing = options.easing ?? easeInOutCubic;
   const shake = Math.max(0, options.shake ?? 0);
 
@@ -149,11 +157,14 @@ export function evaluateCameraRig3D(options: {
   const fov = lerp(a.fov ?? 36, b.fov ?? 36, t);
 
   if (shake > 0) {
-    const [dx, dy] = handheld(frame, shake);
+    // Sample the same continuous path even when frames render out of order.
+    const phase = 2 * Math.PI * (frame / fps);
+    const dx = shake * (0.72 * Math.sin(0.18 * phase) + 0.18 * Math.sin(0.37 * phase + 1.7));
+    const dy = shake * (0.48 * Math.sin(0.22 * phase + 0.9) + 0.12 * Math.sin(0.41 * phase + 3.1));
     pos[0] += dx;
     pos[1] += dy;
-    look[0] += dx * 0.6;
-    look[1] += dy * 0.6;
+    look[0] += dx * 0.25;
+    look[1] += dy * 0.25;
   }
 
   return { pos, look, fov, segmentIndex: segIdx, segmentProgress: t };
@@ -183,7 +194,8 @@ export function buildPresetCameraKeyframes(
   orientation: AspectOrientation = 'landscape',
 ): CamKeyframe3D[] {
   const end = Math.max(24, Math.trunc(durationFrames));
-  const mid = Math.round(end * 0.55);
+  // Rounding this interpolation knot shifts the turn at different frame rates.
+  const mid = end * 0.55;
   const distScale = orientation === 'vertical' ? 1.55 : 1.0;
 
   if (preset === 'overhead-drop') {

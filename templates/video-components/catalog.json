@@ -3,7 +3,7 @@
   "catalogId": "long-term-video-component-library",
   "name": "长期视频组件与镜头机制总库",
   "version": "0.6.0",
-  "updatedAt": "2026-12-17",
+  "updatedAt": "2026-12-18",
   "sources": {
     "director-cut-studio-original": {
       "type": "first-party-skill-mirror",
@@ -4020,7 +4020,7 @@
       },
       "audio": false,
       "sourcePath": "adapted/video-shotcraft-3d/src/DeskCardStage3D.tsx",
-      "sha256": "4843168ec0b8c2aac8e8b16c8bacf60cd1f4404d5fc4fb19604ea0107ac29a60",
+      "sha256": "cd3ca592c14743a4d2b234d76c29982ad24bb413cd5745dfa30dee32792e1e52",
       "runtimeDeps": [
         "remotion",
         "react",
@@ -4117,6 +4117,14 @@
           "forbidThreeLayerDup": true,
           "emitsBgmMuteRanges": false
         }
+      },
+      "dependencySha256": {
+        "adapted/video-shotcraft-3d/src/stage3d-math.ts": "0ee7460111ed1b3fd776d1a7bcacf91138b840c78c04a6c2cfe5f7e25438eb16",
+        "adapted/_shared/skins.ts": "015c869175d556790e351793c51c0029291f101f6fda24d5c3b5096c6e17efdc",
+        "adapted/_shared/safety.ts": "56fe1526c22e17a14ba7c017ff0eb87cd09c3c62093dbfea1c90a3eb93d03d34",
+        "adapted/video-shotcraft-hud/src/SafeSubtitleBar.tsx": "38d61b6351e8bfdc703f540373d4ff7820479fd454faa8f5a4464f0180ce5bc7",
+        "adapted/video-shotcraft-hud/src/hud-math.ts": "c8b7e125350fe6250deac0548b9793a932253ad63e515e8dae240dcf456674b1",
+        "vendor/video-shotcraft/assets/lib/FlatPanel.tsx": "e5dff9388d24376db383873ce8ce32e3264ab5ef35c959733fbc568efef6acdd"
       }
     },
     {

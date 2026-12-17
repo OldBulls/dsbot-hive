@@ -11,9 +11,9 @@
 
 ## 逐文件改动清单
 
-1. **未修改上游源码**：直接导入未改动的 `vendor/video-shotcraft/assets/lib/FlatPanel.tsx` 与 `helpers/shake.ts`。
+1. **未修改上游源码**：直接导入未改动的 `vendor/video-shotcraft/assets/lib/FlatPanel.tsx`。`helpers/shake.ts` 仅留作改造来源，现已解除运行时依赖。
 2. **新增 `src/stage3d-math.ts`（零 WebGL 纯 TypeScript）**：
-   - 将 `helpers/camera.tsx` 的关键帧相机插值与 `helpers/shake.ts` 的确定性手持微漂移抽离为无副作用纯函数 `evaluateCameraRig3D()`（修正上游 `useFrame` 中直接原地累加 `pos.x += dx` 可能导致的重复抖动风险）；
+   - 2026-12-18 将手持漂移改为按秒采样的 0.18–0.41 赫兹正弦叠加，视点跟随系数为 0.25。非有限帧号在入口拒绝。保留 `helpers/camera.tsx` 的关键帧插值语义，预设中点保留分数帧。使用无副作用纯函数 `evaluateCameraRig3D()`（修正上游 `useFrame` 中直接原地累加 `pos.x += dx` 可能导致的重复抖动风险）；
    - 新增 `validateCameraKeyframes3D()`、`computeDeskCardDimensions()`、横竖屏 3 套预设运镜 `buildPresetCameraKeyframes()`（`hero-glide` / `overhead-drop` / `graze-orbit`）与 4 套 `director-cut-studio` 皮肤三维灯光色板 `resolveStage3DLighting()`。
 3. **新增 `src/DeskCardStage3D.tsx`**：
    - 在 Remotion `<ThreeCanvas preserveDrawingBuffer>` 中包裹上游 `FlatPanel`，支持传入真实 2x 截图 `textureSrc`（走 `delayRender` + `new Image()` 解码构图后绑定 `THREE.Texture` 并经两帧 `requestAnimationFrame` + `gl.render` 提交，含卸载与换图时的确定性句柄释放清理，零空帧竞态），或在无图验证时生成中性无品牌 `CanvasTexture` 夹具卡面；

@@ -1,15 +1,17 @@
 # P1 · 3D 桌面接触影卡片舞台（`adapted/video-shotcraft-3d`）
 
-基于 `vendor/video-shotcraft/assets/lib/FlatPanel.tsx`、`helpers/camera.tsx` 与 `helpers/shake.ts` 封装的可复用 3D 桌面卡片运镜舞台，支持真实 2x 产品界面截图贴图、多卡摆放、3 套横竖屏预设运镜、4 套 `director-cut-studio` 皮肤灯光与单行中文字幕叠加。
+基于 `vendor/video-shotcraft/assets/lib/FlatPanel.tsx` 与 `helpers/camera.tsx` 封装的可复用 3D 桌面卡片运镜舞台，支持真实 2x 产品界面截图贴图、多卡摆放、3 套横竖屏预设运镜、4 套 `director-cut-studio` 皮肤灯光与单行中文字幕叠加。
 
 ## 一、包含组件与输入契约
 
 | 导出 | 作用 | 核心 Props / 参数 |
 | --- | --- | --- |
 | `DeskCardStage3D` | `<ThreeCanvas>` 3D 桌面卡片舞台 | `cards`（`DeskCardSpec[]`：`id`, `textureSrc?`, `aspectRatio?`, `width?`, `position?`, `yaw?`）, `cameraPreset?`（`'hero-glide' \| 'overhead-drop' \| 'graze-orbit'`）, `keyframes?`, `shake?`, `skinId?`, `orientation?`, `eyebrow?`, `title?`, `subtitle?` |
-| `evaluateCameraRig3D` | 纯 TS 3D 相机关键帧 + 手持微漂移插值 | `{ keyframes, frame, shake?, easing? }` → `{ pos, look, fov, segmentIndex, segmentProgress }` |
+| `evaluateCameraRig3D` | 纯 TS 3D 相机关键帧 + 手持微漂移插值 | `{ keyframes, frame, fps?, shake?, easing? }` → `{ pos, look, fov, segmentIndex, segmentProgress }` |
 | `buildPresetCameraKeyframes` | 横/竖屏 3D 预设运镜生成器 | `(preset, durationFrames, orientation)` → `CamKeyframe3D[]` |
 | `resolveStage3DLighting` | 4 套皮肤对应 3D 背景/桌面/灯光参数 | `(skinId)` → `Stage3DLighting` |
+
+舞台从合成读取实际帧率，默认 `shake=0.012`，设为 0 关闭漂移。单独调用相机函数时请传正数 `fps`（省略按 30 计算），并按实际帧率换算关键帧。`frame` 须为有限数，允许分数帧。漂移由秒数确定，支持跳帧和乱序渲染。
 
 ## 二、可选 Peer 依赖说明
 

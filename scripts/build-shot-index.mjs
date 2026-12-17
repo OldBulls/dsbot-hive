@@ -862,6 +862,31 @@ export function verifyCatalog({
     errors.push(`Expected ${expectedCount} catalog components, got ${comps.length}`);
   }
 
+  // 相机入口与六份依赖须同时匹配随包锁、目录和磁盘。
+  const camera = comps.find(c => c.id === 'adapted-p1-shotcraft-3d-desk-card');
+  const lock = JSON.parse(fs.readFileSync(fileURLToPath(new URL('../SKILL.lock', import.meta.url)), 'utf8'));
+  const pinned = lock.bundledDeskCamera?.sha256 ?? {};
+  const deps = camera?.dependencySha256 ?? {};
+  if (Object.keys(pinned).length !== 7 || Object.keys(deps).length !== 6 ||
+      !pinned['adapted/video-shotcraft-3d/src/stage3d-math.ts'] ||
+      !camera?.sourcePath || pinned[camera.sourcePath] !== camera.sha256) {
+    errors.push('三维相机锁表或依赖数量不符');
+  }
+  for (const [rel, sha] of Object.entries(pinned)) {
+    try {
+      let file = absVc;
+      for (const part of rel.split('/')) {
+        if (!part || part === '.' || part === '..' || /[\\:]/.test(part)) throw new Error();
+        file = path.join(file, part);
+        if (fs.lstatSync(file).isSymbolicLink()) throw new Error();
+      }
+      if (!fs.lstatSync(file).isFile() || (rel === camera?.sourcePath ? camera.sha256 : deps[rel]) !== sha ||
+          sha256Buffer(fs.readFileSync(file)) !== sha) throw new Error();
+    } catch {
+      errors.push('三维相机文件校验失败 ' + rel);
+    }
+  }
+
   const seenIds = new Set();
   const transitionIds = [];
   let true3dCount = 0;

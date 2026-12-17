@@ -250,6 +250,72 @@ test('P0-2 muzhi-semantic-actions: list-to-canvas-flow 与 FocusHandoff 几何�
   );
 });
 
+test('P1 相机拒绝无效帧号，保留有限分数帧', () => {
+  const keyframes = buildPresetCameraKeyframes('hero-glide', 90);
+  for (const frame of [NaN, Infinity, -Infinity, undefined, null, '1']) {
+    for (const shake of [0, 0.012]) {
+      assert.throws(() => evaluateCameraRig3D({ keyframes, frame, shake }), /frame 必须为有限数/);
+    }
+  }
+  assert.ok(evaluateCameraRig3D({ keyframes, frame: 49.5, shake: 0.012 }).pos.every(Number.isFinite));
+});
+
+test('P1 相机入口和六份本地依赖均与目录登记一致', () => {
+  const root = path.resolve(ADAPTED_ROOT, '..');
+  const catalog = JSON.parse(fs.readFileSync(path.join(root, 'catalog.json'), 'utf8'));
+  const card = catalog.components.find(c => c.id === 'adapted-p1-shotcraft-3d-desk-card');
+  const dependencies = card.dependencySha256;
+  assert.equal(Object.keys(dependencies).length, 6);
+  assert.ok(dependencies['adapted/video-shotcraft-3d/src/stage3d-math.ts']);
+  for (const [file, expected] of Object.entries({ ...dependencies, [card.sourcePath]: card.sha256 })) {
+    const bytes = fs.readFileSync(path.join(root, file));
+    assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'), expected, file);
+  }
+});
+
+test('P1 低频漂移：静止机位仍有微动，位移、加速度与反向次数受限', () => {
+  const keyframes = [{ frame: 0, pos: [0, 0, 3], look: [0, 0, 0] }];
+  const shake = 0.012;
+  for (const fps of [24, 30, 60]) {
+    const poses = Array.from({ length: 10 * fps + 1 }, (_, frame) =>
+      evaluateCameraRig3D({ keyframes, shake, frame, fps }));
+    for (const axis of [0, 1]) {
+      const x = poses.map(p => p.pos[axis]);
+      assert.ok(Math.max(...x) - Math.min(...x) > shake * 0.6);
+      assert.ok(x.every(v => Math.abs(v) <= shake));
+      assert.ok(poses.every(p => Math.abs(p.look[axis] - p.pos[axis] * 0.25) < 1e-12));
+      const velocity = x.slice(1).map((v, i) => (v - x[i]) * fps);
+      assert.ok(velocity.every(v => Math.abs(v) <= 0.024), '单帧位移过大');
+      const changes = velocity.slice(1).filter((v, i) => v * velocity[i] < 0);
+      assert.ok(changes.length <= 9, '十秒内高频反向');
+      assert.ok(velocity.slice(1).every((v, i) => Math.abs(v - velocity[i]) * fps < 0.05));
+    }
+  }
+  assert.deepEqual(evaluateCameraRig3D({ keyframes, frame: 17, shake: 0 }).pos, [0, 0, 3]);
+  for (const fps of [0, -1, Infinity, NaN]) {
+    assert.throws(() => evaluateCameraRig3D({ keyframes, frame: 1, fps, shake }), /fps/);
+  }
+});
+
+test('P1 预设运镜：24、30、60 帧每秒在三秒内所有共有采样点的姿态一致', () => {
+  for (const preset of ['hero-glide', 'overhead-drop', 'graze-orbit']) {
+    for (const orientation of ['landscape', 'vertical']) {
+      const sample = (fps, tick) => {
+        const keyframes = buildPresetCameraKeyframes(preset, fps * 3, orientation);
+        const {pos, look, fov} = evaluateCameraRig3D({ keyframes, fps, frame: tick * fps / 6, shake: 0.012 });
+        return [...pos, ...look, fov];
+      };
+      for (let tick = 0; tick <= 18; tick++) {
+        const reference = sample(30, tick);
+        for (const fps of [24, 60]) {
+          assert.ok(sample(fps, tick).every((v, i) => Math.abs(v - reference[i]) < 1e-10),
+            `${preset} / ${orientation} / ${fps} / ${tick}`);
+        }
+      }
+    }
+  }
+});
+
 test('P1 video-shotcraft-3d: 3D 相机关键帧、无副作用手持漂移、卡片尺寸与 4 套皮肤灯光', () => {
   for (const preset of ['hero-glide', 'overhead-drop', 'graze-orbit']) {
     for (const orientation of ['landscape', 'vertical']) {

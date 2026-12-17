@@ -16,7 +16,7 @@
 | **P0-4 实机推近与凭证裁切** | `adapted/shotcraft-x-muzhi-capture/` | **`Apache-2.0`**（Wei Yihao）+ `MIT`（牧之远见） | **通过**（布局 CSS `zoom` 居中恒等式、逆缩放光标、`scrollBrake`、`safeRangeSec` 物理钳位与非法拦截） | **通过**（0 error） | **通过**（`08a` 真实 `2880×1800` 2x 工作台截图按真实 `mediaWidth=2880/mediaHeight=1800`、`zoom: 0.67→0.96→1.0` 原生 1:1 像素密度推近 + 聚光框 + 光标；`08b` 真实 1080p 录屏 `safeRangeSec:[1,5]` + 实心脱敏框 + 点击涟漪） | **通过**（`clip-04` 1920×1080, 3.05s, 90f, 2034.9KB, MAD=114.30） | **截图与视频双模式均经真实工作台素材渲染验真** |
 | **P0-5 数字暴击与合规字幕** | `adapted/video-shotcraft-hud/` | **`Apache-2.0`**（Wei Yihao） | **通过**（等宽滚轮、≥1.0s 停读预算、56px 竖屏 ≤14 / 横屏 ≤20 主字幕、22px 角标） | **通过**（0 error） | **通过**（`09` 1080×1920 `21,000 元/年` + 红胶囊 + 安全区单行字幕） | **通过**（`clip-05` 1080×1920, 3.05s, 90f, 323.1KB, MAD=2.99） | **已通过真实渲染与视觉审帧，可直接出片** |
 | **P0-3 Ink Press 生产骨架** | `adapted/video-shotcraft-ink-press/` | **`Apache-2.0`**（Wei Yihao） | **通过**（中性配置、10 段自动重排、*强调词*、`production` 缺失素材硬拦截、品牌泄漏拦截） | **通过**（0 error） | **占位模式通过**（`10a/10b`）；**production 模式真实渲染通过**（真实工作台 2x 整页 ×4 + 4x hero + `live-layout.json` + 6 个 CC0 音效素材［5 种入片，`tick` 未用］；开场用 layout 坐标弹出 4x hero，片尾为真实品牌卡） | **通过**（占位 3.05s 片段；production 完整 **36.224s @ 1920×1080/30fps、1085 帧** 已成片，含 5 种 CC0 音效入轨） | **production 与 placeholder 均已验证（证据见 `视频成片/2026-12-16-InkPress生产验证/`）；中段为真实全页截图+轻微推近，未全量移植原版 2.5D live 场景动画** |
-| **P1 3D 桌面接触影舞台（新增）** | `adapted/video-shotcraft-3d/` | **`Apache-2.0`**（Wei Yihao） | **通过**（3D 相机关键帧、无副作用 `handheld` 漂移、3 套横竖屏预设运镜、卡片比例与 4 套灯光） | **通过**（0 error，含 `three` / `@react-three/fiber` / `@remotion/three`） | **通过**（`11` 1920×1080 双张真实 2x 工作台截图 Three.js `FlatPanel` 贴图 + 接触影；已补齐卸载/换图 `delayRender` 句柄清理并复渲通过） | **通过**（`clip-07` 1920×1080, 3.05s, 90f, 4073.6KB, 复渲通过） | **已在 macOS arm64 ANGLE WebGL 真实 3D 渲染通过（可选 3D Peer 依赖）** |
+| **P1 3D 桌面接触影舞台（新增）** | `adapted/video-shotcraft-3d/` | **`Apache-2.0`**（Wei Yihao） | **通过**（3D 相机关键帧、按秒采样的低频漂移、3 套横竖屏预设运镜、卡片比例与 4 套灯光） | **通过**（0 error，含 `three` / `@react-three/fiber` / `@remotion/three`） | **通过**（`11` 1920×1080 双张真实 2x 工作台截图 Three.js `FlatPanel` 贴图 + 接触影；已补齐卸载/换图 `delayRender` 句柄清理并复渲通过） | **通过**（`clip-07` 1920×1080, 3.00s, 90f, 3752.0KB, 复渲通过） | **已在 macOS arm64 ANGLE WebGL 真实 3D 渲染通过（可选 3D Peer 依赖）** |
 
 ---
 
@@ -50,3 +50,9 @@
 1. **P0-3 Ink Press production 模式的保真度边界**：真实素材完整成片验证已通过（真实 2x 全页截图、4x hero 卡、`live-layout.json`、6 个 CC0 音效素材［其中 `whoosh/impact/click/pop/riser` 5 种入片，`tick` 未用］），但原版 `SceneOpen/SceneFlyIn/SceneDetail/ScenePapers/SceneWbr/SceneOutroLive` 的复杂 2.5D live 动画未全量移植；当前生产模式是真实截图 + 轻微推近 + 4x hero 弹出 + 字卡/闪切/字幕/音效的简化成片，不是原版动画逐帧复刻。成片与真实素材（含真实工作台界面/个人姓名）仅保留在库外证据目录，绝不入本纯文本库。
 2. **Windows 真机与无 GPU Linux 容器环境未实测**：本轮实测在 macOS arm64 + ANGLE WebGL 完成；3D 舞台在无硬件 GPU 的无头容器需切换 `--gl=swangle`（SwiftShader）或降级选用 2.5D `ProductCaptureCam`。
 3. **Remotion 商业渲染授权边界**：本库 React/TSX 组件使用 Remotion 渲染时，个人及 `≤ 3` 人团队可免费使用，超过 3 人的营利组织须按 Remotion Company License 购置授权。
+
+## 2026-12-18 · 三维桌面卡片运镜回归
+
+在每秒 24、30、60 帧下核对横竖三套相机预设的 19 个共同时刻，并用静止机位检查十秒漂移范围、速度变化与方向反转。补测非法帧号、分数帧、入口与六份依赖。运行 `node --test adapted/tests/adapted.test.mjs` 复验。
+
+每秒 30 帧、1920×1080、90 帧实渲验证通过。全画面灰度帧差变化量均方根从 0.958 降至 0.374，5.4 赫兹幅值降低 86.6%。保留原 Apache-2.0 许可与署名。样片和审计日志不随包分发。

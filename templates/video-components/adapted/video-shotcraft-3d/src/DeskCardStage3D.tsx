@@ -4,6 +4,7 @@
  * - vendor/video-shotcraft/assets/lib/helpers/camera.tsx (Apache-2.0, Copyright 2026 Wei Yihao)
  * - vendor/video-shotcraft/assets/lib/helpers/shake.ts (Apache-2.0, Copyright 2026 Wei Yihao)
  *
+ * Modified 2026-12-18 by OldBulls under Apache-2.0: sample drift at the composition frame rate.
  * Modified 2026-12-16 by OldBulls under Apache-2.0 (NOT relicensed to MIT):
  * - Wraps untouched upstream FlatPanel.tsx inside Remotion <ThreeCanvas> with deterministic
  *   texture loading (`delayRender` + `new Image()` -> `THREE.Texture`, with safe unmount/swap cleanup)
@@ -254,11 +255,13 @@ const DeterministicRig3D: React.FC<{
   frame: number;
 }> = ({ keyframes, shake, frame }) => {
   const { camera } = useThree();
+  const { fps } = useVideoConfig();
   const pose = useMemo(
-    () => evaluateCameraRig3D({ keyframes, frame, shake }),
-    [keyframes, frame, shake],
+    () => evaluateCameraRig3D({ keyframes, frame, fps, shake }),
+    [keyframes, frame, fps, shake],
   );
 
+  // Both the texture commit and the render loop need the same absolute pose.
   const applyPose = () => {
     camera.position.set(pose.pos[0], pose.pos[1], pose.pos[2]);
     camera.lookAt(pose.look[0], pose.look[1], pose.look[2]);

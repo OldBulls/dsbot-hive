@@ -1,6 +1,6 @@
 {
   "name": "dsbot-hive",
-  "version": "2.7.0",
+  "version": "2.7.1",
   "description": "个人 AI 团队与知识库底座搭建向导（多 Bot 协作 + Obsidian 知识库 + 2.0 通用工作台 + 本机自动备份与巡检）",
   "type": "module",
   "main": "index.mjs",
