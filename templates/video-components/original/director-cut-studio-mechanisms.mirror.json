@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "catalogId": "director-cut-studio-mechanisms",
   "name": "导演级视频工坊 · 核心参数化静音动效机制目录",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "mechanisms": [
     {
@@ -320,7 +320,7 @@
           "type": "string",
           "required": true,
           "maxChars": 54,
-          "example": "node scripts/component-gate.mjs check --stage plan"
+          "example": "node scripts/project-ctl.mjs advance --to plan --json"
         },
         "outputLines": {
           "type": "array<string>",
@@ -559,7 +559,7 @@
         "zoomScale": {
           "type": "number",
           "required": true,
-          "example": 2.0
+          "example": 2
         },
         "actionBadge": {
           "type": "string",
@@ -580,6 +580,815 @@
         "inspiredBy": "original synthesis",
         "containsThirdPartyMedia": false
       }
+    },
+    {
+      "id": "bento-map-hub-navigator",
+      "name": "网格目录地图·回航勾选导航器",
+      "group": "列表展开与画布移交",
+      "mode": "parametric-code",
+      "audio": false,
+      "description": "分组地图逐格落定，回航勾选后推入下一格，最后收拢成收益清单",
+      "motionNotes": "错开3帧，盖章10帧，回航勾选8帧、停27帧再推14帧，复盘静止至少36帧。按每秒30帧换算，竖版横坐标116–924、底部留380像素以上。",
+      "inputs": {
+        "orientation": {
+          "type": "string",
+          "required": false,
+          "enum": [
+            "16:9",
+            "9:16"
+          ],
+          "default": "16:9"
+        },
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "enum": [
+            "alert-ledger",
+            "obsidian-terminal",
+            "warm-editorial",
+            "clean-product-glass"
+          ],
+          "default": "clean-product-glass"
+        },
+        "mode": {
+          "type": "string",
+          "required": true,
+          "enum": [
+            "overview_stamp",
+            "checkin_dive",
+            "recap_freeze"
+          ]
+        },
+        "cards": {
+          "type": "array",
+          "required": true,
+          "minItems": 4,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": true,
+            "properties": {
+              "indexLabel": {
+                "type": "string",
+                "maxChars": 2,
+                "required": true
+              },
+              "title": {
+                "type": "string",
+                "maxChars": 8,
+                "required": true
+              },
+              "subtitle": {
+                "type": "string",
+                "maxChars": 6,
+                "required": false
+              },
+              "thumbSrc": {
+                "type": "string",
+                "maxChars": 240,
+                "required": true,
+                "format": "相对路径，限本地 png、jpg、jpeg、webp"
+              },
+              "phaseGroupId": {
+                "type": "string",
+                "maxChars": 32,
+                "required": false
+              }
+            }
+          }
+        },
+        "phaseGroups": {
+          "type": "array",
+          "required": false,
+          "minItems": 0,
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": true,
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxChars": 32,
+                "required": true
+              },
+              "label": {
+                "type": "string",
+                "maxChars": 5,
+                "required": true
+              },
+              "cardIndices": {
+                "type": "array",
+                "required": true,
+                "minItems": 1,
+                "maxItems": 8,
+                "items": {
+                  "type": "integer",
+                  "required": true,
+                  "min": 0,
+                  "max": 7
+                }
+              }
+            }
+          },
+          "default": []
+        },
+        "completedIndices": {
+          "type": "array",
+          "required": false,
+          "minItems": 0,
+          "maxItems": 8,
+          "items": {
+            "type": "integer",
+            "required": true,
+            "min": 0,
+            "max": 7
+          },
+          "default": []
+        },
+        "activeIndex": {
+          "type": "integer",
+          "required": false,
+          "min": 0,
+          "max": 7,
+          "default": 0
+        },
+        "thesisStampText": {
+          "type": "string",
+          "maxChars": 10,
+          "required": false
+        },
+        "recapSummaryPair": {
+          "type": "array",
+          "required": false,
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "string",
+            "maxChars": 8,
+            "required": true
+          }
+        }
+      },
+      "examples": [
+        {
+          "mode": "recap_freeze",
+          "cards": [
+            {
+              "indexLabel": "01",
+              "title": "选取形状",
+              "subtitle": "圆与矩形",
+              "thumbSrc": "images/art0.png",
+              "phaseGroupId": "p0"
+            },
+            {
+              "indexLabel": "02",
+              "title": "配色",
+              "subtitle": "冷暖对照",
+              "thumbSrc": "images/art1.png",
+              "phaseGroupId": "p0"
+            },
+            {
+              "indexLabel": "03",
+              "title": "调整间距",
+              "subtitle": "网格定位",
+              "thumbSrc": "images/art2.png",
+              "phaseGroupId": "p1"
+            },
+            {
+              "indexLabel": "04",
+              "title": "对齐",
+              "subtitle": "中心线",
+              "thumbSrc": "images/art3.png",
+              "phaseGroupId": "p1"
+            },
+            {
+              "indexLabel": "05",
+              "title": "组合",
+              "subtitle": "层级关系",
+              "thumbSrc": "images/art4.png",
+              "phaseGroupId": "p2"
+            },
+            {
+              "indexLabel": "06",
+              "title": "校验",
+              "subtitle": "检查边界",
+              "thumbSrc": "images/art5.png",
+              "phaseGroupId": "p2"
+            }
+          ],
+          "phaseGroups": [
+            {
+              "id": "p0",
+              "label": "准备",
+              "cardIndices": [
+                0,
+                1
+              ]
+            },
+            {
+              "id": "p1",
+              "label": "排布",
+              "cardIndices": [
+                2,
+                3
+              ]
+            },
+            {
+              "id": "p2",
+              "label": "检查",
+              "cardIndices": [
+                4,
+                5
+              ]
+            }
+          ],
+          "completedIndices": [
+            0,
+            1
+          ],
+          "activeIndex": 2,
+          "thesisStampText": "从形状到构图",
+          "recapSummaryPair": [
+            "图形练习",
+            "6 个步骤"
+          ]
+        }
+      ],
+      "compatibleSkins": [
+        "alert-ledger",
+        "obsidian-terminal",
+        "warm-editorial",
+        "clean-product-glass"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "inspiredBy": "2026-12-17 参考片清单 V01–V07 · V04/V01，仅参考编排方法",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "原创 MIT，保留署名和许可证"
+        }
+      },
+      "primitive": "primitives/bento-map-hub-navigator.mjs",
+      "sha256": "929c66a09160b6855ff682b8caf423bf647a76169b959200c9db79a0918faeb3",
+      "verification": "已通过独立复审，横竖双画幅中性图形关键帧验证"
+    },
+    {
+      "id": "persistent-stepper-workspace",
+      "name": "顶栏常驻工序条·同舞台证据切换台",
+      "group": "步骤清单打勾",
+      "mode": "parametric-code",
+      "audio": false,
+      "description": "流程镜头内锁定证物框，只切换当前工序与对应图片",
+      "motionNotes": "工序8帧着色、证物10帧交接，非全片章节导航。按每秒30帧换算，竖版横坐标116–924、底部留380像素以上。",
+      "inputs": {
+        "orientation": {
+          "type": "string",
+          "required": false,
+          "enum": [
+            "16:9",
+            "9:16"
+          ],
+          "default": "16:9"
+        },
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "enum": [
+            "alert-ledger",
+            "obsidian-terminal",
+            "warm-editorial",
+            "clean-product-glass"
+          ],
+          "default": "clean-product-glass"
+        },
+        "steps": {
+          "type": "array",
+          "required": true,
+          "minItems": 4,
+          "maxItems": 7,
+          "items": {
+            "type": "object",
+            "required": true,
+            "properties": {
+              "id": {
+                "type": "string",
+                "maxChars": 32,
+                "required": true
+              },
+              "num": {
+                "type": "string",
+                "maxChars": 2,
+                "required": true
+              },
+              "label": {
+                "type": "string",
+                "maxChars": 4,
+                "required": true
+              },
+              "actorTag": {
+                "type": "string",
+                "maxChars": 2,
+                "required": false
+              },
+              "cueStartSec": {
+                "type": "number",
+                "required": true,
+                "min": 0,
+                "max": 86400
+              }
+            }
+          }
+        },
+        "activeStepIndex": {
+          "type": "integer",
+          "required": false,
+          "min": 0,
+          "max": 6,
+          "description": "默认按时间自动切换"
+        },
+        "stageCaption": {
+          "type": "string",
+          "maxChars": 8,
+          "required": false
+        },
+        "slotView": {
+          "type": "object",
+          "required": false,
+          "additionalProperties": {
+            "type": "string",
+            "maxChars": 240,
+            "required": true,
+            "format": "相对路径，限本地 png、jpg、jpeg、webp"
+          }
+        }
+      },
+      "examples": [
+        {
+          "steps": [
+            {
+              "id": "s0",
+              "num": "01",
+              "label": "取形",
+              "actorTag": "人工",
+              "cueStartSec": 0
+            },
+            {
+              "id": "s1",
+              "num": "02",
+              "label": "选色",
+              "actorTag": "自动",
+              "cueStartSec": 3
+            },
+            {
+              "id": "s2",
+              "num": "03",
+              "label": "排布",
+              "actorTag": "人工",
+              "cueStartSec": 6
+            },
+            {
+              "id": "s3",
+              "num": "04",
+              "label": "对齐",
+              "actorTag": "自动",
+              "cueStartSec": 9
+            },
+            {
+              "id": "s4",
+              "num": "05",
+              "label": "组合",
+              "actorTag": "人工",
+              "cueStartSec": 12
+            },
+            {
+              "id": "s5",
+              "num": "06",
+              "label": "审看",
+              "actorTag": "自动",
+              "cueStartSec": 15
+            },
+            {
+              "id": "s6",
+              "num": "07",
+              "label": "输出",
+              "actorTag": "人工",
+              "cueStartSec": 18
+            }
+          ],
+          "stageCaption": "几何练习",
+          "slotView": {
+            "s0": "images/art0.png",
+            "s1": "images/art1.png",
+            "s2": "images/art2.png",
+            "s3": "images/art3.png",
+            "s4": "images/art4.png",
+            "s5": "images/art5.png",
+            "s6": "images/art6.png"
+          }
+        }
+      ],
+      "compatibleSkins": [
+        "alert-ledger",
+        "obsidian-terminal",
+        "warm-editorial",
+        "clean-product-glass"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "inspiredBy": "2026-12-17 参考片清单 V01–V07 · V07/V05/V02，仅参考编排方法",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "原创 MIT，保留署名和许可证"
+        }
+      },
+      "primitive": "primitives/persistent-stepper-workspace.mjs",
+      "sha256": "0e9dea05e9fce1ee77525d09c8a1bb69faf837546a425434d2a70a8b94667d3b",
+      "verification": "已通过独立复审，横竖双画幅中性图形关键帧验证"
+    },
+    {
+      "id": "hook-wall-claim-proof-opener",
+      "name": "证物墙·原位翻牌双证开场",
+      "group": "结论胶囊收束",
+      "mode": "parametric-code",
+      "audio": false,
+      "description": "倾斜图墙衬托主张，单胶囊原位翻牌，选配同屏证物和拍平转场",
+      "motionNotes": "标题18帧，胶囊先退4帧再入6帧，拍平14帧。按每秒30帧换算，竖版横坐标116–924、底部留380像素以上。",
+      "inputs": {
+        "orientation": {
+          "type": "string",
+          "required": false,
+          "enum": [
+            "16:9",
+            "9:16"
+          ],
+          "default": "16:9"
+        },
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "enum": [
+            "alert-ledger",
+            "obsidian-terminal",
+            "warm-editorial",
+            "clean-product-glass"
+          ],
+          "default": "obsidian-terminal"
+        },
+        "layoutMode": {
+          "type": "string",
+          "required": false,
+          "enum": [
+            "center_hero",
+            "split_with_real_proof"
+          ],
+          "default": "center_hero"
+        },
+        "mosaicThumbs": {
+          "type": "array",
+          "required": true,
+          "minItems": 6,
+          "maxItems": 24,
+          "items": {
+            "type": "string",
+            "maxChars": 240,
+            "required": true,
+            "format": "相对路径，限本地 png、jpg、jpeg、webp"
+          }
+        },
+        "headline": {
+          "type": "string",
+          "maxChars": 10,
+          "required": true
+        },
+        "pillPhaseA": {
+          "type": "string",
+          "maxChars": 10,
+          "required": true
+        },
+        "pillPhaseB": {
+          "type": "object",
+          "required": true,
+          "properties": {
+            "prefix": {
+              "type": "string",
+              "maxChars": 8,
+              "required": true
+            },
+            "accent": {
+              "type": "string",
+              "maxChars": 8,
+              "required": true
+            }
+          }
+        },
+        "morphAtSec": {
+          "type": "number",
+          "required": false,
+          "min": 2.6,
+          "max": 3.2,
+          "default": 2.8
+        },
+        "sideProofCaptureSrc": {
+          "type": "string",
+          "maxChars": 240,
+          "required": false,
+          "format": "相对路径，限本地 png、jpg、jpeg、webp",
+          "requiredWhen": {
+            "layoutMode": "split_with_real_proof"
+          }
+        },
+        "sideProofEnterAtSec": {
+          "type": "number",
+          "required": false,
+          "min": 2.2,
+          "max": 2.6,
+          "default": 2.4
+        },
+        "flattenToOrthoAtSec": {
+          "type": "number",
+          "required": false,
+          "min": 4.5,
+          "max": 5.5
+        },
+        "metric": {
+          "type": "object",
+          "required": false,
+          "properties": {
+            "value": {
+              "type": "integer",
+              "required": true,
+              "min": 0,
+              "max": 99999999
+            },
+            "unit": {
+              "type": "string",
+              "maxChars": 4,
+              "required": true
+            }
+          }
+        }
+      },
+      "examples": [
+        {
+          "layoutMode": "split_with_real_proof",
+          "mosaicThumbs": [
+            "images/art0.png",
+            "images/art1.png",
+            "images/art2.png",
+            "images/art3.png",
+            "images/art4.png",
+            "images/art5.png",
+            "images/art6.png",
+            "images/art7.png",
+            "images/art0.png",
+            "images/art1.png",
+            "images/art2.png",
+            "images/art3.png"
+          ],
+          "headline": "从圆开始构图",
+          "pillPhaseA": "只用两种形状",
+          "pillPhaseB": {
+            "prefix": "把形状拼成",
+            "accent": "一幅画"
+          },
+          "sideProofCaptureSrc": "images/art4.png",
+          "flattenToOrthoAtSec": 5.4
+        }
+      ],
+      "compatibleSkins": [
+        "alert-ledger",
+        "obsidian-terminal",
+        "warm-editorial",
+        "clean-product-glass"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "inspiredBy": "2026-12-17 参考片清单 V01–V07 · V01/V05/V07，仅参考编排方法",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "原创 MIT，保留署名和许可证"
+        }
+      },
+      "primitive": "primitives/hook-wall-claim-proof-opener.mjs",
+      "sha256": "c3dd3796304ba45873ab84d8a7dcd06f5fbe146d3fde14d752e0c80fd4abc8fd",
+      "verification": "已通过独立复审，横竖双画幅中性图形关键帧验证"
+    },
+    {
+      "id": "human-auto-workload-ledger",
+      "name": "人机分工与耗时压缩账本",
+      "group": "数字滚数与账单",
+      "mode": "parametric-code",
+      "audio": false,
+      "description": "按分钟比例绘制全天人机轨道，或划去旧用时并展开并发卡片",
+      "motionNotes": "面积增长16帧，旧值划线10帧，并发层错开3帧，落定静止36帧。按每秒30帧换算，竖版横坐标116–924、底部留380像素以上。",
+      "inputs": {
+        "orientation": {
+          "type": "string",
+          "required": false,
+          "enum": [
+            "16:9",
+            "9:16"
+          ],
+          "default": "16:9"
+        },
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "enum": [
+            "alert-ledger",
+            "obsidian-terminal",
+            "warm-editorial",
+            "clean-product-glass"
+          ],
+          "default": "warm-editorial"
+        },
+        "variant": {
+          "type": "string",
+          "required": true,
+          "enum": [
+            "gantt_24h",
+            "step_time_collapse"
+          ]
+        },
+        "humanDayContextLabel": {
+          "type": "string",
+          "maxChars": 10,
+          "required": false
+        },
+        "outputLabel": {
+          "type": "string",
+          "maxChars": 10,
+          "required": false
+        },
+        "humanActiveMinutes": {
+          "type": "integer",
+          "required": false,
+          "min": 0,
+          "max": 1440,
+          "requiredWhen": {
+            "variant": "gantt_24h"
+          }
+        },
+        "autoParallelTracks": {
+          "type": "array",
+          "required": false,
+          "minItems": 1,
+          "maxItems": 5,
+          "items": {
+            "type": "string",
+            "maxChars": 8,
+            "required": true
+          },
+          "requiredWhen": {
+            "variant": "gantt_24h"
+          }
+        },
+        "steps": {
+          "type": "array",
+          "required": false,
+          "minItems": 4,
+          "maxItems": 7,
+          "items": {
+            "type": "object",
+            "required": true,
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxChars": 8,
+                "required": true
+              },
+              "owner": {
+                "type": "string",
+                "required": true,
+                "enum": [
+                  "human",
+                  "auto"
+                ]
+              },
+              "minutes": {
+                "type": "integer",
+                "required": true,
+                "min": 0,
+                "max": 1440
+              }
+            }
+          },
+          "requiredWhen": {
+            "variant": "step_time_collapse"
+          }
+        },
+        "legacyTotalText": {
+          "type": "string",
+          "maxChars": 12,
+          "required": false,
+          "requiredWhen": {
+            "variant": "step_time_collapse"
+          }
+        },
+        "newHumanTotalText": {
+          "type": "string",
+          "maxChars": 12,
+          "required": false,
+          "requiredWhen": {
+            "variant": "step_time_collapse"
+          }
+        },
+        "concurrencyStackCount": {
+          "type": "integer",
+          "required": false,
+          "min": 1,
+          "max": 8,
+          "default": 1
+        }
+      },
+      "examples": [
+        {
+          "variant": "gantt_24h",
+          "humanActiveMinutes": 30,
+          "humanDayContextLabel": "时段示例",
+          "autoParallelTracks": [
+            "图形生成",
+            "色彩转换",
+            "尺寸校验",
+            "整理归档"
+          ]
+        },
+        {
+          "variant": "step_time_collapse",
+          "steps": [
+            {
+              "name": "选择形状",
+              "owner": "human",
+              "minutes": 15
+            },
+            {
+              "name": "生成色板",
+              "owner": "auto",
+              "minutes": 0
+            },
+            {
+              "name": "调整间距",
+              "owner": "auto",
+              "minutes": 0
+            },
+            {
+              "name": "批量排布",
+              "owner": "auto",
+              "minutes": 0
+            },
+            {
+              "name": "组合图形",
+              "owner": "auto",
+              "minutes": 0
+            },
+            {
+              "name": "核对边界",
+              "owner": "human",
+              "minutes": 15
+            },
+            {
+              "name": "导出文件",
+              "owner": "auto",
+              "minutes": 0
+            }
+          ],
+          "legacyTotalText": "示例 2 小时",
+          "newHumanTotalText": "30 分钟",
+          "concurrencyStackCount": 5
+        }
+      ],
+      "compatibleSkins": [
+        "alert-ledger",
+        "obsidian-terminal",
+        "warm-editorial",
+        "clean-product-glass"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "inspiredBy": "2026-12-17 参考片清单 V01–V07 · V05/V01/V07，仅参考编排方法",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "原创 MIT，保留署名和许可证"
+        }
+      },
+      "primitive": "primitives/human-auto-workload-ledger.mjs",
+      "sha256": "0d95007509dcaa3d74447d9c543d14850006caa742cf0741b97fb16e4e73377a",
+      "verification": "已通过独立复审，横竖双画幅中性图形关键帧验证"
     }
-  ]
+  ],
+  "sharedHelperSha256": {
+    "primitives/stage.mjs": "d24c726c429487c5fe49868007af976c2cba8c761e2a52ac348b98821cbc319d"
+  }
 }

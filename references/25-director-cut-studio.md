@@ -61,8 +61,8 @@
 
 ### 配套商业合规视频组件库（`templates/video-components/`）
 
-- 随 `dsbot-hive 2.4.0` 安装与增量升级同步下发至 `<技能目录>/templates/video-components/`（**316** 个纯文本文件，零二进制媒体、零私有明细，完整保留原 `MIT` / `Apache-2.0` `LICENSE`、`NOTICE`、`SOURCE.md` 与 `_inventory/summary.json`），内置 **`catalog.json`（`v0.6.0`，46 条均含 10 键 `recommendProfile`，含 `original/neo-editorial-flow/` 4 个原创 MIT 组件）+ `shot-cards-index.json`（157 张 Apache-2.0 镜头卡确定性索引）+ `shot-cards-overrides.json` + `sequence-recipes.json`**。
-- **部署与联动**：详见 `references/28-video-flywheel-and-ab-roll-guide.md`。产品口播走默认 `product-ab-roll` 模式（传入官方 46 目录 + 157 索引 + `--product-brief`）；纯知识口播显式传 `--mode legacy-knowledge` 与内置 12 目录或官方 46 目录。
+- 随 `dsbot-hive 2.6.1` 安装与增量升级同步下发至 `<技能目录>/templates/video-components/`（**322** 个纯文本文件，零二进制媒体、零私有明细，完整保留原 `MIT` / `Apache-2.0` `LICENSE`、`NOTICE`、`SOURCE.md` 与 `_inventory/summary.json`），内置 **`catalog.json`（`v0.6.0`，46 条均含 10 键 `recommendProfile`，含 `original/neo-editorial-flow/` 4 个原创 MIT 组件）+ `shot-cards-index.json`（157 张 Apache-2.0 镜头卡确定性索引）+ `shot-cards-overrides.json` + `sequence-recipes.json`**。
+- **部署与联动**：详见 `references/28-video-flywheel-and-ab-roll-guide.md`。产品口播走默认 `product-ab-roll` 模式（传入官方 46 目录 + 157 索引 + `--product-brief`）；纯知识口播显式传 `--mode legacy-knowledge` 与内置 16 目录或官方 46 目录。
 - **体量与许可边界**：体量较大的 231 份 `video-shotcraft` 参考 `demos/` 与 7 份私有盘点明细未随公开包打包；`OrenCut` / `FredTalk` / `Hypit` / `UVR6` 因许可或预烘焙形态阻断严禁入库（详见组件库内 `README.md` 与 `INVENTORY.md`）。
 
 ---
@@ -85,3 +85,5 @@
 1. **最高交付到本地成片与待审草稿（`draft_ready`）**：全程不提供、也不触发任何平台的自动公开发布，最终审片与点击发布一律归你本人。
 2. **不内置渲染引擎与第三方素材**：本技能只管导演编排、四层轻量结构/皮肤规格与质量门禁，不打包 FFmpeg / Chrome / Remotion / 付费音效或第三方品牌素材。
 3. **付费与安全硬闸**：任何会产生第三方 API 扣费的生成动作，未获你明确预算授权前一律阻断；实机录屏上屏前须通扫凭证、密钥与私有路径并物理裁切或实心遮罩。
+
+随包的 `templates/video-components/original/` 提供 16 张机制卡镜像和 `primitives/` 下的 4 个新原语与共享布局。回航地图、工序证物台、证物墙翻牌、人机耗时账本的示例与输入见同目录说明和镜像。先运行 `node scripts/build-shot-index.mjs --verify --verify-catalog` 核对随包文件。仅支持 12 张卡的旧版导演技能可直接调用这些编译模块，正式选型门禁需使用已登记 16 卡指纹的导演技能，不得自行修改白名单。

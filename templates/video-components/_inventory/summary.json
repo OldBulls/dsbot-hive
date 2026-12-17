@@ -1,15 +1,15 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-17",
+  "generatedAt": "2026-12-18",
   "libraryRoot": "视频组件库",
   "totalsBySource": {
     "director-cut-studio-original": {
       "license": "MIT",
-      "inventoriedItems": 23,
-      "breakdown": "12 静音机制卡（已单向镜像至 original/）+ 5 叙事结构 + 4 视觉皮肤 + 2 零依赖 .mjs 原语（后 11 项驻留于已安装的正式技能目录 director-cut-studio/assets/）",
-      "mirroredInOriginalDir": 12,
+      "inventoriedItems": 31,
+      "breakdown": "16 张机制卡及 4 个新原语随包下发；5 套结构、4 套皮肤和 2 个旧原语见导演技能。",
+      "mirroredInOriginalDir": 16,
       "residingInInstalledSkillOnly": 11,
-      "importedOrReady": 23,
+      "importedOrReady": 31,
       "excluded": 0
     },
     "original-neo-editorial-flow": {

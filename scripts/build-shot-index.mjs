@@ -799,6 +799,37 @@ export const REQUIRED_ORIGINAL_FLOW_HELPERS = Object.freeze([
 ]);
 export const EXPECTED_HELPER_SHA_COUNT = REQUIRED_ORIGINAL_FLOW_HELPERS.length;
 
+// 随包锁与产品推荐目录独立，文件缺失或漂移时同时阻断投影和发版。
+export function verifyMechanismBundle(vcDir) {
+  const lockPath = fileURLToPath(new URL('../SKILL.lock', import.meta.url));
+  const pinned = JSON.parse(fs.readFileSync(lockPath, 'utf8')).bundledMechanisms;
+  const mirror = 'original/director-cut-studio-mechanisms.mirror.json';
+  const ids = ['bento-map-hub-navigator', 'persistent-stepper-workspace',
+    'hook-wall-claim-proof-opener', 'human-auto-workload-ledger'];
+  const expected = [mirror, 'original/primitives/LICENSE', 'original/primitives/stage.mjs',
+    ...ids.map(id => 'original/primitives/' + id + '.mjs')];
+  if (pinned?.mechanisms !== 16 || Object.keys(pinned.sha256).length !== expected.length)
+    throw new Error('机制锁表数量不符');
+  for (const rel of expected) {
+    const file = path.join(vcDir, rel);
+    if (!fs.lstatSync(file).isFile() ||
+        crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') !== pinned.sha256[rel])
+      throw new Error('机制文件校验失败 ' + rel);
+  }
+  const doc = JSON.parse(fs.readFileSync(path.join(vcDir, mirror), 'utf8'));
+  if (doc.version !== pinned.version || doc.mechanisms.length !== 16 ||
+      new Set(doc.mechanisms.map(x => x.id)).size !== 16 ||
+      doc.sharedHelperSha256?.['primitives/stage.mjs'] !== pinned.sha256['original/primitives/stage.mjs'])
+    throw new Error('机制镜像版本、数量或共享模块不一致');
+  for (const id of ids) {
+    const item = doc.mechanisms.find(x => x.id === id);
+    if (item?.primitive !== 'primitives/' + id + '.mjs' || item.sha256 !== pinned.sha256['original/' + item.primitive] ||
+        item.license !== 'MIT' || item.audio !== false || item.provenance?.containsThirdPartyMedia !== false ||
+        !item.provenance?.studentExport?.eligible) throw new Error('机制不可分发 ' + id);
+  }
+  return true;
+}
+
 export function verifyCatalog({
   vcDir = DEFAULT_VC_DIR,
   catalogPath = '',
@@ -809,6 +840,8 @@ export function verifyCatalog({
   const absVc = path.resolve(vcDir);
   const absCat = catalogPath ? path.resolve(catalogPath) : path.join(absVc, 'catalog.json');
   const errors = [];
+  try { verifyMechanismBundle(absVc); }
+  catch (error) { errors.push('随包机制卡校验失败 ' + error.message); }
 
   if (!fs.existsSync(absCat)) {
     return { ok: false, version: null, componentCount: 0, transitionIds: [], true3dCount: 0, shaVerifiedCount: 0, helperShaVerifiedCount: 0, errors: [`Missing catalog file: ${absCat}`] };

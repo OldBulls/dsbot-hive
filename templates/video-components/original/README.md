@@ -1,19 +1,21 @@
 # 自研原创视频组件与机制沉淀区（`original/`）
 
+新增原语在 `original/primitives/`，与 16 张机制卡镜像配套，产品推荐目录仍为 46 项。
+
 本目录用于索引并沉淀团队 100% 洁净室原创（`MIT` 许可、零第三方受限素材）的参数化视频机制与纯代码原语。
 
 ## 1. 目录边界、单一事实源与单向只读镜像约定
 
-> **目录内容边界**：`original/` 目录存放两类自编 `MIT` 纯文本资产：① **12 张参数化静音动效机制卡单向只读镜像**（`director-cut-studio-mechanisms.mirror.json`）；② **`original/neo-editorial-flow/`（12 个纯文本文件，4 个通用 Remotion 动效组件：`CardWallBackdrop` / `NodeConvergeFlow` / `BigNumberHighlight` / `StepPillProgress`，零二进制媒体、配 9:16 & 16:9 纯中性示例与单测，已通过库外实渲与 W453 独立对抗审计三次复审并正式转正为 `ready-render-verified`）**。其余 5 套叙事结构、4 套视觉皮肤 Tokens 与 2 个 `.mjs` 原语驻留于已安装的正式技能目录 `director-cut-studio/assets/`。
+> 本目录含 16 张静音机制卡镜像、四个新增原语、共享布局与 MIT 许可。另含独立的 neo-editorial-flow 组件。
 
 为避免技能仓库与长期组件库双头维护产生分叉，首批自研机制与参考原语以已安装的正式技能 `director-cut-studio` 为**唯一编辑真源**：
 
 - **正式技能真源资产分布**（位于已安装的正式技能目录 `director-cut-studio/assets/`）：
-  - 12 条参数化静音动效机制目录：`assets/mechanisms/catalog.json`（含 `metric-ledger-roll`、`dual-state-compare`、`list-to-canvas-flow`、`interface-spotlight-focus`、`multi-doc-stream-hub`、`step-checklist-tick`、`terminal-command-trace`、`verdict-pill-banner`、`evidence-quote-card`、`milestone-ladder-track`、`clean-chapter-divider`、`capture-zoom-cursor-cue`）→ **已单向镜像到本目录**
-  - 2 个零依赖纯代码字符串参考原语：`assets/primitives/metric-ledger-roll.mjs`、`assets/primitives/dual-state-compare.mjs` → **驻留技能真源（不在 `original/` 内）**
+  - 16 条参数化静音动效机制目录：`assets/mechanisms/catalog.json`（含 `metric-ledger-roll`、`dual-state-compare`、`list-to-canvas-flow`、`interface-spotlight-focus`、`multi-doc-stream-hub`、`step-checklist-tick`、`terminal-command-trace`、`verdict-pill-banner`、`evidence-quote-card`、`milestone-ladder-track`、`clean-chapter-divider`、`capture-zoom-cursor-cue`、`bento-map-hub-navigator`、`persistent-stepper-workspace`、`hook-wall-claim-proof-opener`、`human-auto-workload-ledger`）→ **已单向镜像到本目录**
+  - 6 个原语中，原滚数、双态对比随导演技能提供，其余 4 个原语及共用模块位于 `original/primitives/`。
   - 5 套叙事结构蓝图：`assets/structures/*.json`（含通用产品 7 拍 `product-value-ab-roll.json`）→ **驻留技能真源（不在 `original/` 内）**
   - 4 套去品牌视觉皮肤 Tokens：`assets/skins/*.tokens.json` → **驻留技能真源（不在 `original/` 内）**
-- **本目录只读镜像**：`director-cut-studio-mechanisms.mirror.json`（与正式技能 `assets/mechanisms/catalog.json` 一致，SHA-256：`7ab7fb12b5f6bbdc030a542eb8320c70e781735b7d45a65dcc0c35b9472551d2`）仅作为本地组件库总表检索快照，**请勿直接手改镜像文件**；修改机制定义时请先更新已安装正式技能目录中的 `director-cut-studio/assets/mechanisms/catalog.json`，再单向同步至此。
+- **本目录只读镜像**：`director-cut-studio-mechanisms.mirror.json`（与正式技能 `assets/mechanisms/catalog.json` 一致，SHA-256：`a3da93baec827037ae76cc847729457cc2597d13b6477685201b4448d865e4c0`）仅作为本地组件库总表检索快照，**请勿直接手改镜像文件**；修改机制定义时请先更新已安装正式技能目录中的 `director-cut-studio/assets/mechanisms/catalog.json`，再单向同步至此。
 
 ## 2. 重点成片新镜头反哺沉淀规范
 
@@ -21,3 +23,16 @@
 1. 剥离当期业务专有名词、个人姓名、真实价格与私有截图，改为类型化 `inputs` 参数与 `skinTokens` 皮肤变量；
 2. 将脱敏后的 `.tsx` / `.mjs` 纯文本源码放入本目录子文件夹（如 `original/scenes/<mechanism-id>/`），**严禁放入预烘焙 MP4、图片、字体或音效二进制**；
 3. 在组件库根目录 `catalog.json` 登记 `license: "MIT"` 与 `provenance`（`origin: "cleanroom-authored"`，`containsThirdPartyMedia: false`），跑通 `director-cut-studio/scripts/component-gate.mjs` 校验。
+
+## 五、四张机制卡调用契约
+
+每张卡从同名 `original/primitives/*.mjs` 导入下列函数。先传 `computeXState({...inputs,frame,fps})`，再传 `renderXMarkup(inputs,skinTokens,state)` 得到可挂载的静音标记。后者以帧号和帧率复算几何，避免插入外部标记。帧号默认 0，帧率默认 30。皮肤传对应的本机令牌对象，传空对象时使用内置配色。每张卡的 `inputs` 含类型、上限及默认值，未列默认值的可选文案省略即不展示，必填项无替代值。示例图路径只用于说明，调用方提供合规本地图片。
+
+| 函数组 | 约定 |
+|---|---|
+| `computeBentoMapState / renderBentoMapMarkup` | 4–8 个节点。分组若给出则必须无重叠且覆盖所有节点。索引从零起，完成数组最后一项是本次回航对象，当前项不能已完成。概览落章后停留至少 42 帧，复盘从 `freezeFrom30` 起保持至少 36 帧。 |
+| `computeStepperState / renderStepperMarkup` | 4–7 步。首个触发秒数为 0，相邻至少 1.2 秒。自动模式用整段时钟，手动指定当前工序时用本次切换的局部帧号。证物槽按步骤编号映射本地图片，可挂预渲染波形、录屏帧或质检图。省略整组则只展示工序名。仅在流程镜头内使用。 |
+| `computeHookWallState / renderHookWallMarkup` | 6–24 张自有图。双证必须提供证物，未传拍平时刻则保持斜墙。数字须连单位传入。 |
+| `computeWorkloadState / renderWorkloadMarkup` | 全天模式按人工分钟数除以 1440 显示时长占比，12 像素标记独立于比例。自动轨仅用于覆盖全天的管线。压缩模式接收 4–7 行与显式新旧用时，不推算或补写业务数字。并发 1–8 层，静止窗从 `freezeFrom30` 起至少 36 帧。 |
+
+竖屏 1080×1920，核心区横向 116–924，地图纵向 220–1440，底部至少留 380 像素。横屏 1920×1080，关键文案避开右下角 420×220。无内置音乐、字幕或播放进度条。按每秒 30 帧标记的停顿时长由宿主排片保留。纯文本原创 MIT，署名见primitives/LICENSE。

@@ -1,12 +1,14 @@
 # 长期视频组件库 · 全量跨仓库盘点与许可清单（`INVENTORY.md`）
 
+新增原语在 `original/primitives/`，与 16 张机制卡镜像配套，产品推荐目录仍为 46 项。
+
 > 盘点日期：`2026-12-16` ｜ 机器可读全量明细见 [`_inventory/`](./_inventory/summary.json)（共 8 份 JSON，均直接从各仓库实际文件与目录索引生成，无估算数字）。
 
 ## 一、结论先行：七大来源全量清点总表
 
 | 来源仓库 / 资产区 | 核查 Commit | 许可证结论 | 盘点条目 / 文件规模 | 本库实际入库情况 | 核心处置结论 | 明细 JSON |
 | --- | --- | --- | --- | --- | --- | --- |
-| **自有原创（director-cut-studio + original/neo-editorial-flow）** | 正式技能 v0.3.0 + 2026-12-17 | `MIT`（OldBulls） | **27 项视觉资产**（5 结构 + 4 皮肤 + 12 机制卡 + 2 `.mjs` 原语 + 4 个原创 MIT Remotion 组件） | `original/` 含 **12 张机制卡镜像 + `original/neo-editorial-flow/` 4 个原创 MIT 组件（12 文件）**；其余 5 结构、4 皮肤与 2 `.mjs` 原语驻留于已安装的正式技能目录 `director-cut-studio/assets/` | **12 机制卡直接可用；4 个新组件经 W453 独立对抗审计三次复审通过并转正为 `ready-render-verified`**，可完整导出至学员包 | [`director-cut-studio-original.json`](./_inventory/director-cut-studio-original.json) |
+| **自有原创** | 导演技能本地版 0.3.1 | MIT（OldBulls） | 35 项（含另有的 4 个原创组件） | 16 张卡、5 套结构、4 套皮肤和 6 个原语 | 公共模块不单计 | `_inventory/summary.json` |
 | **video-shotcraft** | `a05b9b1` | `Apache-2.0`（Wei Yihao） | **409 份纯文本源码/配方**（124 镜头卡 + 7 lib 组件 + 5 helpers + 231 demo 参考源码 + 11 参考文档 + 31 份 Ink Press 模板文本含 22 `src/**`）；另排 89 份媒体/锁文件 | **已全量导入纯文本（409 份 + 4 份许可/署名）**，零二进制媒体 | 镜头卡与 5 个 2D 组件**直接可用**；`Caption`/`FlatPanel`/`camera` 与 Ink Press 骨架均已在 `adapted/` 完成封装与真实渲染验真（Ink Press 占位与生产模式均已在库外完成真实素材成片验证，证据见 `视频成片/2026-12-16-InkPress生产验证/`，后续业务复用时替换目标产品真实素材）；**231 份 `demos/` 定性为参考源码，不再作为待适配库组件计数**（示例品牌仅作参考，使用前必须替换，不得当可直接上线成品） | [`video-shotcraft.json`](./_inventory/video-shotcraft.json) |
 | **muzhi-video-studio（牧之远见）** | `03d0800` | `MIT`（自研）+ `Apache-2.0`（转引 ShotCraft） | **7 语义原语**（3 `.ts` 纯逻辑函数 + 4 `.tsx` React 原语）+ **157 张 ShotCraft 配方卡**（与 `a05b9b1` 124 卡重叠，**33 张唯一增量**）+ **8 份 knowledge-pilot 竖屏模板源码**；另含 4 skills / 38 scripts / 41 流程文档 / 12 媒体文件 | **已导入 3 块**：`vendor/muzhi-semantic-actions/`（7 原语）+ `vendor/muzhi-shotcraft/`（33 唯一增量卡）+ `vendor/muzhi-knowledge-pilot/`（8 竖屏模板源码） | 33 增量卡**直接可读选型**；3 个 `.ts` 纯逻辑/几何函数**可直接复用**；全部 4 个 `.tsx` 原语与 8 份竖屏模板源码均已在 `adapted/` 完成 4 套皮肤封装与库外真实渲染验真；124 重叠卡不重复入库 | [`muzhi-video-studio.json`](./_inventory/muzhi-video-studio.json) |
 | **OrenCut** | `1d0a291` | 混装（`MIT` + `Apache-2.0` + `MPL-2.0` + `PolyForm-NC`） | **51 个组件**（50 `mode:"clip"` + 1 `mode:"counter"`） | **零文件入库（0）** | **12 项**(#38–#49)已从 video-shotcraft 原源收录；**33 项**(#01–#33)为预烘焙死视频/底片；**3 项**(#34–#36)仅参考；**3 项**(#37/#50/#51)许可/原片阻断 | [`orencut.json`](./_inventory/orencut.json) |
@@ -18,14 +20,14 @@
 
 ---
 
-## 二、自有原创资产（已安装正式技能 `director-cut-studio` 真源 + `original/` 镜像与原创组件，共 27 项）
+## 二、自有原创资产（共 35 项）
 
 - **许可与署名**：`MIT`，`Copyright (c) 2026 OldBulls`，100% 洁净室原创，零第三方依赖与媒体，可直接用于商业出片与学员 2.0 分发。
-- **目录分布说明**：本库 `original/` 目录存放两类自编纯文本资产：① **12 张静音机制卡单向镜像**（`original/director-cut-studio-mechanisms.mirror.json`）与 `original/README.md`；② **`original/neo-editorial-flow/` 4 个自编 MIT 通用 Remotion 动效组件**（12 个纯文本文件，已通过 `9:16` + `16:9` 实渲与 W453 独立对抗审计三次复审并正式转正为 `ready-render-verified`）。其余 5 套叙事结构（含 `product-value-ab-roll`）、4 套视觉皮肤与 2 个 `.mjs` 原语驻留于已安装的正式技能目录 `director-cut-studio/assets/`，不在 `original/` 目录内。
-- **L1 叙事结构（4 套）**：`conflict-ledger-60s`（冲突账单反杀 60 秒）、`live-proof-walkthrough-3m`（深度实机验真 3 分钟）、`myth-vs-truth-split`（误区拆穿双态对照）、`tier-benchmark-rank`（多维横评排位榜） — 状态：`驻留正式技能目录(不在original/内-随时可用)`。
+- **目录分布说明** 镜像 16 张机制卡，随包分发 4 个新增编译原语和公共模块。另有 4 个原创组件见 original/neo-editorial-flow/。
+- **L1 叙事结构（5 套）**：`conflict-ledger-60s`（冲突账单反杀 60 秒）、`live-proof-walkthrough-3m`（深度实机验真 3 分钟）、`myth-vs-truth-split`（误区拆穿双态对照）、`tier-benchmark-rank`（多维横评排位榜） — 状态：`驻留正式技能目录(不在original/内-随时可用)`。，含 `product-value-ab-roll`。
 - **L3 视觉皮肤 Tokens（4 套）**：`alert-ledger`（高反差账单预警）、`clean-product-glass`（通透产品磨砂）、`obsidian-terminal`（曜石极客终端）、`warm-editorial`（温润纪实卡片） — 状态：`驻留正式技能目录(不在original/内-随时可用)`（适配同步副本另见 `adapted/_shared/skins.ts`）。
-- **L2 纯代码 `.mjs` 原语（2 个）**：`dual-state-compare.mjs`、`metric-ledger-roll.mjs` — 状态：`驻留正式技能目录(不在original/内-随时可用)`。
-- **L2 静音机制卡（12 条，已单向镜像至 `original/director-cut-studio-mechanisms.mirror.json`）**：
+- **L2 原语** 共 6 个，原有滚数与对比，新增 `bento-map-hub-navigator`、`persistent-stepper-workspace`、`hook-wall-claim-proof-opener`、`human-auto-workload-ledger`。
+- **L2 静音机制卡（16 条，已单向镜像至 `original/director-cut-studio-mechanisms.mirror.json`）**：
 
 | 机制 ID | 名称 | 分组 | 模式 | 状态 |
 | --- | --- | --- | --- | --- |
@@ -41,6 +43,10 @@
 | `milestone-ladder-track` | 阶梯演进时间轨 | 时间轴与阶梯演进 | `parametric-code` | 已导入 |
 | `clean-chapter-divider` | 纯净章节转场卡 | 章节转场卡 | `parametric-code` | 已导入 |
 | `capture-zoom-cursor-cue` | 录屏局部推近与光标提示 | 录屏局部放大与光标演出 | `parametric-code` | 已导入 |
+| `bento-map-hub-navigator` | 网格目录地图·回航勾选导航器 | 列表展开与画布移交 | `parametric-code` | 已导入 |
+| `persistent-stepper-workspace` | 顶栏常驻工序条·同舞台证据切换台 | 步骤清单打勾 | `parametric-code` | 已导入 |
+| `hook-wall-claim-proof-opener` | 证物墙·原位翻牌双证开场 | 结论胶囊收束 | `parametric-code` | 已导入 |
+| `human-auto-workload-ledger` | 人机分工与耗时压缩账本 | 数字滚数与账单 | `parametric-code` | 已导入 |
 
 - **自编 MIT 通用 Remotion 动效组件（4 个，驻留 `original/neo-editorial-flow/`，共 12 个纯文本文件；已完成 `9:16` 与 `16:9` 真实渲染、严格 `tsc`、单测及共享 helper SHA-256 校验，并经 W453 独立对抗审计三次复审通过后正式转正为 `ready-render-verified`）**：
 

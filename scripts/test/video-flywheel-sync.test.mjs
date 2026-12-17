@@ -3,9 +3,9 @@
  *
  * - 验证 46 组件 catalog.json (v0.6.0，含 original/neo-editorial-flow 4 自编 MIT 组件) + 157 镜头卡 shot-cards-index.json + overrides + sequence-recipes 完整性；
  * - 验证 build-shot-index.mjs --verify 双向 3D (35/122)、时长 (148/4/5) 与 14 overrides 全部通过；
- * - 验证 versions.manifest.json (2.6.0) / package.json (2.6.0) / references/28 (<=150 行、零 Phase 2 承诺)；
+ * - 验证 versions.manifest.json (2.6.1) / package.json (2.6.1) / references/28 (<=150 行、零 Phase 2 承诺)；
  * - 验证 upgrade-audit.mjs checkVideoFlywheelAssetSync() 哈希匹配通过与篡改失配报警；
- * - 在私有源仓中执行隔离临时副本的真实非 dry-run build-public.mjs 投影，并对落盘 316 文件执行 sanitize-scan.mjs 断言 0 命中。
+ * - 在私有源仓中执行隔离临时副本的真实非 dry-run build-public.mjs 投影，并对落盘 322 文件执行 sanitize-scan.mjs 断言 0 命中。
  */
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -43,12 +43,12 @@ function countActualLines(text) {
   return String(text || '').replace(/\r?\n$/, '').split(/\r?\n/).length;
 }
 
-test('video-flywheel-sync: 46 v0.6.0 + 157 索引 + 14 overrides + sequence-recipes + versions 2.6.0 + 分册 28 + 组件单测合规', () => {
+test('video-flywheel-sync: 46 v0.6.0 + 157 索引 + 14 overrides + sequence-recipes + versions 2.6.1 + 分册 28 + 组件单测合规', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
   const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'versions.manifest.json'), 'utf8'));
-  assert.equal(pkg.version, '2.6.0');
-  assert.equal(manifest.skillVersion, '2.6.0');
-  assert.equal(manifest.templateVersions?.videoComponents, '2.4.0');
+  assert.equal(pkg.version, '2.6.1');
+  assert.equal(manifest.skillVersion, '2.6.1');
+  assert.equal(manifest.templateVersions?.videoComponents, '2.6.1');
 
   const cat = JSON.parse(fs.readFileSync(path.join(VC_DIR, 'catalog.json'), 'utf8'));
   assert.equal(cat.version, '0.6.0');
@@ -264,14 +264,14 @@ test('video-flywheel-sync: checkVideoFlywheelAssetSync 精准核验双端哈希�
   assert.equal(outdated.evidence.code, 'DCS_OUTDATED_MISSING_HASH_WHITELIST');
 });
 
-test('video-flywheel-sync: 隔离真实投影（非 dry-run）与 316 文件 sanitize-scan 零命中', (t) => {
+test('video-flywheel-sync: 隔离真实投影（非 dry-run）与 322 文件 sanitize-scan 零命中', (t) => {
   const buildPublicPath = path.join(REPO_ROOT, 'scripts', 'build-public.mjs');
   const isPrivateSource = fs.existsSync(path.join(REPO_ROOT, 'sync.manifest.json')) && fs.existsSync(buildPublicPath);
 
   if (!isPrivateSource) {
-    // 在公开仓直接核验落盘 316 文件与 sanitize-scan
+    // 在公开仓直接核验落盘 322 文件与 sanitize-scan
     const vcFiles = walkFiles(VC_DIR);
-    assert.equal(vcFiles.length, 316, `公开仓 templates/video-components 应精确为 316 文件，实际 ${vcFiles.length}`);
+    assert.equal(vcFiles.length, 322, `公开仓 templates/video-components 应精确为 322 文件，实际 ${vcFiles.length}`);
     assert.ok(fs.existsSync(path.join(VC_DIR, '_inventory', 'summary.json')));
     assert.ok(fs.existsSync(path.join(VC_DIR, 'original', 'neo-editorial-flow', 'LICENSE')));
     const scan = spawnSync(process.execPath, [SANITIZE_SCRIPT, '--root', VC_DIR, '--json'], {
@@ -282,7 +282,7 @@ test('video-flywheel-sync: 隔离真实投影（非 dry-run）与 316 文件 san
     return;
   }
 
-  // 在私有源仓：克隆一份隔离临时公开仓 + 隔离备份 baseline，执行真实非 dry-run 投影并复扫 316 文件
+  // 在私有源仓：克隆一份隔离临时公开仓 + 隔离备份 baseline，执行真实非 dry-run 投影并复扫 322 文件
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'hive-vf-proj-'));
   const baselinePath = path.join(REPO_ROOT, 'private', 'public-baseline.json');
   const baselineBackup = fs.existsSync(baselinePath) ? fs.readFileSync(baselinePath) : null;
@@ -319,7 +319,7 @@ test('video-flywheel-sync: 隔离真实投影（非 dry-run）与 316 文件 san
 
   const projectedVcDir = path.join(isolatedPublicDir, 'templates', 'video-components');
   const projectedVcFiles = walkFiles(projectedVcDir);
-  assert.equal(projectedVcFiles.length, 316, `真实投影后 templates/video-components 应为 316 文件，实际 ${projectedVcFiles.length}`);
+  assert.equal(projectedVcFiles.length, 322, `真实投影后 templates/video-components 应为 322 文件，实际 ${projectedVcFiles.length}`);
   assert.ok(fs.existsSync(path.join(projectedVcDir, '_inventory', 'summary.json')), '必须保留 _inventory/summary.json');
   assert.ok(fs.existsSync(path.join(projectedVcDir, 'original', 'neo-editorial-flow', 'LICENSE')), '必须保留自编 MIT 组件 LICENSE');
   for (const privName of [
@@ -338,14 +338,14 @@ test('video-flywheel-sync: 隔离真实投影（非 dry-run）与 316 文件 san
   assert.equal(fs.existsSync(path.join(isolatedPublicDir, 'private')), false, 'private/ 目录严禁泄露至公开产物');
   assert.equal(fs.existsSync(path.join(isolatedPublicDir, 'docs', 'plans')), false, 'docs/plans/ 严禁泄露至公开产物');
 
-  // 对落盘 316 文件独立再跑一次 sanitize-scan
+  // 对落盘 322 文件独立再跑一次 sanitize-scan
   const scanRes = spawnSync(process.execPath, [SANITIZE_SCRIPT, '--root', projectedVcDir, '--json'], {
     encoding: 'utf8',
     windowsHide: true,
   });
-  assert.equal(scanRes.status, 0, `316 文件 sanitize-scan 失败：\n${scanRes.stdout}\n${scanRes.stderr}`);
+  assert.equal(scanRes.status, 0, `322 文件 sanitize-scan 失败：\n${scanRes.stdout}\n${scanRes.stderr}`);
   const parsedScan = JSON.parse(scanRes.stdout);
-  assert.equal(parsedScan.hitCount, 0, `316 文件脱敏扫描必须 0 命中，实际：${JSON.stringify(parsedScan)}`);
+  assert.equal(parsedScan.hitCount, 0, `322 文件脱敏扫描必须 0 命中，实际：${JSON.stringify(parsedScan)}`);
 });
 
 test('video-flywheel-sync: 进程级反例 — 缺 sha / 改 sha / 少组件时 release-bundle 与 build-public 真实进程必退非 0', (t) => {
@@ -503,5 +503,19 @@ test('video-flywheel-sync: 进程级反例 — 缺 sha / 改 sha / 少组件时 
     } finally {
       if (restore) restore();
     }
+  }
+});
+
+test('16 卡随包镜像和原语各自校验，单独漂移时均拦截', async t => {
+  const { verifyMechanismBundle } = await import('../build-shot-index.mjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mechanism-check-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  fs.cpSync(path.join(VC_DIR,'original'), path.join(dir,'original'), {recursive:true});
+  assert.equal(verifyMechanismBundle(dir),true);
+  for(const rel of ['director-cut-studio-mechanisms.mirror.json','primitives/stage.mjs','primitives/bento-map-hub-navigator.mjs']){
+    const file=path.join(dir,'original',rel), original=fs.readFileSync(file);
+    fs.appendFileSync(file,' ');
+    assert.throws(()=>verifyMechanismBundle(dir),/校验失败/);
+    fs.writeFileSync(file,original);
   }
 });

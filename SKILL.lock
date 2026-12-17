@@ -1,7 +1,20 @@
 {
   "$schema": "https://dsbot-hive.local/schema/skill-lock.v1.json",
   "lockVersion": "1.0.0",
-  "generatedAt": "2026-12-17",
+  "generatedAt": "2026-12-18",
+  "bundledMechanisms": {
+    "version": "0.2.0",
+    "mechanisms": 16,
+    "sha256": {
+      "original/director-cut-studio-mechanisms.mirror.json": "a3da93baec827037ae76cc847729457cc2597d13b6477685201b4448d865e4c0",
+      "original/primitives/LICENSE": "97ce7570593d6368e3891b75ad20e508ebf49d3137a951265ea70530167e6d17",
+      "original/primitives/bento-map-hub-navigator.mjs": "929c66a09160b6855ff682b8caf423bf647a76169b959200c9db79a0918faeb3",
+      "original/primitives/hook-wall-claim-proof-opener.mjs": "c3dd3796304ba45873ab84d8a7dcd06f5fbe146d3fde14d752e0c80fd4abc8fd",
+      "original/primitives/human-auto-workload-ledger.mjs": "0d95007509dcaa3d74447d9c543d14850006caa742cf0741b97fb16e4e73377a",
+      "original/primitives/persistent-stepper-workspace.mjs": "0e9dea05e9fce1ee77525d09c8a1bb69faf837546a425434d2a70a8b94667d3b",
+      "original/primitives/stage.mjs": "d24c726c429487c5fe49868007af976c2cba8c761e2a52ac348b98821cbc319d"
+    }
+  },
   "purpose": "第三方 Skill 供应链锁表：任何外部 Skill 未经本表登记并锁定精确 commit，禁止自动安装（P0-4）。",
   "policy": {
     "pinRule": "只认 pinnedCommitSha，禁止跟 main / latest / 分支名；SHAS 全部由 `git ls-remote <repo> HEAD` 实查得出，未查到的写入 UNKNOWN-HOLD 且不得安装。",
