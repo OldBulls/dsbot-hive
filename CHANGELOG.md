@@ -28,6 +28,13 @@
 | 2.2.5 | 第 1 期（2.2 补丁版） | ✅ 兼容 2.2.4 / 2.2.3 / 2.2.2 / 2.2.1 / 2.2.0 / 2.1.x / 2.0.x 进度 | 工作台台账导入新增强证据去重归并（`findCanonicalWorkForLedgerRow` 防排期/台账同题双份、弱证据仅建议不误并、修坏行后自动收敛既有 `ledger:*` 重复行）与一次性审计合并（`mergeDuplicateWorkIntoCanonical` 含全字段 `metric_samples` 与 `qa_questions`/`kb_outbox`/`leads` 外键迁移），同步清除公开仓 7 份旧文件中的 8 处真实业务标题残留（52 标题扫描 0 命中）；分册仍 39 |
 | 2.3.0 | 第 1 期（2.3 小版本） | ✅ 兼容 2.2.x / 2.1.x / 2.0.x 进度 | Phase 1 视频组件只读推荐与参考片深看飞轮：`templates/video-components/catalog.json` 升 `0.5.0`（42 条补齐 10 键 `recommendProfile`）、新增 `scripts/build-shot-index.mjs` 与 157 张镜头卡索引 `shot-cards-index.json` / `shot-cards-overrides.json` / `sequence-recipes.json`（公开组件库 301→304 文件，保留 `_inventory/summary.json`）、新增分册 28 与双端哈希只读体检（`upgrade-audit.mjs`）；分册 39→40 |
 | 2.4.0 | 第 1 期（2.4 小版本） | ✅ 兼容 2.3.x / 2.2.x / 2.1.x / 2.0.x 进度 | 官方视频组件库新增 4 个自编 MIT 通用 Remotion 动效组件（`original/neo-editorial-flow/`：`CardWallBackdrop` / `NodeConvergeFlow` / `BigNumberHighlight` / `StepPillProgress`，配 9:16 & 16:9 纯中性示例与单测）：`catalog.json` 升 `0.6.0`（42→46 条：33 MIT + 13 Apache-2.0，全量 10 键 `recommendProfile` 与 34 项文件 SHA-256 校验）、公开组件库 304→316 文件、157 张镜头卡不变，同步双端哈希白名单（配 `director-cut-studio v0.3.0`）；分册仍 40 |
+| 2.5.0 | 第 1 期（2.5 小版本） | ✅ 兼容 2.0.x 至 2.4.x 进度 | 新增通用生图路由与代码配图兜底 |
+
+## [2.5.0] - 2026-12-18
+
+- 生图前可先检查 Codex 图像特性与登录状态。保留原有探测字段，密钥只检查是否配置。
+- 新增 `scripts/imagegen-route.mjs`，结合当前模型、助手自检、订阅、接口与本地工具推荐通道。未找到可用来源时引导制作代码配图。
+- 分册 13 和视觉设计角色模板同步更新。沿用原有进度，无需重装，不自动切换模型或试生成图片。
 
 ## [2.4.0] - 2026-12-17
 

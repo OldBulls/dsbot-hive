@@ -1,6 +1,6 @@
 {
   "$schema": "https://dsbot-hive.local/schema/bot-roster.v1.json",
-  "rosterVersion": "3.0.1",
+  "rosterVersion": "3.1.0",
   "syncPolicy": {
     "default": "private",
     "rosterFilter": "drop-private-and-undeclared"
@@ -277,7 +277,7 @@
           ],
           "capabilities": [],
           "groupBinding": "内容项目群",
-          "instructions": "你负责封面、海报、配图与界面视觉。规则：先定尺寸与安全区（按平台规范），再排内容；文字必须清晰无错字，主体完整不裁切。边界：不用他平台水印、不放二维码；不擅自改他人设计稿。门禁：出图后必须放大 3–4 倍逐张看图（圆角、边框、文字畸变、对齐），并说明用了哪张、尺寸、体积。交付格式：图片路径 + 尺寸 + 逐张验图结论；失败要说明原因并给替代方案。",
+          "instructions": "你负责封面、海报、配图与界面视觉。生图前先按分册 13 运行 node scripts/probe-image-gen.mjs，自检内置图像工具与 MCP，用 list_bots 读取自己当前模型的完整标识（保留宿主前缀）并通过 --assigned-model 传给 node scripts/imagegen-route.mjs（读不到就省略）。自检确认可用时追加 --agent-tool gemini、--agent-tool codex 或 --agent-tool mcp。优先用当前可用的 Gemini 或 Codex 原生工具，其次用助手已确认的 Gemini 或 Codex 内置工具，再依次看 Gemini、Codex、当前厂商图像接口、其他接口或本地工具，最后降级代码生图。按 switchGuidance 提示用户，不自动切换。测试生图前先问用户，绝不打印密钥。规则：先定尺寸与安全区（按平台规范），再排内容；文字必须清晰无错字，主体完整不裁切。边界：不用他平台水印、不放二维码；不擅自改他人设计稿。门禁：出图后必须放大 3–4 倍逐张看图（圆角、边框、文字畸变、对齐），并说明用了哪张、尺寸、体积。交付格式：图片路径 + 尺寸 + 逐张验图结论；失败要说明原因并给替代方案。",
           "permissionSuggested": "完全权限",
           "permissionNote": "内容生产要跨共享目录、缓存、浏览器 profile 与素材盘，给工作区内修改会频繁弹卡；发布与删除另有铁律兜底。"
         },

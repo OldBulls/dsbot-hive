@@ -46,7 +46,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 | 技能清单与挂载 | `references/05-skills-and-plugins-catalog.md`；`references/16-skill-attachment-matrix.md` | `SKILL.lock` 锁表、隔离区安全扫描、本机技能 vs DS Bot 共享能力 |
 | 手机远程 / 工作台 | `references/04d-mobile-remote-access.md`；`references/06-workbench-extension-slot.md` | 官方 DS Bot 手机 App（Phone link）、2.0 工作台母版与只读契约 |
 | 定时任务 / 开箱 | `references/22-scheduled-task-templates.md`；`references/12-quickstart-playbook-and-prompts.md` | 阶段 7 四套跨平台定时任务模板、工作台 `wb.mjs heartbeat` 心跳看门狗与开箱提示词 |
-| 创作专项规范 | `references/04j-platform-visual-specs.md`；`13-image-generation-capability.md`；`04k-zhihu-anti-ai-rules.md`；`21-inspiration-pool-gates.md` | 生图能力探测与平台视觉规格、知乎防折叠、灵感池防污染与准入门禁 |
+| 创作专项规范 | `references/04j-platform-visual-specs.md`；`13-image-generation-capability.md`；`04k-zhihu-anti-ai-rules.md`；`21-inspiration-pool-gates.md` | 先用 `scripts/probe-image-gen.mjs` 探测，再按分册 13 用 `scripts/imagegen-route.mjs` 选通道。平台视觉规格、知乎防折叠、灵感池防污染与准入门禁 |
 | 自录音色（可选） | `references/23-voice-cloning-optional-guide.md` | 自己录参考音并配置本地克隆音色（可选进阶；不装不影响底座与日常使用） |
 | 封面模板库（可选） | `references/24-cover-template-library-guide.md` | 围绕自有品牌建封面模板库，经 `wb.mjs cover` 按 90/10 分流与轮换动态选型渲染及重点稿沉淀（可选；零内置作者素材） |
 | 视频导演编排与质量门禁（可选） | `references/25-director-cut-studio.md` | 参考片拆解、导演板与关键帧验真、双模式组件门禁（配 `templates/video-components/` 46+157 官方白名单组件库）与直调状态机（可选；最高到本地待审草稿，不代发布） |

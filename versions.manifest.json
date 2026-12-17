@@ -1,6 +1,6 @@
 {
-  "skillVersion": "2.4.0",
-  "updatedAt": "2026-12-17",
+  "skillVersion": "2.5.0",
+  "updatedAt": "2026-12-18",
   "workbenchSchema": {
     "current": 2,
     "readable": [
@@ -86,7 +86,7 @@
     "videoComponents": "2.4.0",
     "webClipperDefault": "1.3.6"
   },
-  "botRosterVersion": "3.0.1",
+  "botRosterVersion": "3.1.0",
   "skillLockRevision": "2026-12-16",
   "upgradeOrder": [
     "P0-backup-and-preflight",
@@ -106,6 +106,11 @@
       "script": "scripts/dsh-health-check.sh",
       "trigger": "每 30 分钟，异常才通知",
       "priority": "P0"
+    },
+    "imageGenRoute": {
+      "script": "scripts/imagegen-route.mjs",
+      "purpose": "结合当前模型、助手自检与本机探测选择生图通道或代码配图",
+      "priority": "P2"
     },
     "probeImageGen": {
       "script": "scripts/probe-image-gen.mjs",

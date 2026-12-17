@@ -7,7 +7,7 @@
  * - L1（入门级）：仅检测到本地轻量/小参数图像模型、仅有 ComfyUI/WebUI 安装痕迹但服务未启动，
  *   或仅配置基础免费额度型 Token（如 HUGGINGFACE_TOKEN）。
  * - L2（主力级）：检测到至少一个主流生图 API Key（GEMINI/GOOGLE/OPENAI/DASHSCOPE/ARK/
- *   REPLICATE/STABILITY/FAL/AZURE_OPENAI），或检测到订阅内置 CLI（agy 内置 image-generator / gemini），
+ *   REPLICATE/STABILITY/FAL/AZURE_OPENAI），或检测到订阅内置 CLI（agy 内置 image-generator / 已登录且开启图像特性的 Codex），
  *   或本地生图服务端口（ComfyUI :8188 / A1111-Forge :7860）处于 open 状态。
  * - L3（旗舰高阶）：满足以下任一条件即升为 L3：
  *   0) 有订阅内置 image-generator（如 agy）：可通过「高质量 prompt + 分步生成 + 换角度重抽」达到封面级高档，质量档不按来源一刀切；
@@ -17,11 +17,11 @@
  *   3) 本地生图服务已运行（:8188 或 :7860 open）且同时具备主流云端 API 或订阅内置 CLI 双轨能力。
  *
  * 安全红线：
- * - 只读本地探测，绝不写任何文件，绝不向外部发起网络请求；
+ * - 脚本自身不写文件、不主动调用外部接口。第三方命令可能自行维护日志或缓存。
  * - 环境变量仅判断是否非空存在，绝不打印或返回任何密钥值或长度；
- * - 路径输出自动脱敏家目录前缀（~ / %USERPROFILE%），不硬编码个人路径。
+ * - 不返回命令原文、模型列表或安装路径。分级只估算上限，出图前须自检。
  */
-import { execFileSync } from 'node:child_process';
+import childProcess from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -41,6 +41,7 @@ const API_ENV_SPECS = [
   { name: 'STABILITY_API_KEY', label: 'Stability AI API', tier: 'mainstream' },
   { name: 'FAL_KEY', label: 'fal.ai 图像 API', tier: 'mainstream' },
   { name: 'HUGGINGFACE_TOKEN', label: 'Hugging Face Inference Token', tier: 'free-basic' },
+  { name: 'HF_TOKEN', label: 'Hugging Face', tier: 'free-basic' },
   { name: 'AZURE_OPENAI_API_KEY', label: 'Azure OpenAI API', tier: 'mainstream' },
 ];
 
@@ -51,57 +52,80 @@ const LOCAL_PORTS = [
 ];
 
 const IMAGE_MODEL_RE =
-  /(flux|sdxl|sd3(?:\.5)?|stable[-_]?diffusion|z-image|kolors|hunyuan[-_]?dit|qwen[-_]?image|janus|imagen|pixart|dreamshaper|playground|kandinsky|auraflow|omnigen)/i;
+  /(?:^|\/)(flux|sdxl|sd3(?:\.5)?|stable[-_]?diffusion|z-image|kolors|hunyuan[-_]?dit|qwen[-_]?image|janus|imagen|pixart|dreamshaper|playground|kandinsky|auraflow|omnigen)(?=$|[-_.:0-9])/i;
 
 const HIGH_END_LOCAL_MODEL_RE = /(flux|sd3\.5|sdxl|qwen[-_]?image|hunyuan|omnigen|auraflow)/i;
 
 const PRO_MODEL_HINT_RE =
   /(pro|imagen[-_]?[34]|gpt[-_]?image[-_]?1|flux[-_]?pro|flux[-_]?1\.1|seedream[-_]?3|wanx2|ultra)/i;
 
-function sanitizePath(p) {
-  if (!p) return '';
-  if (HOME && p.startsWith(HOME)) {
-    const prefix = IS_WIN ? '%USERPROFILE%' : '~';
-    return prefix + p.slice(HOME.length);
-  }
-  return p;
+// 命令参数均由本文件固定，不接收模型名或用户输入。
+export function cliCommand(bin, args, windows = IS_WIN) {
+  if (!windows || !/\.cmd$/i.test(bin)) return [bin, args, false];
+  if (/[%!"^&|<>\r\n]/.test(bin) || args.some(x => !/^[a-z-]+$/.test(x))) return null;
+  return ['cmd.exe', ['/d', '/v:off', '/s', '/c', '""' + bin + '" ' + args.join(' ') + '"'], true];
 }
 
-function runCli(candidates, args, timeoutMs = 2500) {
-  for (const bin of candidates) {
-    try {
-      const out = execFileSync(bin, args, {
-        encoding: 'utf8',
-        timeout: timeoutMs,
-        windowsHide: true,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      });
-      return { ok: true, bin, output: String(out || '').trim() };
-    } catch (err) {
-      // 某些 CLI 将版本信息打印到 stderr 但退出码为 0 以外的情况仍需排除 ENOENT
-      if (err && err.code === 'ENOENT') continue;
-      if (err && typeof err.stdout === 'string' && err.stdout.trim() && err.status === 0) {
-        return { ok: true, bin, output: err.stdout.trim() };
-      }
-    }
+// 只向命令传递本地运行与配置目录所需变量，图像接口密钥留在父进程。
+function localCliEnv() {
+  const env = { OLLAMA_HOST: '127.0.0.1:11434', NO_PROXY: '*', no_proxy: '*', NO_COLOR: '1', CI: '1' };
+  for (const name of ['PATH', 'HOME', 'USERPROFILE', 'LOCALAPPDATA', 'APPDATA', 'SystemRoot',
+    'ComSpec', 'PATHEXT', 'TMPDIR', 'TEMP', 'TMP', 'CODEX_HOME', 'XDG_CONFIG_HOME', 'LANG']) {
+    if (process.env[name]) env[name] = process.env[name];
   }
-  return { ok: false, bin: '', output: '' };
+  return env;
+}
+
+function runCli(candidates, args, timeout = 2500) {
+  let last = { ok: false };
+  for (const bin of candidates) {
+    const command = cliCommand(bin, args);
+    if (!command) continue;
+    const [exe, argv, windowsVerbatimArguments] = command;
+    try {
+      const res = childProcess.spawnSync(exe, argv, {
+        encoding: 'utf8', timeout, killSignal: 'SIGKILL', maxBuffer: 256 * 1024,
+        windowsHide: true, windowsVerbatimArguments, stdio: ['ignore', 'pipe', 'pipe'],
+        env: localCliEnv(),
+      });
+      last = { ok: !res.error && res.status === 0, bin,
+        output: res.stdout || '', diagnostic: res.stderr || '' };
+      if (last.ok) return last;
+    } catch { /* 当前候选不可执行，继续检查下一个路径 */ }
+  }
+  return last;
+}
+
+export function probeCodex(run = runCli) {
+  const result = { installed: false, imageGeneration: null, loggedIn: null, available: false };
+  try {
+    const cli = run(buildCliCandidates('codex'), ['--version']);
+    if (!cli.ok) return result;
+    result.installed = true;
+    const bins = [cli.bin];
+    const flags = run(bins, ['features', 'list']);
+    const match = flags.ok && flags.output.match(/^image_generation[ \t]+[\w -]+?[ \t]+(true|false)[ \t]*\r?$/m);
+    if (match) result.imageGeneration = match[1] === 'true';
+    const login = run(bins, ['login', 'status']);
+    const status = [login.output, login.diagnostic].join('\n');
+    if (/^Not logged in\b/im.test(status)) result.loggedIn = false;
+    else if (login.ok && /^Logged in\b/im.test(status)) result.loggedIn = true;
+    result.available = result.imageGeneration === true && result.loggedIn === true;
+  } catch { /* 旧版、超时或无法识别的结果均保留未知状态 */ }
+  return result;
 }
 
 function buildCliCandidates(name) {
-  const list = [name];
-  if (IS_WIN) {
-    list.push(`${name}.exe`, `${name}.cmd`);
-    const localAppData = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local');
-    list.push(path.join(HOME, '.local', 'bin', `${name}.exe`));
-    list.push(path.join(HOME, '.local', 'bin', `${name}.cmd`));
-    list.push(path.join(localAppData, 'Programs', name, `${name}.exe`));
-  } else {
-    list.push(path.join(HOME, '.local', 'bin', name));
-    list.push(`/opt/homebrew/bin/${name}`);
-    list.push(`/usr/local/bin/${name}`);
+  if (!IS_WIN) {
+    const dirs = [...(process.env.PATH || '').split(path.delimiter), path.join(HOME, '.local', 'bin'),
+      '/opt/homebrew/bin', '/usr/local/bin'];
+    return [...new Set(dirs.filter(path.isAbsolute).map(dir => path.join(dir, name)))].filter(fs.existsSync);
   }
-  return [...new Set(list)];
+  const local = process.env.LOCALAPPDATA || path.join(HOME, 'AppData', 'Local');
+  const dirs = [...(process.env.PATH || '').split(path.delimiter),
+    path.join(HOME, '.local', 'bin'), path.join(local, 'Programs', name)];
+  return [...new Set(dirs.map(dir => dir.replace(/^"|"$/g, '')).filter(path.isAbsolute))]
+    .flatMap(dir => ['.exe', '.cmd'].map(ext => path.join(dir, name + ext))).filter(fs.existsSync);
 }
 
 function probeEnvVars() {
@@ -158,7 +182,7 @@ function probeComfyTraces() {
   for (const p of candidatePaths) {
     try {
       if (fs.existsSync(p)) {
-        found.push(sanitizePath(p));
+        found.push(p);
       }
     } catch {
       // 忽略无权限路径
@@ -168,13 +192,13 @@ function probeComfyTraces() {
   // 轻量检测 comfy CLI 是否存在（不遍历全盘）
   const comfyCli = runCli(buildCliCandidates('comfy'), ['--version'], 1500);
   if (comfyCli.ok) {
-    found.push(`CLI:comfy(${comfyCli.output.split(/\r?\n/)[0] || 'ok'})`);
+    found.push('comfy');
   }
 
   return [...new Set(found)];
 }
 
-function probeLocalClis() {
+function probeLocalClis(codex) {
   const providers = [];
   let hasAgy = false;
   let agyVersion = '';
@@ -183,11 +207,11 @@ function probeLocalClis() {
   let ollamaHighEndModels = [];
   let hasComfyTrace = false;
 
-  // 1. agy CLI（存在即表示订阅内置 image-generator 可用）
+  // 1. agy CLI（订阅候选，仍需确认权益）
   const agyRes = runCli(buildCliCandidates('agy'), ['--version'], 2500);
   if (agyRes.ok) {
     hasAgy = true;
-    agyVersion = (agyRes.output.split(/\r?\n/)[0] || '').trim();
+    agyVersion = agyRes.output.match(/^(?:agy\s+)?v?(\d{1,4}\.\d{1,4}\.\d{1,4})\s*$/i)?.[1] || '';
   }
   providers.push({
     kind: 'cli',
@@ -201,8 +225,9 @@ function probeLocalClis() {
     kind: 'agent-tool',
     name: 'agy-image-generator',
     available: hasAgy,
+    verified: false,
     note: hasAgy
-      ? '订阅内置 image-generator 可用（质量分档由提示词约定：默认中档，封面高档，草图低档）'
+      ? '检测到订阅内置 image-generator 候选，须核实权益（质量分档由提示词约定：默认中档，封面高档，草图低档）'
       : '未检测到 agy 订阅环境，内置 image-generator 不可用',
   });
 
@@ -214,9 +239,17 @@ function probeLocalClis() {
     name: 'gemini',
     available: hasGeminiCli,
     note: hasGeminiCli
-      ? `已检测到 gemini CLI（${(geminiRes.output.split(/\r?\n/)[0] || '可用').trim()}）`
+      ? '已检测到 gemini CLI，须另行确认生图工具'
       : '未检测到 gemini CLI',
   });
+
+  providers.push(
+    { kind: 'cli', name: 'codex', available: codex.installed,
+      note: codex.installed ? '检测到命令行工具' : '未检测到可运行的命令行工具' },
+    { kind: 'agent-tool', name: 'codex-image-generation', available: codex.available,
+      note: '图像特性' + (codex.imageGeneration === null ? '未知' : codex.imageGeneration ? '已开启' : '已关闭')
+        + '，登录状态' + (codex.loggedIn === null ? '未知' : codex.loggedIn ? '已登录' : '未登录') }
+  );
 
   // 3. ollama CLI + ollama list 检查是否存在图像模型
   const ollamaCandidates = buildCliCandidates('ollama');
@@ -237,7 +270,7 @@ function probeLocalClis() {
       }
       ollamaNote =
         ollamaImageModels.length > 0
-          ? `已安装 ollama，检测到 ${ollamaImageModels.length} 个图像模型：${ollamaImageModels.join(', ')}`
+          ? `已安装 ollama，检测到 ${ollamaImageModels.length} 个图像模型`
           : '已安装 ollama，但 ollama list 中暂未检测到图像生成模型';
     } else {
       ollamaNote = '已安装 ollama，但当前服务未运行或无法读取模型列表';
@@ -258,7 +291,7 @@ function probeLocalClis() {
     name: 'comfyui-local-trace',
     available: hasComfyTrace,
     note: hasComfyTrace
-      ? `检测到本地生图工具安装痕迹：${traces.join('、')}`
+      ? `检测到本地生图工具安装痕迹`
       : '常见路径未检测到 ComfyUI / A1111 / Forge 安装痕迹',
   });
 
@@ -267,6 +300,7 @@ function probeLocalClis() {
     hasAgy,
     agyVersion,
     hasGeminiCli,
+    hasCodex: codex.available,
     ollamaImageModels,
     ollamaHighEndModels,
     hasComfyTrace,
@@ -319,7 +353,7 @@ async function probeLocalPorts() {
 
 function classifyTier({ envProbe, cliProbe, portProbe }) {
   const hasMainstreamOrCli =
-    envProbe.hasMainstreamApi || cliProbe.hasAgy || cliProbe.hasGeminiCli;
+    envProbe.hasMainstreamApi || cliProbe.hasAgy || cliProbe.hasCodex;
   const hasLocalHighEnd = cliProbe.ollamaHighEndModels.length > 0;
   const hasAnyLocalImage =
     cliProbe.ollamaImageModels.length > 0 || portProbe.hasOpenWebui || cliProbe.hasComfyTrace;
@@ -337,9 +371,9 @@ function classifyTier({ envProbe, cliProbe, portProbe }) {
     tier = 'L3';
     tierLabel = '高阶旗舰级生图能力';
     tierReason = cliProbe.hasAgy
-      ? `订阅内置 image-generator 可用（agy ${cliProbe.agyVersion || '未知'}）：通过高质量 prompt + 分步生成（先底图再叠字）+ 借自带多次校验换角度重抽，可达封面级高档，无需额外接 API`
+      ? `检测到订阅内置 image-generator 候选，须核实权益（agy ${cliProbe.agyVersion || '未知'}）：通过高质量 prompt + 分步生成（先底图再叠字）+ 借自带多次校验换角度重抽，可达封面级高档，无需额外接 API`
       : hasLocalHighEnd
-        ? `检测到本地大参数/高质量图像模型（${cliProbe.ollamaHighEndModels.join(', ')}）`
+        ? `检测到本地大参数/高质量图像模型`
         : envProbe.explicitProModel
           ? '已配置主流通道且显式指定 Pro 级高质量图像模型'
           : '同时具备本地生图服务（open）与主流云端/订阅内置通道双轨高配';
@@ -348,17 +382,17 @@ function classifyTier({ envProbe, cliProbe, portProbe }) {
     tierLabel = '主力可用级生图能力';
     const hits = [];
     if (cliProbe.hasAgy) hits.push(`agy 订阅内置 image-generator（v${cliProbe.agyVersion || '未知'}）`);
-    if (cliProbe.hasGeminiCli) hits.push('gemini CLI');
+    if (cliProbe.hasCodex) hits.push('Codex 图像特性开启且已登录');
     if (envProbe.hasMainstreamApi) hits.push('主流云端生图 API 环境变量');
     if (portProbe.hasOpenWebui) hits.push('本地生图服务已运行');
-    tierReason = `已就绪：${hits.join(' + ')}`;
+    tierReason = `已检测到候选：${hits.join(' + ')}`;
   } else if (hasAnyLocalImage || envProbe.hasFreeBasicApi) {
     tier = 'L1';
     tierLabel = '入门级生图能力';
     tierReason = envProbe.hasFreeBasicApi
-      ? '仅检测到基础免费额度型 Token（HUGGINGFACE_TOKEN）'
+      ? '仅检测到 Hugging Face 接口配置，须核实模型权限'
       : cliProbe.ollamaImageModels.length > 0
-        ? `仅检测到本地轻量图像模型（${cliProbe.ollamaImageModels.join(', ')}）`
+        ? `仅检测到本地轻量图像模型`
         : '仅检测到本地 ComfyUI/WebUI 安装痕迹，但对应本地服务端口尚未启动';
   }
 
@@ -375,22 +409,22 @@ function classifyTier({ envProbe, cliProbe, portProbe }) {
             '升档优先同源，别动辄要求接 API：订阅内置→强化 prompt + 分步生成 + 换角度重抽；API→换同家 Pro 档模型；本地服务→加步数与分辨率。',
         }
       : {
-          defaultQuality: '优先 HTML/CSS 模板卡片配图，或先开通低门槛 API',
-          upgradeForCover: '建议配置 Gemini API 免费额度或本地 ComfyUI 后再出高精度封面',
+          defaultQuality: '优先 HTML/CSS 模板卡片配图，或先确认已有通道',
+          upgradeForCover: '建议先确认已有订阅或本地 ComfyUI 后再出高精度封面',
           sketchQuality: '文字版结构草图或使用 templates/poster-starter/ 快速出图',
         };
 
   const guidance = [];
   if (tier === 'L0' || tier === 'L1') {
     guidance.push(
-      '路径一 · Gemini API 免费额度（最快，适合无独立显卡）：前往 Google AI Studio 申请免费 Key 并配置 GEMINI_API_KEY 环境变量，零本机硬件门槛即可直接生图。',
-      '路径二 · 本地 ComfyUI（需独立显卡，完全免费）：本机部署 ComfyUI 并启动监听 127.0.0.1:8188，支持开源模型无限次免费出图。',
-      '路径三 · 零成本替代方案（不死磕 AI 生图）：直接使用底座内置 templates/poster-starter/ 的 3:4 / 16:9 HTML+CSS 卡片模板与 2x 渲染脚本，中文排版 100% 精准无乱码。'
+      '优先检查已有订阅与当前助手的生图工具，使用前确认权限和额度。',
+      '如已有本地工作流，可启动 ComfyUI 并确认模型已加载。',
+      '暂时没有生图工具时，可用 templates/poster-starter/ 模板排版截图。'
     );
   } else {
     if (cliProbe.hasAgy) {
       guidance.push(
-        `已检测到 agy（${cliProbe.agyVersion || '已安装'}）内置 image-generator：批量出图前请先确认 agy 为最新版本，若落后执行 agy update 即可自动获得最新底层图像能力。`
+        `检测到 agy 候选（${cliProbe.agyVersion || '已安装'}），请先核实订阅内置生图权益与版本。批量前若发现版本落后，提醒用户更新。`
       );
     }
     guidance.push(
@@ -422,7 +456,7 @@ function formatReadable(report) {
   lines.push('');
   lines.push('2) 本地 CLI 与内置工具：');
   for (const p of report.providers.filter((x) => x.kind === 'cli' || x.kind === 'agent-tool')) {
-    const tag = p.available ? '[可用]' : '[未检测到]';
+    const tag = p.available ? '[已检测到]' : '[未检测到]';
     lines.push(`   ${tag} ${p.name}（${p.kind}）— ${p.note}`);
   }
 
@@ -447,16 +481,10 @@ function formatReadable(report) {
   return lines.join('\n');
 }
 
-async function main() {
-  const args = process.argv.slice(2);
-  if (args.includes('--help') || args.includes('-h')) {
-    console.log('用法：node scripts/probe-image-gen.mjs [--json]');
-    process.exit(0);
-  }
-  const jsonMode = args.includes('--json');
-
+export async function probeImageGen() {
+  const codex = probeCodex();
   const envProbe = probeEnvVars();
-  const cliProbe = probeLocalClis();
+  const cliProbe = probeLocalClis(codex);
   const portProbe = await probeLocalPorts();
 
   const providers = [
@@ -466,7 +494,8 @@ async function main() {
   ];
 
   const classified = classifyTier({ envProbe, cliProbe, portProbe });
-  const report = {
+  return {
+    codex,
     platform: process.platform,
     nodeVersion: process.version,
     checkedAt: new Date().toISOString(),
@@ -478,17 +507,27 @@ async function main() {
     qualityCeiling: classified.qualityCeiling,
     recommended: classified.recommended,
     guidance: classified.guidance,
+    guided: classified.guidance, // 兼容使用简写字段的调用方
   };
+}
 
+async function main() {
+  const args = process.argv.slice(2);
+  if (args.includes('--help') || args.includes('-h')) {
+    console.log('用法：node scripts/probe-image-gen.mjs [--json]');
+    process.exit(0);
+  }
+  const jsonMode = args.includes('--json');
+
+  const report = await probeImageGen();
   if (jsonMode) {
     console.log(JSON.stringify(report, null, 2));
   } else {
     console.log(formatReadable(report));
   }
-  process.exit(0);
 }
 
-main().catch((err) => {
-  console.error('探测执行异常：', err?.message || err);
-  process.exit(0);
+if (import.meta.main) main().catch(() => {
+  console.error('探测未完成，请检查本机命令行环境。');
+  process.exitCode = 1;
 });
