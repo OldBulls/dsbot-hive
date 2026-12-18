@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { chapterSource } from './native-chapters.mjs';
 import path from 'node:path';
 import { sha256Hex } from './hash.mjs';
 import { nowMs, todayShanghai } from './time.mjs';
@@ -34,7 +35,7 @@ function collectChapterFiles(dirPath, rootDir, out) {
     const full = path.join(dirPath, ent.name);
     if (ent.isDirectory()) {
       collectChapterFiles(full, rootDir, out);
-    } else if (ent.isFile() && (ent.name === 'native-chapters.json' || ent.name.endsWith('.chapters.json'))) {
+    } else if (ent.isFile() && (chapterSource(ent.name) || ent.name.endsWith('.chapters.json'))) {
       try {
         const st = fs.statSync(full);
         const rel = path.relative(rootDir, full);

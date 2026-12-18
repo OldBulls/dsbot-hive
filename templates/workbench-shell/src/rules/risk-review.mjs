@@ -1,0 +1,101 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { WbError } from '../http/errors.mjs';
+import { sha256Hex } from '../lib/hash.mjs';
+import { redactText } from '../lib/log.mjs';
+import { loadLexicon } from '../lib/rules-loader.mjs';
+import { imagePaths, runComplianceCheck } from './engine.mjs';
+
+// 复用现有键值表，独立于会被导入、定时巡检覆盖的合规快照。每条记录绑定实际送审材料。
+const key = id => 'risk-review:work:' + id;
+function signature(row, cfg) {
+  const files = [row.copy_path,row.wechat_html_path,row.video_path,row.native_chapters_path,...imagePaths(row)];
+  const stamps = files.filter(Boolean).map(rel => {
+    try {
+      const s = fs.statSync(path.join(cfg.asset_root,rel));
+      return [rel,s.size,s.mtimeMs,s.ctimeMs];
+    } catch { return [rel,null]; }
+  });
+  return sha256Hex(JSON.stringify([row.ext_key,row.platform,row.title,row.short_title,row.desc_text,
+    row.assets_json,row.chapters_key,stamps]));
+}
+
+export function reviewFields({db,cfg},row) {
+  const entry = db.prepare('SELECT value_json FROM workbench_kv WHERE key=?').get(key(row.id));
+  const saved = entry && JSON.parse(entry.value_json);
+  if (!saved || saved.signature !== signature(row,cfg)) {
+    return {risk_review_state:'unchecked',risk_review_note:saved?'材料已变化，请重新复检。':'',risk_review_at:null};
+  }
+  return {risk_review_state:saved.state,risk_review_note:saved.note,risk_review_at:saved.at};
+}
+
+async function machineCheck(ctx,row) {
+  const sig = signature(row,ctx.cfg);
+  const {level,result} = await runComplianceCheck(row,ctx.cfg);
+  const current = ctx.db.prepare('SELECT * FROM works WHERE id=?').get(row.id);
+  if (!current || current.version !== row.version || sig !== signature(current,ctx.cfg)) {
+    throw new WbError('CONFLICT',409,'预检期间作品有变动，请重新检查');
+  }
+  return {sig,level,result};
+}
+
+function findWork(ctx,id) {
+  const row = ctx.db.prepare('SELECT * FROM works WHERE id=?').get(id);
+  if (!row) throw new WbError('NOT_FOUND',404,'找不到作品');
+  return row;
+}
+
+export async function recordRiskReview(ctx,id,{state,note,confirmWarnings=false,version},actor) {
+  const row = findWork(ctx,id);
+  if (version !== undefined && Number(version) !== row.version) throw new WbError('CONFLICT',409,'作品版本已变化');
+  if (!['unchecked','pass','warn','fail'].includes(state) || typeof note !== 'string' || !note.trim() || note.length>500) {
+    throw new WbError('INVALID_REQUEST',400,'请选择复检结论并填写不超过 500 字的复检摘要');
+  }
+  const lex = loadLexicon({userDir:ctx.cfg.user_dir});
+  if ([...(lex.privacy_words||[]),...(lex.private_privacy_words||[])].some(w=>note.toLowerCase().includes(w.toLowerCase()))) {
+    throw new WbError('INVALID_REQUEST',400,'复检摘要请勿包含凭据或内部地址');
+  }
+  const {sig,level,result} = await machineCheck(ctx,row);
+  if (state==='pass' && (level==='red' || (level==='yellow' && confirmWarnings!==true))) {
+    throw new WbError('CONFLICT',409,level==='red'?'机器预检有红灯，不能登记通过':'请先逐项人工复核黄灯并明确确认');
+  }
+  const at=Date.now();
+  const data={state,note:redactText(note.trim()),at,signature:sig,
+    warnings:confirmWarnings===true ? sha256Hex(JSON.stringify(result.warnings)) : null};
+  ctx.db.exec('BEGIN IMMEDIATE');
+  try {
+    const update=ctx.db.prepare('UPDATE works SET compliance_level=?, compliance_checked_at=?, compliance_json=?, version=version+1, updated_at=? WHERE id=? AND version=?')
+      .run(level,at,JSON.stringify(result),at,id,row.version);
+    if (!update.changes) throw new WbError('CONFLICT',409,'作品已变化，请重试');
+    ctx.db.prepare('INSERT OR REPLACE INTO workbench_kv(key,value_json,updated_at) VALUES(?,?,?)')
+      .run(key(id),JSON.stringify(data),at);
+    ctx.audit.record({...actor,action:'work_risk_review',targetType:'work',targetId:id,result:'ok',
+      detail:{state,level,manual_warning_confirmation:confirmWarnings===true}});
+    ctx.db.exec('COMMIT');
+  } catch (error) {
+    ctx.db.exec('ROLLBACK');
+    throw error;
+  }
+  return {id,version:row.version+1,compliance_level:level,...reviewFields(ctx,row)};
+}
+
+// 只判断预填资格，不负责操作平台或发布。即使旧版快照为绿灯也重新检查。
+export async function prefillCheck(ctx,id) {
+  const row=findWork(ctx,id);
+  const {level,result}=await machineCheck(ctx,row);
+  const fields=reviewFields(ctx,row);
+  const entry=ctx.db.prepare('SELECT value_json FROM workbench_kv WHERE key=?').get(key(id));
+  const manual=entry && JSON.parse(entry.value_json).warnings===sha256Hex(JSON.stringify(result.warnings));
+  const reasons=[...result.blocking_issues];
+  if (level==='yellow' && !manual) reasons.push('需要人工核对本次黄灯');
+  if (fields.risk_review_state!=='pass') reasons.push('本版语义复检尚未通过');
+  return {id,version:row.version,compliance_level:level,...fields,draft_allowed:!reasons.length,reasons};
+}
+
+export async function guardDraftTransition(ctx,row,next) {
+  if (!['awaiting_publish','scheduled'].includes(next.status) || next.status===row.status ||
+      ['published','restricted'].includes(row.status)) return;
+  if (signature(next,ctx.cfg)!==signature(row,ctx.cfg)) throw new WbError('CONFLICT',409,'请先保存修改并重新复检');
+  const result=await prefillCheck(ctx,row.id);
+  if (!result.draft_allowed || result.version!==row.version) throw new WbError('CONFLICT',409,'预填检查未通过，请先完成机器预检和语义复检',result.reasons);
+}

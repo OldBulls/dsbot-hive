@@ -8,7 +8,7 @@
       "colorSlot": 2,
       "color": "#1d1d1f",
       "colorDark": "#e6e6ec",
-      "coverAr": "ar-9x16",
+      "coverAr": "ar-3x4",
       "members": ["douyin"],
       "primaryVariant": "douyin",
       "syncSupported": true,
@@ -236,6 +236,9 @@
       "ledgerExactAliases": ["抖音"],
       "ledgerAliases": ["抖音", "抖音短视频", "douyin"],
       "features": {
+        "imageOcrCheck": true,
+        "induceRedlineCheck": true,
+        "platformForbiddenCheck": true,
         "requireCover": true
       }
     },
@@ -255,6 +258,8 @@
       "ledgerAliases": ["b站", "b 站", "bilibili", "哔哩哔哩"],
       "ledgerRefPattern": "(BV[0-9A-Za-z]{10})",
       "features": {
+        "imageOcrCheck": true,
+        "induceRedlineCheck": true,
         "requireCover": true,
         "forbidDescZeroTimestamp": true,
         "descTsRuleCode": "BILI_DESC_TS"
@@ -275,6 +280,9 @@
       "ledgerExactAliases": ["小红书（图文）", "小红书(图文)"],
       "ledgerAliases": ["小红书（图文）", "小红书(图文)", "小红书", "小红书图文", "小红书笔记", "xhs_note"],
       "features": {
+        "imageOcrCheck": true,
+        "induceRedlineCheck": true,
+        "platformForbiddenCheck": true,
         "requireCover": true,
         "multiCardCheck": true,
         "multiCardRuleCode": "XHS_CARDS",
@@ -294,10 +302,14 @@
       "chaptersKey": "xiaohongshu",
       "liveUrlDomains": ["xiaohongshu.com", "xhslink.com"],
       "defaultAssignee": "📡社媒运营",
+      "chapterFileAliases": ["xhs"],
       "ledgerExportName": "小红书（视频）",
       "ledgerExactAliases": ["小红书（视频）", "小红书(视频)"],
       "ledgerAliases": ["小红书（视频）", "小红书(视频)", "小红书视频", "小红书短视频", "xhs_video"],
       "features": {
+        "imageOcrCheck": true,
+        "induceRedlineCheck": true,
+        "platformForbiddenCheck": true,
         "requireCover": true,
         "externalWordsCheck": true,
         "externalWordsRuleCode": "XHS_EXTERNAL_WORDS",
@@ -320,6 +332,8 @@
       "ledgerExactAliases": ["微信视频号"],
       "ledgerAliases": ["微信视频号", "视频号", "channels"],
       "features": {
+        "imageOcrCheck": true,
+        "platformForbiddenCheck": true,
         "requireCover": true,
         "induceRedlineCheck": true
       }
@@ -341,6 +355,8 @@
       "ledgerRefPattern": "/p/(\\d+)",
       "ledgerMergeTable1": true,
       "features": {
+        "imageOcrCheck": true,
+        "induceRedlineCheck": true,
         "requireCover": true,
         "qaSupported": true
       }
@@ -363,6 +379,8 @@
       "ledgerQaPattern": "question/(\\d+)",
       "ledgerRefPattern": "answer/(\\d+)",
       "features": {
+        "imageOcrCheck": true,
+        "induceRedlineCheck": true,
         "requireCover": false,
         "qaSupported": true
       }
@@ -383,6 +401,8 @@
       "ledgerAliases": ["微信公众号", "公众号", "微信订阅号", "wechat_mp"],
       "ledgerRefPattern": "draft_media_id:\\s*([A-Za-z0-9_-]+)",
       "features": {
+        "imageOcrCheck": true,
+        "platformForbiddenCheck": true,
         "requireCover": true,
         "induceRedlineCheck": true,
         "htmlRichText": true,

@@ -238,7 +238,7 @@ Bot リスト一番上の星付きクジラが **Main Bot** です。[`reference
 あなた（主助理）
   ├─ 📐 System Architect      ── 方案と合格基準
   ├─ 💻 Full-stack Developer  ── 実装とテスト実行
-  ├─ 🚨 Adversarial Auditor   ── 独立レッドチーム、P0/P1 を追及
+  ├─ 🚨 Adversarial Auditor   ── 独立レッドチーム、P0/P1/P2 を追及
   ├─ 📚 Knowledge Curator     ── 取り込み・整理・健康診断
   └─ コンテンツ班：💡企画 / 📝コピー / 🎨デザイン / 🎬動画 / 📡SNS / 🎯Zhihu
 ```
@@ -291,6 +291,9 @@ Bot リスト一番上の星付きクジラが **Main Bot** です。[`reference
 | **6つのプラットフォームでの下書き確認（2.7.0）** | [分冊 04j](references/04j-platform-visual-specs.md)に沿って媒体別の表紙を準備します。[分冊 31](references/31-draft-prefill-and-verify.md)の手順で下書きを保存し、再読み込みして本文と画像を確認します。最終確認と公開はご本人が行います。 |
 | **似たスキルの選び方（2.7.0）** | [分冊 32](references/32-skill-collaboration-and-selection.md)では、原稿を修正するスキルを一つに絞り、確認役を最大一つだけ選ぶ方法を紹介します。検査に通らなければ修正に戻します。 |
 | **豆包 CLI による再確認（2.8.0）** | [分冊 33](references/33-doubao-cli-second-opinion.md)でログインと参考動画の分析後の確認手順を紹介します。初期設定はオフで、品質判定には使用しません。 |
+| 執筆とカット選択（2.9.0）| [文章の組み立て](references/34-copy-atomic-blocks.md)・[抖音の文字起こしと分析](references/35-douyin-video-deconstruct.md)・[オフライン展示室](templates/video-components/showcase/index.html)。46 個の部品と 157 枚のカットカードを手動または AI で選択。 |
+| ローカルエージェントの読み取り専用設定 | [`local-cli-sandbox.mjs --probe`](references/36-local-cli-sandbox-readonly.md) |
+| 需要の見極め、比較対象の選定と成長の振り返り（必要時のみ） | [第37章と3つのテンプレート](references/37-demand-calibration-and-benchmark-gate.md) |
 | **動画 QA ゲート・読取専用推薦＆深掘りフライホイール（任意）** | 内蔵 `video-render-audio-qa` 出稿品質ゲート SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、製品 7 拍 A/B-Roll 推薦＆L0 オフライン深掘りガイド（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）および商用準拠コンポーネント庫 `templates/video-components/`（46 件 `v0.6.0` + Apache-2.0 ショットカード索引 157 枚） |
 
 <details>
@@ -310,7 +313,7 @@ Bot リスト一番上の星付きクジラが **Main Bot** です。[`reference
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：ルーティング表、状況別に分冊を読み込む
-├── references/               # 45 分冊（各 150 行以内、長文切れ防止）
+├── references/               # 49 分冊（各 150 行以内、長文切れ防止）
 ├── templates/                # ワークベンチ雛形、Vault 骨格、Bot 名簿、スケジュール配方、動画コンポーネント庫
 ├── scripts/                  # 環境調査、バックアップ、ヘルスチェック、リリースゲート
 ├── docs/images/              # README 用画像

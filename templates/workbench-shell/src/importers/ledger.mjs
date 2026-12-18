@@ -1,10 +1,11 @@
 import fs from 'node:fs';
+import { chapterSource } from '../lib/native-chapters.mjs';
 import path from 'node:path';
 import { sha256Hex } from '../lib/hash.mjs';
 import { addDays, formatShanghaiCompact, nowMs, parseShanghaiDateTime, todayShanghai } from '../lib/time.mjs';
 import { ulid } from '../lib/ulid.mjs';
 import { WbError } from '../http/errors.mjs';
-import { loadPlatformsConfig, resolveQaTableName, resolveQaWorkCol, schemaMeta, variantMetaOf } from '../lib/rules-loader.mjs';
+import { chaptersKeyOf, loadPlatformSpecs, loadPlatformsConfig, resolveQaTableName, resolveQaWorkCol, schemaMeta, variantMetaOf } from '../lib/rules-loader.mjs';
 import { autoArchivePublishedRedWork } from '../api/works.mjs';
 import { withBusyRetry } from '../db.mjs';
 import {
@@ -251,7 +252,7 @@ export function extractLinksAndRefs(notesRaw, titleRaw, platform) {
   return { url, platform_ref: platformRef, qa_question_id: qaQuestionId, [qaCol]: qaQuestionId };
 }
 
-export function resolveAssetsColumn(assetsCell, assetRoot) {
+export function resolveAssetsColumn(assetsCell, assetRoot, platform = null) {
   const parts = assetsCell
     .split(/\s+\+\s+/)
     .map((p) => p.replace(/^`|`$/g, '').trim())
@@ -315,25 +316,35 @@ export function resolveAssetsColumn(assetsCell, assetRoot) {
 
   let copyPath = null;
   let coverPath = null;
+  // 双槽封面优先选择明示主比例的文件，避免横图列在前面时误判。
+  const ratio = platform && loadPlatformSpecs().cover?.[platform]?.ratio;
+  const primarySuffix = ratio ? '-cover-' + ratio.join('x') : null;
   let videoPath = null;
   let wechatHtmlPath = null;
   let nativeChaptersPath = null;
+  let chapterInfo = null;
   const extraAssets = [];
 
   for (const rel of resolved) {
     const base = path.basename(rel);
     const ext = path.extname(rel).toLowerCase();
+    const chapter = ext === '.json' ? chapterSource(base, platform) : null;
     if (ext === '.mp4' || ext === '.mov') {
       if (!videoPath) videoPath = rel;
       else extraAssets.push(rel);
     } else if (ext === '.html') {
       if (!wechatHtmlPath) wechatHtmlPath = rel;
       else extraAssets.push(rel);
-    } else if (base === 'native-chapters.json') {
+    } else if (chapter && (!chapterInfo || (chapter.specific && !chapterInfo.specific))) {
+      if (nativeChaptersPath) extraAssets.push(nativeChaptersPath);
       nativeChaptersPath = rel;
+      chapterInfo = chapter;
     } else if (base.toLowerCase().includes('cover') && /\.(jpg|jpeg|png|webp)$/i.test(ext)) {
-      if (!coverPath) coverPath = rel;
-      else extraAssets.push(rel);
+      const primary = primarySuffix && path.parse(base).name.toLowerCase().endsWith(primarySuffix);
+      if (!coverPath || primary) {
+        if (coverPath) extraAssets.push(coverPath);
+        coverPath = rel;
+      } else extraAssets.push(rel);
     } else if (ext === '.md') {
       if (!copyPath) copyPath = rel;
       else extraAssets.push(rel);
@@ -361,6 +372,7 @@ export function resolveAssetsColumn(assetsCell, assetRoot) {
     video_path: videoPath,
     wechat_html_path: wechatHtmlPath,
     native_chapters_path: nativeChaptersPath,
+    chapters_key: chapterInfo?.key ?? null,
     assets: extraAssets,
     unresolved: [...new Set(unresolved)],
   };
@@ -760,6 +772,7 @@ function mergeAssetsPreservingCanonical(existing, incomingAssets = {}) {
     video_path,
     wechat_html_path,
     native_chapters_path,
+    chapters_key: native_chapters_path ? existing.chapters_key || incomingAssets.chapters_key || chaptersKeyOf(existing.platform) : null,
     assets_json: JSON.stringify(mergedAssets),
     assets_unresolved_json: JSON.stringify(mergedUnresolved),
   };
@@ -1062,7 +1075,7 @@ export function mergeDuplicateWorkIntoCanonical(
                 cover_path = ?,
                 video_path = ?,
                 wechat_html_path = ?,
-                native_chapters_path = ?,
+                native_chapters_path = ?, chapters_key = ?,
                 assets_json = ?,
                 assets_unresolved_json = ?,
                 notes_raw = ?,
@@ -1085,6 +1098,7 @@ export function mergeDuplicateWorkIntoCanonical(
         mergedAssets.video_path,
         mergedAssets.wechat_html_path,
         mergedAssets.native_chapters_path,
+        mergedAssets.chapters_key,
         mergedAssets.assets_json,
         mergedAssets.assets_unresolved_json,
         mergedNotes,
@@ -1352,7 +1366,7 @@ export function importLedger(
       statusRaw,
       notesRaw,
       extKey,
-      assets: resolveAssetsColumn(assetsCol, cfg.asset_root),
+      assets: resolveAssetsColumn(assetsCol, cfg.asset_root, platform),
     });
   });
 
@@ -1635,9 +1649,9 @@ export function importLedger(
               id, ext_key, platform, line, line_raw, title, status, status_raw,
               plan_date, scheduled_at, published_at, url, platform_ref, ${qaCol},
               copy_path, cover_path, video_path, wechat_html_path, native_chapters_path,
-              assets_json, assets_unresolved_json, notes_raw, ledger_cells_json,
+              chapters_key, assets_json, assets_unresolved_json, notes_raw, ledger_cells_json,
               imported_at, version, created_by, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'import', ?, ?)`
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'import', ?, ?)`
           ).run(
             workId,
             extKey,
@@ -1658,6 +1672,7 @@ export function importLedger(
             assets.video_path,
             assets.wechat_html_path,
             assets.native_chapters_path,
+            assets.chapters_key,
             JSON.stringify(assets.assets),
             JSON.stringify(assets.unresolved),
             notesRaw,
@@ -1733,6 +1748,7 @@ export function importLedger(
           (mergedAssets.video_path || null) !== (existing.video_path || null) ||
           (mergedAssets.wechat_html_path || null) !== (existing.wechat_html_path || null) ||
           (mergedAssets.native_chapters_path || null) !== (existing.native_chapters_path || null) ||
+          (!isExistingPublished && mergedAssets.chapters_key !== existing.chapters_key) ||
           mergedAssets.assets_json !== String(existing.assets_json || '[]') ||
           mergedAssets.assets_unresolved_json !== String(existing.assets_unresolved_json || '[]') ||
           String(existing.ledger_cells_json || '') !== mergedCellsJson;
@@ -1760,7 +1776,7 @@ export function importLedger(
                       cover_path = ?,
                       video_path = ?,
                       wechat_html_path = ?,
-                      native_chapters_path = ?,
+                      native_chapters_path = ?, chapters_key = ?,
                       assets_json = ?,
                       assets_unresolved_json = ?,
                       notes_raw = ?,
@@ -1782,6 +1798,7 @@ export function importLedger(
               mergedAssets.video_path,
               mergedAssets.wechat_html_path,
               mergedAssets.native_chapters_path,
+              mergedAssets.chapters_key,
               mergedAssets.assets_json,
               mergedAssets.assets_unresolved_json,
               mergedNotes,
@@ -1844,6 +1861,8 @@ export function importLedger(
           existing.notes_raw !== notesRaw ||
           (url !== null && existing.url !== url) ||
           (!existing.cover_path && Boolean(assets.cover_path)) ||
+          (!isExistingPublished && assets.native_chapters_path != null &&
+            (existing.native_chapters_path !== assets.native_chapters_path || existing.chapters_key !== assets.chapters_key)) ||
           existing.ledger_cells_json !== JSON.stringify(ledgerCells);
 
         if (changed) {
@@ -1870,7 +1889,7 @@ export function importLedger(
                         cover_path = ?,
                         video_path = ?,
                         wechat_html_path = ?,
-                        native_chapters_path = ?,
+                        native_chapters_path = ?, chapters_key = ?,
                         assets_json = ?,
                         assets_unresolved_json = ?,
                         compliance_level = 'unchecked',
@@ -1898,6 +1917,7 @@ export function importLedger(
                 assets.video_path,
                 assets.wechat_html_path,
                 assets.native_chapters_path,
+                assets.chapters_key,
                 JSON.stringify(assets.assets),
                 JSON.stringify(assets.unresolved),
                 notesRaw,
@@ -1921,6 +1941,7 @@ export function importLedger(
                         video_path = COALESCE(?, video_path),
                         wechat_html_path = COALESCE(?, wechat_html_path),
                         native_chapters_path = COALESCE(?, native_chapters_path),
+                        chapters_key = COALESCE(?, chapters_key),
                         assets_json = ?,
                         assets_unresolved_json = ?,
                         notes_raw = ?,
@@ -1941,6 +1962,7 @@ export function importLedger(
                 assets.video_path,
                 assets.wechat_html_path,
                 assets.native_chapters_path,
+                assets.chapters_key,
                 JSON.stringify(assets.assets),
                 JSON.stringify(assets.unresolved),
                 notesRaw,

@@ -1,5 +1,5 @@
 {
-  "skillVersion": "2.8.0",
+  "skillVersion": "2.9.0",
   "updatedAt": "2026-12-18",
   "workbenchSchema": {
     "current": 2,
@@ -86,7 +86,7 @@
     "videoComponents": "2.7.1",
     "webClipperDefault": "1.3.6"
   },
-  "botRosterVersion": "3.4.0",
+  "botRosterVersion": "3.5.0",
   "skillLockRevision": "2026-12-18",
   "upgradeOrder": [
     "P0-backup-and-preflight",
@@ -97,6 +97,26 @@
     "P5-new-modules-and-onboarding"
   ],
   "opsTooling": {
+    "videoShowcase": {
+      "script": "scripts/video-showcase.mjs",
+      "purpose": "在本机预览组件、镜头卡并导出选择单",
+      "priority": "P3",
+      "optional": true
+    },
+    "doubaoPreference": {
+      "script": "scripts/doubao-preference.mjs",
+      "dependencies": ["scripts/lib/local-cli-paths.mjs"],
+      "purpose": "管理参考片第二意见偏好，默认关闭",
+      "priority": "P3",
+      "optional": true
+    },
+    "localCliSandbox": {
+      "script": "scripts/local-cli-sandbox.mjs",
+      "dependencies": ["scripts/lib/local-cli-paths.mjs"],
+      "purpose": "探测本地助手，经确认后仅追加目录只读规则",
+      "priority": "P3",
+      "optional": true
+    },
     "doubaoLoginQr": {
       "script": "scripts/doubao-login-qr.mjs",
       "purpose": "按需在本机显示豆包 CLI 登录二维码并自动换码，支持手工登录兜底",

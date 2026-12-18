@@ -3,7 +3,7 @@
     "zhihu_article": { "ratio": [16, 9], "minShort": 675 },
     "xhs_note": { "ratio": [3, 4], "minShort": 1080 },
     "xhs_video": { "ratio": [3, 4], "minShort": 1080 },
-    "douyin": { "ratio": [9, 16], "minShort": 1080 },
+    "douyin": { "ratio": [3, 4], "legacyRatios": [[9, 16]], "minShort": 1080 },
     "bilibili": { "ratio": [16, 9], "minShort": 720 },
     "channels": { "ratio": [6, 7], "minWidth": 1080, "minHeight": 1260 },
     "wechat_mp": { "ratio": [2.35, 1], "minWidth": 900, "minHeight": 383 }

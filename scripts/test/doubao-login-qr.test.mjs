@@ -98,3 +98,21 @@ for(const mode of ['bad','denied']) test('图片读取或账号验证失败时�
   assert.equal((await fetch(url+'image/1')).status,404);
   assert.equal((await exit)[0],1);
 });
+
+test('第二意见仅按明确偏好启用，单次授权不跨片，未安装时先询问', async t => {
+  const {secondOpinion} = await import('../doubao-preference.mjs');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(),'opinion-'));
+  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+  const get = choice => secondOpinion({home,env:{PATH:''},choice});
+  assert.ok(get().ask && !get().enabled && !get().installed);
+  assert.deepEqual(fs.readdirSync(home),[]);
+  assert.ok(get('once').askInstall && get().ask && !get().enabled);
+  assert.ok(!get('skip').enabled && get().ask);
+  assert.ok(get('on').enabled && get().enabled && !get().ask);
+  assert.ok(!get('never').enabled && !get().ask);
+  get('unset');
+  assert.ok(get().ask);
+  assert.throws(()=>get('unknown'));
+  fs.writeFileSync(path.join(home,process.platform==='win32'?'doubao.cmd':'doubao'),'',{mode:0o700});
+  assert.ok(secondOpinion({home,env:{PATH:home}}).installed);
+});

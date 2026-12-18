@@ -1,4 +1,7 @@
+import { ocrImage } from '../adapters/media/image-ocr.mjs';
+import { validateStoredAssetRel } from '../lib/paths.mjs';
 import fs from 'node:fs';
+import { chapterBlock } from '../lib/native-chapters.mjs';
 import path from 'node:path';
 import { probeImageSize, probeVideoStream, scanMp4Faststart } from '../lib/media-probe.mjs';
 import { inspectWechatPlaceholders } from '../lib/wechat-images.mjs';
@@ -75,12 +78,15 @@ function checkCoverSpec(platform, size, specs) {
   const spec = specs.cover?.[platform];
   if (!spec) return { status: 'pass', detail: '无封面比例限制' };
   if (!size) return { status: 'fail', detail: '无法识别封面图片格式或尺寸' };
-  const [rn, rd] = spec.ratio;
+  const ratios = [spec.ratio, ...(spec.legacyRatios || [])];
+  const matched = ratios.find(([n, d]) =>
+    !ratioDeviates(size.width, size.height, n, d, specs.ratioTolerance ?? 0.015));
+  const [rn, rd] = matched || spec.ratio;
   const shortSide = Math.min(size.width, size.height);
-  if (ratioDeviates(size.width, size.height, rn, rd, specs.ratioTolerance ?? 0.015)) {
+  if (!matched) {
     return {
       status: 'fail',
-      detail: `${size.width}×${size.height}，偏离目标比例 ${rn}:${rd}`,
+      detail: `${size.width}×${size.height}，偏离目标比例 ${ratios.map(r => r.join(':')).join(' 或 ')}`,
     };
   }
   if (spec.minShort && shortSide < spec.minShort) {
@@ -95,39 +101,26 @@ function checkCoverSpec(platform, size, specs) {
   return { status: 'pass', detail: `${size.width}×${size.height}，符合 ${rn}:${rd}` };
 }
 
-export function checkPriceRedline(text, lex = loadLexicon()) {
-  if (!text) return { status: 'pass', detail: '无价格词命中' };
-  const priceRe = /(?:售价|定价|原价|报价|会员价|限时价|拼团价|优惠价|折扣价|[¥￥]\s*\d)/g;
-  const brandWords = Array.isArray(lex.brand_words) ? lex.brand_words.filter(Boolean) : [];
-  const brandRe =
-    brandWords.length > 0
-      ? new RegExp(brandWords.map((w) => String(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|'), 'i')
-      : null;
-  const yuanRe = /\d+(?:\.\d+)?\s*(?:元|块)/;
+function alternatives(words) {
+  return [...new Set(words.filter(Boolean))].sort((a,b) => b.length - a.length)
+    .map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') || '(?!)';
+}
 
-  let m;
-  let sawPriceWord = false;
-  while ((m = priceRe.exec(text)) !== null) {
-    sawPriceWord = true;
-    if (brandRe) {
-      const start = Math.max(0, m.index - 30);
-      const end = Math.min(text.length, m.index + m[0].length + 30);
-      const windowText = text.slice(start, end);
-      if (brandRe.test(windowText)) {
-        return {
-          status: 'fail',
-          detail: `命中己方品牌词+价格词：「${m[0]}」`,
-        };
-      }
+export function checkPriceRedline(text, lex = loadLexicon()) {
+  const terms = lex.price_words ?? loadLexicon().price_words;
+  const price = new RegExp(alternatives(terms) + '|[¥￥]\\s*\\d', 'gi');
+  const brand = new RegExp(alternatives(lex.brand_words || []), 'gi');
+  let previous;
+  const combined = new RegExp('(' + brand.source + ')|' + price.source, 'gi');
+  for (const m of text.matchAll(combined)) {
+    if (previous && !!previous[1] !== !!m[1] && m.index - previous.index - previous[0].length <= 30) {
+      const hit = m[1] ? previous[0] : m[0];
+      return {status:'fail', detail:'命中己方品牌词+价格词：「' + hit + '」'};
     }
+    previous = m;
   }
-  if (sawPriceWord || yuanRe.test(text)) {
-    return {
-      status: 'pass',
-      detail: '含行业反差数字（未命中己方品牌词），AI 判定合规、无需人工确认',
-    };
-  }
-  return { status: 'pass', detail: '无价格词命中' };
+  return {status:'pass', detail:price.test(text) || /\d+(?:\.\d+)?\s*(?:元|块)/.test(text)
+    ? '含行业反差数字，未命中己方报价组合' : '无价格词命中'};
 }
 
 const CONTACT_CLAUSE_BREAK_RE = /[，,。；;！？!?\n\r|｜（）()【】[\]]|(?:但是|不过|而是|改为|换成|只需|直接|可以|但)/g;
@@ -175,7 +168,7 @@ function isNegatedContactMention(text, matchStart, prevMatchEnd) {
 
 export function checkContactRedline(text, platform, lex = loadLexicon()) {
   if (!text) return { status: 'pass', detail: '无联系方式或外链' };
-  const contactRe = /(?:微信号|加我?微|加我?V|vx[:：]|wx[:：]|二维码|私信领取)/gi;
+  const contactRe = new RegExp(alternatives(lex.contact_words ?? loadLexicon().contact_words),'gi');
   let prevMatchEnd = 0;
   let cm;
   while ((cm = contactRe.exec(text)) !== null) {
@@ -188,10 +181,11 @@ export function checkContactRedline(text, platform, lex = loadLexicon()) {
   const urlRe = /https?:\/\/([^\s/)"'>]+)/gi;
   let um;
   while ((um = urlRe.exec(text)) !== null) {
-    const host = um[1].toLowerCase().replace(/^www\./, '');
+    let host;
+    try { host = new URL(um[0]).hostname.toLowerCase(); } catch { host = ''; }
     const ok = [...allowedDomains].some((d) => host === d || host.endsWith('.' + d));
     if (!ok) {
-      return { status: 'fail', detail: `可见文本含非允许外链：${um[1]}` };
+      return { status: 'fail', detail: `可见文本含非允许外链：「${host || "无效地址"}」` };
     }
   }
   return { status: 'pass', detail: '无联系方式或违规外链' };
@@ -205,6 +199,87 @@ export function checkInduceRedline(text, lex = loadLexicon()) {
     }
   }
   return { status: 'pass', detail: '无诱导词' };
+}
+
+// 文本与图片共用同一套判定。报告只带词面或域名，不回显账号、凭据值和链接参数。
+export function scanTerms(input, platform, lex = loadLexicon(), features = variantMetaOf(platform)?.features || {}) {
+  const text = String(input || '').normalize('NFKC').replace(/[\u200b-\u200d\ufeff]/g,'');
+  const results = [
+    {item:'PRICE_REDLINE', ...checkPriceRedline(text,lex)},
+    {item:'CONTACT_REDLINE', ...checkContactRedline(text,platform,lex)},
+  ];
+  if (features.induceRedlineCheck) results.push({item:'INDUCE_REDLINE', ...checkInduceRedline(text,lex)});
+  function check(item, words, label, status = 'fail', hint = '') {
+    const hits = [];
+    for (const word of words || []) {
+      const matcher = word === '第一' ? /第一(?![步条个次篇期天轮阶段版页回眼时间线名])/g
+        : new RegExp(alternatives([word]),'ig');
+      for (const m of text.matchAll(matcher)) {
+        if (item === 'PLATFORM_FORBIDDEN' && isNegatedContactMention(text, m.index, 0) &&
+            (lex.contact_words || []).some(w => w.startsWith(word) && text.startsWith(w,m.index))) continue;
+        hits.push({word, index:m.index});
+        break;
+      }
+    }
+    if (!hits.length) return;
+    hits.sort((a,b)=>a.index-b.index || b.word.length-a.word.length);
+    const detail = hits.filter((h,i) => !hits.slice(0,i).some(a=>a.index+a.word.length>=h.index+h.word.length))
+      .map(h=>'「'+h.word+'」第'+(h.index+1)+'字').join('、');
+    results.push({item,status,detail:label+'：'+detail+hint});
+  }
+  if (features.externalWordsCheck) {
+    const code = features.externalWordsRuleCode || 'EXTERNAL_WORDS';
+    check(code,lex.external_platform_words,'命中外部平台违禁词');
+    if (!results.some(x=>x.item===code)) results.push({item:code,status:'pass',detail:'无外部平台违禁词'});
+  }
+  if (features.platformForbiddenCheck) {
+    const seen = features.externalWordsCheck ? lex.external_platform_words || [] : [];
+    check('PLATFORM_FORBIDDEN',(lex.platform_forbidden_words?.[platform] || []).filter(x=>!seen.includes(x)),'平台禁词');
+  }
+  check('REDIRECT_REDLINE',lex.redirect_words,'站外跳转指引');
+  check('WEALTH_REDLINE',lex.wealth_words,'涉传或夸大收益');
+  check('AD_REDLINE',lex.ad_red_words,'高危宣传用语');
+  check('PRIVACY_REDLINE',[...(lex.privacy_words || []),...(lex.private_privacy_words || [])],'疑似隐私或凭据泄露');
+  check('AD_WARNING',lex.ad_warn_words,'请复核宣传语境','warn');
+  check('BRAND_WARNING',lex.brand_term_warn_words,'品牌口径需确认','warn',
+    lex.brand_term_replacement ? '，建议写作 '+lex.brand_term_replacement : '');
+  return results;
+}
+
+export function imagePaths(work) {
+  const assets = Array.isArray(work.assets) ? work.assets : JSON.parse(work.assets_json || '[]');
+  return [...new Set([work.cover_path,work.cover_portrait_path,...assets]
+    .filter(p=>typeof p==='string' && /\.(?:png|jpe?g|webp)$/i.test(p)))];
+}
+
+async function checkImages(work,cfg,lex,features,ocrImageFn) {
+  const files = imagePaths(work);
+  const item = 'IMAGE_OCR_REDLINE';
+  const results = [];
+  for (const rel of files) {
+    const filename = path.basename(rel);
+    let result;
+    try {
+      if (!cfg?.asset_root || path.isAbsolute(rel) || rel.split(/[\\/]/).includes('..')) throw Error();
+      const abs = path.resolve(cfg.asset_root,rel);
+      if (Array.isArray(cfg.asset_dirs) && cfg.asset_dirs.length) validateStoredAssetRel(cfg,rel);
+      if (fs.existsSync(abs) && !fs.realpathSync(abs).startsWith(fs.realpathSync(cfg.asset_root)+path.sep)) throw Error();
+      result = await ocrImageFn(abs);
+    } catch { result = null; }
+    if (typeof result === 'string') result = {available:true,text:result};
+    if (!result?.available || typeof result.text !== 'string') {
+      results.push({item,status:'warn',detail:'当前环境未启用图片文字识别，请人工核对封面与配图（'+filename+'）'});
+      continue;
+    }
+    const visible = result.text.replace(/(?<=[\p{Script=Han}])\s+(?=[\p{Script=Han}])/gu,'');
+    for (const hit of scanTerms(visible,work.platform,lex,features)) {
+      if (hit.status === 'pass') continue;
+      const label = hit.status === 'fail' ? '图片文字识别命中违禁词' : '图片用语请人工核对';
+      results.push({item,status:hit.status,detail:label+'（'+filename+'：'+hit.detail+'）'});
+    }
+  }
+  if (!results.length && files.length) results.push({item,status:'pass',detail:files.length+' 张图片未命中禁词'});
+  return results.sort((a,b)=>Number(b.status==='fail')-Number(a.status==='fail'));
 }
 
 export function lintSuggestedReply(replyText, platform = schemaMeta().defaultLintVariant || 'default') {
@@ -230,7 +305,7 @@ function readTextIfExists(assetRoot, relPath) {
   }
 }
 
-export async function runComplianceCheck(work, cfg, { probeVideoFn = probeVideoStream } = {}) {
+export async function runComplianceCheck(work, cfg, { probeVideoFn = probeVideoStream, ocrImageFn = ocrImage } = {}) {
   const specs = loadPlatformSpecs();
   const lex = loadLexicon({ userDir: cfg?.user_dir ?? null });
   const assetRoot = cfg?.asset_root || '';
@@ -247,6 +322,8 @@ export async function runComplianceCheck(work, cfg, { probeVideoFn = probeVideoS
   const isRichHtml = Boolean(features.htmlRichText);
   const visibleCombined = [
     work.title || '',
+    work.short_title || '',
+    work.subtitle_text || '',
     work.desc_text || '',
     isRichHtml && visibleHtmlText ? visibleHtmlText : copyText,
     isRichHtml ? '' : visibleHtmlText,
@@ -323,29 +400,8 @@ export async function runComplianceCheck(work, cfg, { probeVideoFn = probeVideoS
     }
   }
 
-  // 6. External platform sensitive words check (feature-driven)
-  if (features.externalWordsCheck) {
-    const ruleCode = features.externalWordsRuleCode || 'EXTERNAL_WORDS';
-    const textToScan = [work.title || '', work.desc_text || '', copyText].join('\n');
-    const extWords = Array.isArray(lex.external_platform_words) ? lex.external_platform_words : [];
-    const hit = extWords.find((w) => textToScan.includes(w));
-    if (hit) {
-      checklist.push({ item: ruleCode, status: 'fail', detail: `命中外部平台违禁词：「${hit}」` });
-    } else {
-      checklist.push({ item: ruleCode, status: 'pass', detail: '无外部平台违禁词' });
-    }
-  }
-
-  // 7. PRICE_REDLINE (all platforms, visible text only)
-  checklist.push({ item: 'PRICE_REDLINE', ...checkPriceRedline(visibleCombined, lex) });
-
-  // 8. CONTACT_REDLINE (all platforms, visible text only — NEVER scans HTML src/href!)
-  checklist.push({ item: 'CONTACT_REDLINE', ...checkContactRedline(visibleCombined, platform, lex) });
-
-  // 9. INDUCE_REDLINE (feature-driven)
-  if (features.induceRedlineCheck) {
-    checklist.push({ item: 'INDUCE_REDLINE', ...checkInduceRedline(visibleCombined, lex) });
-  }
+  checklist.push(...scanTerms(visibleCombined,platform,lex,features));
+  if (features.imageOcrCheck) checklist.push(...await checkImages(work,cfg,lex,features,ocrImageFn));
 
   // 10. Description 00:00 timestamp check (feature-driven)
   if (features.forbidDescZeroTimestamp) {
@@ -500,15 +556,7 @@ export async function runComplianceCheck(work, cfg, { probeVideoFn = probeVideoS
     if (hasChapFile) {
       try {
         const chapJson = JSON.parse(fs.readFileSync(chapAbs, 'utf8'));
-        let entry = chapJson[key];
-        if (!entry && Array.isArray(chapJson.chapters)) {
-          const filePlat = String(chapJson.platform || '').toLowerCase();
-          const norm = (v) => String(v || '').toLowerCase().replace(/[_-]/g, '');
-          if (!filePlat || norm(filePlat) === norm(key) || norm(filePlat) === norm(platform)) {
-            entry = chapJson;
-          }
-        }
-        chapEntry = entry || null;
+        chapEntry = chapterBlock(chapJson, platform, key, path.basename(chapAbs));
       } catch (e) {
         chapParseErr = e;
       }
@@ -558,6 +606,10 @@ export async function runComplianceCheck(work, cfg, { probeVideoFn = probeVideoS
       }
       for (let i = 0; i < chs.length && !err; i += 1) {
         const cur = chs[i];
+        if (cur.start_seconds == null || !Number.isFinite(Number(cur.start_seconds))) {
+          err = `第 ${i + 1} 段没有有效的开始时间`;
+          break;
+        }
         if (i > 0 && Number(cur.start_seconds) <= Number(chs[i - 1].start_seconds)) {
           err = `第 ${i + 1} 段的开始时间必须比上一段晚`;
         }

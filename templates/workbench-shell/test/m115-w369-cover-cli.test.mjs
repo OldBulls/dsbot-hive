@@ -157,9 +157,9 @@ function spawnWbCliAsync(args, envExtra = {}) {
   });
 }
 
-test('W369-1: covers all 6 platforms and all 12 cover specs with exact pixel dimensions and aliases', () => {
+test('W369-1: covers all 6 platforms and all 14 cover specs with exact pixel dimensions and aliases', () => {
   const all = listCoverSpecs(SPECS);
-  assert.equal(all.length, 12, 'should expose exactly 12 specs across 6 platforms');
+  assert.equal(all.length, 14, 'should expose exactly 14 specs across 6 platforms');
 
   const expected = [
     ['xiaohongshu', 'portrait', 1080, 1440, '3:4'],
@@ -167,8 +167,10 @@ test('W369-1: covers all 6 platforms and all 12 cover specs with exact pixel dim
     ['zhihu', 'card', 1080, 810, '4:3'],
     ['channels', 'portrait', 1080, 1260, '6:7'],
     ['channels', 'landscape', 1920, 1080, '16:9'],
-    ['douyin', 'portrait', 1080, 1920, '9:16'],
-    ['douyin', 'landscape', 1920, 1080, '16:9'],
+    ['douyin', 'portrait', 1080, 1440, '3:4'],
+    ['douyin', 'landscape', 1200, 900, '4:3'],
+    ['douyin', 'legacy_9x16', 1080, 1920, '9:16'],
+    ['douyin', 'legacy_16x9', 1920, 1080, '16:9'],
     ['bilibili', 'landscape', 1920, 1080, '16:9'],
     ['bilibili', 'portrait', 1080, 1920, '9:16'],
     ['wechat_mp', 'headline', 900, 383, '2.35:1'],
@@ -191,7 +193,9 @@ test('W369-1: covers all 6 platforms and all 12 cover specs with exact pixel dim
   assert.equal(resolveCoverSpec('zhihu_4x3', '', SPECS).height, 810);
   assert.equal(resolveCoverSpec('视频号', '', SPECS).specKey, 'channels:portrait');
   assert.equal(resolveCoverSpec('视频号', '横版', SPECS).specKey, 'channels:landscape');
-  assert.equal(resolveCoverSpec('抖音', '16:9', SPECS).specKey, 'douyin:landscape');
+  assert.equal(resolveCoverSpec('douyin', '', SPECS).aspect, '3:4');
+  assert.equal(resolveCoverSpec('抖音', '4:3', SPECS).specKey, 'douyin:landscape');
+  assert.equal(resolveCoverSpec('抖音', '16:9', SPECS).specKey, 'douyin:legacy_16x9');
   assert.equal(resolveCoverSpec('B站', '竖屏', SPECS).specKey, 'bilibili:portrait');
   assert.equal(resolveCoverSpec('wechat', '', SPECS).specKey, 'wechat_mp:headline');
   assert.equal(resolveCoverSpec('公众号', '周日次条', SPECS).specKey, 'wechat_mp:secondary');
@@ -224,8 +228,9 @@ test('W369-2: adaptation modes & needs_visual_review flags across existing nativ
     check('zhihu', 'card', 'generic-adaptive', true, 1080, 810);
     check('channels', 'portrait', 'generic-adaptive', true, 1080, 1260);
     check('channels', 'landscape', 'cross-platform-reuse', true, 1920, 1080);
-    check('douyin', 'portrait', 'generic-adaptive', true, 1080, 1920);
-    check('douyin', 'landscape', 'cross-platform-reuse', true, 1920, 1080);
+    check('douyin', 'portrait', 'generic-adaptive', true, 1080, 1440);
+    check('douyin', 'landscape', 'generic-adaptive', true, 1200, 900);
+    check('douyin', 'legacy_16x9', 'cross-platform-reuse', true, 1920, 1080);
     check('bilibili', 'landscape', 'cross-platform-reuse', true, 1920, 1080);
     check('bilibili', 'portrait', 'generic-adaptive', true, 1080, 1920);
     check('wechat_mp', 'secondary', 'generic-adaptive', true, 900, 900);
@@ -722,7 +727,7 @@ test('W369-8: wb cover CLI subcommands and real/verified headless rendering acro
     assert.equal(specsRes.status, 0, specsRes.stderr);
     const specsJson = JSON.parse(specsRes.stdout);
     assert.equal(specsJson.ok, true);
-    assert.equal(specsJson.count, 12);
+    assert.equal(specsJson.count, 14);
 
     // wb cover list (uses neutral starter registry)
     const listRes = runWbCli(['cover', 'list'], env);
@@ -751,7 +756,8 @@ test('W369-8: wb cover CLI subcommands and real/verified headless rendering acro
       ['zhihu', 'landscape', 1080, 608, 'aspect-scaled', true],
       ['zhihu', 'card', 1080, 810, 'generic-adaptive', true],
       ['channels', 'portrait', 1080, 1260, 'generic-adaptive', true],
-      ['douyin', 'portrait', 1080, 1920, 'generic-adaptive', true],
+      ['douyin', 'portrait', 1080, 1440, 'generic-adaptive', true],
+      ['douyin', 'landscape', 1200, 900, 'generic-adaptive', true],
       ['bilibili', 'landscape', 1920, 1080, 'cross-platform-reuse', true],
       ['wechat_mp', 'secondary', 900, 900, 'generic-adaptive', true],
       ['wechat_mp', 'workbench_portrait', 1080, 1440, 'cross-platform-reuse', true],
@@ -763,7 +769,7 @@ test('W369-8: wb cover CLI subcommands and real/verified headless rendering acro
       titleLine1: '统一封面引擎验证',
       titleLine2Plain: '全平台',
       titleLine2Highlight: '精确尺寸',
-      subtitle: '覆盖六平台十二项规格与自适应版式',
+      subtitle: '覆盖六平台十四项规格与自适应版式',
       point1: '原生模板直接复用',
       point2: '缺规格参数化通用版式补齐',
       point3: '发布前标注视觉走查提醒',

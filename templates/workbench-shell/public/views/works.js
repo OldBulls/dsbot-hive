@@ -106,7 +106,7 @@ export async function renderWorks(root, query) {
         text: '全部重新检测',
         onClick: async (ev) => {
           const btn = ev.currentTarget;
-          const ok = await confirmDialog('全部重新检测', '将对全部作品重新运行 14 条合规门禁规则，是否继续？', '开始检测');
+          const ok = await confirmDialog('全部重新检测', '将对全部作品重新运行 各项合规门禁规则，是否继续？', '开始检测');
           if (!ok) return;
           await withBusyButton(btn, '检测中…', async () => {
             try {
@@ -375,7 +375,7 @@ export async function renderWorks(root, query) {
             isSingle
               ? el('p', {
                   class: 'muted',
-                  text: `变现线：${lineLabel} · 点击弹出完整素材与 14 条合规预检详情`,
+                  text: `变现线：${lineLabel} · 点击弹出完整素材与 各项合规预检详情`,
                 })
               : null,
             el('div', { class: 'poster-mt' }, [

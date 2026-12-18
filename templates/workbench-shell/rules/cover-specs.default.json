@@ -134,27 +134,51 @@
       "variants": {
         "portrait": {
           "specKey": "douyin:portrait",
+          "label": "抖音 3:4 竖版主封面",
+          "width": 1080,
+          "height": 1440,
+          "aspect": "3:4",
+          "layoutMode": "portrait-3x4",
+          "aliases": ["portrait", "default", "3:4", "3x4", "1080x1440", "竖屏", "竖版", "主封面"],
+          "templateKeys": ["douyin:portrait", "douyin_3x4"],
+          "fallbackTemplateKeys": [],
+          "safeZone": "亮底，标题居中，避让顶部与底部操作区"
+        },
+        "landscape": {
+          "specKey": "douyin:landscape",
+          "label": "抖音 4:3 横向副封面",
+          "width": 1200,
+          "height": 900,
+          "aspect": "4:3",
+          "layoutMode": "landscape-4x3",
+          "aliases": ["landscape", "4:3", "4x3", "1200x900", "横屏", "横版"],
+          "templateKeys": ["douyin:landscape", "douyin_4x3"],
+          "fallbackTemplateKeys": [],
+          "safeZone": "亮底满幅出血，无外框或白边，核心文字与主体避开四周裁切区"
+        },
+        "legacy_9x16": {
+          "specKey": "douyin:legacy_9x16",
           "label": "抖音 9:16 竖屏封面",
           "width": 1080,
           "height": 1920,
           "aspect": "9:16",
           "layoutMode": "portrait-9x16",
-          "aliases": ["portrait", "default", "9:16", "9x16", "1080x1920", "竖屏", "竖版"],
+          "aliases": ["9:16", "9x16", "1080x1920"],
           "templateKeys": ["douyin:portrait", "douyin_portrait", "douyin"],
           "fallbackTemplateKeys": [],
           "safeZone": "上下避让顶部导航与底部标题/互动区（核心内容落在中部 60% 安全带）"
         },
-        "landscape": {
-          "specKey": "douyin:landscape",
-          "label": "抖音 16:9 横屏封面",
+        "legacy_16x9": {
+          "specKey": "douyin:legacy_16x9",
+          "label": "抖音旧版 16:9 横向副封面（仅历史适配，不作主封面）",
           "width": 1920,
           "height": 1080,
           "aspect": "16:9",
           "layoutMode": "landscape-16x9",
-          "aliases": ["landscape", "16:9", "16x9", "1920x1080", "横屏", "横版"],
+          "aliases": ["16:9", "16x9", "1920x1080"],
           "templateKeys": ["douyin:landscape", "douyin_landscape", "douyin_16x9"],
           "fallbackTemplateKeys": ["zhihu"],
-          "safeZone": "16:9 横屏信息流，标题高对比度集中于左半或中上部"
+          "safeZone": "仅用于旧版横向素材适配，新稿横槽使用 4:3，主封面使用 3:4"
         }
       }
     },

@@ -1,10 +1,12 @@
 # 长期视频组件与镜头机制总库
 
+[打开离线效果展厅](showcase/index.html) · [选择单用法](../../references/28-video-flywheel-and-ab-roll-guide.md)。322 个核心文件之外，展厅另含页面、摘要清单、69 张图片和 7 段视频。演示画面不作为成片素材。
+
 新增原语在 `original/primitives/`，与 16 张机制卡镜像配套，产品推荐目录仍为 46 项。
 
 > **学员版随包分发说明（`dsbot-hive` `templates/video-components/`）**：本目录已随技能包完整内置全部 `MIT` / `Apache-2.0` 商业合规纯文本核心资产（`original/` 16 机制卡 + `original/neo-editorial-flow/` 4 个自编 MIT 通用组件［已完成单测、严格 `tsc`、`9:16` + `16:9` 实渲并经 W453 独立对抗审计通过转正为 `ready-render-verified`］、`adapted/` 6 大件族 12 个真机渲染验真组件、`vendor/video-shotcraft/{assets,references,template}` 124 卡与核心源码、`vendor/muzhi-shotcraft/` 33 唯一增量卡、`vendor/muzhi-semantic-actions/`、`vendor/muzhi-knowledge-pilot/`、`catalog.json`（`v0.6.0`，46 条）、`shot-cards-index.json`（157 卡）、`shot-cards-overrides.json`、`sequence-recipes.json`、`_inventory/summary.json`、`INVENTORY.md`、`ADAPTATION-QUEUE.md` 及全部原始 `LICENSE`/`NOTICE`/`SOURCE.md`）。为控制发包体量并隔离示例品牌，**本随包版跳过** `vendor/video-shotcraft/demos/`（231 份参考源码，约 3.0 MB；需要时运行 `node <技能目录>/scripts/install-skills.mjs --only video-shotcraft` 按需获取上游仓库）及 `_inventory/` 其余 7 份逐仓库原始调研 JSON（约 612 KB，总览见 `INVENTORY.md` 与 `_inventory/summary.json`）；`OrenCut` / `FredTalk` / `Hypit` / `UVR6` 因许可或预烘焙形态阻断零文件入库。
 
-本目录是面向知识口播与产品宣传片长期积累的**商业合规、纯文本、零二进制媒体**视频组件与镜头配方总库。入库资产严格限定为自研 `MIT` 资产及许可证清晰允许带署名商用的上游纯源码/配方卡（`Apache-2.0` / `MIT`），彻底隔离未清权快照、预烘焙死视频、受限商业字体与 Copyleft 传染素材。
+本目录是面向知识口播与产品宣传片长期积累的**商业合规**视频组件与镜头配方总库。入库资产严格限定为自研 `MIT` 资产及许可证清晰允许带署名商用的上游纯源码/配方卡（`Apache-2.0` / `MIT`），彻底隔离未清权快照、预烘焙死视频、受限商业字体与 Copyleft 传染素材。
 
 > 全量跨仓库逐项盘点见 **[`INVENTORY.md`](./INVENTORY.md)**（中文总览）与 **[`_inventory/summary.json`](./_inventory/summary.json)**（7 大来源全量机器可读 JSON）；可用性分级、已完成适配成果与 231 份 ShotCraft Demo 分诊见 **[`ADAPTATION-QUEUE.md`](./ADAPTATION-QUEUE.md)**；真实渲染验真记录见 **[`adapted/VERIFICATION.md`](./adapted/VERIFICATION.md)**。
 

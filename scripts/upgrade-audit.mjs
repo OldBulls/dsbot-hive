@@ -14,6 +14,7 @@
  *        [--probe-health] [--help|-h]
  */
 import crypto from 'node:crypto';
+import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -64,6 +65,25 @@ const REQUIRED_SKILL_FILES = [
   'references/31-draft-prefill-and-verify.md',
   'references/32-skill-collaboration-and-selection.md',
   'references/33-doubao-cli-second-opinion.md',
+  'references/34-copy-atomic-blocks.md',
+  'references/35-douyin-video-deconstruct.md',
+  'scripts/video-showcase.mjs',
+  'references/36-local-cli-sandbox-readonly.md',
+  'references/37-demand-calibration-and-benchmark-gate.md',
+  'scripts/doubao-preference.mjs',
+  'scripts/local-cli-sandbox.mjs',
+  'scripts/lib/local-cli-paths.mjs',
+  'templates/video-components/showcase/index.html',
+  'templates/video-components/showcase/assets.json',
+  'templates/kb-copy-engine/README.md',
+  'templates/kb-copy-engine/20_Projects/selfmedia/已发索引.md',
+  'templates/kb-copy-engine/90_System/写作积木池.md',
+  'templates/kb-copy-engine/90_System/表达偏好_全局铁律.md',
+  'templates/kb-copy-engine/90_System/题材切片/_模板.md',
+  'templates/growth-calibration/README.md',
+  'templates/growth-calibration/需求加权归因模板.md',
+  'templates/growth-calibration/对标账号商业闭环准入卡.md',
+  'templates/growth-calibration/增长漏斗分段复盘模板.md',
   'scripts/doubao-login-qr.mjs',
 ];
 
@@ -1085,7 +1105,19 @@ export async function runUpgradeAudit({
   // Optional capability. Missing speech tools never block the base upgrade.
   const localTranscription = probeOptionalTranscription();
   lines.push('本地视频转写（可选） ' + localTranscription.guidance);
+  let doubaoSecondOpinion;
+  try {
+    if (missingSkillFiles.some(x => ['scripts/doubao-preference.mjs','scripts/lib/local-cli-paths.mjs'].includes(x))) throw Error();
+    doubaoSecondOpinion = createRequire(import.meta.url)('./doubao-preference.mjs')
+      .secondOpinion({env, home:homeDir, stateFile:resolvedStateFile});
+  } catch {
+    doubaoSecondOpinion = { optional:true, installed:null, enabled:false, preference:'unset',
+      guidance:'可选：参考片拆解后的豆包 CLI 第二意见，开启方式见分册33。请先修复偏好脚本。' };
+  }
+  const installedLabel = doubaoSecondOpinion.installed === null ? '未检测' : doubaoSecondOpinion.installed ? '已装' : '未装';
+  lines.push('豆包 CLI（' + installedLabel + '） ' + doubaoSecondOpinion.guidance);
   return {
+    doubaoSecondOpinion,
     localTranscription,
     ok: summary.missing === 0 && summary.misconfigured === 0 && summary.needsGuide === 0,
     readOnly: true,

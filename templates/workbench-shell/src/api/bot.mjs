@@ -1,3 +1,4 @@
+import { guardDraftTransition, recordRiskReview, prefillCheck } from '../rules/risk-review.mjs';
 import { sendJson, WbError } from '../http/errors.mjs';
 import { readJsonBody } from '../http/guard.mjs';
 import { sha256Hex } from '../lib/hash.mjs';
@@ -22,7 +23,7 @@ async function withBotIdempotency(ctx, req, res, traceId, fn) {
     throw new WbError('INVALID_REQUEST', 400, 'Idempotency-Key header is required for /api/bot/* writes');
   }
   const { raw, body } = await readJsonBody(req);
-  const requestSha = sha256Hex(raw);
+  const requestSha = sha256Hex(String(req.url || '').split('?')[0].endsWith('/risk-review') ? req.url + '\n' + raw : raw);
   const scope = `bot:${bot.botName}`;
   const now = nowMs();
 
@@ -87,8 +88,14 @@ export async function handleBotUpsertWork(ctx, req, res, params, url, traceId) {
     const existing = ctx.db.prepare('SELECT * FROM works WHERE ext_key = ?').get(extKey);
     let workId;
     if (existing) {
+      await guardDraftTransition(ctx,existing,{...existing,status,platform,title,
+        short_title:body.short_title ?? existing.short_title,desc_text:body.desc_text ?? existing.desc_text,
+        cover_path:coverPath ?? existing.cover_path,cover_portrait_path:hasPortraitField ? coverPortraitPath : existing.cover_portrait_path,
+        video_path:videoPath ?? existing.video_path,copy_path:copyPath ?? existing.copy_path,
+        wechat_html_path:wechatHtmlPath ?? existing.wechat_html_path,assets_json:assetsArr.length ? JSON.stringify(assetsArr) : existing.assets_json,
+        native_chapters_path:chaptersPath ?? existing.native_chapters_path,chapters_key:body.chapters_key ?? existing.chapters_key});
       workId = existing.id;
-      ctx.db
+      const updated = ctx.db
         .prepare(
           `UPDATE works
               SET platform = ?, line = ?, title = ?, short_title = ?, desc_text = ?,
@@ -96,7 +103,7 @@ export async function handleBotUpsertWork(ctx, req, res, params, url, traceId) {
                   platform_ref = ?, ${qaCol} = ?, cover_path = ?, cover_portrait_path = ?, video_path = ?, copy_path = ?,
                   wechat_html_path = ?, assets_json = ?, native_chapters_path = ?, chapters_key = ?,
                   version = version + 1, updated_at = ?
-            WHERE id = ?`
+            WHERE id = ? AND version = ?`
         )
         .run(
           platform,
@@ -120,8 +127,9 @@ export async function handleBotUpsertWork(ctx, req, res, params, url, traceId) {
           chaptersPath ?? existing.native_chapters_path,
           body.chapters_key ?? existing.chapters_key,
           now,
-          workId
+          workId, existing.version
         );
+      if (!updated.changes) throw new WbError('CONFLICT',409,'作品已变化，请重试');
     } else {
       workId = ulid(now);
       ctx.db
@@ -189,7 +197,7 @@ export async function handleBotUpsertWork(ctx, req, res, params, url, traceId) {
       detail: { ext_key: extKey, compliance_level: report.level },
     });
 
-    return { status: existing ? 200 : 201, data: { work: serializeWork(finalRow) } };
+    return { status: existing ? 200 : 201, data: { work: serializeWork(finalRow,ctx) } };
   });
 }
 
@@ -227,6 +235,7 @@ export async function handleBotPatchWork(ctx, req, res, params, url, traceId) {
         ? validateStoredAssetRel(ctx.cfg, body.cover_portrait_path)
         : (row.cover_portrait_path ?? null);
 
+    await guardDraftTransition(ctx,row,{...row,status:nextStatus,cover_portrait_path:nextCoverPortraitPath});
     let nextDispatchedAt = row.dispatched_at ? Number(row.dispatched_at) : null;
     let nextDispatchedTo = row.dispatched_to || null;
     if (body.dispatched_at !== undefined) {
@@ -277,7 +286,7 @@ export async function handleBotPatchWork(ctx, req, res, params, url, traceId) {
       result: 'ok',
       detail: { status: nextStatus, compliance_level: report.level },
     });
-    return { status: 200, data: { work: serializeWork(finalRow) } };
+    return { status: 200, data: { work: serializeWork(finalRow,ctx) } };
   });
 }
 
@@ -599,4 +608,19 @@ export async function handleBotPostHeartbeat(ctx, req, res, params, url, traceId
       },
     };
   });
+}
+
+export async function handleBotRiskReview(ctx,req,res,params,url,traceId) {
+  await withBotIdempotency(ctx,req,res,traceId,async (bot,body) => {
+    const record=await recordRiskReview(ctx,params.id,{
+      state:body.state,note:body.note,confirmWarnings:body.confirm_warnings,version:body.version
+    },{traceId,actorRole:'bot',actorLabel:bot.botName});
+    return {status:200,data:{work:record}};
+  });
+}
+
+export async function handleBotPrefillCheck(ctx,req,res,params) {
+  ctx.auth.requireBotAuth(req);
+  const result=await prefillCheck(ctx,params.id);
+  sendJson(res,result.draft_allowed ? 200 : 409,result);
 }

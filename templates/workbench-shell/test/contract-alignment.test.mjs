@@ -84,13 +84,14 @@ const CASES = [
     name: '极限词',
     title: '一条普通经验',
     body: '这是全网第一的方法',
-    instLevel: 'green',
-    instRules: [],
+    instLevel: 'red',
+    instRules: ['AD_REDLINE', 'AD_WARNING'],
+    beforeGrading: {level:'green',rules:[]},
     tplLevel: 'yellow',
     tplRules: ['extreme-words'],
     whitelist: {
-      level: '能力差异：实例不做广告法极限词检查（该风险由人工复核），母版默认带这类通用词表。',
-      rules: '因此实例无命中、母版命中 extreme-words。',
+      level: '分级词库将高危宣传语判红，旧母版只提醒。',
+      rules: '实例分别记录高危与边缘用语，旧母版只记录 extreme-words。',
     },
   },
   {
@@ -143,9 +144,11 @@ test('合规契约：实例与母版对同一输入的 level / hits[].rule 保�
         const tplRules = tpl.hits.map((h) => h.rule).sort();
 
         assert.equal(inst.level, c.instLevel, `${c.name}：实例 level 变了`);
-        assert.equal(tpl.level, inst.level, `${c.name}：2.0 母版与实例 level 必须完全一致`);
+        // 2.8 及更早的已装母版尚无分级引擎，单独锁定旧输出；同版本仍严格对拍。
+        const old = typeof tplModule.scanTerms !== "function" && c.beforeGrading;
+        assert.equal(tpl.level, old ? old.level : inst.level, `${c.name}：2.0 母版与实例 level 必须完全一致`);
         assert.deepEqual(instRules, [...c.instRules].sort(), `${c.name}：实例命中规则变了`);
-        assert.deepEqual(tplRules, instRules, `${c.name}：2.0 母版与实例命中规则必须完全一致`);
+        assert.deepEqual(tplRules, old ? old.rules : instRules, `${c.name}：2.0 母版与实例命中规则必须完全一致`);
         assert.equal(typeof inst.checkedAt, 'number');
         assert.equal(typeof tpl.checkedAt, 'number');
         for (const h of [...inst.hits, ...tpl.hits]) {

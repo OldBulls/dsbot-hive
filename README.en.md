@@ -240,7 +240,7 @@ Using AI alone hits three bottlenecks:
 You (chief of staff)
   ├─ 📐 System Architect      ── plans & acceptance criteria
   ├─ 💻 Full-stack Developer  ── builds, runs tests
-  ├─ 🚨 Adversarial Auditor   ── independent red team, hunts P0/P1
+  ├─ 🚨 Adversarial Auditor   ── independent red team, hunts P0/P1/P2
   ├─ 📚 Knowledge Curator     ── ingest, compile, health-check the base
   └─ Content group: 💡Growth / 📝Copy / 🎨Visual / 🎬Video / 📡Social / 🎯Zhihu
 ```
@@ -293,6 +293,9 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 | **Draft checks for six platforms (2.7.0)** | Prepare covers with [Chapter 04j](references/04j-platform-visual-specs.md). Follow [Chapter 31](references/31-draft-prefill-and-verify.md) to save each draft, reload it and check the text and images. Only you review and publish the final post. |
 | **Choosing between similar skills (2.7.0)** | [Chapter 32](references/32-skill-collaboration-and-selection.md) shows how to assign one editor and at most one reviewer. If a check fails, return the draft to the editor. |
 | **Doubao CLI second opinion (2.8.0)** | [Chapter 33](references/33-doubao-cli-second-opinion.md) covers sign-in and optional review after the reference breakdown. Off by default and excluded from quality gates. |
+| Writing and shot selection (2.9.0) | [Writing blocks](references/34-copy-atomic-blocks.md), [Douyin transcription and analysis](references/35-douyin-video-deconstruct.md) and an [offline gallery](templates/video-components/showcase/index.html) with 46 components and 157 shot cards. Pick items or let AI choose. |
+| Read-only access for local agents | [`local-cli-sandbox.mjs --probe`](references/36-local-cli-sandbox-readonly.md) |
+| Demand analysis, benchmark screening and growth reviews (on demand) | [Chapter 37 and three templates](references/37-demand-calibration-and-benchmark-gate.md) |
 | **Video QA gate, recommender & flywheel (optional)** | Built-in `video-render-audio-qa` hard QA SOP ([`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)), product 7-beat A/B-Roll read-only recommender & L0 offline flywheel guide ([`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)), and license-clean pure-text component library `templates/video-components/` (46 `v0.6.0` components + 157 Apache-2.0 shot-card index, ready for `director-cut-studio`) |
 
 <details>
@@ -312,7 +315,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 ```
 dsbot-hive/
 ├── SKILL.md                  # entry: routing table, loads references per scenario
-├── references/               # 45 chapters (each ≤150 lines, prevents truncation)
+├── references/               # 49 chapters (each ≤150 lines, prevents truncation)
 ├── templates/                # workbench templates, vault skeleton, bot roster, schedules, video components
 ├── scripts/                  # env probe, backup, health check, release gate, image-gen probe
 ├── docs/images/              # README images

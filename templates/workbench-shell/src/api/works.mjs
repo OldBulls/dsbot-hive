@@ -1,4 +1,6 @@
+import { reviewFields, guardDraftTransition } from '../rules/risk-review.mjs';
 import fs from 'node:fs';
+import { chapterBlock } from '../lib/native-chapters.mjs';
 import path from 'node:path';
 import { sendJson, WbError } from '../http/errors.mjs';
 import { readJsonBody } from '../http/guard.mjs';
@@ -54,7 +56,7 @@ export const VALID_EDIT_WINDOW_STATES = new Set([
   'unsupported',
 ]);
 
-export function serializeWork(row) {
+export function serializeWork(row,ctx) {
   let compliance = null;
   if (row.compliance_json && row.compliance_json !== '{}') {
     try {
@@ -85,6 +87,7 @@ export function serializeWork(row) {
   const legacyQaCol = schemaMeta().qaWorkCol || 'qa_question_id';
   const qaQuestionVal = row.qa_question_id ?? row[legacyQaCol] ?? null;
   const serialized = {
+    ...(ctx?.db ? reviewFields(ctx,row) : {risk_review_state:'unchecked',risk_review_note:'',risk_review_at:null}),
     id: row.id,
     ext_key: row.ext_key,
     in_ledger: inLedger,
@@ -215,7 +218,7 @@ export function handleListWorks(ctx, req, res, params, url) {
   const sql = `SELECT * FROM works${whereClause} ORDER BY plan_date DESC, updated_at DESC LIMIT ? OFFSET ?`;
   const rows = ctx.db.prepare(sql).all(...args, limit, offset);
   sendJson(res, 200, {
-    items: rows.map(serializeWork),
+    items: rows.map(row=>serializeWork(row,ctx)),
     total,
     limit,
     offset,
@@ -235,12 +238,12 @@ export function handleGetWork(ctx, req, res, params) {
     .all(row.id);
 
   let chapters = null;
-  if (row.native_chapters_path && row.chapters_key) {
+  if (row.native_chapters_path) {
     const abs = path.join(ctx.cfg.asset_root, row.native_chapters_path);
     if (fs.existsSync(abs)) {
       try {
         const parsed = JSON.parse(fs.readFileSync(abs, 'utf8'));
-        chapters = parsed[row.chapters_key] || null;
+        chapters = chapterBlock(parsed, row.platform, row.chapters_key || undefined, path.basename(abs));
       } catch {
         chapters = null;
       }
@@ -271,7 +274,7 @@ export function handleGetWork(ctx, req, res, params) {
 
   res.setHeader('ETag', `"${row.version}"`);
   sendJson(res, 200, {
-    work: serializeWork(row),
+    work: serializeWork(row,ctx),
     metrics,
     chapters,
     copy_text: copyText,
@@ -360,6 +363,8 @@ export async function handlePatchWork(ctx, req, res, params, url, traceId) {
       ? validateStoredAssetRel(ctx.cfg, body.cover_portrait_path)
       : (row.cover_portrait_path ?? null);
 
+  await guardDraftTransition(ctx,row,{...row,status:nextStatus,title:nextTitle,short_title:nextShortTitle,
+    desc_text:nextDescText,cover_portrait_path:nextCoverPortraitPath});
   let nextDispatchedAt = row.dispatched_at ? Number(row.dispatched_at) : null;
   let nextDispatchedTo = row.dispatched_to || null;
   if (body.dispatched_at !== undefined) {
@@ -449,7 +454,7 @@ export async function handlePatchWork(ctx, req, res, params, url, traceId) {
   });
 
   res.setHeader('ETag', `"${finalUpdated.version}"`);
-  sendJson(res, 200, { work: serializeWork(finalUpdated) });
+  sendJson(res, 200, { work: serializeWork(finalUpdated,ctx) });
 }
 
 export const PUBLISHED_RED_ARCHIVE_NOTE = '已上线超过二次编辑窗口，合规项自动转复盘留档，不阻断发稿';
@@ -696,7 +701,7 @@ export async function handleCheckWork(ctx, req, res, params, url, traceId) {
 
   const updated = ctx.db.prepare('SELECT * FROM works WHERE id = ?').get(row.id);
   invalidateFaultsCache(ctx);
-  sendJson(res, 200, { work: serializeWork(updated), compliance: report.result });
+  sendJson(res, 200, { work: serializeWork(updated,ctx), compliance: report.result });
 }
 
 export async function handleCheckAllWorks(ctx, req, res, params, url, traceId) {
@@ -871,7 +876,7 @@ export async function handleRecordLive(ctx, req, res, params, url, traceId) {
   });
 
   res.setHeader('ETag', `"${result.updated.version}"`);
-  sendJson(res, 200, { work: serializeWork(result.updated), metric_recorded: result.metricRecorded });
+  sendJson(res, 200, { work: serializeWork(result.updated,ctx), metric_recorded: result.metricRecorded });
 }
 
 export async function handleReviewArchiveWork(ctx, req, res, params, url, traceId) {
@@ -939,7 +944,7 @@ export async function handleReviewArchiveWork(ctx, req, res, params, url, traceI
     };
   });
 
-  sendJson(res, 200, { work: serializeWork(result.updated) });
+  sendJson(res, 200, { work: serializeWork(result.updated,ctx) });
 }
 
 export function buildProductionQueue(db, todayStr = todayShanghai(), { undispatchedOnly = false, cfg = null } = {}) {
@@ -1053,7 +1058,7 @@ export async function handleDispatchWork(ctx, req, res, params, url, traceId) {
     res.setHeader('ETag', `"${row.version}"`);
     sendJson(res, 200, {
       ok: true,
-      work: serializeWork(row),
+      work: serializeWork(row,ctx),
       dispatched: true,
       already_dispatched: true,
       alreadyDispatched: true,
@@ -1087,7 +1092,7 @@ export async function handleDispatchWork(ctx, req, res, params, url, traceId) {
     res.setHeader('ETag', `"${latest.version}"`);
     sendJson(res, 200, {
       ok: true,
-      work: serializeWork(latest),
+      work: serializeWork(latest,ctx),
       dispatched: true,
       already_dispatched: true,
       alreadyDispatched: true,
@@ -1117,7 +1122,7 @@ export async function handleDispatchWork(ctx, req, res, params, url, traceId) {
   res.setHeader('ETag', `"${latest.version}"`);
   sendJson(res, 200, {
     ok: true,
-    work: serializeWork(latest),
+    work: serializeWork(latest,ctx),
     dispatched: true,
     already_dispatched: false,
     alreadyDispatched: false,
@@ -1179,7 +1184,7 @@ export async function handleUndoAutoPublish(ctx, req, res, params, url, traceId)
   res.setHeader('ETag', `"${updated.version}"`);
   sendJson(res, 200, {
     ok: true,
-    work: serializeWork(updated),
+    work: serializeWork(updated,ctx),
   });
 }
 
@@ -1297,7 +1302,7 @@ export async function handleFixCompliance(ctx, req, res, params, url, traceId) {
   invalidateFaultsCache(ctx);
   const updated = ctx.db.prepare('SELECT * FROM works WHERE id = ?').get(row.id);
   sendJson(res, 200, {
-    work: serializeWork(updated),
+    work: serializeWork(updated,ctx),
     compliance: report.result,
     fixed: report.level === 'green',
     remaining,

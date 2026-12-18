@@ -374,7 +374,7 @@ test('W104: covers use real aspect-ratio buckets (zero crop) and WeChat multi-en
   assert.equal(bucketArClassOfSize(1242, 1660), 'ar-3x4');
   assert.equal(bucketArClassOfSize(900, 900), 'ar-1x1');
   assert.equal(bucketArClassOfSize(0, 0), null);
-  assert.equal(coverArClassOfPlatform('douyin'), 'ar-9x16');
+  assert.equal(coverArClassOfPlatform('douyin'), 'ar-3x4');
   assert.equal(coverArClassOfPlatform('wechat_mp'), 'ar-235x1');
 
   // 2) 容器按桶套 aspect-ratio，图片一律 contain（绝不用 cover 再裁主体）

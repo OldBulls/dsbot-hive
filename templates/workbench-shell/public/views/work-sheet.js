@@ -5,7 +5,7 @@ import { el, labelOf } from '../components/dom.js';
 import { EDIT_WINDOW_STATE_LABELS, KB_STATE_LABELS, LINE_LABELS, RULE_LABELS } from '../components/i18n.js';
 import { showToast, rescueToastFromDialog, restoreToastAfterDialogMutation } from '../components/toast.js';
 import { closingDialogs, cancelDialogClosing, closeDialogWithAnimation, attachSheetDragToDismiss, openModalDialog } from '../components/dialog.js';
-import { statusChip, levelChip } from '../components/chip.js';
+import { statusChip, levelChip, renderChip } from '../components/chip.js';
 import { makeEmpty } from '../components/states.js';
 import { cleanTitle, formatRuleDetail, formatActionErrorZh, formatReconcileSuggestionMeta } from '../components/format.js';
 import { makePastelCard } from '../components/viz.js';
@@ -74,7 +74,7 @@ export async function openWorkDetailSheet(workId) {
       }),
     ]),
     el('div', { class: 'work-sheet-body' }, [
-      el('div', { class: 'muted', text: '正在读取素材与 14 条合规预检结果...' }),
+      el('div', { class: 'muted', text: '正在读取素材与 各项合规预检结果...' }),
     ])
   );
   openModalDialog(dlg);
@@ -118,7 +118,7 @@ export async function renderWorkDetailIntoSheet(dlg, workId) {
           withBusyButton(ev.currentTarget, '检测中…', async () => {
             try {
               await apiFetch(`/api/works/${encodeURIComponent(w.id)}/check`, { method: 'POST', body: {} });
-              showToast('已完成 14 条合规检测');
+              showToast('已完成 各项合规检测');
               await refreshSheetAndBg();
             } catch (err) {
               showToast(formatActionErrorZh('检测', err));
@@ -482,6 +482,9 @@ export async function renderWorkDetailIntoSheet(dlg, workId) {
   }
 
   const checklist = w.compliance && Array.isArray(w.compliance.checklist) ? w.compliance.checklist : [];
+  const review = {
+    unchecked:['muted','尚未复检'], pass:['good','复检通过'], warn:['warn','需要复核'], fail:['crit','复检未通过']
+  }[w.risk_review_state] || ['muted','尚未复检'];
   const right = el('div', null, [
     el('div', { class: 'ph' }, [
       el('h3', { text: '合规预检清单' }),
@@ -499,7 +502,7 @@ export async function renderWorkDetailIntoSheet(dlg, workId) {
                       method: 'POST',
                       body: {},
                     });
-                    if (data.fixed) showToast('红黄灯已修复，可以发布了');
+                    if (data.fixed) showToast('已重跑机器预检，请核对语义复检结果');
                     else showToast(`还有 ${Array.isArray(data.remaining) ? data.remaining.length : 0} 项待处理，见合规预检清单`);
                     await refreshSheetAndBg();
                   } catch (err) {
@@ -510,14 +513,22 @@ export async function renderWorkDetailIntoSheet(dlg, workId) {
           : null,
       ]),
     ]),
+    el('div', {class:'row-item mb-12'}, [
+      el('div',null,[
+        el('strong',{text:'语义复检'}),
+        el('div',{class:'muted',text:w.risk_review_note || '机器预检后，请独立复核文案与画面。'}),
+        w.risk_review_at ? el('div',{class:'muted',text:new Date(w.risk_review_at).toLocaleString('zh-CN')}) : null,
+      ]),
+      renderChip({tone:review[0],text:review[1],className:review[0]==='good' ? 'chip-ok' : ''}),
+    ]),
     el('details', { class: 'rule-legend-fold mb-12' }, [
       el('summary', { class: 'rule-legend-sum' }, [
-        el('span', { class: 'rule-legend-brief', text: '绿灯自动入草稿 · 黄灯不阻断 · 红灯待发拦截' }),
+        el('span', { class: 'rule-legend-brief', text: '机器预检与语义复检都通过后才可预填' }),
         el('span', { class: 'rule-legend-q', text: '说明 ?' }),
       ]),
       el('div', { class: 'rule-legend-body' }, [
-        el('div', { text: '• 绿灯通过：AI 自动预填草稿箱，等你人工点最终发布（绝不代发）。' }),
-        el('div', { text: '• 黄灯提醒：不阻断发稿流程，发前瞄一眼确认即可。' }),
+        el('div', { text: '• 绿灯表示机器检查通过，仍须语义复检。最终发布由本人操作。' }),
+        el('div', { text: '• 黄灯请逐项核对语境与图片，确认后记录复检结论。' }),
         el('div', { text: '• 红灯拦截：待发作品自动拦截交 AI 改稿重检；已上线历史红灯仅作复盘留档。' }),
       ]),
     ]),
@@ -528,13 +539,13 @@ export async function renderWorkDetailIntoSheet(dlg, workId) {
         ? checklist.map((r) =>
             el('div', { class: 'row-item' }, [
               el('div', null, [
-                el('strong', { text: labelOf(RULE_LABELS, r.item, r.item) }),
+                el('strong', { text: labelOf(RULE_LABELS, r.item, '合规检查') }),
                 el('div', { class: 'muted', text: formatRuleDetail(r.detail) }),
               ]),
               levelChip(r.status),
             ])
           )
-        : makeEmpty('尚未运行预检', '点击上方「重新检测」运行 14 条规则。')
+        : makeEmpty('尚未运行预检', '点击上方「重新检测」运行 各项规则。')
     ),
   ]);
 

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import {recordRiskReview,prefillCheck} from '../src/rules/risk-review.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -318,10 +319,19 @@ async function cmdInspiration(sub, flags) {
   }
 }
 
-function cmdWorks(sub, arg, flags) {
+async function cmdWorks(sub, arg, flags) {
   const cfg = loadConfig();
   const db = openDb(cfg.db_path);
   try {
+    if (sub === 'risk-review' || sub === 'prefill-check') {
+      const ctx={cfg,db,audit:new AuditLogger(db)};
+      const result = sub === 'prefill-check' ? await prefillCheck(ctx,arg)
+        : await recordRiskReview(ctx,arg,{state:flags.state,note:flags.note,version:flags.version,
+            confirmWarnings:flags['confirm-warnings']===true},{traceId:ulid(),actorRole:'admin',actorLabel:'cli'});
+      console.log(JSON.stringify(result,null,2));
+      if (result.draft_allowed===false) process.exitCode=1;
+      return;
+    }
     if (sub === 'queue') {
       const undispatchedOnly = Boolean(flags.undispatched);
       const todayStr =
@@ -408,7 +418,7 @@ function cmdWorks(sub, arg, flags) {
       );
       return;
     }
-    console.error('Usage: node bin/wb.mjs works <queue [--undispatched] [--limit N] | dispatch <workId> --to <BotName>>');
+    console.error('Usage: node bin/wb.mjs works <risk-review <id> --state pass|warn|fail|unchecked --note 摘要 [--confirm-warnings] | prefill-check <id> | queue [--undispatched] [--limit N] | dispatch <workId> --to <BotName>>');
     process.exit(1);
   } finally {
     db.close();
@@ -1055,7 +1065,7 @@ async function main() {
       await cmdInspiration(pos[1], flags);
       break;
     case 'works':
-      cmdWorks(pos[1], pos[2], flags);
+      await cmdWorks(pos[1], pos[2], flags);
       break;
     case 'cover':
       cmdCover(pos[1], flags);

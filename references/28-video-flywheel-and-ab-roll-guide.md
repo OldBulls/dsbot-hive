@@ -6,11 +6,19 @@
 
 ## 一、官方合规视频资产全貌（`templates/video-components/`）
 
-随 `dsbot-hive 2.6.1` 同步下发至 `<技能目录>/templates/video-components/`（共 **322** 个纯文本文件，零二进制媒体、零私有明细，保留 `_inventory/summary.json`）：
+随 `dsbot-hive 2.9.0` 同步下发至 `<技能目录>/templates/video-components/`（共 **322** 个核心文件，另有展厅页面、清单和 76 份预览、零私有明细，保留 `_inventory/summary.json`）：
 
 1. **`catalog.json`（`v0.6.0`，46 条组件：33 MIT + 13 Apache-2.0，含 `original/neo-editorial-flow/` 4 个原创 MIT 组件）**：全部补齐统一 10 键 `recommendProfile`（仅 `clean-chapter-divider` 为 `transition`，其余 45 条为 `segment-scene`；3D 透视组件锁定 `engines: ["remotion"]` 与 `hostPipPolicy: "force_hidden_dense"`）。
 2. **`shot-cards-index.json`（157 张 Apache-2.0 镜头卡，124 + 33）**：由 `scripts/build-shot-index.mjs` 按三层确定性流水线生成（10 类基线矩阵 → 时长三分支 `148/4/5` 与本卡配方章节 3D 判定 `35` 真 3D / `122` 平面 → `shot-cards-overrides.json` 14 条显式覆写），统一保留 `Copyright 2026 Wei Yihao` 署名；其中 4 张 `rhythm` 总纲卡标为 `sequence-grammar`。
 3. **`sequence-recipes.json`**：面向产品口播与实机宣传的多镜节奏串镜配方参考，所有引用 ID 均取自已清权 46 + 157 库。
+
+### 可选展厅与选择单
+
+直接打开随包的 `templates/video-components/showcase/index.html`，或在底座根目录用 Node 22 及以上运行 `node scripts/video-showcase.mjs`。助手可用 `open_browser` 打开输出的本机地址。服务只读，仅监听 `127.0.0.1`，按 Ctrl+C 关闭。
+默认随机端口。想跨次保留勾选可加 `--port 43126` 并用同一浏览器和地址。选择保存在该来源的本地存储，禁用存储时仅本页有效。预览无需联网，双画幅示例只供参考。
+在组件或镜头卡页筛选、勾选，点“已选”核对。点“生成我的选择单”可写备注、复制或下载 JSON，再将内容或文件交给助手。也可不勾选，点“让 AI 自由创作”。
+助手读取 `schemaVersion: 1`。`mode: "manual"` 时按 `catalog.json` 的 `id` 校验 `components`，按镜头卡索引的 `canonicalId` 校验 `shotIds`。至少选一项，遇未知编号先提示重新选择。`notes` 仅作创作偏好。
+`mode: "auto"` 时忽略所有勾选，沿用现有推荐。交 `director-cut-studio` 核对适用性与许可，交 `kelip-edit` 对齐口播时码和切点。选择单不能跳过导演或出片门禁。
 
 校验本机 157 卡索引完整性（零写盘只读验证）：
 
@@ -90,7 +98,8 @@ node scripts/local-transcribe.mjs run "返回的音频文件路径" --json
 
 ### 拆解与留档
 
-完成主报告后，可选第二意见见[分册 33](33-doubao-cli-second-opinion.md)。豆包 CLI 默认关闭，须先确认材料可外发，不参与门禁。
+首次进入参考片拆解先按分册 33 查询本地偏好，未设置时只问一次是否启用。完成主报告后，可选第二意见见[分册 33](33-doubao-cli-second-opinion.md)。豆包 CLI 默认关闭，须先确认材料可外发，不参与门禁。
+抖音原文还原与六板块拆解见[分册 35](35-douyin-video-deconstruct.md)。可用[离线展厅](../templates/video-components/showcase/index.html)选镜，选择单用法见分册 28。
 
 本地样片缺字幕时，按分册 29 生成带时间戳的逐字稿辅助定位，再按以下流程抽帧、检查关键画面。逐字稿不能代替视觉审查。
 

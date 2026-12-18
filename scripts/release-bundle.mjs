@@ -333,6 +333,9 @@ function checkManifestValidation() {
 
   // 校验视频组件库 46×10 键 recommendProfile + 34 项文件 SHA-256 与 157 镜头卡索引
   const vcDir = path.join(REPO_ROOT, 'templates', 'video-components');
+  const showcase = spawnSync(process.execPath, [path.join(REPO_ROOT, 'scripts', 'video-showcase.mjs'), '--check'],
+    { encoding: 'utf8', windowsHide: true });
+  if (showcase.status !== 0) errors.push('展厅文件或媒体摘要异常，请核对预览清单与文件。');
   const buildShotScript = path.join(REPO_ROOT, 'scripts', 'build-shot-index.mjs');
   if (fs.existsSync(path.join(vcDir, 'catalog.json')) && fs.existsSync(buildShotScript)) {
     const vcVerify = spawnSync(

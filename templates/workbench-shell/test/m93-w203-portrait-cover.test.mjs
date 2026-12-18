@@ -223,7 +223,7 @@ test('W203-3 Hero prefers portrait ar-3x4 when cover_portrait_path is set, falls
 
   // 其他平台无竖版时全部保持既有默认
   for (const [plat, ar, tier] of [
-    ['douyin', 'ar-9x16', 'is-portrait-cover'],
+    ['douyin', 'ar-3x4', 'is-portrait-cover'],
     ['xhs_note', 'ar-3x4', 'is-portrait-cover'],
     ['channels', 'ar-6x7', 'is-portrait-cover'],
     ['bilibili', 'ar-16x9', 'is-landscape-cover'],

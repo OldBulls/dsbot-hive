@@ -214,7 +214,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
 ### 用其他 Agent 怎么办（Claude Code / Codex / agy / OpenCode）
 
-本 Skill 是纯文本加脚本，**不绑定 DSH**，放进对应技能目录即可：
+本 Skill 包含文档、脚本与离线预览，**不绑定 DSH**，放进对应技能目录即可：
 
 | Agent | 放到哪 |
 |---|---|
@@ -245,7 +245,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 你（主助理）
   ├─ 📐 系统架构 ── 出方案、定验收
   ├─ 💻 全栈研发 ── 照图施工、跑测试
-  ├─ 🚨 对抗审计 ── 独立红队，专挑 P0/P1
+  ├─ 🚨 对抗审计 ── 独立红队，专挑 P0/P1/P2
   ├─ 📚 知识管家 ── 知识库采集、编译、体检
   └─ 内容组：💡增长策划 / 📝爆款文案 / 🎨视觉设计 / 🎬视频剪辑 / 📡社媒运营 / 🎯知乎增长
 ```
@@ -307,6 +307,9 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 | **六平台草稿验真（2.7.0）** | 按[分册 04j](references/04j-platform-visual-specs.md)准备专属封面，按[分册 31](references/31-draft-prefill-and-verify.md)保存草稿、刷新核对图文。由你本人最终审核并发布。 |
 | **同类技能怎么选（2.7.0）** | [分册 32](references/32-skill-collaboration-and-selection.md)用公众号稿件示范分工。只让一个主技能改稿，最多一个技能复核，验收未通过就退回修改。 |
 | **豆包 CLI 第二意见（2.8.0）** | [分册 33](references/33-doubao-cli-second-opinion.md)介绍扫码、备图和复核。参考片拆完再按需使用，默认关闭，不参与门禁。 |
+| 创作与选镜（2.9.0）| [积木写作](references/34-copy-atomic-blocks.md)、[抖音原文还原](references/35-douyin-video-deconstruct.md)与[离线展厅](templates/video-components/showcase/index.html)，可手选 46 个组件和 157 张镜头卡或交给 AI 推荐。 |
+| 本地助手只读授权 | [`local-cli-sandbox.mjs --probe`](references/36-local-cli-sandbox-readonly.md) |
+| 需求校准、对标准入与增长复盘（低频按需） | [分册 37 与三份模板](references/37-demand-calibration-and-benchmark-gate.md) |
 | **视频出片门禁、只读推荐与深看飞轮（可选）** | 内置 `video-render-audio-qa` 出片硬门禁 SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、产品七拍 A/B-Roll 只读推荐与 L0 离线深看飞轮指南（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）及商业合规纯文本组件库 `templates/video-components/`（46 条 `v0.6.0` 组件 + 157 张 Apache-2.0 镜头卡索引，配 `director-cut-studio` 联动） |
 
 <details>
@@ -326,7 +329,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：路由表，按场景加载对应分册
-├── references/               # 45 篇分册（每篇 ≤150 行，防长文截断）
+├── references/               # 49 篇分册（每篇 ≤150 行，防长文截断）
 ├── templates/                # 工作台母版、知识库骨架、Bot 花名册、定时任务配方、合规视频组件库
 ├── scripts/                  # 环境探测、备份、巡检、发版门禁、生图能力探测
 ├── docs/images/              # README 配图

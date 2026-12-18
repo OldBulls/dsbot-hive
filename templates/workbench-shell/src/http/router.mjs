@@ -81,6 +81,8 @@ import {
 import {
   handleBotGetHeartbeats,
   handleBotPatchWork,
+  handleBotRiskReview,
+  handleBotPrefillCheck,
   handleBotPostHeartbeat,
   handleBotPostLead,
   handleBotPostMetrics,
@@ -354,6 +356,8 @@ export const ROUTES = [
 
   // Bot write endpoints (Bearer bot_key + X-Bot-Name + Idempotency-Key)
   { method: 'POST', pattern: '/api/bot/works', regex: /^\/api\/bot\/works$/, handler: handleBotUpsertWork },
+  { method: 'POST', pattern: '/api/bot/works/:id/risk-review', regex: /^\/api\/bot\/works\/(?<id>[^/]+)\/risk-review$/, handler: handleBotRiskReview },
+  { method: 'GET', pattern: '/api/bot/works/:id/prefill-check', regex: /^\/api\/bot\/works\/(?<id>[^/]+)\/prefill-check$/, handler: handleBotPrefillCheck },
   { method: 'PATCH', pattern: '/api/bot/works/:id', regex: /^\/api\/bot\/works\/(?<id>[^/]+)$/, handler: handleBotPatchWork },
   { method: 'POST', pattern: '/api/bot/metrics', regex: /^\/api\/bot\/metrics$/, handler: handleBotPostMetrics },
   { method: 'POST', pattern: '/api/bot/leads', regex: /^\/api\/bot\/leads$/, handler: handleBotPostLead },

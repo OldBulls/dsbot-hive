@@ -83,3 +83,5 @@ isInternalDoc(item, cfg)   // 判定内部文档；三个入口都调它
 - [ ] 冻结窗内平台 → 不转、不派
 - [ ] 周排期已写的平台 → 不被 auto-pick 覆盖
 - [ ] 加新入口时，测试必须一起加（入口可达性）
+
+选题锚点的上游证据、对标准入见[分册 37](37-demand-calibration-and-benchmark-gate.md)，低频按需。
