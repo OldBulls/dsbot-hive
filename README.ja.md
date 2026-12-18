@@ -290,6 +290,7 @@ Bot リスト一番上の星付きクジラが **Main Bot** です。[`reference
 | **文章の校正と画像制作（2.7.0）** | 校正と画像制作のスキル5件は自動で導入できます。ほかの5件には個別の許可が必要です。文章・表紙・ナレーション原稿の例は[分冊 30](references/30-content-visual-skill-pack.md)をご覧ください。 |
 | **6つのプラットフォームでの下書き確認（2.7.0）** | [分冊 04j](references/04j-platform-visual-specs.md)に沿って媒体別の表紙を準備します。[分冊 31](references/31-draft-prefill-and-verify.md)の手順で下書きを保存し、再読み込みして本文と画像を確認します。最終確認と公開はご本人が行います。 |
 | **似たスキルの選び方（2.7.0）** | [分冊 32](references/32-skill-collaboration-and-selection.md)では、原稿を修正するスキルを一つに絞り、確認役を最大一つだけ選ぶ方法を紹介します。検査に通らなければ修正に戻します。 |
+| **豆包 CLI による再確認（2.8.0）** | [分冊 33](references/33-doubao-cli-second-opinion.md)でログインと参考動画の分析後の確認手順を紹介します。初期設定はオフで、品質判定には使用しません。 |
 | **動画 QA ゲート・読取専用推薦＆深掘りフライホイール（任意）** | 内蔵 `video-render-audio-qa` 出稿品質ゲート SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、製品 7 拍 A/B-Roll 推薦＆L0 オフライン深掘りガイド（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）および商用準拠コンポーネント庫 `templates/video-components/`（46 件 `v0.6.0` + Apache-2.0 ショットカード索引 157 枚） |
 
 <details>
@@ -309,7 +310,7 @@ Bot リスト一番上の星付きクジラが **Main Bot** です。[`reference
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：ルーティング表、状況別に分冊を読み込む
-├── references/               # 44 分冊（各 150 行以内、長文切れ防止）
+├── references/               # 45 分冊（各 150 行以内、長文切れ防止）
 ├── templates/                # ワークベンチ雛形、Vault 骨格、Bot 名簿、スケジュール配方、動画コンポーネント庫
 ├── scripts/                  # 環境調査、バックアップ、ヘルスチェック、リリースゲート
 ├── docs/images/              # README 用画像

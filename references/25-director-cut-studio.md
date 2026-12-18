@@ -10,6 +10,7 @@
 1. **只读环境探测**：开工前先摸清 Node、Python、FFmpeg、浏览器与本机已装协作技能，默认走 `$0` 纯本机保底，不静默联网装大包。
 2. **诚实项目状态机**：固定推进 `brief → breakdown → plan → keyframes → render → audio_qa → draft_ready`，严格分离 `technical_passed`（脚本技术校验通过）、`human_approved`（人工审看批准）与 `delivery_ready`（真实人工终审后才可交付手动发布；未获 `draft_ready --human-approved` 前恒为 `false`），止步于 `draft_ready`，**绝不代点公开发布**。
 3. **参考片拆解合规校验**：校验参考视频拆解的词级锚点、节奏结构和原创改编方案（`adapt_plan`），避免直接搬运原片素材或复刻受限片段。
+   完成主报告后，可选第二意见见[分册 33](33-doubao-cli-second-opinion.md)。豆包 CLI 默认关闭，须先确认材料可外发，不参与门禁。
 4. **组件 Top-3 许可选型门禁**：强制核查口播段落 100% 覆盖，其中 `parametric-code` 段必须按观众可见动作登记至少 3 个候选与具体取舍理由，其余 5 类非参数化真源路由（`real_capture`、`official_evidence`、`sourced_chart`、`real_footage`、`optional_gen_media`）豁免候选数量要求但仍须写清 `visible_action` 并通过关键帧验真；同时拦截无授权纯大字 PPT 退化、校验商用许可白名单（拦 `PolyForm-NC` / `CC-BY-NC` / `GPL` / 未清权项）及整期去重上限。
 5. **真实关键帧与接缝验真**：规划段中帧与段间切点抽帧清单，用真实文案与实机素材出帧后校验图片魔数头与 SHA-256 指纹，防止用概念生图或旧图冒充。
 

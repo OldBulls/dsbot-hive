@@ -1,5 +1,5 @@
 {
-  "skillVersion": "2.7.1",
+  "skillVersion": "2.8.0",
   "updatedAt": "2026-12-18",
   "workbenchSchema": {
     "current": 2,
@@ -97,6 +97,12 @@
     "P5-new-modules-and-onboarding"
   ],
   "opsTooling": {
+    "doubaoLoginQr": {
+      "script": "scripts/doubao-login-qr.mjs",
+      "purpose": "按需在本机显示豆包 CLI 登录二维码并自动换码，支持手工登录兜底",
+      "priority": "P3",
+      "optional": true
+    },
     "localTranscription": {
       "script": "scripts/local-transcribe.mjs",
       "dependencies": ["scripts/lib/local-asr.mjs", "scripts/lib/local-asr.py"],

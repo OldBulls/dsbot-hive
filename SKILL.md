@@ -31,7 +31,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 6. **阶段 5–6（`s5-team` → `s6-verify`）**：按「5 人核心团队 / 11 人完整团队」建 Bot 团队（全员 `work_dir` = 总工作目录，按真实路径 `设置 → Team（团队） → Bots → 具体 Bot` 手动设「完全权限」）→ 跑 14 项验收。
 7. **阶段 7（`s7-first-run`，全部后置项放最后）**：手机远程（可选 `04d`）→ **由 Bot 用 ego-lite 打开各平台让用户扫码登录并自动获取账号 ID**（严禁让用户自己找 ID）→ 可选发布自动检测（默认跳过）→ 建首个项目群 → **最后按 `22` 配日常定时任务**（安装全程严禁调 `schedule_create` 建进度汇报类临时定时任务）。
 
-## 路由表（共 44 篇分册，每篇 ≤150 行）
+## 路由表（共 45 篇分册，每篇 ≤150 行）
 
 一轮一步，只读当前步骤需要的分册。
 
@@ -59,6 +59,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 | 文案审校、封面配图、口播逐字稿 | `references/30-content-visual-skill-pack.md` | 五项 A 类自动安装，五项受限技能按需授权。数字先核实，生图先按分册 13 选路 |
 | 六平台草稿预填与刷新验真 | `references/31-draft-prefill-and-verify.md` | 按分册 04j 备图，只存草稿。刷新后逐张验图，核对全文与位置。本人发布后再回填正式链接 |
 | 同类技能协作与取舍 | `references/32-skill-collaboration-and-selection.md` | 按交付物选一个主技能，一条链必调 1–4 个技能，最多 1 个复核。诊断不代改，改写不自审，闸门有否决权 |
+| 参考片拆解后的豆包 CLI 第二意见 | `references/33-doubao-cli-second-opinion.md` | 默认关闭，材料获准外发后才使用。只核对补充和分歧，不进入门禁 |
 | 前端与项目前检 | `references/10-frontend-html-mobile-rules.md`；`11-mobile-foldable-and-pwa-guide.md`；`04f-github-and-workspace-permissions.md` | H5/PWA 布局红线、五形态审图、Git/GitHub 与工作目录规范 |
 | 报错自愈 / 升级 | `references/19-self-heal.md`；`15-script-troubleshooting.md`；`20-update-prompt.md`；`08-incremental-upgrade.md`；`07-error-codes-and-evolution.md` | 5 类高频自愈、六类脚本排障、1.x→2.0 与 2.0.x 增量升级 |
 | 实战经验库 | `references/17-playbook/README.md`；`references/17-playbook/platforms/xiaohongshu.md` | 平台红线（小红书反「推广其他平台」违规自查、知乎养号、视频号采集）、知识库与 DS Bot 运行时差异（`dsbot/env-and-secrets.md`、`sessions-and-schedules.md`） |

@@ -288,6 +288,7 @@ Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-p
 | **원고 교정과 이미지 제작(2.7.0)** | 교정과 이미지 제작 기술 5개는 자동으로 설치할 수 있습니다. 나머지 5개는 사용자 승인이 필요합니다. 원고와 표지, 내레이션 대본 예시는 [분책 30](references/30-content-visual-skill-pack.md)을 참고하세요. |
 | **6개 플랫폼의 임시 저장 글 확인(2.7.0)** | [분책 04j](references/04j-platform-visual-specs.md)에 따라 플랫폼별 표지를 준비하세요. [분책 31](references/31-draft-prefill-and-verify.md)의 절차대로 글을 임시 저장하고 새로고침한 뒤 본문과 이미지를 확인하세요. 최종 검토와 게시는 직접 진행하세요. |
 | **비슷한 기술 선택하기(2.7.0)** | [분책 32](references/32-skill-collaboration-and-selection.md)에서 원고 수정은 한 가지 기술에 맡기고 검토에는 최대 한 가지 기술만 사용하는 방법을 소개합니다. 검사를 통과하지 못한 원고는 수정 단계로 돌려보냅니다. |
+| **더우바오 CLI 추가 검토(2.8.0)** | [분책 33](references/33-doubao-cli-second-opinion.md)에서 로그인과 참고 영상 분석 후 검토 절차를 안내합니다. 기본값은 꺼짐이며 품질 판정에 사용하지 않습니다. |
 | **영상 QA 게이트·읽기 전용 추천 및 플라이휠(선택)** | 내장 `video-render-audio-qa` 출고 품질 게이트 SOP([`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)), 제품 7박 A/B-Roll 추천 및 L0 오프라인 분석 가이드([`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)) 및 상업적 호환 컴포넌트 라이브러리 `templates/video-components/`(46종 `v0.6.0` + Apache-2.0 샷 카드 인덱스 157장) |
 
 <details>
@@ -307,7 +308,7 @@ Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-p
 ```
 dsbot-hive/
 ├── SKILL.md                  # 진입점: 라우팅 표, 상황별 분책 로드
-├── references/               # 44개 분책(각 150줄 이하, 장문 절단 방지)
+├── references/               # 45개 분책(각 150줄 이하, 장문 절단 방지)
 ├── templates/                # 워크벤치 템플릿, Vault 골격, Bot 명부, 스케줄 레시피, 영상 컴포넌트 라이브러리
 ├── scripts/                  # 환경 탐지, 백업, 상태 점검, 릴리스 게이트
 ├── docs/images/              # README 이미지

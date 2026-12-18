@@ -63,6 +63,8 @@ const REQUIRED_SKILL_FILES = [
   'references/30-content-visual-skill-pack.md',
   'references/31-draft-prefill-and-verify.md',
   'references/32-skill-collaboration-and-selection.md',
+  'references/33-doubao-cli-second-opinion.md',
+  'scripts/doubao-login-qr.mjs',
 ];
 
 const REQUIRED_VAULT_DIRS = [

@@ -90,6 +90,8 @@ node scripts/local-transcribe.mjs run "返回的音频文件路径" --json
 
 ### 拆解与留档
 
+完成主报告后，可选第二意见见[分册 33](33-doubao-cli-second-opinion.md)。豆包 CLI 默认关闭，须先确认材料可外发，不参与门禁。
+
 本地样片缺字幕时，按分册 29 生成带时间戳的逐字稿辅助定位，再按以下流程抽帧、检查关键画面。逐字稿不能代替视觉审查。
 
 收藏夹或参考视频拆解统一通过 `<dcs>/scripts/flywheel-digest.mjs` 执行（零内置 HTTP 客户端，支持 `obsidian-folder` 默认扫描 `30_Sources/`、`exported-kb-json` 离线过滤内部文档及 `direct-input` 本地样片/公开链接）：

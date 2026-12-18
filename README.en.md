@@ -292,6 +292,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 | **Editing and illustration (2.7.0)** | Install five editing and illustration skills automatically. Five more require your permission. [Chapter 30](references/30-content-visual-skill-pack.md) covers drafts, cover images and narration scripts. |
 | **Draft checks for six platforms (2.7.0)** | Prepare covers with [Chapter 04j](references/04j-platform-visual-specs.md). Follow [Chapter 31](references/31-draft-prefill-and-verify.md) to save each draft, reload it and check the text and images. Only you review and publish the final post. |
 | **Choosing between similar skills (2.7.0)** | [Chapter 32](references/32-skill-collaboration-and-selection.md) shows how to assign one editor and at most one reviewer. If a check fails, return the draft to the editor. |
+| **Doubao CLI second opinion (2.8.0)** | [Chapter 33](references/33-doubao-cli-second-opinion.md) covers sign-in and optional review after the reference breakdown. Off by default and excluded from quality gates. |
 | **Video QA gate, recommender & flywheel (optional)** | Built-in `video-render-audio-qa` hard QA SOP ([`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)), product 7-beat A/B-Roll read-only recommender & L0 offline flywheel guide ([`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)), and license-clean pure-text component library `templates/video-components/` (46 `v0.6.0` components + 157 Apache-2.0 shot-card index, ready for `director-cut-studio`) |
 
 <details>
@@ -311,7 +312,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 ```
 dsbot-hive/
 ├── SKILL.md                  # entry: routing table, loads references per scenario
-├── references/               # 44 chapters (each ≤150 lines, prevents truncation)
+├── references/               # 45 chapters (each ≤150 lines, prevents truncation)
 ├── templates/                # workbench templates, vault skeleton, bot roster, schedules, video components
 ├── scripts/                  # env probe, backup, health check, release gate, image-gen probe
 ├── docs/images/              # README images
