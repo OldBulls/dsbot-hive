@@ -296,6 +296,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 | Writing and shot selection (2.9.0) | [Writing blocks](references/34-copy-atomic-blocks.md), [Douyin transcription and analysis](references/35-douyin-video-deconstruct.md) and an [offline gallery](templates/video-components/showcase/index.html) with 46 components and 157 shot cards. Pick items or let AI choose. |
 | Read-only access for local agents | [`local-cli-sandbox.mjs --probe`](references/36-local-cli-sandbox-readonly.md) |
 | Demand analysis, benchmark screening and growth reviews (on demand) | [Chapter 37 and three templates](references/37-demand-calibration-and-benchmark-gate.md) |
+| Video dependency checks (2.9.1, on demand) | [Chapter 38 · Offline checks and optional OCR](references/38-video-extraction-deps.md) |
 | **Video QA gate, recommender & flywheel (optional)** | Built-in `video-render-audio-qa` hard QA SOP ([`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)), product 7-beat A/B-Roll read-only recommender & L0 offline flywheel guide ([`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)), and license-clean pure-text component library `templates/video-components/` (46 `v0.6.0` components + 157 Apache-2.0 shot-card index, ready for `director-cut-studio`) |
 
 <details>
@@ -315,7 +316,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 ```
 dsbot-hive/
 ├── SKILL.md                  # entry: routing table, loads references per scenario
-├── references/               # 49 chapters (each ≤150 lines, prevents truncation)
+├── references/               # 50 chapters (each ≤150 lines, prevents truncation)
 ├── templates/                # workbench templates, vault skeleton, bot roster, schedules, video components
 ├── scripts/                  # env probe, backup, health check, release gate, image-gen probe
 ├── docs/images/              # README images

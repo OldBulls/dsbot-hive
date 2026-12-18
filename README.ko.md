@@ -292,6 +292,7 @@ Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-p
 | 글쓰기와 장면 선택(2.9.0) | [글쓰기 블록](references/34-copy-atomic-blocks.md), [더우인 원문 복원](references/35-douyin-video-deconstruct.md), [오프라인 전시관](templates/video-components/showcase/index.html). 구성 요소 46개와 장면 카드 157개를 직접 선택하거나 AI에 맡길 수 있습니다. |
 | 로컬 에이전트 읽기 전용 권한 | [`local-cli-sandbox.mjs --probe`](references/36-local-cli-sandbox-readonly.md) |
 | 수요 분석, 벤치마킹 대상 선정 및 성장 분석(필요시) | [제37장 및 템플릿 3종](references/37-demand-calibration-and-benchmark-gate.md) |
+| 동영상 처리 환경 점검(2.9.1, 필요시) | [제38장 · 오프라인 재점검 및 선택적 문자 인식](references/38-video-extraction-deps.md) |
 | **영상 QA 게이트·읽기 전용 추천 및 플라이휠(선택)** | 내장 `video-render-audio-qa` 출고 품질 게이트 SOP([`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)), 제품 7박 A/B-Roll 추천 및 L0 오프라인 분석 가이드([`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)) 및 상업적 호환 컴포넌트 라이브러리 `templates/video-components/`(46종 `v0.6.0` + Apache-2.0 샷 카드 인덱스 157장) |
 
 <details>
@@ -311,7 +312,7 @@ Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-p
 ```
 dsbot-hive/
 ├── SKILL.md                  # 진입점: 라우팅 표, 상황별 분책 로드
-├── references/               # 49개 분책(각 150줄 이하, 장문 절단 방지)
+├── references/               # 50개 분책(각 150줄 이하, 장문 절단 방지)
 ├── templates/                # 워크벤치 템플릿, Vault 골격, Bot 명부, 스케줄 레시피, 영상 컴포넌트 라이브러리
 ├── scripts/                  # 환경 탐지, 백업, 상태 점검, 릴리스 게이트
 ├── docs/images/              # README 이미지

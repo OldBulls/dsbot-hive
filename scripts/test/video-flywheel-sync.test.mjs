@@ -3,7 +3,7 @@
  *
  * - 验证 46 组件 catalog.json (v0.6.0，含 original/neo-editorial-flow 4 自编 MIT 组件) + 157 镜头卡 shot-cards-index.json + overrides + sequence-recipes 完整性；
  * - 验证 build-shot-index.mjs --verify 双向 3D (35/122)、时长 (148/4/5) 与 14 overrides 全部通过；
- * - 验证 versions.manifest.json (2.9.0) / package.json (2.9.0) / references/28 (<=150 行、零 Phase 2 承诺)；
+ * - 验证 versions.manifest.json (2.9.1) / package.json (2.9.1) / references/28 (<=150 行、零 Phase 2 承诺)；
  * - 验证 upgrade-audit.mjs checkVideoFlywheelAssetSync() 哈希匹配通过与篡改失配报警；
  * - 在私有源仓中执行隔离临时副本的真实非 dry-run build-public.mjs 投影，并对落盘 400 文件执行 sanitize-scan.mjs 断言 0 命中。
  */
@@ -43,11 +43,11 @@ function countActualLines(text) {
   return String(text || '').replace(/\r?\n$/, '').split(/\r?\n/).length;
 }
 
-test('video-flywheel-sync: 46 v0.6.0 + 157 索引 + 14 overrides + sequence-recipes + versions 2.9.0 + 分册 28 + 组件单测合规', () => {
+test('video-flywheel-sync: 46 v0.6.0 + 157 索引 + 14 overrides + sequence-recipes + versions 2.9.1 + 分册 28 + 组件单测合规', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
   const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'versions.manifest.json'), 'utf8'));
-  assert.equal(pkg.version, '2.9.0');
-  assert.equal(manifest.skillVersion, '2.9.0');
+  assert.equal(pkg.version, '2.9.1');
+  assert.equal(manifest.skillVersion, '2.9.1');
   assert.equal(manifest.templateVersions?.videoComponents, '2.7.1');
 
   const cat = JSON.parse(fs.readFileSync(path.join(VC_DIR, 'catalog.json'), 'utf8'));

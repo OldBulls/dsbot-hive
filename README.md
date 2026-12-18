@@ -310,6 +310,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 | 创作与选镜（2.9.0）| [积木写作](references/34-copy-atomic-blocks.md)、[抖音原文还原](references/35-douyin-video-deconstruct.md)与[离线展厅](templates/video-components/showcase/index.html)，可手选 46 个组件和 157 张镜头卡或交给 AI 推荐。 |
 | 本地助手只读授权 | [`local-cli-sandbox.mjs --probe`](references/36-local-cli-sandbox-readonly.md) |
 | 需求校准、对标准入与增长复盘（低频按需） | [分册 37 与三份模板](references/37-demand-calibration-and-benchmark-gate.md) |
+| 视频提取依赖体检（2.9.1，按需） | [分册 38 · 离线复检与可选画面文字识别](references/38-video-extraction-deps.md) |
 | **视频出片门禁、只读推荐与深看飞轮（可选）** | 内置 `video-render-audio-qa` 出片硬门禁 SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、产品七拍 A/B-Roll 只读推荐与 L0 离线深看飞轮指南（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）及商业合规纯文本组件库 `templates/video-components/`（46 条 `v0.6.0` 组件 + 157 张 Apache-2.0 镜头卡索引，配 `director-cut-studio` 联动） |
 
 <details>
@@ -329,7 +330,7 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：路由表，按场景加载对应分册
-├── references/               # 49 篇分册（每篇 ≤150 行，防长文截断）
+├── references/               # 50 篇分册（每篇 ≤150 行，防长文截断）
 ├── templates/                # 工作台母版、知识库骨架、Bot 花名册、定时任务配方、合规视频组件库
 ├── scripts/                  # 环境探测、备份、巡检、发版门禁、生图能力探测
 ├── docs/images/              # README 配图

@@ -12,7 +12,7 @@ node scripts/local-transcribe.mjs run "<audioPath>" --language zh --json
 ```
 
 2. 第二条中的 `<audioPath>` 换成第一条返回的实际音频路径。没有音轨时按[分册 28](28-video-flywheel-and-ab-roll-guide.md)用 `--file` 导入获准使用的原件。按[分册 29](29-local-transcription.md)检查本机和模型，未就绪可用已有字幕加人工听校，注明缺口。
-3. 从获准使用的原片抽取开头、每次切镜、大字和图表变化前后的帧，标秒数，逐帧核对 OCR 与口播。缺原片只做有依据的部分，不能从音轨猜画面。
+3. 从获准使用的原片抽取开头、每次切镜、大字和图表变化前后的帧，标秒数，逐帧核对 OCR 与口播。可选的本机识别和依赖复检见[分册 38](38-video-extraction-deps.md)。缺原片只做有依据的部分，不能从音轨猜画面。
 4. 按[分册 25](25-director-cut-studio.md)执行导演拆解，依次初始化、填写、校验、导出主报告（`init`、`validate`、`export-md`）。缺工具或材料时标未完成，不冒充校验通过。
 5. 仅在主报告完成且材料获准外发后，才按[分册 33](33-doubao-cli-second-opinion.md)选用豆包 CLI 第二意见，默认关闭，单进程串行。它不替代主链路，不进门禁。仅记录有证据的补充与分歧，冲突以主链路为准。
 

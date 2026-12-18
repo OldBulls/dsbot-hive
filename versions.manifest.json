@@ -1,5 +1,5 @@
 {
-  "skillVersion": "2.9.0",
+  "skillVersion": "2.9.1",
   "updatedAt": "2026-12-18",
   "workbenchSchema": {
     "current": 2,
@@ -97,6 +97,13 @@
     "P5-new-modules-and-onboarding"
   ],
   "opsTooling": {
+    "videoDeps": {
+      "script": "scripts/video-deps.mjs",
+      "dependencies": ["scripts/lib/video-deps.mjs", "scripts/lib/video-ocr.py", "scripts/lib/local-asr.mjs", "scripts/lib/local-cli-paths.mjs"],
+      "purpose": "按需离线复检视频提取依赖，经授权安装可选画面文字识别环境",
+      "priority": "P3",
+      "optional": true
+    },
     "videoShowcase": {
       "script": "scripts/video-showcase.mjs",
       "purpose": "在本机预览组件、镜头卡并导出选择单",

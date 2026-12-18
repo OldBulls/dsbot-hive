@@ -294,6 +294,7 @@ Bot リスト一番上の星付きクジラが **Main Bot** です。[`reference
 | 執筆とカット選択（2.9.0）| [文章の組み立て](references/34-copy-atomic-blocks.md)・[抖音の文字起こしと分析](references/35-douyin-video-deconstruct.md)・[オフライン展示室](templates/video-components/showcase/index.html)。46 個の部品と 157 枚のカットカードを手動または AI で選択。 |
 | ローカルエージェントの読み取り専用設定 | [`local-cli-sandbox.mjs --probe`](references/36-local-cli-sandbox-readonly.md) |
 | 需要の見極め、比較対象の選定と成長の振り返り（必要時のみ） | [第37章と3つのテンプレート](references/37-demand-calibration-and-benchmark-gate.md) |
+| 動画の処理環境を確認（2.9.1、必要時のみ） | [第38章 · オフラインでの再確認と任意の文字認識](references/38-video-extraction-deps.md) |
 | **動画 QA ゲート・読取専用推薦＆深掘りフライホイール（任意）** | 内蔵 `video-render-audio-qa` 出稿品質ゲート SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、製品 7 拍 A/B-Roll 推薦＆L0 オフライン深掘りガイド（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）および商用準拠コンポーネント庫 `templates/video-components/`（46 件 `v0.6.0` + Apache-2.0 ショットカード索引 157 枚） |
 
 <details>
@@ -313,7 +314,7 @@ Bot リスト一番上の星付きクジラが **Main Bot** です。[`reference
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：ルーティング表、状況別に分冊を読み込む
-├── references/               # 49 分冊（各 150 行以内、長文切れ防止）
+├── references/               # 50 分冊（各 150 行以内、長文切れ防止）
 ├── templates/                # ワークベンチ雛形、Vault 骨格、Bot 名簿、スケジュール配方、動画コンポーネント庫
 ├── scripts/                  # 環境調査、バックアップ、ヘルスチェック、リリースゲート
 ├── docs/images/              # README 用画像

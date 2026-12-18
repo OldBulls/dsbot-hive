@@ -103,7 +103,7 @@ test('草稿验真覆盖六平台，保留人工发布和逐图刷新核验条�
 test('四语说明和路由均可找到验图、草稿和技能协作规范，实际分册数和篇幅符合要求', () => {
   const dir = new URL('../../references/', import.meta.url);
   const chapters = fs.readdirSync(dir).filter((file) => file.endsWith('.md'));
-  assert.equal(chapters.length, 49);
+  assert.equal(chapters.length, 50);
   assert.ok(read('SKILL.md').includes(chapters.length + ' 篇分册'));
   for (const file of chapters) assert.ok(read('references/' + file).trimEnd().split('\n').length <= 150, file);
   for (const file of ['SKILL.md', 'README.md', 'README.en.md', 'README.ja.md', 'README.ko.md']) {
