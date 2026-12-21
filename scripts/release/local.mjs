@@ -264,7 +264,7 @@ export async function manage(action,root,manifest,pin,pkg,choice='保留',confir
         currentSlot=r.slot
       }
       check(r.slot===currentSlot||migration&&r.slot==='legacy')
-      check(r.version===(r.slot==='legacy'?'2.9.1':'2.10.0')&&r.entry===(direct&&r.slot==='legacy'?'':r.slot+'/'+shell)+'src/api/leads.mjs')
+      check(r.version===(r.slot==='legacy'?'2.9.1':'2.10.1')&&r.entry===(direct&&r.slot==='legacy'?'':r.slot+'/'+shell)+'src/api/leads.mjs')
     }
     base=root+'/'+currentSlot
     const diff=compare(base,next,executables)
@@ -278,7 +278,7 @@ export async function manage(action,root,manifest,pin,pkg,choice='保留',confir
       check(Array.isArray(choice)&&seal(choice)===seal(缺件))
       checkDb()
       pkg=path.resolve(pkg)
-      verify(pkg,next);permissions(pkg);version(pkg,'2.10.0')
+      verify(pkg,next);permissions(pkg);version(pkg,'2.10.1')
       const prior=hash(read(db)),stateId=identity(state),before=dir(home),baseId=identity(base)
       const token=seal(['同版修复',root,pin,history,choice,stateId,baseId,before,personal,local,entity,prior])
       if(!confirm)return {...info,状态:'待确认修复',新增:缺件,替换:[],跳过:['原程序代、个人配置、删停记录和业务库原位保留'],确认码:token}
@@ -330,7 +330,7 @@ export async function manage(action,root,manifest,pin,pkg,choice='保留',confir
     }
     check(action!=='修复')
     verify(base,next);permissions(base)
-    version(base,'2.10.0')
+    version(base,'2.10.1')
     if(!direct)check(seal(dir(data))===seal(['workbench.sqlite']),'数据库未关闭')
     check(rebind||last.database===entity,'数据库实体变化，请单独预演重绑')
     choice=last.choice
@@ -364,7 +364,7 @@ export async function manage(action,root,manifest,pin,pkg,choice='保留',confir
     check(!root.startsWith(pkg+'/')&&!pkg.startsWith(root+'/')&&pkg!==root)
     if(direct){separate(pkg,source);separate(pkg,root)}
     verify(pkg,next);permissions(pkg)
-    version(pkg,'2.10.0')
+    version(pkg,'2.10.1')
   }
   const freshInstall=!installed&&!migration
   if(!freshInstall)for(const k of new Set([...Object.keys(old),...Object.keys(next)]))
@@ -472,7 +472,7 @@ export async function manage(action,root,manifest,pin,pkg,choice='保留',confir
     if(installed)verifyOwned()
     checkDb()
     const row={...(first?{first:first.name}:{}),database:entity??databaseId(stage+'/data/workbench.sqlite'),...(rebind?{action}:{}),...(direct?{source:seal(source)}:{}),pin,slot,migration,choice,legacy:seal(local),generation:history.length+1,
-      version:slot==='legacy'?'2.9.1':'2.10.0',entry:(original?'':slot+'/'+shell)+'src/api/leads.mjs',token}
+      version:slot==='legacy'?'2.9.1':'2.10.1',entry:(original?'':slot+'/'+shell)+'src/api/leads.mjs',token}
     const record=JSON.stringify([...history,row])
     put(prefix+'current.json',record)
     check(read(prefix+'current.json').toString()===record)

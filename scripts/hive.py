@@ -865,9 +865,9 @@ def native_review(details,ticket,seconds):
             value=ptr.in_dll(kit,name).value
             check(value)
             return value
-        watches=[(center,symbol('NSWindowDidResignKeyNotification'),window),
-                 (center,symbol('NSWindowWillCloseNotification'),window),
-                 (center,symbol('NSApplicationWillResignActiveNotification'),app),
+        # 窗口失焦 / 应用失活不取消：用户可先处理别的窗口再回来点确认。
+        # 仅窗口关闭、会话失活、休眠、屏息、锁屏与 300 秒超时触发取消。
+        watches=[(center,symbol('NSWindowWillCloseNotification'),window),
                  (workspace,symbol('NSWorkspaceSessionDidResignActiveNotification'),None),
                  (workspace,symbol('NSWorkspaceWillSleepNotification'),None),
                  (workspace,symbol('NSWorkspaceScreensDidSleepNotification'),None),
@@ -896,7 +896,7 @@ def native_review(details,ticket,seconds):
                     setval(cls('NSObject'),'cancelPreviousPerformRequestsWithTarget:',ptr(owner))
                     for button in (cancel,confirm):setval(button,'setTarget:',ptr())
         finally:
-            # 正常收窗在退出监听后执行，提前失焦则无法恢复该次确认。
+            # 正常收窗在退出监听后执行（失焦不取消，等用户回来再点）。
             setval(window,'orderOut:',ptr())
         if response==1001 and ticket.state=='本人确认':return ticket
     finally:setval(pool,'drain')

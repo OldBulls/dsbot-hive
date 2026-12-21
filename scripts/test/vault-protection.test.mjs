@@ -49,10 +49,10 @@ test('只备份指定来源，恢复到新目录核对，已存在、漏件、�
 });
 test('未绑定、同版空镜像、骨架和私密库缺项分别识别',async t=>{
   const f=fixture(t), stateFile=f('state.json'),vaultDir=f('vault');
-  fs.writeFileSync(stateFile,JSON.stringify({skillVersion:'2.10.0',workDir:f('')}));
+  fs.writeFileSync(stateFile,JSON.stringify({skillVersion:'2.10.1',workDir:f('')}));
   await initKbVault({vaultDir,stateFile,restart:false,homeDir:f('')});
   fs.mkdirSync(f('pb/_official'),{recursive:true});
-  fs.writeFileSync(f('pb/.sync.json'),JSON.stringify({lastSyncedSkillVersion:'2.10.0'}));
+  fs.writeFileSync(f('pb/.sync.json'),JSON.stringify({lastSyncedSkillVersion:'2.10.1'}));
   fs.writeFileSync(f('pb/INDEX.md'),'空');
   const audit=async()=> (await runUpgradeAudit({homeDir:f(''),stateFile,playbookLocalDir:f('pb'),
     env:{DSH_HOME:f('host')},probeHealth:false,runCmd:()=>({status:1,stdout:'',stderr:''}),isPidAlive:()=>false})).checks;
