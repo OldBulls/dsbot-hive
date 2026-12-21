@@ -713,6 +713,59 @@ export function bindHorizontalScrollFade(trackEl, { scrollActiveIntoView = false
   });
 }
 
+let videoRecheckBusy = false;
+
+export function attentionActionProps(item, dialog = null, fallback = '#/ops#card-alerts') {
+  const recheck = item.repair_action === 'recheck';
+  const canRepair = () => state.role === 'admin' && Boolean(state.csrfToken);
+  const close = () => {
+    if (dialog?.open) closeDialogWithAnimation(dialog);
+  };
+  const goToOps = () => {
+    close();
+    navigateTarget(item.target || fallback);
+  };
+  return {
+    text: recheck && !canRepair() ? '查看运维' : item.cta_label_zh || '去处理',
+    onClick: (event) => {
+      if (!recheck || !canRepair()) return goToOps();
+      if (videoRecheckBusy) return;
+      return withBusyButton(event.currentTarget, '检测中…', async () => {
+        videoRecheckBusy = true;
+        let message = '复检请求失败，请在运维页重试';
+        try {
+          const { data } = await apiFetch('/api/ops/video-mode/recheck', {
+            method: 'POST', body: { action: 'recheck' },
+          });
+          const checks = data?.snapshot?.mode_checks;
+          if (data?.action === 'recheck' && data.state === 'ok' && Array.isArray(checks) && checks.length) {
+            message = data.passed === true && checks.every(check => check?.ok === true) ? '' : '仍有组件未通过，请查看运维详情';
+          }
+        } catch (error) {
+          message = formatActionErrorZh('视频复检', error);
+        }
+        try {
+          const refreshed = await refreshFaults({ force: true });
+          const stillBroken = state.attention?.human?.some(row => row.repair_action === 'recheck');
+          if (message || !refreshed.ok || !Array.isArray(state.attention?.human) || stillBroken) {
+            showToast(message || (stillBroken ? '仍有组件未通过，请查看运维详情' : '刷新失败，请在运维页核对'));
+            return goToOps();
+          }
+          state.videoLastFailed = null;
+          close();
+          if (state.activeRoute === 'ops') await renderRoute({ preserveScroll: true });
+          showToast('视频基础组件复检通过');
+        } catch {
+          showToast('刷新失败，请在运维页核对');
+          return goToOps();
+        } finally {
+          videoRecheckBusy = false;
+        }
+      });
+    },
+  };
+}
+
 export function openFaultsDialog() {
   const dlg = document.getElementById('dlg-faults');
   const body = document.getElementById('dlg-faults-body');
@@ -763,11 +816,7 @@ export function openFaultsDialog() {
               el('button', {
                 class: 'btn btn-sm btn-coral',
                 type: 'button',
-                text: item.cta_label_zh || '去处理',
-                onClick: () => {
-                  closeDialogWithAnimation(dlg);
-                  navigateTarget(item.target || '#/ops#card-alerts');
-                },
+                ...attentionActionProps(item, dlg),
               }),
             ])
           )
@@ -950,8 +999,7 @@ export function renderFaultBanner() {
         el('button', {
           class: 'btn btn-sm',
           type: 'button',
-          text: topHuman.cta_label_zh || '去处理',
-          onClick: () => navigateTarget(topHuman.target || '#/ops#card-alerts'),
+          ...attentionActionProps(topHuman),
         }),
       ]),
     ])

@@ -57,12 +57,8 @@ export const STAGE_PREREQ_TABLE = Object.freeze({
   7: { required: ['s6-verify'], allowSkipped: ['s4-xpan'] },
 });
 
-const LEGACY_STEP_MAP = Object.freeze({
-  probe: 's0-probe',
-  'host-ready': 's1-install',
-  'skills-installed': 's3-deps',
-  'bot-roster': 's5-team',
-});
+import {normalizeCompletedSteps} from './lib/paths.mjs';
+export {normalizeCompletedSteps};
 
 function parseSemver(str) {
   const m = String(str || '').match(/(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?/);
@@ -122,23 +118,6 @@ function readJsonSafe(file) {
   } catch {
     return null;
   }
-}
-
-export function normalizeCompletedSteps(state) {
-  const completed = new Set();
-  const skipped = new Set();
-  for (const s of Array.isArray(state?.completedSteps) ? state.completedSteps : []) {
-    const val = String(s);
-    completed.add(val);
-    if (LEGACY_STEP_MAP[val]) completed.add(LEGACY_STEP_MAP[val]);
-  }
-  for (const s of Array.isArray(state?.skippedSteps) ? state.skippedSteps : []) {
-    skipped.add(String(s));
-  }
-  for (const s of Array.isArray(state?.skippedOptionalSteps) ? state.skippedOptionalSteps : []) {
-    skipped.add(String(s));
-  }
-  return { completed, skipped };
 }
 
 export function checkStagePrereqs(stage, state) {

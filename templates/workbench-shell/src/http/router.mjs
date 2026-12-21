@@ -77,6 +77,7 @@ import {
   handleOpsVideoKeywords,
   handleOpsVideoModeGet,
   handleOpsVideoModeSwitch,
+  handleOpsVideoRecheck,
 } from '../api/ops.mjs';
 import {
   handleBotGetHeartbeats,
@@ -334,8 +335,10 @@ export const ROUTES = [
     handler: handleOpsJobReplay,
   },
   { method: 'POST', pattern: '/api/ops/outbox/retry-all', regex: /^\/api\/ops\/outbox\/retry-all$/, handler: handleOpsOutboxRetryAll },
-  { method: 'GET', pattern: '/api/ops/video-mode', regex: /^\/api\/ops\/video-mode$/, handler: handleOpsVideoModeGet },
+  { method: 'GET', pattern: '/api/ops/video-mode', regex: /^\/api\/ops\/video-mode$/, handler: (ctx, req, res) =>
+    handleOpsVideoModeGet(ctx, req, res, PRIVATE_ROUTES.some(r => r.method === 'POST' && r.pattern === '/api/ops/video-mode/repair')) },
   { method: 'POST', pattern: '/api/ops/video-mode', regex: /^\/api\/ops\/video-mode$/, handler: handleOpsVideoModeSwitch },
+  { method: 'POST', pattern: '/api/ops/video-mode/recheck', regex: /^\/api\/ops\/video-mode\/recheck$/, handler: handleOpsVideoRecheck },
   { method: 'POST', pattern: '/api/ops/video-keywords', regex: /^\/api\/ops\/video-keywords$/, handler: handleOpsVideoKeywords },
   { method: 'POST', pattern: '/api/ops/media/deep-watch-url', regex: /^\/api\/ops\/media\/deep-watch-url$/, handler: handleOpsDeepWatchByUrl },
   { method: 'GET', pattern: '/api/ops/red-check-schedule', regex: /^\/api\/ops\/red-check-schedule$/, handler: handleOpsRedCheckScheduleGet },

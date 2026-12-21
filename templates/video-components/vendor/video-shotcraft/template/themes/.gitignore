@@ -1,1 +1,4 @@
 previews/
+
+# npm 打包也要保留当前模板的忽略规则。
+!/.gitignore

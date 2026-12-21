@@ -71,7 +71,7 @@ export function admissionTierOf(it) {
 
 const INTERNAL_DOC_ID_PREFIXES = ['wiki_', 'prj_', 'dig_', 'digest_'];
 const INTERNAL_DOC_TYPES = new Set(['wiki', 'project', 'digest', 'lifelog']);
-const INTERNAL_REL_PATH_PREFIXES = ['10_wiki/', '20_projects/', 'workbench-notes/'];
+const INTERNAL_REL_PATH_PREFIXES = ['10_wiki/', '20_projects/', 'workbench-notes/', '90_system/', '95_deprecated/'];
 
 /**
  * 统一判定知识库条目是否属于内部文档（wiki 词条、项目/消化文档、工作台回灌复盘等）。
@@ -90,6 +90,7 @@ export function isInternalNonInspirationDoc(it, cfg = null) {
   }
 
   const relPath = String(it.rel_path || '').trim().replace(/\\/g, '/').toLowerCase();
+  if (relPath === '00. 顶层：索引与导航.md') return true;
   if (relPath && INTERNAL_REL_PATH_PREFIXES.some((p) => relPath.startsWith(p))) {
     return true;
   }
@@ -797,8 +798,10 @@ export async function handleKbInspirations(ctx, req, res, params, url) {
     let upstreamNextCursor = null;
     let totalExact = true;
 
-    if (!useOffsetPaging) {
-      const kbRes = await ctx.kb.inspirations({ limit, cursor });
+    // 本地适配器已扫描并排序全库，偏移分页只取一次快照，再按过滤后的条目切页。
+    const allLocal = useOffsetPaging && ctx.kb.mode === 'obsidian-local';
+    if (!useOffsetPaging || allLocal) {
+      const kbRes = await ctx.kb.inspirations(allLocal ? { allLocal } : { limit, cursor });
       if (kbRes.status === 403) {
         throw new WbError('KB_FORBIDDEN', 403, 'Knowledge base denied access');
       }

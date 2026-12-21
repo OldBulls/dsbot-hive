@@ -59,7 +59,7 @@
 工作台内置零外部依赖的跨平台命令行引擎 `bin/wb.mjs cover`，覆盖六平台 12 项封面规格、动态轮换、无头浏览器直出与并发安全入账（macOS / Windows / Linux 通用）：
 
 ```bash
-# 1. 环境体检（检测本机 Chrome / Chromium / Edge、注册表与存储状态）
+# 1. 环境体检（检查独立无头渲染器、注册表与存储状态）
 node "<总工作目录>/workbench/bin/wb.mjs" cover doctor
 
 # 2. 查看六平台 12 项标准规格 / 列出当前模板库风格
@@ -82,7 +82,9 @@ node "<总工作目录>/workbench/bin/wb.mjs" cover stats --days 30
 ```
 
 - **90/10 建议分流与费用护栏**：常规日常稿（约 90%）默认走模板直出（`--tier routine`）；重大首发或高转化重点稿（约 10%）传 `--tier flagship` 或 `--key`，CLI 仅返回人工/视觉定制指引，**严禁自动触发任何付费生图 API**；`stats` 中的 90/10 比例仅作建议性参考，不设硬配额拦截。
-- **渲染器解耦**：缺本机 Chrome/Chromium/Edge 时 `doctor` / `render` 会输出对应系统的中文安装指引（或通过 `WB_CHROME_PATH` / `--chrome` 指定）；你也可以只用 `select` / `record` / `stats` 而自选任意设计软件出图。
+- 网页操作、截图与常规验收优先用 ego-lite。离线批量渲染先核对临时用户目录、无登录态和凭据隔离能力。无法确认时只用可信的独立无头程序，禁止后台启动或回退到系统浏览器。
+- 缺少独立渲染器时可用 `select`、`record`、`stats` 并手工出图。普通回归使用模拟，不能证明真实出图成功。发行人员须在公开投影副本设置 `WB_CHROME_PATH` 指向可信 `chrome-headless-shell` 的绝对路径，运行 `node scripts/release-bundle.mjs --check`。
+- 发行验包与写入插件索引各自重跑真渲染，核验十种规格和两条命令行出图。未验、失败或跳过均不得放行。学员安装和升级无需为此安装浏览器。
 
 ---
 

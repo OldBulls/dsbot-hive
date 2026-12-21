@@ -13,12 +13,13 @@ import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+import {verifyRouter} from './lib/bundled-router.mjs';
 const SKILL_ROOT = path.resolve(__dirname, '..');
 const LOCK_PATH = path.join(SKILL_ROOT, 'SKILL.lock');
 const HOME = process.env.HOME || process.env.USERPROFILE || os.homedir();
 const DEFAULT_SKILLS_DIR = path.join(HOME, '.agents', 'skills');
 
-// 注意：DeepSeek Harness 原生扫描 ~/.agents/skills（rank 500），不再向 ~/.dsh/skills（rank 400）建软链
+// 第三方沿用共享目录发现；自研中文审校单独校验实体并补齐各端。
 const CLI_SKILL_TARGETS = [
   { cli: 'claude', rootDir: path.join(HOME, '.claude'), skillsDir: path.join(HOME, '.claude', 'skills') },
   { cli: 'codex', rootDir: path.join(HOME, '.codex'), skillsDir: path.join(HOME, '.codex', 'skills') },
@@ -177,67 +178,80 @@ function copyDirRecursive(src, dst, skipTopLevelNames = null) {
   }
 }
 
-function syncCliLinks(sourceBaseDir, onlySkillName = '') {
+function syncCliLinks(sourceBaseDir, onlySkillName = '', rootErrors = []) {
   if (!fs.existsSync(sourceBaseDir) || !fs.statSync(sourceBaseDir).isDirectory()) {
-    return { ok: true, mode: 'sync-cli-links', synced: [], conflicts: [], note: 'source skills dir does not exist yet' };
+    return { ok: !rootErrors.length, mode: 'sync-cli-links', synced: [], conflicts: [...rootErrors], note: 'source skills dir does not exist yet' };
   }
+  const lock = loadLock();
   const skillNames = onlySkillName
     ? [onlySkillName]
     : fs.readdirSync(sourceBaseDir, { withFileTypes: true })
-        .filter((e) => e.isDirectory() && !e.name.startsWith('.'))
-        .map((e) => e.name);
+        .filter(e => e.isDirectory())
+        .map(e => e.name)
+        .filter(name => {
+          if (name === 'dsbot-hive') return true;
+          const entry = findSkillEntry(lock, name);
+          return entry && !isSkillExcluded(entry.skill) && !isSkillExcluded(entry.source)
+            && entry.source.install?.autoInstall === true
+            && entry.source.license?.verdict !== 'RESTRICTED-NO-BUNDLE';
+        });
 
   const synced = [];
-  const conflicts = [];
+  const conflicts = [...rootErrors];
 
   for (const target of CLI_SKILL_TARGETS) {
+    if (rootErrors.some(e => e.file === target.skillsDir)) continue;
     // 只向本机已存在的 CLI 目录同步软链，不强建未安装 CLI 的目录
-    if (!fs.existsSync(target.rootDir) || !fs.statSync(target.rootDir).isDirectory()) continue;
-    fs.mkdirSync(target.skillsDir, { recursive: true });
+    try {
+      if (!fs.lstatSync(target.rootDir, {throwIfNoEntry:false})) continue;
+      if (!fs.statSync(target.rootDir).isDirectory() ||
+          (fs.lstatSync(target.skillsDir, {throwIfNoEntry:false}) && !fs.statSync(target.skillsDir).isDirectory()))
+        throw Error('技能目录不可用');
+      // 第三方单项和显式 --target 也要在逐项补链前检查能否枚举。
+      if (fs.existsSync(target.skillsDir)) {
+        fs.readdirSync(target.skillsDir);
+        fs.accessSync(target.skillsDir, fs.constants.X_OK);
+      }
+    } catch {
+      conflicts.push({cli:target.cli, file:target.skillsDir, status:'root-error', note:'目录异常，已保留原件。'});
+      continue;
+    }
 
     for (const sk of skillNames) {
       const srcDir = path.join(sourceBaseDir, sk);
       if (!fs.existsSync(srcDir) || !fs.statSync(srcDir).isDirectory()) continue;
       const linkPath = path.join(target.skillsDir, sk);
 
-      if (fs.existsSync(linkPath) || (() => { try { fs.lstatSync(linkPath); return true; } catch { return false; } })()) {
-        const lstat = fs.lstatSync(linkPath);
-        if (!lstat.isSymbolicLink()) {
-          // 严禁覆盖非软链的真实自定义目录
-          conflicts.push({
-            cli: target.cli,
-            skill: sk,
-            status: 'conflict-real-dir',
-            note: '存在非软链真实自定义目录，已跳过不覆盖；请人工合并后再重跑 --sync-cli-links',
-          });
-          continue;
+      const linkMode = process.platform === 'win32' ? 'junction' : 'symlink';
+      const existing = fs.lstatSync(linkPath, {throwIfNoEntry:false});
+      if (existing) {
+        // 只认同一实体，保留个人链接、悬空链接以及其他已有路径。
+        let same = false;
+        try { same = fs.realpathSync(linkPath) === fs.realpathSync(srcDir); }
+        catch { /* 无法解析也不能替换 */ }
+        if (same) {
+          synced.push({cli:target.cli,skill:sk,status:'already-linked',linkMode:existing.isSymbolicLink()?linkMode:'shared'});
+        } else {
+          conflicts.push({cli:target.cli,skill:sk,
+            status:existing.isSymbolicLink()?'conflict-link':'conflict-real-dir',
+            note:'入口已存在且无法确认指向同一实体，已保留，请人工核对。'});
         }
-        const curTarget = path.resolve(path.dirname(linkPath), fs.readlinkSync(linkPath));
-        if (curTarget === path.resolve(srcDir)) {
-          synced.push({ cli: target.cli, skill: sk, status: 'already-linked', linkMode: process.platform === 'win32' ? 'junction' : 'symlink' });
-          continue;
-        }
-        fs.unlinkSync(linkPath);
+        continue;
       }
 
-      let linkMode = 'symlink';
       try {
-        if (process.platform === 'win32') {
-          fs.symlinkSync(srcDir, linkPath, 'junction');
-          linkMode = 'junction';
-        } else {
-          fs.symlinkSync(srcDir, linkPath, 'dir');
-          linkMode = 'symlink';
-        }
-      } catch {
-        copyDirRecursive(srcDir, linkPath);
-        linkMode = 'copy';
+        fs.mkdirSync(target.skillsDir, {recursive:true});
+        fs.symlinkSync(path.resolve(srcDir), linkPath, linkMode === 'junction' ? 'junction' : 'dir');
+        synced.push({cli:target.cli,skill:sk,status:'linked',linkMode});
+      } catch (error) {
+        // 包括并发创建入口的情况，不能向未知目标复制或写入文件。
+        conflicts.push({cli:target.cli,skill:sk,status:'link-failed',code:error.code,
+          note:'未能补链，请核对已有入口及目录权限。'});
       }
-      synced.push({ cli: target.cli, skill: sk, status: 'linked', linkMode });
     }
   }
 
-  return { ok: true, mode: 'sync-cli-links', synced, conflicts };
+  return { ok: conflicts.length === 0, mode: 'sync-cli-links', synced, conflicts };
 }
 
 function installLockedSkill(skillName, targetBaseDir, shouldSyncLinks = true) {
@@ -381,7 +395,7 @@ function selfUninstall(targetBaseDir) {
 function runSelfCheck() {
   const lock = loadLock();
   const matchers = buildBlockedMatchers(lock);
-  const checks = [];
+  const checks = [{name:'skill-orchestrator',ok:true,...verifyRouter(SKILL_ROOT)}];
 
   const autoCount = (lock.sources || []).filter((s) => s.install?.autoInstall === true && s.license?.verdict !== 'RESTRICTED-NO-BUNDLE').length;
   const restrictedCount = (lock.sources || []).filter((s) => s.license?.verdict === 'RESTRICTED-NO-BUNDLE').length;
@@ -390,7 +404,13 @@ function runSelfCheck() {
   }
   checks.push({ name: 'lock-summary-parity', ok: true, autoCount, restrictedCount });
 
-  for (const restrictedName of ['dbskill', 'dbs-content', 'lieflat-less-ai-tone']) {
+  const restrictedNames = new Set(lock.sources
+    .filter((s) => s.license?.verdict === 'RESTRICTED-NO-BUNDLE')
+    .flatMap((s) => [s.id, ...s.skills.map((skill) => skill.name)]));
+  if (!restrictedNames.has('dbskill') || !restrictedNames.has('dbs-content')) {
+    throw new Error('受限来源或技能登记缺失');
+  }
+  for (const restrictedName of restrictedNames) {
     let rejected = false;
     try {
       assertAllowedToInstall(findSkillEntry(lock, restrictedName), restrictedName);
@@ -487,7 +507,23 @@ try {
   if (action === 'self-check') {
     console.log(JSON.stringify(runSelfCheck(), null, 2));
   } else if (action === 'sync-cli-links') {
-    console.log(JSON.stringify(syncCliLinks(targetDir), null, 2));
+    const {polishLinks} = await import('./lib/bundled-polish.mjs');
+    const options = {root: SKILL_ROOT, home: HOME, env: process.env};
+    const before = polishLinks(options);
+    const physical = before.canonical;
+    const selected = !args.includes('--target') || path.resolve(targetDir) === path.dirname(physical);
+    // 同步仅补已安装实体的链接，不隐式安装技能，也不触碰其他自定义根。
+    const polish = selected && !before.conflict && fs.existsSync(physical)
+      ? polishLinks({...options, apply:true}) : before;
+    if (selected && polish.conflict) {
+      console.log(JSON.stringify({ok:false,mode:action,conflicts:polish.entries.filter(e => e.status !== "missing" && e.status !== "ok"),zhDraftPolish:polish}, null, 2));
+      process.exitCode = 1;
+    } else {
+      const report = syncCliLinks(targetDir, "", selected ? polish.errors : []);
+      if (!report.ok) process.exitCode = 1;
+      if (selected) report.zhDraftPolish = polish;
+      console.log(JSON.stringify(report, null, 2));
+    }
   } else if (action === 'scan-dir') {
     if (!scanDir || !fs.existsSync(scanDir) || !fs.statSync(scanDir).isDirectory()) {
       throw new Error(`Invalid --scan-dir directory: ${scanDir}`);
@@ -498,6 +534,9 @@ try {
     if (findings.length > 0) process.exit(1);
   } else if (action === 'install') {
     if (!skillName) throw new Error('Missing skill name after --install');
+    if(skillName==='skill-orchestrator'){
+      console.log(JSON.stringify(verifyRouter(SKILL_ROOT)));process.exit(0);
+    }
     console.log(JSON.stringify(installLockedSkill(skillName, targetDir, !noSyncLinks), null, 2));
   } else if (action === 'self-install') {
     console.log(JSON.stringify(selfInstall(targetDir, assistantName, !noSyncLinks), null, 2));

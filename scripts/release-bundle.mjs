@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 /**
- * dsbot-hive: 发版前 5 道自动门禁与打包脚本
+ * dsbot-hive: 发版前 6 道自动门禁与打包脚本
  * 用法：
- *   node scripts/release-bundle.mjs --check                  仅跑 5 道门禁，绝不改写 dist/
+ *   node scripts/release-bundle.mjs --check                  仅跑 6 道门禁，绝不改写 dist/
  *   node scripts/release-bundle.mjs --sync-from <dir>        从本机工作台同步通用小资产并校验
- *   node scripts/release-bundle.mjs                          跑完 5 道门禁后打包 dist/dsbot-hive-v<ver>.tar.gz + .sha256
+ *   node scripts/release-bundle.mjs                          跑完 6 道门禁后打包 dist/dsbot-hive-v<ver>.tar.gz + .sha256
  */
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
+import {checkRenderChain,requireReleaseRender,testEnv} from './lib/render-policy.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -420,13 +421,15 @@ function pickFreePort() {
 
 // 门禁 5：随机空闲端口启动 workbench-shell 实机冒烟测试（兼容 1.x 与 2.0）
 async function checkWorkbenchSmokeTest() {
+  try { checkRenderChain(WORKBENCH_SHELL_DIR,true); }
+  catch (e) { return {ok:false,error:e.message}; }
   const serverEntry = path.join(WORKBENCH_SHELL_DIR, 'src', 'server.mjs');
   const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-release-smoke-'));
   const port = await pickFreePort();
   const child = spawn(process.execPath, [serverEntry], {
     cwd: WORKBENCH_SHELL_DIR,
     env: {
-      ...process.env,
+      ...testEnv(tmpHome,{}),
       HOST: '127.0.0.1',
       PORT: String(port),
       WB_TEST_PORT: String(port),
@@ -588,6 +591,13 @@ async function main() {
     workbenchSmokeTest: await checkWorkbenchSmokeTest(),
   };
 
+  try {
+    // 前置检查有失败时不启动渲染，也不可能通过发行验收。
+    if (Object.values(gates).some(g => !g.ok)) throw Error('前置检查失败，真实渲染未验。');
+    gates.coverRender = requireReleaseRender(WORKBENCH_SHELL_DIR);
+  } catch (e) {
+    gates.coverRender = {ok:false, error:e.message};
+  }
   const failures = Object.entries(gates)
     .filter(([, res]) => !res.ok)
     .map(([name]) => name);

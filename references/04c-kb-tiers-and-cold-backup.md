@@ -1,6 +1,6 @@
 # 04c · 知识库档位、本机备份与可选异地副本
 
-> 没有 NAS 或外置硬盘完全没问题，先在本机跑起来就行。你的知识库、工作台和自动备份默认全都保存在这台电脑本机目录里，防误删、防改乱和恢复演练在单机上就能完整跑通；以后哪天手头有了移动硬盘或网络存储，改一行路径就能多加一份异地副本。
+> 可把本机受保护目录作为备份落点。安装不会自动备份主库、私密库或工作台。先确认范围，再验证能否恢复。
 
 ## 一、四档渐进（全本机闭环，外置存储纯可选）
 
@@ -39,8 +39,9 @@ defuddle --version && knap --version
 
 ## 四、Tier 2：本地知识库引擎（预留）
 
-- 定位：热层（Markdown）与检索全在本机跑，8 GB 机器默认**纯全文检索（FTS5）、关掉向量模型**，保证零常驻内存压力。
-- 现在不做任何安装，只登记到 `state.json` 的 `tier`，等通用版本发布后按迁移说明接入。
+- 本地基础库支持笔记读写与手动检索。增强引擎须另行部署、授权并验收。配置样例仅供理解结构，登记档位不会启用采集、视频理解或队列服务。
+- 入库失败时先核对原任务。引擎返回相同任务编号和有效恢复阶段才记为已受理。批量仅提交本批中明确允许重试的失败任务。拒绝、跳过和回执不完整分别列出。超时后先查进度，避免重复提交。收到受理回执不代表入库完成，须核对最终任务、笔记和索引后再确认恢复。
+- 视频基础组件告警由管理员手动选择「重新检测」。复检可能调用已配置的模型服务，请先核对授权与费用。未接入服务时保留手动操作。仅当本次返回明确的非空检查项且全部通过，才能报告基础组件正常。识图能力、故障恢复和历史任务另验，复检不会自动安装组件。
 - 接入时遵守：不动已写的笔记结构、不改 frontmatter 字段名、增量建索引可中断可重跑。
 
 ## 五、Tier 3：两级备份（本机默认 + 异地副本可选）
@@ -57,8 +58,15 @@ defuddle --version && knap --version
    restic snapshots --repo ~/.dsbot-hive/backups/restic-repo
    restic restore latest --target "<临时还原目录>" --repo ~/.dsbot-hive/backups/restic-repo
    ```
-   从临时还原目录打开一篇笔记确认可读，演练即通过。
-2. **未装 `restic`（零依赖打包兜底）**：不装 `restic` 也能正常备份，直接运行 `bash scripts/dsh-state-backup.sh` 即可自动在本机 `~/.dsbot-hive/backups/dsh-state-backup/` 生成 `0600` 权限 `.tar.gz` 备份包并按日轮转。
+   按所选范围逐文件核对还原内容，未选择的目录不在快照内。数据库需停写并另验一致性。
+2. **不用 restic 时**，在技能目录用 Node 执行以下命令。获得授权后，先暂停所选目录的写入并确认可复制，尤其要关闭正在写入的数据库。示例路径均替换为本机绝对路径，各来源和目标互不重叠，私密库需单独同意。目标父目录应已存在且仅本人可读。快照未加密，不得上传或放在同步目录。
+   ```text
+   node scripts/vault-backup.mjs create --vault "主库" --private "私密库" --state "进度文件" --workbench "工作台" --out "新快照目录"
+   node scripts/vault-backup.mjs verify --from "新快照目录"
+   node scripts/vault-backup.mjs restore --from "新快照目录" --out "新演练目录"
+   ```
+   主库必填，其余范围按需选择。宿主如需一并备份，加 `--host "宿主目录"`。若含链接或特殊文件，先查清来源，改用支持该类文件的备份工具。禁止为通过演练而删改原件。
+   逐项核对 `included`（已选）、`excluded`（未选）和各范围文件数（counts）。仅还原命令报告 `restored=true` 时，所选范围才完成逐文件内容比对。退出失败时保留原库，隔离不完整产物，另选新目录重试。文件一致不代表服务可启动，数据库需另做离线可读性验证。
 
 ### 口令不进明文的三种做法（仅启用 `restic` 时）
 
@@ -83,7 +91,7 @@ defuddle --version && knap --version
 
 知识库记录的是你的内容资产，DSH 数据目录（默认 `~/.dsh`）记录的是 Bot 配置、群、记忆和定时任务。两样都建议纳入本机自动备份，防误删改乱；日后有外置存储时可再加异地副本。
 
-- **macOS / Linux 脚本**：`scripts/dsh-state-backup.sh`
+- **仅备份宿主目录**。macOS / Linux 使用 `scripts/dsh-state-backup.sh`，下方 Windows 示例也只覆盖宿主。它们均不证明知识库或工作台可恢复。
   - 开箱零配置：`BACKUP_DEST` 默认 `~/.dsbot-hive/backups`（不存在自动创建 `0700` 目录，内置防自包含排除）；
   - 可选覆盖变量：`BACKUP_DEST`（改为其他本机盘或挂载点）、`RESTIC_REPO`（指向本机或异地加密仓库）、`RESTIC_PWCMD`、`SMB_URL`（仅用户主动使用网络共享时选填）。
   - 定时触发：macOS 可套用 `templates/autostart/macos-state-backup.plist.tmpl`（默认每天 03:10）；Linux 用 `systemd --user` timer。
@@ -102,5 +110,5 @@ defuddle --version && knap --version
 - [ ] 已确定档位并写入 `state.json` 的 `tier`
 - [ ] Tier 0：主库本机 Git 快照提交成功
 - [ ] Tier 1（如有）：`defuddle --version` 与 `knap --version` 均有输出
-- [ ] 本机备份演练通过：无外置盘直接运行 `dsh-state-backup.sh`（或 Windows 本机打包）成功生成备份包，并解压到临时目录核对可读；如启用了 `restic`，完成 `snapshots` 与临时还原演练且口令已离线备份
+- [ ] 逐项记录宿主、主库、私密库、进度与工作台的实际覆盖，未启用项单列。按 5A 还原至新目录，核对文件并试读，使用加密快照还要确认口令可取。
 - [ ] 全文零具体存储/网盘品牌词，且未将外置存储设为前提

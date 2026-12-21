@@ -1,5 +1,7 @@
 # 15 · 脚本报错排错协议（给学员与 Agent 的话术和流程）
 
+> 蜂群只用[首屏原句](../README.md#hive-start)和[官方版本清单执行卡](20-update-prompt.md)。未按官方版本清单核对前停止。下文阶段操作仅供核对后查阅。
+
 > 适用：本 Skill 里所有 `.sh` / `.ps1` / `.mjs` 脚本，以及文档里让你敲的命令。
 > 目标不是“解释报错”，而是**修到能跑通**。
 
@@ -45,7 +47,7 @@
 - **修复**：换等价脚本，不要硬跑：
   - 环境探测：macOS/Linux `bash scripts/probe.sh`；Windows `pwsh -File scripts/probe.ps1`；三端通用 `node scripts/probe.mjs`
   - 状态管理：macOS/Linux `bash scripts/state-ctl.sh`；Windows `pwsh -File scripts/state-ctl.ps1`
-  - 健康巡检 / 状态备份 / 开机自启：`dsh-health-check.sh`、`dsh-state-backup.sh` 适用于 macOS / Linux POSIX 环境；工作台自启请直接用 `install-workbench.mjs --enable-autostart / --disable-autostart`（macOS `launchd`、Linux `systemd --user` `templates/autostart/linux-systemd-user.service.tmpl`、Windows `wscript.exe` 无黑框 `windows-start-workbench.vbs.tmpl` + `windows-scheduled-task.xml.tmpl`）
+  - 健康巡检 / 状态备份 / 开机自启：`dsh-health-check.sh`、`dsh-state-backup.sh` 适用于 macOS / Linux POSIX 环境；工作台自启须单独授权，保留已有删停选择。
 - **重新执行**：用对应系统的命令重跑；文档里的 `./xxx.sh` 一律改成 `bash scripts/xxx.sh`
 
 ### 3) 权限不足

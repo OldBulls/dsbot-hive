@@ -11,6 +11,7 @@
  * - workbenchDir / extraWorkbenchDirs[] / options（2.0 工作台指针与可选项）
  * - migrate（自动把 1.x 旧完成步骤映射到 2.0 阶段 id）
  */
+import {normalizeCompletedSteps,LEGACY_STEP_MAP} from './lib/paths.mjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -88,12 +89,7 @@ const STEP_ALLOW_SKIPPED_PREREQS = Object.freeze({
 const OPTIONAL_STEPS = new Set(['obsidian-cli', 'cold-backup']);
 export const SKIPPABLE_V2_STEPS = new Set(['s4-xpan']);
 
-export const LEGACY_TO_V2_STEP_MAP = Object.freeze({
-  probe: 's0-probe',
-  'host-ready': 's1-install',
-  'skills-installed': 's3-deps',
-  'bot-roster': 's5-team',
-});
+export const LEGACY_TO_V2_STEP_MAP = LEGACY_STEP_MAP;
 
 function loadManifestVersion() {
   try {
@@ -416,7 +412,7 @@ export function resolveSkillDir({
   }
 
   const checked = [];
-  const fsDefaultDir = path.join(homeDir, '.agents', 'skills', 'dsbot-hive');
+  const fsDefaultDir = detectDualSkillCopies({homeDir, env}).fsDir;
   const selfDir = scriptSkillRoot ? path.resolve(scriptSkillRoot) : '';
 
   if (selfDir) {
@@ -474,6 +470,11 @@ export function resolveSkillDir({
 }
 
 export function verifyStepObjective(step, state, opts = {}) {
+  const requested=opts.target||opts['workbench-dir'];
+  if(['s2-workbench','s3-deps','s6-verify'].includes(step) && requested && state.workbenchDir &&
+     path.relative(path.resolve(state.workbenchDir),path.resolve(requested))!==''){
+    return {ok:false,detail:'请使用已登记的主工作台。变更须单独确认并使用 set-workbench --dir 新路径 --confirm-change true'};
+  }
   const HOME = getHomeDir();
   const EXPECTED_HOME_HASH = getExpectedHomeHash(HOME);
 
@@ -676,7 +677,7 @@ export function verifyStepObjective(step, state, opts = {}) {
       if (!userCfg || !String(userCfg.depsRefreshedAt || '').trim()) {
         return {
           ok: false,
-          detail: '未检测到 user/workbench.json 中的 depsRefreshedAt，请先运行 install-workbench.mjs --refresh-deps --target <工作台目录>',
+          detail: '未检测到 user/workbench.json 中的 depsRefreshedAt，请按 README.md#hive-start 首屏原句核验，保留原状',
         };
       }
       return { ok: true, detail: `依赖路径已刷新（depsRefreshedAt=${userCfg.depsRefreshedAt}）` };
@@ -883,7 +884,7 @@ export function verifyStepObjective(step, state, opts = {}) {
   }
 }
 
-function runCli() {
+async function runCli() {
   const args = process.argv.slice(2);
   const cmd = args[0] || '';
   const opts = {};
@@ -978,7 +979,7 @@ function runCli() {
           ? String(explicitPrivate || '').trim()
           : String(existing?.privateVaultPath || '').trim();
       const next = {
-        skillVersion: opts['skill-version'] ?? existing?.skillVersion ?? loadManifestVersion(),
+        skillVersion: existing?.skillVersion ?? opts['skill-version'] ?? loadManifestVersion(),
         deploymentMode: opts['deployment-mode'] ?? opts.mode ?? existing?.deploymentMode ?? 'desktop',
         os: opts.os ?? existing?.os ?? (ALLOWED_OS.has(process.platform) ? process.platform : 'linux'),
         tier: opts.tier ?? existing?.tier ?? 'tier0',
@@ -989,7 +990,7 @@ function runCli() {
         workDir: opts['work-dir'] ?? existing?.workDir ?? '',
         assistantName: opts['assistant-name'] ?? existing?.assistantName ?? '',
         teamMode: opts['team-mode'] ?? opts['roster-tier'] ?? existing?.teamMode ?? '',
-        workbenchDir: opts['workbench-dir'] ?? existing?.workbenchDir ?? '',
+        workbenchDir: existing?.workbenchDir || opts['workbench-dir'] || '',
         extraWorkbenchDirs: existing?.extraWorkbenchDirs || [],
         options: Object.keys(nextOptions).length > 0 ? nextOptions : existing?.options,
         installedComponents: { ...(existing?.installedComponents || {}), ...extraComponents },
@@ -1035,12 +1036,10 @@ function runCli() {
         process.exit(1);
       }
       // 顺序前置断言：必需前置步骤未完成一律拒绝（兼容旧步骤映射）
-      const completedSet = new Set(existing.completedSteps || []);
-      for (const s of [...completedSet]) {
-        if (LEGACY_TO_V2_STEP_MAP[s]) completedSet.add(LEGACY_TO_V2_STEP_MAP[s]);
-      }
-      const skippedSet = new Set([...(existing.skippedSteps || []), ...(existing.skippedOptionalSteps || [])]);
-      const missingPrereqs = STEP_PREREQS[step].filter((p) => !completedSet.has(p));
+      const {completed:completedSet,skipped:skippedSet}=normalizeCompletedSteps(existing);
+      const v2Decline=opts['allow-skip-optional']==='true' && OPTIONAL_STEPS.has(step) &&
+        ['s0-probe','s1-install','s2-workbench','s3-deps'].every(id=>completedSet.has(id));
+      const missingPrereqs = v2Decline ? [] : STEP_PREREQS[step].filter((p) => !completedSet.has(p));
       const allowSkipped = STEP_ALLOW_SKIPPED_PREREQS[step] || [];
       for (const optP of allowSkipped) {
         if (!completedSet.has(optP) && !skippedSet.has(optP)) {
@@ -1115,7 +1114,36 @@ function runCli() {
         process.exit(2);
       }
       const existing = readState(stateFile) || defaultBaseState();
-      existing.workbenchDir = path.resolve(opts.dir);
+      const {discoverTargets,separate}=await import('./lib/upgrade-disk.mjs');
+      const {core,regular,hashAt}=await import('./lib/upgrade-coverage.mjs');
+      const target=path.resolve(opts.dir);
+      const dirs=discoverTargets({state:existing,targets:[target],homeDir:HOME});
+      separate([...dirs,path.resolve(stateFile),SKILL_ROOT,path.join(HOME,'.dsbot-hive','backups')]);
+      const {findPendingSwitchFiles}=await import('./update.mjs');
+      const ports=new Set();
+      for(const dir of dirs){
+        if(hashAt(dir,'.workbench/upgrade-pending.json')||findPendingSwitchFiles(dir).length)
+          throw Error('工作台有未恢复事务，请先恢复后再登记');
+        const port=Number(readJsonSafe(regular(dir,'user/workbench.json'))?.listen?.port||
+          readJsonSafe(regular(dir,'config.json'))?.listen?.port);
+        if(!Number.isInteger(port)||port<1||port>65535||ports.has(port))
+          throw Error('工作台端口未知或重复，保留原登记');
+        ports.add(port);
+      }
+      const installed=readJsonSafe(regular(target,'.workbench/installed.json'));
+      const cfg=readJsonSafe(regular(target,'user/workbench.json'));
+      if(installed?.schema!==2||!SEMVER_RE.test(installed.workbenchVersion)||
+        !cfg||typeof cfg!=='object'||Array.isArray(cfg)||!Number.isInteger(cfg.listen?.port)||
+        cfg.listen.port<1||cfg.listen.port>65535||core(target,false)?.version!==installed.workbenchVersion||
+        !hashAt(target,'src/server.mjs')||!core(target,false).files.some(f=>f.path==='src/server.mjs'&&hashAt(target,f.path)===f.sha256)||
+        installed.components?.core?.coreManifestSha256!==hashAt(target,'core-manifest.json')){
+        throw Error('新主台安装记录、清单或配置无法核实，保留原登记');
+      }
+      if(existing.workbenchDir && path.relative(existing.workbenchDir,target)!==''){
+        if(opts['confirm-change']!=='true') throw Error('变更已登记主工作台须单独确认 --confirm-change true');
+        existing.extraWorkbenchDirs=[...new Set([...(existing.extraWorkbenchDirs||[]),existing.workbenchDir])].filter(d=>path.relative(d,target)!=='');
+      }
+      existing.workbenchDir = target;
       const saved = writeStateAtomic(stateFile, existing);
       console.log(JSON.stringify({ ok: true, action: 'set-workbench', state: saved }, null, 2));
     } else if (cmd === 'clear-workbench') {
@@ -1139,13 +1167,8 @@ function runCli() {
         }
       }
       existing.completedSteps = [...mappedSteps];
-      existing.skillVersion = targetVer;
-      existing.installedComponents = {
-        ...(existing.installedComponents || {}),
-        migratedFrom: prevVer,
-      };
-      const saved = writeStateAtomic(stateFile, existing);
-      console.log(JSON.stringify({ ok: true, action: 'migrate', from: prevVer, to: targetVer, addedV2Steps, state: saved }, null, 2));
+      console.log(JSON.stringify({ok:false,completed:false,action:'preview',from:prevVer,to:targetVer,addedV2Steps,next:'node scripts/update.mjs flow --json'}));
+      process.exitCode=1;
     } else {
       console.log(
         'Usage: state-ctl.mjs <read|init|verify-and-advance|skip|migrate|record-env-change|record-error|set-workbench|clear-workbench> [--state-file <path>] [--step <step>] [--skill-dir <path>]'

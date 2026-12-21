@@ -1,6 +1,8 @@
 # 06 · 2.0 通用工作台架构与知识库只读契约
 
-> 2.0 已内置完整可运行的通用工作台母版（`templates/workbench-shell/`），阶段 2 通过 `scripts/install-workbench.mjs` 一键安装并配置无黑框自启（详看 `references/18-install-v2-stages.md` 第 2 节）。本篇定义工作台与底座/知识库之间的只读边界与兼容契约。
+> 蜂群只用[首屏原句](../README.md#hive-start)和[官方版本清单执行卡](20-update-prompt.md)。未按官方版本清单核对前停止。下文阶段操作仅供核对后查阅。
+
+> 2.0 已内置完整可运行的通用工作台母版（`templates/workbench-shell/`），安装和接续按执行卡办理。本篇定义工作台与底座/知识库之间的只读边界与兼容契约。
 
 ## 零、先给你一份能直接跑的前端骨架
 
@@ -81,8 +83,8 @@ UI 类改动**必须五形态逐张开图看**，不许只看一张就说没问�
 
 ## 五、挂载与绑定流程（已在阶段 2 / 阶段 3 自动化）
 
-1. 阶段 2 运行 `node <技能目录>/scripts/install-workbench.mjs --dest <总工作目录>/workbench --brand "<名称>" --platforms <平台> [--autostart]`，自动只监听 `127.0.0.1`、生成 `WORKBENCH_BOT_TOKEN`（写入 `~/.dsbot-hive/secrets/`）并验证 `GET /api/health` 返回 200。
-2. 阶段 3 运行 `node <技能目录>/scripts/init-kb-vault.mjs --vault <总工作目录>/kb --bind-workbench <总工作目录>/workbench`，自动绑定 `obsidian-local` 知识库（不接入 `<Vault>_Private` 私密库）。
+1. 按执行卡核验受管工作台，单独核对服务授权。
+2. 阶段 3 按[分册 18](18-install-v2-stages.md)读取已有路径、私密库选择和工作台绑定，仅在确认本地模式后执行对应的 `init-kb-vault.mjs` 命令。仅绑定实际主库，绝不接入私密库。
 3. 冒烟验证：能访问首页与 `/api/health`、能查看工作台知识库连接状态、停掉工作台后对话与 Obsidian 底座照常可用。
 4. 状态由脚本写入 `~/.dsbot-hive/state.json` 与 `<工作台目录>/.workbench/installed.json`，AI 不手写。
 

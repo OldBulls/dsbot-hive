@@ -80,7 +80,13 @@ test('dsh-bundle: index.mjs 正确导出 Cordis 插件并向 ctx.skills 注册�
   assert.equal(provider.name, 'dsbot-hive');
 
   const candidates = await provider.list();
-  assert.equal(candidates.length, 1);
+  assert.deepEqual(candidates.map(x => x.name), ['dsbot-hive', 'zh-draft-polish','skill-orchestrator']);
+  assert.equal(candidates[2].content,undefined);
+  assert.match((await provider.get(candidates[2])).content,/--seen/);
+  const entry = await provider.get(candidates[1]);
+  assert.equal(entry.name, 'zh-draft-polish');
+  assert.match(entry.content, /scripts\/polish\.mjs check/);
+  assert.ok(fs.existsSync(path.join(entry.resourceBase.path, 'scripts', 'polish.mjs')));
   const cand = candidates[0];
   assert.equal(cand.name, 'dsbot-hive');
   assert.ok(typeof cand.description === 'string' && cand.description.length > 20);
@@ -490,7 +496,7 @@ function walkMarkdownFiles(dir, out = []) {
   return out;
 }
 
-test('docs: 2.0 两段式引导、00/22/env-and-secrets、SKILL.md 与四语 README 口径一致兼容 DSH 插件目录', () => {
+test('docs: 统一入口与阶段执行单、00/22/env-and-secrets、SKILL.md 与四语 README 口径一致兼容 DSH 插件目录', () => {
   const s18a = fs.readFileSync(path.join(REPO_ROOT, 'references', '18a-prompt-stage1.md'), 'utf8');
   const s18b = fs.readFileSync(path.join(REPO_ROOT, 'references', '18b-prompt-stage2.md'), 'utf8');
   const s18 = fs.readFileSync(path.join(REPO_ROOT, 'references', '18-install-v2-stages.md'), 'utf8');
@@ -558,6 +564,6 @@ test('docs: 2.0 两段式引导、00/22/env-and-secrets、SKILL.md 与四语 REA
   for (const file of ['README.md', 'README.en.md', 'README.ja.md', 'README.ko.md']) {
     const md = fs.readFileSync(path.join(REPO_ROOT, file), 'utf8');
     assert.ok(md.includes('dsh plugin --profile'), `${file} 方式二应包含等价 CLI 安装命令`);
-    assert.ok(md.includes('node_modules/dsbot-hive'), `${file} 方式二应说明 2.0 两段式提示词对应的插件技能目录`);
+    assert.ok(md.includes('node_modules/dsbot-hive'), `${file} 方式二应说明 统一入口对应的插件技能目录`);
   }
 });

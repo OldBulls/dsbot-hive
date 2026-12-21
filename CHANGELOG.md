@@ -2,6 +2,12 @@
 
 本文件记录 `dsbot-hive` 的版本演进。版本号遵循 SemVer；每条必须写明「课次 ↔ 版本」兼容性，避免升级打断在读学员。
 
+## 2.10.0 学员候选 · 兼容原课次
+
+桌面演示保留作者已授权公开的私有工作台界面、署名和真实运营数据。第三方条目已换成自拟示例，这些条目在画面底边的残字已移除，示例与保留的数据无对应关系。画幅、帧数与课次兼容性不变。
+
+新增随包编排程序及独立完整性体检。保留旧进度与删停选择，不推断外部能力已装齐。kelip-edit 归档待核，禁止安装。
+
 ## 兼容矩阵
 
 | Skill 版本 | 对应课次 | 兼容旧进度 | 说明 |
@@ -36,6 +42,22 @@
 | 2.8.0 | 第 1 期（同课次） | 兼容全部 2.x 进度 | 参考片拆解后可选豆包 CLI 第二意见 |
 | 2.9.0 | 第 1 期（同课次） | 兼容全部 2.x 进度 | 写作积木、抖音原文还原、离线展厅、本地只读设置与三级审计 |
 | 2.9.1 | 第 1 期（同课次） | 兼容全部 2.x 进度 | 视频提取依赖离线复检与可选 OCR |
+| 2.10.0 | 第 1 期（同课次） | 兼容全部 2.x 进度 | 统一升级、随包中文审校、排版核对与后台渲染隔离 |
+
+## [2.10.0] - 2026-12-19
+
+安装与接续只按[官方版本清单执行卡](references/20-update-prompt.md)办理。下列历史条目仅记录当时的行为，旧路径在此包停用。
+
+
+- 本地笔记按投递键防覆盖，按完整列表分页，长文末尾变化参与检索与刷新。系统模板不进灵感池，跳过重试不报成功。
+- 分开核对知识库骨架、工作台绑定和经验镜像。新增按指定来源备份与还原核验，宿主备份仅覆盖宿主目录。
+
+- 统一入口处理新装、续装、跨版升级和同版本补漏。出现多个生效来源时停止写入并提示核对。
+- 后台渲染禁用桌面浏览器回退。工作台普通测试使用模拟，发行验包和生成插件索引须单独通过隔离真渲染。生成索引前逐文件核对目标提交，在该提交的隔离副本完成 12 张实图验收。
+- 自研 `zh-draft-polish` 随包离线校验。插件直接发现，文件安装与升级只补缺失的实体和链接，同名冲突保留原件。
+- 个人和商用稿执行同一套保真复测。每篇只设一个主改，按拟改项修订并复测，未通过或证据不足时不报通过。
+- 完整句按语气保留段末标点，列表与引用也要核对。排版后和保存草稿刷新后各对照一次定稿。
+- 精简受限授权清单，保留用户自行安装的技能和个性化内容。角色模板更新至 3.6.0。
 
 ## [2.9.1] - 2026-12-18
 
@@ -242,17 +264,17 @@
 - **批 6 建队口径、定时任务模板与 2.0 工作台母版切入**：
   - 公开仓 `templates/workbench-shell` 正式升级为 **2.0.0**（由 `sync.manifest.json` 启用 `sources.workbench` 白名单投影构建，含拆页前端、2.0 迁移链 `0001–0005`、通用 `bin/wb.mjs`、`/api/works/production-queue`、`/api/works/:id/dispatch` 与重生成的 `core-manifest.json`）；
   - **2.0 离线静态演示（`templates/workbench-demo`）同步升级至 `2.0.0`（批 7 收尾）**：基于 2.0 母版 11 个通用组件（含 `i18n`）与最新样式（`tokens.css` / `app.css` / `mobile.css` / `demo.css` + 相对路径 `icons/chevron-down.svg`）重新生成，`templateVersions.workbenchDemo` 升至 `2.0.0`；支持 `file://` 双击零报错打开（无 `type="module"`、零外链）、6 个通用入口（含「问答与线索」）与浅色/深色主题切换，全示例数据零真实运营信息；`scripts/release-bundle.mjs` 同步适配 2.0 门禁校验；
-  - **DSH 组合包（bundle）外壳与插件索引（format 1）**：根目录新增零依赖纯 ESM 组合包声明（`package.json`、`cordis.patch.yml`、`index.mjs`、`icon.svg`、`locale/{en,zh,ja,ko}.json`，兼容 `DSH >= 0.3.0-rc.2`，不设 `prepare`/`build` 脚本以免 Git 安装触发 pnpm 构建授权），通过 `ctx.skills.registerProvider` 注册 `dsbot-hive` SkillProvider（`rank=600`，`resourceBase` 指向包根目录并自动剥离 `SKILL.md` frontmatter）；新增 `docs/plugin-index/index.json`（及三系统兼容生成校验脚本 `scripts/build-plugin-index.mjs`，`--check` 同步核验 `source.commit` 在 git 历史真实存在且对应 `package.json.version` 一致），支持经 GitHub Pages（`https://oldbulls.github.io/dsbot-hive/plugin-index/index.json`）在 DeepSeek Harness「插件 → 发现 → 添加索引源」浏览并安装；`scripts/state-ctl.mjs`（`s1-install` / `skills-installed`）与 `references/18a`/`18b`/`18`、`SKILL.md`、四语 README 同步打通 DSH 插件目录与 `--skill-dir` 参数（附 CLI 等价安装命令与二选一优先级说明），并统一用 `realpathSync` 兼容 pnpm symlink 路径下的全部 CLI 脚本入口；
+  - **DSH 组合包（bundle）外壳与插件索引（format 1）**：根目录新增零依赖纯 ESM 组合包声明（`package.json`、`cordis.patch.yml`、`index.mjs`、`icon.svg`、`locale/{en,zh,ja,ko}.json`，兼容 `DSH >= 0.3.0-rc.2`，不设 `prepare`/`build` 脚本以免 Git 安装触发 pnpm 构建授权），通过 `ctx.skills.registerProvider` 注册 `dsbot-hive` SkillProvider（`rank=600`，`resourceBase` 指向包根目录并自动剥离 `SKILL.md` frontmatter）；新增 `docs/plugin-index/index.json`（及三系统兼容生成校验脚本 `scripts/build-plugin-index.mjs`，`--check` 同步核验 `source.commit` 在 git 历史真实存在且对应 `package.json.version` 一致），该历史版本曾支持在线插件索引；`scripts/state-ctl.mjs`（`s1-install` / `skills-installed`）与 `references/18a`/`18b`/`18`、`SKILL.md`、四语 README 同步打通 DSH 插件目录与 `--skill-dir` 参数（附 CLI 等价安装命令与二选一优先级说明），并统一用 `realpathSync` 兼容 pnpm symlink 路径下的全部 CLI 脚本入口；
   - 新增 `references/22-scheduled-task-templates.md`（符合 DSH RFC 5545 两行 `DTSTART;TZID=Asia/Shanghai:...` + `RRULE:...` 契约，含 `target="this_session"` / `delegate_work` 归属建法 / `schedule_list` 验真铁律及 09:30 转选题 / 09:45 自动派单 / 周日 20:00 经验扫描 / 周日 20:30 同步周检 4 套可复制模板）；
   - **学员安装引导全链路整改（W316）**：
     - **Windows 兼容与无黑框自启**：修复工作台 `src/config.mjs`、`src/adapters/kb/http.mjs`、`src/adapters/platforms/wechat_mp/index.mjs`、`bin/wb.mjs` 在 `win32` 下的 POSIX `0600` 误拦，公众号凭证支持显式读取 `~/.dsbot-hive/secrets/` 通用密钥文件；工作台 `bin/wb.mjs` 新增跨平台 `works queue / dispatch` 命令（`references/22` 同步改用纯 Node CLI，彻底消除 Bash `xargs`/`TOKEN="$(...)"` 在 Windows 报错）；Windows 开机自启升级为 `wscript.exe //B //Nologo start-workbench.vbs` → `cmd.exe /d /c start-workbench.cmd` + `node --no-warnings` 日志重定向，彻底消灭黑框弹窗与 AutoRun 风险，`install-workbench.mjs` 新增独立 `--enable-autostart` / `--disable-autostart` / `--bind-kb-vault` 子命令；
     - **升级顺序铁律与旧插件混搭检测（W318）**：在 `scripts/lib/paths.mjs` 新增跨平台 SemVer 预发布范围判定 `satisfiesSemverRange` 与 `detectPluginCompatibility`（接入 `preflight.mjs --stage 0/1`、`--check-plugin-compat` 与 `update.mjs check`），自动拦截 `ds-bot < 0.4.12`（尤其 `0.3.x` 无 `engines.dsh`、peer 全 `*` 不会被跳过而引发原生模块初始化崩溃的旧版：`E-DSBOT-LEGACY-MIX`）及 `engines.dsh` / `@deepseek-ai/dsh-*` peer 范围与当前 DSH 不兼容的第三方插件（如 `dsh-growth-workbench`、`dshmarket`：`E-PLUGIN-INCOMPATIBLE`）；四语 README 与 `02` / `08` / `20` / `18a` / `18b` 同步固化「先升 DSH 至最新并重启 → 紧接着升 `ds-bot` 至兼容最新版（≥0.4.12，当前 0.4.13）→ 其他第三方插件同步升兼容版或卸载 → 核对版本与运行态」铁律及启动闪退后的官方恢复指引；
     - **真实环境探测、`ds-bot` 运行态动态检测、技能锁表与安全扫描闭环**：统一 `scripts/lib/paths.mjs` 探测 `DSH_HOME` / `DS_BOT_HOME` / `%APPDATA%` / `profiles/desktop` 及双副本告警（`W-SKILL-DUAL`）；新增 `detectDsBotRuntimeStatus`（CLI 入口 `preflight.mjs --check-dsbot-runtime --json`，并内嵌于 `state-ctl.mjs verify-and-advance --step s1-install`），依据 `dsh.profile.bundles` 启用态、`bot/state.lock` 持有进程存活态、`bot/update.json` 待重载标记与 `bot/state.json.lastSeenVersion` 版本比对（加可选 `--dsbot-tools-ready`）动态判定当前客户端是否需要重启/重新登录——`active_ready` 直接继续无需退出托盘，`restart_required` 才提示完全退出（Windows 右键右下角托盘图标点「退出 DeepSeek Harness」）并重开复测；`preflight.mjs` 阶段 0 实测 `git --version` 拦截僵尸 Git（`E-GIT-MISSING`）；`SKILL.lock` 正式录入 `kelip-edit`（MIT）并将 `marketing-copy-psychology` 标 `autoInstall: false`，`install-skills.mjs` 严格拦截内层 `excluded/autoInstall:false`（挡住 `obsidian-headless`）、合入隔离区静态高危扫描与多 CLI 软链；`state-ctl.mjs` / `heal.mjs` 支持 `--roster-tier core5`（5 核心）与 `full11`；`update.mjs self` 识别 DSH 插件目录模式防误拷 ZIP；`secret.mjs set` 新增 `--stdin` / `--from-env`；
     - **一键 Obsidian 建库回绑与 XPAN MCP 图文指引**：新增 `scripts/init-kb-vault.mjs` 一键非破坏性铺齐 7+1 知识库骨架、私密库、`.obsidian/snippets/cn-folders.css`、`知识库总览.base`、`web-clipper-default.json` 并回绑工作台；并入 13 张 PC+手机假数据红框指引图至 `docs/images/xpan-mcp/` 与 `references/04l-xpan-mcp-key-guide.md`（消除原 `04h` 重号，重绘第 3 步红框精准套在「仅复制密钥」并补齐第 4 步管理页「接入地址 → 复制」红框图与内置教程警示），严格固化「明文页只点仅复制密钥 → 管理页先发 URL → 再弹 `request_secret(XPAN_MCP_TOKEN)` 收纯 `xpan_mcp_...` 密钥」；
-    - **终审返修加固（W320）**：收紧 `install-skills.mjs` 与 `skill-guard.mjs` 的 `net-tunnel-tool` 规则仅匹配命令位置 `nc`，彻底消除对 `video-shotcraft` / `lieflat-less-ai-tone` 中 `BY-NC` 许可文本的误拦并停止向 `~/.dsh/skills` 建重复软链；`state-ctl.mjs s1-install` 严拦 `ds-bot` 非 `active_ready`（含 `not_installed`）并内嵌 `detectPluginCompatibility` 门禁、补全 `VALUE_FLAGS`；统一 `detectDshHostVersion`（无 `runtime.json` 回落 `dsh --version` 且全链路保留 `-rc.N` 预发布号），`detectPluginCompatibility` 按激活 profile 分级（非激活 profile 降为 `warnings` 且消息均带 `profile=<名>`），`update.mjs apply` 复查兼容门禁；`detectDsBotRuntimeStatus` 补 `pidStart` 内核身份校验、心跳与 `authStatus`/`needsRelogin` 诚实推导；`install-workbench.mjs` 支持 `--help`；四语 README 与 `00`/`02`/`18a` 补齐经 HTTP 200 核实的 DeepSeek Harness 官方下载入口，同步修正 `00`（`--evidence`）、`14`（`core5/full11` 权限验收）、`16`（插件目录验收）与 `18`/`18b`（平台 ID 写入命令与配置字段）；
+    - **终审返修加固（W320）**：收紧 `install-skills.mjs` 与 `skill-guard.mjs` 的 `net-tunnel-tool` 规则仅匹配命令位置 `nc`，彻底消除对 `video-shotcraft` 中 `BY-NC` 许可文本的误拦并停止向 `~/.dsh/skills` 建重复软链；`state-ctl.mjs s1-install` 严拦 `ds-bot` 非 `active_ready`（含 `not_installed`）并内嵌 `detectPluginCompatibility` 门禁、补全 `VALUE_FLAGS`；统一 `detectDshHostVersion`（无 `runtime.json` 回落 `dsh --version` 且全链路保留 `-rc.N` 预发布号），`detectPluginCompatibility` 按激活 profile 分级（非激活 profile 降为 `warnings` 且消息均带 `profile=<名>`），`update.mjs apply` 复查兼容门禁；`detectDsBotRuntimeStatus` 补 `pidStart` 内核身份校验、心跳与 `authStatus`/`needsRelogin` 诚实推导；`install-workbench.mjs` 支持 `--help`；四语 README 与 `00`/`02`/`18a` 补齐经 HTTP 200 核实的 DeepSeek Harness 官方下载入口，同步修正 `00`（`--evidence`）、`14`（`core5/full11` 权限验收）、`16`（插件目录验收）与 `18`/`18b`（平台 ID 写入命令与配置字段）；
     - **横幅胶囊居中与 Bot 侧栏分组同步（W321）**：替换经浏览器实测 `dx=0/dy=0` 的中英顶部横幅 `docs/images/banner.svg` 与 `docs/images/banner-intl.svg`；`templates/bot-roster.json` 新增有序分组 `sections`（`1️⃣人知识库`［1］→ `2️⃣内容小组`［6，仅 `full11`］→ `3️⃣研发小组`［3］，主助理不分组）与各角色 `section` 字段及 `build-public.mjs` 强校验；新用户安装（`14` / `18` / `18b`）与老用户升级（`20` / `08`）全面同步按 1→2→3 顺序传 `section` 创建/更新分组、核对与侧栏手动排序指引；
     - **官方/个人经验安全整合与老版本升级体检（W322）**：新增 `scripts/playbook-merge.mjs`（先整包备份个人经验目录至 `~/.dsbot-hive/backups/playbook-<时间戳>/`，官方经验刷新至受管 `_official/` 并生成整合索引 `INDEX.md`［与用户手写 `INDEX.md` 冲突时自动切 `_index.md`］，检测并救援 `_official/` 内的用户改动，严格幂等且 `--dry-run` 零写盘；`update.mjs self` 同步救援误放在技能目录 `references/17-playbook/` 的个人笔记）；新增只读 `scripts/upgrade-audit.mjs`（对照真实磁盘核对技能完整度、A 类依赖技能与误装排除项、工作台代数/依赖刷新、知识库 7+1 骨架/私密库/模板与工作台绑定、经验整合、s0–s7 假完成与中断阶段、运行态兼容性，并输出需主 Bot 工具复核清单），全量接入 `references/20-update-prompt.md`、`08`、`17-playbook`、`18`、`18b`、`22` 与 `README.md`。
-    - **受限/不打包 Skill 主动告知与显式授权安装通道（W323）**：为 `SKILL.lock` 中 `dbskill`（自定义条款 NOASSERTION，经锁定 commit README 核实官方命令 `npx -y skills add dontbesilent2025/dbskill -g --all`）与 `lieflat-less-ai-tone`（CC BY-NC 4.0，经锁定 commit README 核实官方命令 `npx skills add larashero3-dotcom/lieflat-less-ai-tone`）补齐 `install.userAuthorized` 元数据（保持 `autoInstall: false` / `distributionAllowed: false`、`--all` / `--only` 仍拒绝）；`scripts/install-skills.mjs` 升级 `--list` 三段展示（含 `--json`）并新增 `--install-restricted <名或来源> --user-authorized`（未带 `--user-authorized` 退非 0 零写盘；拒绝 `obsidian-headless` 等付费排除项；支持锁定 commit 隔离区安全扫描装到用户本机与 `--use-official-cli` 非交互官方安装器，绝不把受限文件带入仓库或教学包）；`scripts/upgrade-audit.mjs` 将受限可选 Skill 标为可选项、未装不报缺失；`18b`/`18`/`16`/`05`/`20`/`08` 与四语 README 全量同步「不打包 ≠ 不推荐：这些可选 Skill 需经你明确授权并安装后，才能体验完整功能（与作者本机一致）；不装不影响底座搭建与日常使用。」告知与授权口径。
+    - **受限/不打包 Skill 主动告知与显式授权安装通道（W323）**：为 `SKILL.lock` 中 `dbskill`（自定义条款 NOASSERTION，经锁定 commit README 核实官方命令 `npx -y skills add dontbesilent2025/dbskill -g --all`）补齐 `install.userAuthorized` 元数据（保持 `autoInstall: false` / `distributionAllowed: false`、`--all` / `--only` 仍拒绝）；`scripts/install-skills.mjs` 升级 `--list` 三段展示（含 `--json`）并新增 `--install-restricted <名或来源> --user-authorized`（未带 `--user-authorized` 退非 0 零写盘；拒绝 `obsidian-headless` 等付费排除项；支持锁定 commit 隔离区安全扫描装到用户本机与 `--use-official-cli` 非交互官方安装器，绝不把受限文件带入仓库或教学包）；`scripts/upgrade-audit.mjs` 将受限可选 Skill 标为可选项、未装不报缺失；`18b`/`18`/`16`/`05`/`20`/`08` 与四语 README 全量同步「不打包 ≠ 不推荐：这些可选 Skill 需经你明确授权并安装后，才能体验完整功能（与作者本机一致）；不装不影响底座搭建与日常使用。」告知与授权口径。
     - **文档顺序收敛与四语 README 修复**：全量对齐 2.0 唯一安装顺序（依赖/技能/Obsidian 骨架与工作台回绑先全部装齐，ego-lite 自动扫码取平台 ID、手机远程、可选发布检测与全部定时任务全部后置至阶段 7，安装过程严禁调用 `schedule_create` 建临时进度任务）；修正全部真实导航词（`设置 → Team（团队） → Bots → 具体 Bot`、`About DS Bot`、`⚙ → 经典 Agent 模式` 切回插件页）；修复 `README.en.md` 顶部残块与腰部重复 Banner、`docs/images/dsh-plugin-page.png` 错字（「bot」→「插件」）与四语 README `references/` 计数。
   - `18` 第 7 节、`18b`、`SKILL.md` 路由表同步接入；`14` 与 `16` 统一区分「本机技能（`~/.agents/skills/` 全局自动发现）」与「DS Bot 共享能力（`attach_capability`）」并对齐 10 个新 Bot「完全权限」人工点选清单。
   - **自录参考音与本地克隆音色可选分册（W329）**：新增 `references/23-voice-cloning-optional-guide.md`（≤150 行通用指引，零内置参考音/音色配置/模型权重），覆盖本人授权合规边界、10–15 秒干声录制与逐字稿对齐、本机音色档案结构、三系统本地零样本与云端选型差异、三句试听与展示/配音双轨文本管理、常见坑回退及主 Bot 一键引导提示词；`SKILL.md` 路由表与四语 README 同步补充可选入口并统一 35 篇分册计数（不装不影响底座与日常使用）。
@@ -644,7 +666,7 @@
 - 三系统最低版本与芯片兼容矩阵：Windows Build ≥ 19041（推荐 22H2）、macOS 13.5+（Apple Silicon 满血 / Intel 自动走路线 B）、Linux glibc ≥ 2.28 + 内核 ≥ 4.18，写入 `00` 与 `09`，并附自动分流规则。
 - `references/06-workbench-extension-slot.md`：未来通用工作台的运行时/端口/鉴权三个槽位；知识库 HTTP 只读契约与 MCP 只读工具契约；挂载流程与「明确不做」清单。
 - `references/07-error-codes-and-evolution.md`：`E1xx–E5xx` 学员自助码表；50 人售后分诊边界；教学包主轴（第 1 期固定本产品 + 底座 Skill）；作业「文本 nonce 回执 + 截图」零改表验收；3 人灰度；演进入口四项准入门禁。
-- `SKILL.lock`：4 条上游全部实查 `git ls-remote HEAD` + tarball sha256 + 实读许可；2 条可自动安装（MIT / Apache-2.0），2 条标记 `RESTRICTED-NO-BUNDLE`（自定义专有条款 / CC BY-NC 4.0）。
+- `SKILL.lock`：逐项核对上游提交、归档摘要与许可。自动安装仅开放给白名单许可，受限来源不打包。
 - `templates/`：`vault-skeleton/`（16 个二级目录 + `.gitignore` + `00. 顶层：索引与导航.md`）、`web-clipper-default.json`、`bot-roster.json`、`group-charter-template.md`、`team-memory-starter.md`。
 - `docs/openmaic-contract-probe.md`：课程平台真实契约摸底（课程台账、生成接口链、教学包上传、作业与打卡、发布与学员端、尚未实现项）。
 

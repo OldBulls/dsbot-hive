@@ -1,14 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { crc32, deflateSync } from 'node:zlib';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadCoverSpecs, REPO_ROOT } from '../src/lib/rules-loader.mjs';
 import {
+  buildChromeCandidates,
   buildChromeMissingGuide,
   detectChromeBinary,
+  isIcuDataFile,
   renderHtmlToPngWithChrome,
   requireChromeBinary,
 } from '../src/adapters/media/headless-chrome.mjs';
@@ -38,6 +41,40 @@ import {
 
 const WB_CLI = path.join(REPO_ROOT, 'bin', 'wb.mjs');
 const SPECS = loadCoverSpecs({ repoRoot: REPO_ROOT });
+
+// 常规测试不查找或调用任何浏览器。发行只接受明确的独立专项命令。
+if (process.argv.length > 2 && (process.argv.length !== 3 || process.argv[2] !== '--real-render')) {
+  throw new Error('发行专项请使用 --real-render');
+}
+const realShell = process.argv[2] === '--real-render' ? requireChromeBinary().path : null;
+let verifiedShots = 0;
+
+// 仅模拟进程边界，仍要求有真实的 PNG 数据块、尺寸、终止块和校验和。
+function mockPng(w, h) {
+  function chunk(type, bytes) {
+    const packet = Buffer.alloc(12 + bytes.length);
+    packet.writeUInt32BE(bytes.length);
+    packet.write(type, 4);
+    bytes.copy(packet, 8);
+    packet.writeUInt32BE(crc32(packet.subarray(4, -4)), packet.length - 4);
+    return packet;
+  }
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(w);
+  header.writeUInt32BE(h,4);
+  header[8] = 8;
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a','hex'), chunk('IHDR', header),
+    chunk('IDAT',deflateSync(Buffer.alloc((w+1)*h))), chunk('IEND',Buffer.alloc(0)),
+  ]);
+}
+
+function mockRender(bin, args) {
+  assert.equal(bin, '');
+  const shot = args.find(a => a.startsWith('--screenshot=')).slice('--screenshot='.length);
+  const size = args.find(a => a.startsWith('--window-size=')).slice('--window-size='.length);
+  fs.writeFileSync(shot,mockPng(...size.split(',').map(Number)));
+}
 
 function makeTempDir(prefix = 'wb-cover-test-') {
   return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -587,67 +624,311 @@ test('W369-5: multi-process concurrent writes stay lossless and idempotent on bo
   }
 });
 
-test('W369-6: cross-platform Chrome detection (macOS/Windows/Linux) and Chinese installation guidance', () => {
-  // 环境变量优先
-  const viaEnv = detectChromeBinary({
-    platform: 'linux',
-    env: { WB_CHROME_PATH: '/custom/bin/chromium' },
-    existsSync: (p) => p === '/custom/bin/chromium',
-    skipPathLookup: true,
-  });
-  assert.equal(viaEnv.found, true);
-  assert.equal(viaEnv.source, 'env');
-  assert.equal(viaEnv.path, '/custom/bin/chromium');
-
-  // Windows 标准路径探测（Chrome / Edge）
-  const winEdge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
-  const viaWin = detectChromeBinary({
-    platform: 'win32',
-    env: {
-      PROGRAMFILES: 'C:\\Program Files',
-      'PROGRAMFILES(X86)': 'C:\\Program Files (x86)',
-      LOCALAPPDATA: 'C:\\Users\\username\\AppData\\Local',
-    },
-    existsSync: (p) => p === winEdge,
-    skipPathLookup: true,
-  });
-  assert.equal(viaWin.found, true);
-  assert.equal(viaWin.path, winEdge);
-
-  // Linux PATH lookup
-  const viaPath = detectChromeBinary({
-    platform: 'linux',
-    env: {},
-    existsSync: (p) => p === '/opt/bin/chromium',
-    runSpawn: (cmd, args) =>
-      cmd === 'which' && args[0] === 'chromium'
-        ? { status: 0, stdout: '/opt/bin/chromium\n' }
-        : { status: 1, stdout: '' },
-  });
-  assert.equal(viaPath.found, true);
-  assert.equal(viaPath.source, 'PATH:chromium');
-
-  // 三平台缺失时输出清晰中文安装指引
-  for (const [osName, expectRe] of [
-    ['darwin', /brew install --cask google-chrome/],
-    ['win32', /winget install Google\.Chrome/],
-    ['linux', /apt-get install -y chromium/],
+test('W369-6: 仅枚举独立无头包，三平台使用绝对路径，无通用桌面回退', () => {
+  for (const [platform, label, pkg] of [
+    ['darwin','macOS','chrome-headless-shell-mac-arm64'],
+    ['win32','Windows','chrome-headless-shell-win64'],
+    ['linux','Linux','chrome-headless-shell-linux64'],
   ]) {
-    const missing = detectChromeBinary({
-      platform: osName,
-      env: {},
-      existsSync: () => false,
-      skipPathLookup: true,
-    });
-    assert.equal(missing.found, false);
-    assert.match(missing.installGuide, expectRe);
-    assert.match(missing.installGuide, /WB_CHROME_PATH/);
-    assert.throws(
-      () => requireChromeBinary({ platform: osName, env: {}, existsSync: () => false, skipPathLookup: true }),
-      (err) => err.code === 'CHROME_NOT_FOUND' && expectRe.test(err.message)
-    );
+    const p = platform === 'win32' ? path.win32 : path.posix;
+    const homeDir = p.resolve(platform==='win32' ? 'C:/Space Demo' : '/Space Demo');
+    const exe = platform==='win32' ? 'chrome-headless-shell.exe' : 'chrome-headless-shell';
+    const cache = { darwin:'Library/Caches',win32:'AppData/Local',linux:'.cache' }[platform];
+    const options = {platform, env:{}, homeDir, arch:'arm64',
+      readDir: () => ['chromium-999', 'chromium_headless_shell-99','chromium_headless_shell-101']};
+    const full=p.join(homeDir,cache,'ms-playwright','chromium_headless_shell-101',pkg,exe);
+    assert.deepEqual(buildChromeCandidates(options), {envCandidates:[], osCandidates:[full]});
+    const viaEnv = {...options, env:{WB_CHROME_PATH:full},readDir:()=>assert.fail('显式路径不得再搜其他目录')};
+    assert.deepEqual(buildChromeCandidates(viaEnv), {envCandidates:[full], osCandidates:[]});
+    const bad = p.join(homeDir,'Not Installed','chrome.exe');
+    assert.deepEqual(buildChromeCandidates({...viaEnv,explicitPath:bad}),{envCandidates:[bad],osCandidates:[]});
+    const missing=detectChromeBinary({...options,readDir:()=>[]});
+    assert.equal(missing.found,false);
+    assert.match(missing.installGuide,/WB_CHROME_PATH/);
+    assert.ok(missing.installGuide.includes(label) && missing.installGuide.includes(exe));
+    assert.equal(buildChromeMissingGuide(platform),missing.installGuide);
+    assert.throws(()=>requireChromeBinary({...options,explicitPath:bad}),
+      e=>e.code==='CHROME_NOT_FOUND' && e.message.includes(label));
   }
-  assert.match(buildChromeMissingGuide('darwin'), /macOS/);
+});
+
+test('离线渲染拒绝桌面、相对路径、脚本、错误链接和失联文件，CLI 与库共用检查', () => {
+  const dir=makeTempDir('render 路径 ');
+  try {
+    const name=process.platform==='win32' ? 'chrome-headless-shell.exe' : 'chrome-headless-shell';
+    const fake=path.join(dir,name);
+    const desktop=path.join(dir,process.platform==='win32'?'chrome.exe':'Google Chrome');
+    fs.writeFileSync(desktop,'not a browser',{mode:0o755});
+    const marker=path.join(dir,'must-not-run');
+    fs.writeFileSync(fake,'#!/bin/sh\ntouch "' + marker + '"\n',{mode:0o755});
+    for (const item of ['icudtl.dat','headless_lib_data.pak']) fs.writeFileSync(path.join(dir,item),'stub');
+    const paths=[desktop, fake, dir, './'+name, path.join(dir,'missing',name)];
+    if (process.platform!=='win32') {
+      const other = path.join(dir,'alias');
+      fs.mkdirSync(other);
+      const alias=path.join(other,name);
+      fs.symlinkSync(desktop,alias);
+      paths.push(alias);
+    }
+    for (const bad of paths) {
+      const options={ explicitPath:bad, env:{WB_CHROME_PATH:realShell || fake},
+        readDir:()=>assert.fail('不得回退') };
+      assert.equal(detectChromeBinary(options).found,false);
+      assert.throws(()=>renderHtmlToPngWithChrome({
+        chromeBin:bad, execFn:()=>assert.fail('不得执行'), outPath:path.join(dir,'no.png'),
+      }), {code:'CHROME_NOT_FOUND'});
+    }
+    for(const key of ['WB_CHROME_PATH','CHROME_PATH','CHROMIUM_PATH','PUPPETEER_EXECUTABLE_PATH']) {
+      assert.equal(detectChromeBinary({env:{[key]:desktop},readDir:()=>assert.fail('错误配置不得回退')}).found,false);
+    }
+    const cli=runWbCli(['cover','doctor','--chrome',desktop]);
+    assert.equal(cli.status,1,cli.stderr);
+    assert.equal(JSON.parse(cli.stdout).chrome.found,false);
+    for(const flags of [['--chrome'],['--chrome',''],['--chrome='+desktop],['--chrome',desktop,'--chrome',fake]]) {
+      assert.notEqual(runWbCli(['cover','doctor',...flags]).status,0);
+    }
+    assert.equal(fs.existsSync(marker),false);
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
+});
+
+// 只模拟公共数据包的目录、头和资源束索引，不需要渲染器。
+function makeIcuFixture(entries) {
+  const names = entries.map(([name]) => name + '\0');
+  const start = 32, table = start + 4, namesStart = table + 8 * names.length;
+  const first = Math.ceil((namesStart + names.join('').length) / 16) * 16;
+  const pack = Buffer.alloc(first + names.length * 96);
+  function header(pos, len, format, version) {
+    pack.writeUInt16LE(len, pos);
+    pack.writeUInt16LE(0x27da, pos + 2);
+    pack.writeUInt16LE(20, pos + 4);
+    pack[pos + 10] = 2;
+    pack.write(format, pos + 12, 4, 'latin1');
+    pack[pos + 16] = version;
+  }
+  header(0, start, 'CmnD', 1);
+  pack.writeUInt32LE(names.length, start);
+  let namePos = namesStart;
+  const offsets = names.map((name, i) => {
+    const pos = first + i * 96;
+    pack.writeUInt32LE(namePos - start, table + i * 8);
+    pack.writeUInt32LE(pos - start, table + i * 8 + 4);
+    namePos += pack.write(name, namePos);
+    const len = i % 2 ? 32 : 48;
+    const format = entries[i][1];
+    header(pos, len, format, format === 'ResB' ? 2 : 1);
+    if (format === 'ResB') {
+      const words = (96 - len) / 4;
+      [0x20000000, 7, 8, words, words, 0, 0, 9].forEach((value, j) =>
+        pack.writeUInt32LE(value, pos + len + 4 * j));
+    }
+    return pos;
+  });
+  return { pack, offsets };
+}
+
+test('离线预检逐项核验 ICU 数据头，资源束不得越入相邻项，原路径恢复后可重新识别', () => {
+  const dir = makeTempDir('资源预检 ');
+  const file = path.join(dir, 'icudtl.dat');
+  try {
+    const { pack, offsets } = makeIcuFixture(['a', 'b', 'c', 'd', 'e'].map(s => ['demo/' + s + '.res', 'ResB']));
+    function verify(bytes, expected, why) {
+      fs.writeFileSync(file, bytes);
+      assert.equal(isIcuDataFile(file), expected, why);
+    }
+    verify(pack, true, '完整包');
+    for (const pos of offsets) {
+      const broken = Buffer.from(pack);
+      broken[pos + 2] ^= 1;
+      verify(broken, false, '单个条目的魔数损坏');
+    }
+    const mid = offsets[Math.floor(offsets.length / 2)];
+    const body = mid + pack.readUInt16LE(mid);
+    for (const [offset, value, why] of [
+      [mid, 96, '头部占满本条目'], [mid + 4, 8, '元数据长度损坏'],
+      [mid + 8, 1, '大小端不一致'], [mid + 9, 1, '字符集不一致'],
+      [mid + 10, 4, '字符宽度不一致'], [mid + 12, 0, '资源类型损坏'],
+      [body + 4, 32, '索引过长'], [body + 8, 1, '键区侵入索引'],
+      [body + 16, 13, '总长度侵入下一项'], [body + 28, 13, '字符区越界'],
+    ]) {
+      const broken = Buffer.from(pack);
+      broken[offset] = value;
+      verify(broken, false, why);
+    }
+    verify(pack, true, '原路径恢复');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('离线预检按成员完整路径匹配 ICU 的四字节类型，拒绝错配和不明确的目录', () => {
+  const dir = makeTempDir('资源类型 ');
+  const file = path.join(dir, 'icudtl.dat');
+  try {
+    const entries = [
+      ['cnvalias.icu', 'CvAl'], ['coll/ucadata.icu', 'UCol'],
+      ['uemoji.icu', 'Emoj'], ['ulayout.icu', 'Layo'],
+    ];
+    function verify(items, expected, why) {
+      fs.writeFileSync(file, makeIcuFixture(items).pack);
+      assert.equal(isIcuDataFile(file), expected, why);
+    }
+    const full = entries.map(([name, tag]) => ['sample/' + name, tag]);
+    verify(full, true, '完整目录');
+    for (const [name, tag] of full) {
+      const probe = value => verify([[name, value]], false, name + ' 类型错配');
+      for (let i = 0; i < 4; i++) {
+        for (const byte of [0, 0x58, tag.charCodeAt(i) ^ 0x80]) {
+          probe(tag.slice(0, i) + String.fromCharCode(byte) + tag.slice(i + 1));
+        }
+      }
+      probe('\0\0\0\0');
+      for (const [, other] of entries) if (other !== tag) probe(other);
+      verify([[name, tag]], true, '单成员裁剪包恢复');
+    }
+    for (const name of [
+      'sample/unknown.icu', 'sample/ucadata.icu', 'sample/other/ucadata.icu',
+      'sample/other/coll/ucadata.icu', 'sample/coll/ucadata.ICU', 'sample/coll/ucadata.xyz',
+      'sample/coll/ucadata', 'sample/coll//ucadata.icu', 'sample/coll/../coll/ucadata.icu',
+      'sample/coll\\ucadata.icu', 'sample/coll/ucadata.icu ', '/coll/ucadata.icu',
+    ]) verify([[name, 'UCol']], false, name);
+    verify([['a/uemoji.icu', 'Emoj'], ['b/ulayout.icu', 'Layo']], false, '不同包名');
+    verify([['sample/unknown.icu', 'ZZZZ']], false, '未知成员与未知类型');
+    verify([['sample/unknown.bin', 'ResB']], false, '未知扩展名不可继承已知类型');
+    for (const prefix of ['icudt72l/', 'icudt105l/', 'custom-data/']) {
+      const extra = [
+        ['pnames.icu', 'pnam'], ['profile.spp', 'SPRP'], ['ubidi.icu', 'BiDi'],
+        ['ucase.icu', 'cAsE'], ['unames.icu', 'unam'], ['uprops.icu', 'UPro'],
+      ];
+      verify(extra.map(([name, tag]) => [prefix + name, tag]), true, '兼容扩展成员和不同包前缀');
+    }
+    verify(full, true, '原路径恢复');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('选择阶段拒绝仅含原生魔数的程序和非空资源占位，体检与渲染不回退', () => {
+  const dir = makeTempDir('独立 预检 ');
+  const name = process.platform === 'win32' ? 'chrome-headless-shell.exe' : 'chrome-headless-shell';
+  const bin = path.join(dir, name);
+  const resources = ['icudtl.dat', 'headless_lib_data.pak'];
+  function rejected(reason) {
+    const cli = runWbCli(['cover', 'doctor', '--chrome', bin], { WB_CHROME_PATH: realShell || bin });
+    assert.equal(cli.status, 1, reason + cli.stderr);
+    const { ok, chrome } = JSON.parse(cli.stdout);
+    assert.deepEqual([ok, chrome.found, chrome.path, chrome.source, chrome.checkedCount],
+      [false, false, null, null, 1], reason);
+    assert.throws(() => renderHtmlToPngWithChrome({
+      chromeBin: bin, outPath: path.join(dir, 'no.png'), execFn: () => assert.fail('不得调用渲染进程'),
+    }), { code: 'CHROME_NOT_FOUND' });
+  }
+  try {
+    const magic = { darwin: 'cffaedfe', linux: '7f454c46', win32: '4d5a9000' }[process.platform] || '00000000';
+    fs.writeFileSync(bin, Buffer.from(magic, 'hex'), { mode: 0o755 });
+    for (const file of resources) fs.writeFileSync(path.join(dir, file), 'stub');
+    rejected('四字节文件与两份非空占位');
+
+    // 仅在显式专项中逐项替换真实包副本，其他项保持完整。副本只作静态探测。
+    if (realShell) {
+      function restore(file) {
+        const target = path.join(dir, file);
+        fs.copyFileSync(path.join(path.dirname(realShell), file), target);
+        fs.chmodSync(target, file === name ? 0o700 : 0o600);
+      }
+      const valid = () => assert.equal(requireChromeBinary({ explicitPath: bin }).path, fs.realpathSync.native(bin));
+      for (const file of resources) restore(file);
+      rejected('仅程序截断');
+      restore(name);
+      valid();
+      fs.truncateSync(bin, 4096);
+      rejected('仅保留程序前 4096 字节');
+      restore(name);
+      valid();
+      for (const file of resources) {
+        const target = path.join(dir, file);
+        const length = fs.statSync(target).size;
+        fs.writeFileSync(target, 'stub');
+        rejected(file + ' 单独占位');
+        restore(file);
+        fs.truncateSync(target, length - 1);
+        rejected(file + ' 末字节缺失');
+        fs.truncateSync(target, 32);
+        fs.truncateSync(target, length);
+        rejected(file + ' 保留头部及长度但清空索引');
+        restore(file);
+        valid();
+      }
+      // 根据真实目录动态定位中间条目，仅改临时副本的一个字节，禁止对副本试跑。
+      const icu = path.join(dir, 'icudtl.dat');
+      const typeOffsets = new Map();
+      const fd = fs.openSync(icu, 'r+');
+      try {
+        const word = Buffer.alloc(4);
+        function at(pos) {
+          assert.equal(fs.readSync(fd, word, 0, 4, pos), 4);
+          return word.readUInt32LE(0);
+        }
+        const start = at(0) & 0xffff;
+        const count = at(start);
+        const item = i => start + at(start + 4 + i * 8 + 4);
+        // 只选实际存在的类型，兼容不同裁剪包。记录四字节标识的最后一个字节。
+        for (let i = 0; i < count; i++) {
+          const type = item(i) + 12;
+          at(type);
+          const tag = word.toString('latin1');
+          if (['CvAl', 'UCol', 'Emoj', 'Layo'].includes(tag)) typeOffsets.set(tag, type + 3);
+        }
+        const pos = item(Math.floor(count / 2)) + 2;
+        assert.equal(at(pos) & 0xffff, 0x27da);
+        word[0] ^= 1;
+        assert.equal(fs.writeSync(fd, word, 0, 1, pos), 1);
+      } finally { fs.closeSync(fd); }
+      rejected('仅中间条目的数据头损坏');
+      restore('icudtl.dat');
+      valid();
+      for (const [tag, pos] of typeOffsets) {
+        const copy = fs.openSync(icu, 'r+');
+        try { assert.equal(fs.writeSync(copy, Buffer.alloc(1), 0, 1, pos), 1); }
+        finally { fs.closeSync(copy); }
+        rejected(tag + ' 类型末字节清零');
+        restore('icudtl.dat');
+        valid();
+      }
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('离线渲染失败只调用一次，临时半图、旧图和不合格 PNG 不得充当结果', () => {
+  const dir=makeTempDir('render 临时 ');
+  try {
+    const html=path.join(dir,'a b.html'), out=path.join(dir,'a b.png');
+    fs.writeFileSync(html,'<!doctype html>');
+    const saved=mockPng(8,6);
+    fs.writeFileSync(out,saved);
+    for (const mode of ['no-output','throw','timeout','bad-size','truncated','crc']) {
+      let tries=0, profile;
+      assert.throws(()=>renderHtmlToPngWithChrome({
+        htmlPath:html,outPath:out,width:8,height:6,execFn:(bin,args,opts)=>{
+          tries++;
+          assert.equal(bin,'');
+          assert.equal(opts.shell,false);
+          assert.equal(opts.env.HOME,opts.cwd);
+          profile=opts.cwd;
+          assert.ok(args.includes('--user-data-dir='+profile));
+          assert.ok(!args.includes('--no-sandbox'));
+          assert.ok(args.at(-1).includes('a%20b.html'));
+          const dest=args.find(a=>a.startsWith('--screenshot=')).slice(13);
+          assert.notEqual(dest,out);
+          if (mode==='no-output') return;
+          const buf=Buffer.from(saved);
+          if (mode==='crc') buf[30]^=1;
+          fs.writeFileSync(dest,mode==='bad-size'?mockPng(9,6):mode==='truncated'?buf.subarray(0,32):buf);
+          if (mode==='timeout') throw Object.assign(new Error('timeout'),{code:'ETIMEDOUT'});
+          if (mode==='throw') throw new Error('render failed');
+        }
+      }),e=>e.code!=='ERR_ASSERTION' && (mode!=='timeout'||e.code==='CHROME_RENDER_TIMEOUT'));
+      assert.equal(tries,1);
+      assert.ok(profile && !fs.existsSync(profile));
+      assert.deepEqual(fs.readFileSync(out),saved);
+      assert.deepEqual(fs.readdirSync(dir).sort(),['a b.html','a b.png']);
+    }
+  } finally { fs.rmSync(dir,{recursive:true,force:true}); }
 });
 
 test('W369-7: output path validation blocks traversal, out-of-root escape, symlink escape, reserved names, and non-PNG', () => {
@@ -744,8 +1025,7 @@ test('W369-8: wb cover CLI subcommands and real/verified headless rendering acro
     assert.equal(flagJson.use_template, false);
     assert.equal(flagJson.auto_triggered_generation, false);
 
-    // 真实无头 Chrome 渲染验证（覆盖原生、等比缩放、跨平台复用、参数化通用自适应共 9 个代表规格/全部 7 种比例）
-    const hostChrome = detectChromeBinary();
+    // 真实无头 Chrome 渲染验证（覆盖原生、等比缩放、跨平台复用、参数化通用自适应共 10 个代表规格/全部 7 种比例）
     const { registry } = makeSynthetic4StyleRegistry(tmpDir);
     const outDir = path.join(tmpDir, 'renders');
     fs.mkdirSync(outDir, { recursive: true });
@@ -775,58 +1055,24 @@ test('W369-8: wb cover CLI subcommands and real/verified headless rendering acro
       point3: '发布前标注视觉走查提醒',
     };
 
-    if (hostChrome.found) {
-      for (const [plat, variant, expW, expH, expMode, expReview] of renderCases) {
-        const res = renderCover({
-          registry,
-          specsConfig: SPECS,
-          chromeBin: hostChrome.path,
-          styleId: 'style-01-tech',
-          platform: plat,
-          variant,
-          varsObj,
-          outTarget: outDir,
-          allowedOutputRoot: outDir,
-        });
-        assert.equal(res.ok, true);
-        assert.equal(res.rendered, true);
-        assert.equal(res.width, expW, `${plat}:${variant} PNG IHDR width`);
-        assert.equal(res.height, expH, `${plat}:${variant} PNG IHDR height`);
-        assert.equal(res.adaptation_mode, expMode);
-        assert.equal(res.needs_visual_review, expReview);
-        assert.ok(fs.existsSync(res.output));
+    assert.equal(renderCases.length, 10);
+    for (const [plat, variant, expW, expH, expMode, expReview] of renderCases) {
+      const res = renderCover({
+        registry, specsConfig: SPECS,
+        ...(realShell ? {chromeBin: realShell} : {execChrome: mockRender}),
+        styleId: 'style-01-tech', platform: plat, variant, varsObj,
+        outTarget: outDir, allowedOutputRoot: outDir,
+      });
+      assert.equal(res.ok, true);
+      assert.equal(res.rendered, true);
+      assert.equal(res.width, expW, `${plat}:${variant} PNG IHDR width`);
+      assert.equal(res.height, expH, `${plat}:${variant} PNG IHDR height`);
+      assert.equal(res.adaptation_mode, expMode);
+      assert.equal(res.needs_visual_review, expReview);
+      assert.ok(fs.existsSync(res.output));
+      if (realShell) {
         assert.ok(res.bytes > 1000);
-      }
-    } else {
-      // 无本机 Chrome 环境下使用最小有效 PNG stub 验证引擎参数与 IHDR 校验逻辑
-      const makeStubPng = (w, h) => {
-        const buf = Buffer.alloc(32);
-        buf.writeUInt32BE(0x89504e47, 0);
-        buf.writeUInt32BE(w, 16);
-        buf.writeUInt32BE(h, 20);
-        return buf;
-      };
-      for (const [plat, variant, expW, expH, expMode, expReview] of renderCases) {
-        const res = renderCover({
-          registry,
-          specsConfig: SPECS,
-          chromeBin: '/mock/chrome',
-          styleId: 'style-01-tech',
-          platform: plat,
-          variant,
-          varsObj,
-          outTarget: outDir,
-          allowedOutputRoot: outDir,
-          execChrome: (_bin, args) => {
-            const shot = args.find((a) => a.startsWith('--screenshot=')).slice('--screenshot='.length);
-            const sz = args.find((a) => a.startsWith('--window-size=')).slice('--window-size='.length).split(',');
-            fs.writeFileSync(shot, makeStubPng(Number(sz[0]), Number(sz[1])));
-          },
-        });
-        assert.equal(res.width, expW);
-        assert.equal(res.height, expH);
-        assert.equal(res.adaptation_mode, expMode);
-        assert.equal(res.needs_visual_review, expReview);
+        verifiedShots++;
       }
     }
   } finally {
@@ -972,11 +1218,11 @@ test('W382-1 (P1-1): both legacy templates+usage-log.json and new styles+sqlite 
     fs.writeFileSync(varsPath, JSON.stringify({ titleLine1: '旧格式兼容测试', subtitle: '全链路实测' }), 'utf8');
     const legacyOutDir = path.join(legacyDir, 'out');
     fs.mkdirSync(legacyOutDir, { recursive: true });
-    const hostChrome = detectChromeBinary();
-    if (hostChrome.found) {
+    if (realShell) {
+      assert.equal(verifiedShots, 10, '前序真实渲染未通过，终止后续拉起');
       const legacyRender = runWbCli(
         [
-          'cover', 'render',
+          'cover', 'render', '--chrome', realShell,
           '--registry', legacyRegPath,
           '--style', legacySelJson.template_id,
           '--platform', 'xiaohongshu',
@@ -992,28 +1238,19 @@ test('W382-1 (P1-1): both legacy templates+usage-log.json and new styles+sqlite 
       assert.equal(legacyRenderJson.width, 1080);
       assert.equal(legacyRenderJson.height, 1440);
       assert.ok(fs.existsSync(legacyRenderJson.output));
+      assert.ok(legacyRenderJson.bytes > 1000);
+      verifiedShots++;
     } else {
       const regObj = loadCoverRegistry(legacyRegPath);
-      const makeStubPng = (w, h) => {
-        const buf = Buffer.alloc(32);
-        buf.writeUInt32BE(0x89504e47, 0);
-        buf.writeUInt32BE(w, 16);
-        buf.writeUInt32BE(h, 20);
-        return buf;
-      };
       const r = renderCover({
         registry: regObj,
         specsConfig: SPECS,
-        chromeBin: '/mock/chrome',
         styleId: legacySelJson.template_id,
         platform: 'xiaohongshu',
         varsObj: { titleLine1: '旧格式兼容测试', subtitle: '全链路实测' },
         outTarget: path.join(legacyOutDir, 'legacy.png'),
         allowedOutputRoot: legacyOutDir,
-        execChrome: (_bin, args) => {
-          const shot = args.find((a) => a.startsWith('--screenshot=')).slice('--screenshot='.length);
-          fs.writeFileSync(shot, makeStubPng(1080, 1440));
-        },
+        execChrome: mockRender,
       });
       assert.equal(r.ok, true);
       assert.equal(r.width, 1080);
@@ -1072,10 +1309,10 @@ test('W382-1 (P1-1): both legacy templates+usage-log.json and new styles+sqlite 
     assert.equal(newSelJson.ok, true);
     assert.equal(newSelJson.template_id, 'style-03-blueprint');
 
-    if (hostChrome.found) {
+    if (realShell) {
       const newRender = runWbCli(
         [
-          'cover', 'render',
+          'cover', 'render', '--chrome', realShell,
           '--registry', newRegPath,
           '--style', newSelJson.template_id,
           '--platform', 'zhihu',
@@ -1089,6 +1326,18 @@ test('W382-1 (P1-1): both legacy templates+usage-log.json and new styles+sqlite 
       const newRenderJson = JSON.parse(newRender.stdout);
       assert.equal(newRenderJson.width, 1080);
       assert.equal(newRenderJson.height, 608);
+      assert.equal(newRenderJson.ok, true);
+      assert.ok(fs.existsSync(newRenderJson.output));
+      assert.ok(newRenderJson.bytes > 1000);
+      verifiedShots++;
+    } else {
+      const result = renderCover({
+        registry: loadCoverRegistry(newRegPath), specsConfig: SPECS, styleId: newSelJson.template_id,
+        platform: 'zhihu', varsObj: {titleLine1: '样式兼容测试', subtitle: '全链路实测'},
+        outTarget: path.join(newOutDir,'new.png'), allowedOutputRoot: newOutDir, execChrome: mockRender,
+      });
+      assert.equal(result.width,1080);
+      assert.equal(result.height,608);
     }
 
     const newRec = runWbCli(
@@ -1173,13 +1422,13 @@ test('W382-2 (P2-1/2/3/4): strict calendar dates, Asia/Shanghai default date, --
     const htmlStub = path.join(tmpDir, 'stub.html');
     fs.writeFileSync(htmlStub, '<html><body>ok</body></html>', 'utf8');
     renderHtmlToPngWithChrome({
-      chromeBin: '/mock/chrome',
       htmlPath: htmlStub,
       outPath: path.join(tmpDir, 'out.png'),
       width: 900,
       height: 383,
       timeoutMs: 12345,
       execFn: (_bin, args, opts) => {
+        mockRender(_bin,args);
         seenTimeout = opts.timeout;
         const ud = args.find((a) => a.startsWith('--user-data-dir='));
         assert.ok(ud, 'must pass isolated --user-data-dir');
@@ -1196,8 +1445,7 @@ test('W382-2 (P2-1/2/3/4): strict calendar dates, Asia/Shanghai default date, --
     assert.throws(
       () =>
         renderHtmlToPngWithChrome({
-          chromeBin: '/mock/chrome',
-          htmlPath: htmlStub,
+            htmlPath: htmlStub,
           outPath: path.join(tmpDir, 'out-timeout.png'),
           width: 900,
           height: 383,
@@ -1217,3 +1465,10 @@ test('W382-2 (P2-1/2/3/4): strict calendar dates, Asia/Shanghai default date, --
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+if (realShell) {
+  test('发行专项逐张核实十种尺寸及两条命令行渲染', () => {
+    assert.equal(verifiedShots, 12);
+    console.log('WB_REAL_RENDER_OK 12/12');
+  });
+}

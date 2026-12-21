@@ -21,7 +21,7 @@ import { DataVersionTracker, scanAssetFiles } from './lib/data-version.mjs';
 import { handleRequest } from './http/router.mjs';
 
 export const INSTANCE_REDACT_RULES = [[/ckb_[A-Za-z0-9_-]{8,}/g, 'ckb_***']];
-export const INSTANCE_MUTEX_ACTIONS = ['import', 'outbox_retry_all', 'check_all', 'jobs_replay_all', 'publish_detect_manual'];
+export const INSTANCE_MUTEX_ACTIONS = ['import', 'outbox_retry_all', 'check_all', 'jobs_replay_all', 'publish_detect_manual', 'video_repair'];
 export const INSTANCE_DOMAINS = ['overview', 'works', 'calendar', 'inspirations', 'zhihu', 'qa', 'ops'];
 export const INSTANCE_ASSET_FILES = scanAssetFiles();
 

@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { loadCoverSpecs, REPO_ROOT } from './rules-loader.mjs';
 import { isValidDateStr, todayShanghai } from './time.mjs';
-import { renderHtmlToPngWithChrome, requireChromeBinary } from '../adapters/media/headless-chrome.mjs';
+import { renderHtmlToPngWithChrome } from '../adapters/media/headless-chrome.mjs';
 import {
   resolveSafeCoverImagePath,
   resolveSafeCoverOutputPath,
@@ -882,18 +882,6 @@ export function recordCoverUsage({
   });
 }
 
-function readPngSize(filePath) {
-  const buf = fs.readFileSync(filePath);
-  if (buf.length < 24 || buf.readUInt32BE(0) !== 0x89504e47) {
-    throw new Error(`产物不是有效 PNG：${filePath}`);
-  }
-  return {
-    width: buf.readUInt32BE(16),
-    height: buf.readUInt32BE(20),
-    bytes: buf.length,
-  };
-}
-
 function toImageDataUri(imgPath, { baseDirs = [], allowedRoot = '' } = {}) {
   const resolved = resolveSafeCoverImagePath(imgPath, { baseDirs, allowedRoot });
   return `data:${resolved.mime};base64,${fs.readFileSync(resolved.absPath).toString('base64')}`;
@@ -1267,13 +1255,13 @@ export function renderCover({
   });
   fs.mkdirSync(safeOut.dir, { recursive: true });
 
-  const chromePath = chromeBin || requireChromeBinary().path;
+  let meta;
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'wb-cover-render-'));
   const htmlPath = path.join(tmpDir, `${sanitizeSlugSegment(spec.specKey)}-${sanitizeSlugSegment(styleId)}.html`);
   try {
     fs.writeFileSync(htmlPath, html, 'utf8');
-    renderHtmlToPngWithChrome({
-      chromeBin: chromePath,
+    meta = renderHtmlToPngWithChrome({
+      chromeBin,
       htmlPath,
       outPath: safeOut.absPath,
       width: match.targetWidth,
@@ -1282,13 +1270,6 @@ export function renderCover({
     });
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
-  }
-
-  const meta = readPngSize(safeOut.absPath);
-  if (meta.width !== match.targetWidth || meta.height !== match.targetHeight) {
-    throw new Error(
-      `PNG IHDR 尺寸校验失败（${safeOut.absPath}）：期望 ${match.targetWidth}×${match.targetHeight}，实际 ${meta.width}×${meta.height}`
-    );
   }
 
   return {

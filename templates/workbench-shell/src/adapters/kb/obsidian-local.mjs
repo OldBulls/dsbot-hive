@@ -12,10 +12,10 @@ function sanitizeFileName(raw) {
     .slice(0, 80) || 'note';
 }
 
-function walkMarkdown(rootDir, maxFiles = 200) {
+function walkMarkdown(rootDir) {
   const out = [];
   const stack = [rootDir];
-  while (stack.length > 0 && out.length < maxFiles) {
+  while (stack.length > 0) {
     const dir = stack.pop();
     let entries;
     try {
@@ -30,17 +30,16 @@ function walkMarkdown(rootDir, maxFiles = 200) {
         stack.push(full);
       } else if (ent.isFile() && ent.name.toLowerCase().endsWith('.md')) {
         out.push(full);
-        if (out.length >= maxFiles) break;
       }
     }
   }
   return out;
 }
 
-function parseNoteBrief(rootDir, absPath) {
+function parseNoteBrief(rootDir, absPath, fullText = fs.readFileSync(absPath, 'utf8')) {
   const st = fs.statSync(absPath);
   const rel = path.relative(rootDir, absPath).split(path.sep).join('/');
-  const text = fs.readFileSync(absPath, 'utf8').slice(0, 8192);
+  const text = fullText.slice(0, 8192);
   let title = path.basename(absPath, '.md');
   const h1 = text.match(/^#\s+(.+)$/m);
   if (h1 && h1[1].trim()) title = h1[1].trim();
@@ -60,7 +59,7 @@ function parseNoteBrief(rootDir, absPath) {
     title,
     summary,
     source: 'obsidian',
-    content_sha256: sha256Hex(text),
+    content_sha256: sha256Hex(fullText),
     updated_at: Math.trunc(st.mtimeMs),
     created_at: Math.trunc(st.birthtimeMs || st.mtimeMs),
     workflow_state: 'inbox',
@@ -109,7 +108,7 @@ export class ObsidianLocalKbAdapter {
     };
   }
 
-  async inspirations({ limit = 50 } = {}) {
+  async inspirations({ limit = 50, cursor = null, allLocal = false } = {}) {
     if (!this.available()) {
       return {
         status: 200,
@@ -123,22 +122,27 @@ export class ObsidianLocalKbAdapter {
       };
     }
     const maxN = Math.max(1, Math.min(50, Number(limit) || 50));
-    const files = walkMarkdown(this._vaultDir, 200);
+    const files = walkMarkdown(this._vaultDir);
     const items = [];
     for (const f of files) {
       try {
+        const rel = path.relative(this._vaultDir, f).split(path.sep).join('/');
+        if (/^(?:90_system|95_deprecated|10_wiki|20_projects|workbench-notes)\//i.test(rel) ||
+            rel === '00. 顶层：索引与导航.md') continue;
         items.push(parseNoteBrief(this._vaultDir, f));
       } catch {
         // ignore unreadable note
       }
     }
-    items.sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
+    items.sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0) || a.doc_id.localeCompare(b.doc_id));
+    const start = Number(cursor || 0);
+    if (!Number.isSafeInteger(start) || start < 0) throw new WbError('BAD_REQUEST', 400, '分页位置无效');
     return {
       status: 200,
       headers: {},
       data: {
-        items: items.slice(0, maxN),
-        next_cursor: null,
+        items: allLocal ? items : items.slice(start, start + maxN),
+        next_cursor: !allLocal && start + maxN < items.length ? String(start + maxN) : null,
         adapter: 'obsidian-local',
       },
     };
@@ -150,12 +154,13 @@ export class ObsidianLocalKbAdapter {
       return { status: 200, headers: {}, data: { items: [], hits: [], adapter: 'obsidian-local' } };
     }
     const maxN = Math.max(1, Math.min(50, Number(limit) || 10));
-    const files = walkMarkdown(this._vaultDir, 200);
+    const files = walkMarkdown(this._vaultDir);
     const hits = [];
     for (const f of files) {
       try {
-        const note = parseNoteBrief(this._vaultDir, f);
-        const hay = `${note.title}\n${note.summary}\n${note.body_preview}`.toLowerCase();
+        const text = fs.readFileSync(f, 'utf8');
+        const note = parseNoteBrief(this._vaultDir, f, text);
+        const hay = (note.title + '\n' + text).toLowerCase();
         if (hay.includes(query)) {
           hits.push(note);
           if (hits.length >= maxN) break;
@@ -171,12 +176,13 @@ export class ObsidianLocalKbAdapter {
     if (!this.available()) {
       return { status: 404, headers: {}, data: { error: { code: 'KB_VAULT_NOT_FOUND', message: '本地知识库目录不可用' } } };
     }
-    const files = walkMarkdown(this._vaultDir, 200);
+    const files = walkMarkdown(this._vaultDir);
     for (const f of files) {
       try {
-        const note = parseNoteBrief(this._vaultDir, f);
-        if (note.doc_id === docId || note.rel_path === docId) {
+        const rel = path.relative(this._vaultDir, f).split(path.sep).join('/');
+        if (rel === docId || 'obs_' + sha256Hex(rel).slice(0, 16) === docId) {
           const fullText = fs.readFileSync(f, 'utf8');
+          const note = parseNoteBrief(this._vaultDir, f, fullText);
           return {
             status: 200,
             headers: { etag: `"${note.content_sha256}"` },
@@ -194,16 +200,34 @@ export class ObsidianLocalKbAdapter {
     return { status: 200, headers: {}, data: { ok: true, adapter: 'obsidian-local' } };
   }
 
-  async ingest(body) {
+  async ingest(body, { idempotencyKey } = {}) {
     if (!this.available()) {
       throw new WbError('KB_OFFLINE', 503, '本地 Obsidian 目录暂不可达，已转入待补发队列');
     }
     const outDir = path.join(this._vaultDir, 'workbench-notes');
     fs.mkdirSync(outDir, { recursive: true });
-    const fileName = `${sanitizeFileName(body?.title || '复盘笔记')}.md`;
-    const outPath = path.join(outDir, fileName);
+    if (!fs.lstatSync(outDir).isDirectory()) throw new WbError('KB_CONFLICT', 409, '笔记目录不是独立目录，已停止写入');
+    const title = sanitizeFileName(body?.title || '复盘笔记');
     const content = String(body?.body_markdown || body?.content || `# ${body?.title || '复盘笔记'}\n`);
-    fs.writeFileSync(outPath, content, 'utf8');
+    // 有投递键时以键定位，改标题也不能让一次投递产生两份文件。
+    const key = String(idempotencyKey || '').trim();
+    const name = key ? 'note-' + sha256Hex(key) : title;
+    let outPath = path.join(outDir, name + '.md');
+    function createOrMatch(file) {
+      try {
+        fs.writeFileSync(file, content, { flag: 'wx', mode: 0o600 });
+        return true;
+      } catch (e) {
+        if (e.code !== 'EEXIST') throw e;
+        return fs.lstatSync(file).isFile() && fs.readFileSync(file).equals(Buffer.from(content));
+      }
+    }
+    if (!createOrMatch(outPath)) {
+      outPath = path.join(outDir, title.slice(0, 48) + '-' + sha256Hex(content) + '.md');
+      if (key || !createOrMatch(outPath)) {
+        throw new WbError('KB_CONFLICT', 409, '已有笔记内容不同，已保留原件，请核对后再试');
+      }
+    }
     const rel = path.relative(this._vaultDir, outPath).split(path.sep).join('/');
     return {
       status: 200,

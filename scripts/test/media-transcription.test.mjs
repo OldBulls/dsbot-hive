@@ -134,13 +134,16 @@ test('实际移走转写模块后，三个命令仍返回 JSON 并提示修复',
       windowsHide: true,
     });
     assert.ifError(result.error);
-    assert.equal(result.status, 0, args.join(' '));
+    const codes = {'probe.mjs': 0, 'upgrade-audit.mjs': 1, 'update.mjs': 2};
+    assert.equal(result.status, codes[args[0]], args.join(' '));
     assert.doesNotMatch(result.stderr + result.stdout, /ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND/);
     const report = JSON.parse(result.stdout);
     assert.equal(report.localTranscription.eligible, false);
     assert.equal(report.localTranscription.readyToTry, false);
     assert.match(report.localTranscription.guidance, /local-asr\.mjs.*缺失.*更新/);
     if (args[0] === 'upgrade-audit.mjs') {
+      assert.equal(report.ok, false);
+      assert.equal(report.completed, false);
       const integrity = report.checks.find((check) => check.id === 'skillIntegrity');
       assert.equal(integrity.status, 'missing');
       assert.deepEqual(integrity.evidence.missingSkillFiles, [missing]);
@@ -149,7 +152,10 @@ test('实际移走转写模块后，三个命令仍返回 JSON 并提示修复',
       assert.ok(report.system);
     } else {
       assert.equal(report.skill.local, manifest.skillVersion);
-      assert.equal(report.ok, true);
+      assert.equal(report.ok, false);
+      assert.equal(report.completed, false);
+      assert.equal(report.status, 'blocked');
+      assert.ok(report.error);
     }
   }
 });

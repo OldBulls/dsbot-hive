@@ -327,8 +327,11 @@ test('批 5 验收 ②：P0-3 中文/空格 HOME + P1-6 E-STAGE-ORDER 与 skip +
     // migrate 旧进度映射
     const migState = path.join(tmpRoot, 'legacy-state.json');
     makeMinimalState(migState, ['probe', 'host-ready', 'skills-installed'], { skillVersion: '1.3.7' });
-    assert.equal(runNode('scripts/state-ctl.mjs', ['migrate', '--state-file', migState]).exitCode, 0);
-    const afterMig = readState(migState);
+    const original=readState(migState);
+    const mapped=runNode('scripts/state-ctl.mjs',['migrate','--state-file',migState]);
+    assert.equal(mapped.exitCode,1);
+    assert.deepEqual(readState(migState),original,'不能提前改写进度');
+    const afterMig={completedSteps:JSON.parse(mapped.stdout).addedV2Steps};
     assert.ok(afterMig.completedSteps.includes('s0-probe'));
     assert.ok(afterMig.completedSteps.includes('s1-install'));
     assert.ok(afterMig.completedSteps.includes('s3-deps'));

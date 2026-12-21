@@ -1,3 +1,4 @@
+const VIDEO_MODE_TIMEOUT_MS = 180_000;
 import fs from 'node:fs';
 import http from 'node:http';
 import { WbError } from '../../http/errors.mjs';
@@ -379,7 +380,7 @@ export class HttpKbAdapter {
   }
 
   async videoMode() {
-    return this._request('GET', '/video-mode', { timeoutMs: 65000 });
+    return this._request('GET', '/video-mode', { timeoutMs: VIDEO_MODE_TIMEOUT_MS });
   }
 
   async switchVideoMode(body, { idempotencyKey = null } = {}) {
@@ -387,7 +388,7 @@ export class HttpKbAdapter {
     return this._request('POST', '/video-mode', {
       body,
       headers,
-      timeoutMs: 65000,
+      timeoutMs: VIDEO_MODE_TIMEOUT_MS,
     });
   }
 
@@ -396,7 +397,7 @@ export class HttpKbAdapter {
     return this._request('POST', '/video-mode/repair', {
       body,
       headers,
-      timeoutMs: 65000,
+      timeoutMs: VIDEO_MODE_TIMEOUT_MS,
     });
   }
 

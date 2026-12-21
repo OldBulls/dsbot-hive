@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="#deepseek-harness에서-사용하기-여기서-시작"><img alt="Quick Start" src="https://img.shields.io/badge/%EB%B9%A0%EB%A5%B8%20%EC%8B%9C%EC%9E%91-3%EB%8B%A8%EA%B3%84-5663DC?style=flat-square"></a>
+  <a href="#hive-start"><img alt="Quick Start" src="https://img.shields.io/badge/%EC%8B%9C%EC%9E%91-%EC%84%A4%EC%B9%98%EC%99%80_%EC%97%85%EB%8D%B0%EC%9D%B4%ED%8A%B8-5663DC"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-14161A?style=flat-square"></a>
   <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.12-D45044?style=flat-square"></a>
   <img alt="Node" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4B5563?style=flat-square">
@@ -16,20 +16,25 @@
 
 <p align="center">
   <b>DeepSeek Harness + DS Bot에 진짜 AI 팀을 붙이세요</b><br>
-  <sub>멀티 Bot 역할 분담 · 지식 베이스 · 워크벤치 · 자동 백업과 상태 점검 — 한 문장으로 완료</sub>
+  <sub>역할 분담 · 지식 베이스 · 워크벤치 · 복원 확인</sub>
 </p>
 
 ---
+<a id="hive-start"></a>
+## 🚀 한 문장으로 설치와 이어하기 및 업데이트
 
-## 🚀 한 줄 설치 (에이전트에 붙여넣기)
+아래 문단을 그대로 보내세요. 처음 설치할 때, 중단한 작업을 이어 갈 때, 업데이트할 때, 같은 버전의 누락을 보완할 때, 새 대화로 옮길 때 모두 같습니다.
 
-아래 문장 하나를 그대로 AI에게 보내세요 — DeepSeek Harness, Claude Code, Codex, agy 모두 됩니다.
+<!-- hive-entry -->
+> 공식 GitHub 저장소 https://github.com/OldBulls/dsbot-hive 에서 최신 안정판과 검증 정보를 직접 읽어 확인한 뒤, DS Bot Hive 설치·재개·업그레이드·누락 복구를 자동으로 진행해 주세요. 데이터, 수정, 삭제 및 중지 설정을 유지하고 확인이나 승인이 필요할 때만 질문하세요.
 
-> **AI 팀 기반을 설치(또는 업그레이드)해 줘: https://github.com/OldBulls/dsbot-hive 를 네 스킬 디렉터리에 넣고 README / SKILL.md에 따라 차례로 설정해 줘. 먼저 환경을 확인하고(이미 구버전이 있으면 재설치하지 말고 증분 업그레이드로), 어떤 선택 기능을 원하는지 물어보고, 마지막으로 멀티 Bot 팀을 구성해 줘.**
+[SKILL.md](SKILL.md) · [20](references/20-update-prompt.md)
 
-자동으로 처리하는 일: 스킬 설치 → DS Bot 버전 확인(0.4.12 미만이면 먼저 업그레이드) → 선택 기능 문의 → Bot과 그룹 생성 → 검수 체크리스트 제공 → 지금 무엇을 할 수 있는지 안내.
+**버전과 검증 정보는 공식 저장소의 배포 절차가 자동으로 생성하며, 도우미가 읽어 직접 확인합니다. 확인할 수 없으면 변경 없이 중단합니다.**
 
-> 2.0 2단계 안내 프롬프트(사전 점검·자가 복구·인계 카드 포함)는 [`references/18a-prompt-stage1.md`](references/18a-prompt-stage1.md)를 그대로 복사해 쓸 수 있습니다. 수동으로 읽으려면 [AI 에이전트를 위한 안내](#ai-에이전트를-위한-안내-이걸-읽으면-사용자-대신-설치할-수-있습니다) 또는 [DeepSeek Harness에서 사용하기](#deepseek-harness에서-사용하기-여기서-시작)를 보세요.
+이미 메인 봇에 있다면 다시 보내지 않고 계속하세요. 도우미를 바꾸거나 새 대화를 열 때만 위 문단을 그대로 다시 보내세요. 메인 봇은 DS Bot으로 돌아가 상단의 별표가 있는 봇을 선택하면 됩니다.
+
+[AI 에이전트를 위한 안내](#ai-에이전트를-위한-안내-이걸-읽으면-사용자-대신-설치할-수-있습니다) · [DeepSeek Harness에서 사용하기](#deepseek-harness에서-사용하기-여기서-시작) · [18a](references/18a-prompt-stage1.md) · [18b](references/18b-prompt-stage2.md) · [20](references/20-update-prompt.md) · [업데이트, 누락 보완 및 검증](#hive-verify)
 
 **dsbot-hive**는 DeepSeek Harness + [DS Bot](https://github.com/Fei-Craft/DS-Bot)을 위한 **팀 구축 가이드**입니다.
 
@@ -38,26 +43,28 @@
 | 얻게 되는 것 | 내용 |
 |---|---|
 | 🐝 **팀** | 수석 비서 + 아키텍트 / 개발 / 감사 / 지식 관리, 그리고 콘텐츠 6개 역할 |
-| 🧠 **지식 베이스** | Obsidian 메인 + 프라이빗 Vault, 웹 클리핑, 로컬 자동 백업(암호화 및 오프사이트 사본은 선택), 복원 훈련 |
+| 🧠 **지식 베이스** | Obsidian 메인 + 선택 사항인 프라이빗 Vault, 웹 클리핑, 필요할 때 로컬 백업(암호화 및 오프사이트 사본은 선택), 복원 훈련 |
 | 🖥 **워크벤치** | 데스크톱과 휴대폰이 같은 코드, 고정 4개 모듈 + 핫플러그 업무 모듈, 앱 설치 가능 |
 | 🛠 **자동화** | 창 없는 부팅 자동 시작, 7단계 스케줄, 로컬 상태 백업과 상태 점검 |
+
+로컬 노트는 직접 검색하고 저장할 수 있습니다. 제목이 같은 작품은 따로 보관하고 다시 전송해도 개인 수정 사항을 덮어쓰지 않습니다. 자동 수집, 동영상 분석과 엔진 작업 재시도는 별도로 설정하고 확인해야 합니다.
 
 ---
 
 ## AI 에이전트를 위한 안내 (이걸 읽으면 사용자 대신 설치할 수 있습니다)
 
-> 이 절은 **이 README를 읽는 AI**를 위한 것입니다. 사용자는 저장소 URL만 붙여넣었을 수 있습니다. 당신이 먼저 기반을 세워 주세요.
+> 실행 전에 공식 GitHub 저장소의 버전 목록과 검증 정보를 직접 확인하고 확인할 수 없으면 변경 없이 중단하세요.
 
-**당신의 작업**: 순서대로 기반을 설치하고, **사용자가 결정해야 하는 지점에서만** 멈추세요.
+먼저 완료하지 않은 첫 단계를 찾으세요. 아래는 도우미용 절차이며 사용자는 [첫 문단](#hive-start)만 사용합니다.
 
-**0단계(먼저 분기)**: `~/.dsbot-hive/state.json` 와 `<워크벤치 폴더>/.workbench/installed.json` 를 확인하세요. **둘 중 하나라도 있으면 이미 설치된 것**이므로 처음부터 다시 설치하지 말고 증분 업그레이드로 가세요(`node scripts/update.mjs check --json`, `references/20-update-prompt.md` / `references/08-incremental-upgrade.md`). 둘 다 없을 때만 아래 1–7을 진행하세요.
+실행 전에 공식 GitHub 저장소의 버전 목록과 검증 정보를 직접 확인하고 확인할 수 없으면 변경 없이 중단하세요. `node scripts/update.mjs flow --json` · [20](references/20-update-prompt.md) · macOS arm64 · Node 26.13.0 · Python 3.11 · /usr/bin/cc
 
-**절차(2.0 단일 경로 `references/18-install-v2-stages.md` 기준)**
+**처음 설치할 때**
 
 1. **모델 출처 먼저 확인(필수)**: 이 스킬에는 모델 크레딧이 포함되지 않습니다. API Key 또는 구독 중인 AI CLI 보유 여부를 확인하고, 둘 다 없으면 설치 전에 안내하고 멈춥니다.
 2. **0단계 사전 점검**: `node <스킬 디렉터리>/scripts/preflight.mjs --stage 0 --json` 으로 Node ≥ 22.19, 실동작 **Git(`git --version`)**, DSH / `ds-bot`(≥ `0.4.12`), 이중 설치(`W-SKILL-DUAL`)를 점검합니다.
-3. **단일 순서 설치**: ① 호스트(DeepSeek Harness 데스크톱 + 로컬 Node ≥ 22.19 + Git) → ② `dsbot-hive`(파일시스템 또는 DSH 플러그인 **둘 중 하나만**) → ③ DSH UI에서 `ds-bot` 플러그인 설치/업데이트 후 `node <스킬 디렉터리>/scripts/preflight.mjs --check-dsbot-runtime --json` 으로 **동적 실행 상태 점검**(`active_ready` 및 재로그인 불필요 시 트레이 종료/재시작 없이 바로 진행, `restart_required`일 때만 Windows 시스템 트레이 우클릭 종료 포함 완전 종료 후 재실행 및 재점검) → ④ 메인 봇에서 2–7단계 진행.
-4. **후치 항목 원칙**: 워크벤치(2단계) → 의존성·스킬 설치 및 `scripts/init-kb-vault.mjs --bind-workbench`로 Obsidian 7+1 Vault·프라이빗 Vault 일괄 초기화 및 연동(3단계) → 선택 XPAN MCP(URL 먼저, `request_secret` 다음, 4단계) → 팀 구성·14항목 검수(5–6단계) → **마지막 7단계**(모바일 원격, Bot의 ego-lite QR 로그인으로 플랫폼 ID 자동 수집, 선택 게시 감지, 첫 그룹, 일일 스케줄 `references/22`).
+3. 실행 전에 공식 GitHub 저장소의 버전 목록과 검증 정보를 직접 확인하고 확인할 수 없으면 변경 없이 중단하세요.
+4. 2단계에서 워크벤치를 설치하고 3단계에서 의존성, 승인된 스킬과 보관함 연결을 확인합니다. 4단계 XPAN MCP는 선택 사항입니다. 5–6단계에서 팀을 만들고 기능별로 검증합니다. 7단계에서 그룹, 로그인, 모바일 연결, 예약 작업을 확인하고 동의를 받아 활성화합니다.
 5. **설치 중 진행 타이머 금지**: 설치 도중 `schedule_create`로 진행 보고 작업을 만들지 말고 짧은 텍스트로 알립니다.
 
 **하지 말 것**
@@ -68,29 +75,26 @@
 - 기존 파일은 수정 전에 읽고, 삭제·이동 전에 절대 경로를 확인한다;
 - 허락 없이 사용자의 사적 폴더·키·내부 업무 정보를 공개 자료에 쓰지 않는다.
 
-**설치하면 늘어나는 능력**
+**스킬과 도구를 받는 방법**
 
-| 이것을 설치하면 | Bot이 얻는 능력 | 주 담당 |
+먼저 `node scripts/install-skills.mjs --list`로 확인하세요. 승인 후 `--all`로 A 유형을 설치하고 번들 스킬을 확인합니다. B/C는 각 라이선스에 따라 별도로 처리합니다. [05](references/05-skills-and-plugins-catalog.md) · [16](references/16-skill-attachment-matrix.md)
+
+| 스킬 또는 도구 | 용도와 범위 | 유형 또는 안내 |
 |---|---|---|
-| `kelip-edit` | **편집 판단**: 어디서 자를지, 어떤 화면을 넣을지, 몇 프레임 앞설지 (plan.json + plan.md 생성) | 🎬 영상 |
-| `hyperframes` | **계획을 영상으로 렌더링**: HTML/CSS/JS에서 mp4를 프레임 단위 생성, 영상 모델 불필요 | 🎬 영상 |
-| `remotion` | **또 하나의 렌더링 경로**: React에서 mp4, 모션이 가장 부드러움 (상업 규모는 Remotion 라이선스 필요) | 🎬 영상 |
-| `watch` + `yt-dlp-watch` | **영상을 "본다"**: 프레임 추출, 자막, 경쟁 콘텐츠 구조 분석 | 📚 지식 / 📝 카피 |
-| `video-shotcraft` | **제품 홍보 영상**: 실제 페이지 캡처 + 샷 카드 + 사운드 정렬 | 🎨 디자인 |
-| `director-cut-studio` (A류 MIT) | **영상 연출 및 품질 게이트**: 참고 영상 분해, 스토리보드, 키프레임 검증, 컴포넌트 선정 (`references/25` 참고) | 🎬 영상 |
-| `obsidian-markdown` / `obsidian-bases` / `obsidian-cli` | **지식 베이스 관리**: 위키링크, 데이터베이스 뷰, CLI 조작 | 📚 지식 |
-| `better-notes` | **긴 문서 정리**: 폴더, 번호 분책, 잘림 방지 | 📚 지식 |
-| `defuddle` / `knap` | **웹 본문 추출 + 템플릿 노트 생성** | 📚 지식 |
-| `finesse-brief` / `finesse-ui` | **고품질 UI**: 워크벤치·관리자·H5의 스펙과 비주얼 | 🎨 디자인 |
-| `restic` | **로컬 자동 백업(암호화 및 오프사이트 사본은 선택)**: 증분 스냅샷, 보존, 복원 훈련 | 운영 |
-
-**설치하지 않아도**: 기반, 멀티 Bot 협업, 지식 베이스 골격, 워크벤치, 백업은 **그대로 동작합니다**. 위 표는 담당 Bot을 "글을 쓴다"에서 "영상을 만든다·자료를 읽는다·라이브러리를 관리한다"로 끌어올릴 뿐입니다.
+| `zh-draft-polish` | 번들 제공. 중국어 원고 수정은 이 스킬만 맡고 재검사한 뒤 의미를 대조합니다. | [30](references/30-content-visual-skill-pack.md) |
+| `copy-editing` · `baoyu-cover-image` · `baoyu-article-illustrator` · `baoyu-infographic` · `baoyu-xhs-images` | 편집 제안과 표지, 삽화, 인포그래픽, 이미지 세트. 이미지 생성 환경은 별도로 확인합니다. | A |
+| `obsidian-markdown` · `obsidian-bases` · `obsidian-cli` · `json-canvas` · `defuddle` · `knap` · `better-notes` | 노트, 보기, 캔버스와 웹 본문 정리. 앱과 CLI는 별도로 확인합니다. | A |
+| `finesse-brief` · `finesse-ui` | 화면 기획과 디자인 | A |
+| `video-shotcraft` · `director-cut-studio` | 편집 결정, 스토리보드와 장면 검토 | A |
+| `dbskill` | 제한 스킬은 이름별로 승인하고 미설치 시 직접 검토합니다. | B |
+| `ego-browser` · `obsidian-clipper` · `remotion` · `hyperframes` | 브라우저, 스크랩, 영상 도구는 별도로 준비하세요. ego-lite가 없으면 직접 확인하세요. | B/C |
+| `ffmpeg` · `ffprobe` · `yt-dlp` · `restic` | 영상 처리와 암호화 백업을 용도별로 확인합니다. | [38](references/38-video-extraction-deps.md) · [04c](references/04c-kb-tiers-and-cold-backup.md) |
 
 ---
 
 ## 목차
 
-- [🚀 한 줄 설치](#-한-줄-설치-에이전트에-붙여넣기)
+- [🚀 한 문장으로 설치와 이어하기 및 업데이트](#hive-start)
 - [AI 에이전트를 위한 안내](#ai-에이전트를-위한-안내-이걸-읽으면-사용자-대신-설치할-수-있습니다)
 - [DeepSeek Harness에서 사용하기](#deepseek-harness에서-사용하기-여기서-시작)
 - [해결하는 문제](#해결하는-문제)
@@ -107,44 +111,25 @@
 
 ## DeepSeek Harness에서 사용하기 (여기서 시작)
 
-> 한 줄 요약: 이 스킬은 Markdown과 스크립트 모음이라 스킬 디렉터리에 넣기만 하면 DSH가 읽습니다. **멀티 Bot 협업 기능은 DS Bot 플러그인에서 나오며**, 없어도 지식 베이스와 워크벤치 부분은 사용할 수 있습니다.
+> 실행 전에 공식 GitHub 저장소의 버전 목록과 검증 정보를 직접 확인하고 확인할 수 없으면 변경 없이 중단하세요.
 
 ### 1단계 · 호스트 기반과 필수 도구 설치 (DeepSeek Harness + Node + Git)
 
-**길은 하나뿐: DeepSeek Harness가 공식 기반이고, DS Bot은 그 플러그인입니다.** 옛 DS-Bot 단독 데스크톱 클라이언트는 받지 마세요.
+팀 기능에는 DeepSeek Harness와 DS Bot 플러그인이 필요합니다. 기존 설치의 출처와 버전을 먼저 확인하세요.
 
 1. **공식 DeepSeek Harness 데스크톱 버전 설치(권장, 90%+)**: 공식 다운로드 페이지 [https://www.deepseek.com/harness/](https://www.deepseek.com/harness/) (직접 링크: [macOS Apple Silicon `.dmg`](https://download.deepseek.com/desktop/dsh-latest-macos-arm64.dmg) · [macOS Intel `.dmg`](https://download.deepseek.com/desktop/dsh-latest-macos-x64.dmg) · [Windows 64비트 `.exe`](https://download.deepseek.com/desktop/dsh-latest-windows-x64.exe); Windows는 `D:\tools\` 등 C 드라이브 외 위치에 설치);
    - *데스크톱 없는 Linux / CLI 전용 환경*만 `npm i -g @deepseek-ai/dsh`. 데스크톱과 CLI 버전은 섞지 마세요.
 2. **로컬 필수 도구(데스크톱에서도 워크벤치·스킬 설치·자가 점검에 필수)**: **Node.js ≥ 22.19**(`node -v`)와 실동작 **Git**(`git --version`).
 
+로컬 노트는 먼저 사용할 수 있습니다. Python 버전을 확인하세요(64비트 3.11 또는 3.12 권장). 인터프리터나 확인 기록이 없으면 `runtime/python`은 미확인 상태로 남으며 업그레이드를 완료로 표시할 수 없습니다.
+
+재개 전에 진행 기록과 워크벤치 연결을 대조하세요. 기존 기본 보관소와 사용자 지정 비공개 보관소 경로를 유지하고, 이전에 비공개 보관소를 거절했다면 계속 건너뛰세요. 기록이 다르면 먼저 확인한 뒤 [안내서 18](references/18-install-v2-stages.md)을 따르세요.
+
 **최소 사양**(미달이면 OS를 먼저 업그레이드): Windows 10 **64비트 Build ≥ 19041** 또는 Win11, macOS **≥ 13.5 Ventura**, Linux 64비트. Win7/8과 32비트는 지원하지 않습니다.
 
-### 2단계 · `dsbot-hive` 스킬 설치 (방법 1과 방법 2 중 하나만 선택)
+### 2 · 실행 전에 공식 GitHub 저장소의 버전 목록과 검증 정보를 직접 확인하고 확인할 수 없으면 변경 없이 중단하세요.
 
-**방법 1: 파일시스템(`git clone` 또는 ZIP 압축 해제)**
-
-```bash
-git clone https://github.com/OldBulls/dsbot-hive.git
-cp -R dsbot-hive ~/.agents/skills/dsbot-hive
-# Windows: %USERPROFILE%\.agents\skills\dsbot-hive\
-```
-
-**방법 2: DeepSeek Harness「플러그인 → 발견 → 인덱스 소스 추가」(DSH ≥ 0.3.0-rc.2 호환)**
-
-1. DeepSeek Harness → 왼쪽 **플러그인**(DS Bot 화면에 있다면 왼쪽 아래 **`⚙ → 클래식 Agent 모드`**로 DSH 기본 화면 복귀) → **실험적 플러그인** → **사용자 지정 플러그인 인덱스** 켜기;
-2. **발견** 탭 → **인덱스 소스 추가** → 아래 인덱스 URL 입력:
-   ```text
-   https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
-   ```
-3. **dsbot-hive 개인 AI 팀 기반**을 찾아 **설치** 클릭(저장소와 커밋 SHA 확인). 설치 후 새 대화에서 "설치된 스킬 목록 보여줘"로 동적 확인하고 이미 반영되어 있으면 재시작 없이 진행; 미반영 시에만 **DeepSeek Harness를 완전히 종료(Windows는 오른쪽 아래 시스템 트레이 우클릭 종료, `×`만 클릭 금지)했다가 다시 열기**.
-4. **CLI / Linux 전용 동등 명령**(데스크톱 버전은 PATH에 `dsh`를 등록하지 않으므로 위 UI 사용; SHA는 `docs/plugin-index/index.json` 참고):
-   ```bash
-   dsh plugin --profile <your-profile> add git+https://github.com/OldBulls/dsbot-hive.git#<commit-sha>
-   ```
-
-> ⚠️ **방법 1과 방법 2 중 하나만 선택하세요**: 플러그인으로 설치하면 2.0 2단계 프롬프트의 `<스킬 디렉터리>`는 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`(DSH가 자동으로 Base directory로 노출)입니다. `~/.agents/skills/dsbot-hive`에 중복으로 `git clone`하지 마세요(파일시스템 버전 `rank=500`이 플러그인 내장 버전 `rank=600`을 덮어써 업데이트가 가려집니다).
-
-**설치 확인**: 새 대화에서 "설치된 스킬 목록 보여줘"라고 물어 `dsbot-hive`가 보이면 성공입니다.
+[20](references/20-update-prompt.md)
 
 ### 3단계 · DS Bot 플러그인 설치 또는 버전 확인 (기준 ≥ `0.4.12`)
 
@@ -152,15 +137,15 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
 1. DeepSeek Harness 왼쪽 "플러그인"(DS Bot 내부라면 왼쪽 아래 **`⚙ → 클래식 Agent 모드`**) 클릭:
 
-   <img src="docs/images/dsh-plugin-menu.png" width="300" alt="DSH 左侧的插件入口（红框处）">
+   <img src="docs/images/dsh-plugin-menu.png" width="300" alt="조작 예시: 처음 설치할 때 왼쪽의 “플러그인”을 클릭하세요.">
 
 2. 오른쪽 위의 "+ 플러그인 추가" 클릭(제거 시에는 "설치된 플러그인"에서 해당 플러그인 클릭):
 
-   <img src="docs/images/dsh-plugin-page.png" width="760" alt="插件页右上角的添加插件按钮（红框处）">
+   <img src="docs/images/dsh-plugin-page.png" width="760" alt="조작 예시: 플러그인 페이지 오른쪽 위의 “+ 플러그인 추가”를 클릭하세요.">
 
-3. 입력창에 `ds-bot` 입력 후 설치(`plugin_manager` 기본 권한 확인 시 허용):
+3. 입력창에 `ds-bot`을 입력하고 설치 소스는 지역에서 사용할 수 있는 것을 선택한 뒤(그림은 지역 예시) 설치(`plugin_manager` 기본 권한 확인 시 허용):
 
-   <img src="docs/images/dsh-plugin-add-dialog.png" width="620" alt="添加插件弹窗，输入 ds-bot 后点安装">
+   <img src="docs/images/dsh-plugin-add-dialog.png" width="620" alt="조작 예시: ds-bot을 입력하고 설치 소스는 지역에서 사용할 수 있는 것을 선택한 뒤(그림은 지역 예시), “설치”를 클릭하세요.">
 
    *(데스크톱 버전에서는 `dsh plugin` 불필요. CLI / Linux 전용만 `dsh plugin --profile web add ds-bot@0.4.12`. 설치/업데이트 후에는 "재시작 불필요"나 "무조건 재시작"으로 단정하지 말고 아래 동적 점검을 실행하세요.)*
 
@@ -173,25 +158,27 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
 #### 경우 B: 이미 있음 → 버전 확인 및 업그레이드 순서 철칙 (≥ `0.4.12`)
 
-> ⚠️ **업그레이드 순서 철칙(구 플러그인 혼용 충돌 방지)**: **먼저 DeepSeek Harness를 최신 버전으로 올리고 재시작 → 바로 이어서 `ds-bot` 플러그인을 호환 최신 버전(현재 `0.4.13`, 최소 `>= 0.4.12`)으로 업그레이드 → 다른 서드파티 플러그인(`dshmarket`, `dsh-growth-workbench` 등)도 호환 버전으로 올리거나 제거 → 호스트/플러그인 버전과 실행 상태 점검**. 구 DSH에 신버전 플러그인을 먼저 설치하거나, 신 DSH와 구 플러그인(특히 `ds-bot 0.3.x` 같은 `*` peer 구버전)을 섞어 두지 마세요(건너뛰기 또는 실행 충돌 유발). DSH 업그레이드 직후 구 플러그인 때문에 충돌하면 공식 복구 경로로 구 플러그인을 정리/비활성화한 뒤 플러그인 화면에서 하나씩 최신 버전으로 올리세요.
+> ⚠️ **업그레이드 순서 철칙(구 플러그인 혼용 충돌 방지)**: **먼저 DeepSeek Harness를 최신 버전으로 올리고 재시작 → 바로 이어서 `ds-bot` 플러그인을 호환 최신 버전(예시 `0.4.13`, 최소 `>= 0.4.12`)으로 업그레이드 → 다른 서드파티 플러그인(`dshmarket`, `dsh-growth-workbench` 등)도 호환 버전으로 올리거나 제거 → 호스트/플러그인 버전과 실행 상태 점검**. 구 DSH에 신버전 플러그인을 먼저 설치하거나, 신 DSH와 구 플러그인(특히 `ds-bot 0.3.x` 같은 `*` peer 구버전)을 섞어 두지 마세요(건너뛰기 또는 실행 충돌 유발). DSH 업그레이드 직후 구 플러그인 때문에 충돌하면 공식 복구 경로로 구 플러그인을 정리/비활성화한 뒤 플러그인 화면에서 하나씩 최신 버전으로 올리세요.
 
 1. DS Bot의 **설정 → `About DS Bot`** 및 `node <스킬 디렉터리>/scripts/preflight.mjs --check-plugin-compat --json` 으로 버전과 호환성 확인;
 2. **`0.4.12` 이상 및 호환성 통과** → 4단계로;
 3. **`0.4.12` 미만 또는 비호환 플러그인 감지** → 위 순서대로 DSH를 먼저 올린 뒤 Bot 목록 왼쪽 위 작은 구름 또는 `⚙ → 클래식 Agent 모드 → 플러그인` 에서 업데이트/제거(CLI 전용: `dsh plugin --profile <your-profile> add ds-bot@0.4.13`):
 
-<img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
+<img src="docs/images/dsbot-update-cloud.png" width="300" alt="조작 예시: 업그레이드가 필요할 때는 먼저 DeepSeek Harness를 업그레이드하고 재시작한 다음, Bot 목록 맨 위의 구름을 클릭해 ds-bot을 업그레이드하고, 이어서 다른 플러그인을 업데이트한 뒤 버전과 실행 상태를 확인하세요.">
 
 4. **업데이트 후에도 동적 점검(`preflight.mjs --check-dsbot-runtime --json` 및 `--check-plugin-compat --json`)을 실행**: `active_ready`이고 재로그인이 필요 없으며 호환성을 통과하면 바로 진행하고, `restart_required`일 때만 **DeepSeek Harness를 완전히 종료(Windows는 시스템 트레이 우클릭 종료, `×`만 클릭 금지)했다가 다시 열어** 재점검하세요.
 
-### 4단계 · 메인 봇에서 2.0 7단계 온보딩 시작
+### 4단계 · 메인 봇에서 첫 미완료 항목부터 계속하기
 
-DeepSeek Harness 메인 화면이 보이면 왼쪽 아래 "DS Bot으로 돌아가기" 클릭:
+메인 봇에서는 현재 대화를 이어 가세요. 전환할 때만 아래 화면을 참고하세요.
 
-<img src="docs/images/dsbot-return-button.png" width="760" alt="DeepSeek Harness 左下角的「返回 DS Bot」按钮（红框处）">
+<img src="docs/images/dsbot-return-button.png" width="760" alt="조작 예시: 전환이 필요할 때는 왼쪽 아래의 “DS Bot으로 돌아가기”를 클릭하세요.">
 
-Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-prompt-stage1.md`](references/18a-prompt-stage1.md)(이미 메인 봇 안이면 [`references/18b-prompt-stage2.md`](references/18b-prompt-stage2.md))를 붙여넣거나 "AI 팀 기반을 만들어 줘"라고 말하면 워크벤치 → 의존성·스킬 및 Obsidian 일괄 초기화 → 팀 구성 → 마지막 모바일 원격·ego-lite 자동 ID 수집·스케줄 순으로 완료됩니다.
+전환한 뒤 [첫 문단](#hive-start)을 그대로 다시 보내세요. 18a와 18b는 도우미용 점검표입니다.
 
-<img src="docs/images/dsbot-main-bot.png" width="330" alt="DS Bot 列表里最上面的主 Bot（小鲸鱼头像）">
+목록 맨 위의 별표가 있는 메인 봇을 선택하세요. 이름은 변경할 수 있습니다.
+
+<img src="docs/images/dsbot-main-bot.png" width="330" alt="조작 예시: 목록 맨 위의 별표가 있는 메인 봇을 선택하세요. 이름은 변경할 수 있으며, 전환한 뒤 첫 화면 프롬프트를 그대로 다시 보내세요.">
 
 ### 모바일 원격 접속(선택)
 
@@ -199,13 +186,13 @@ Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-p
 
 1. **공식 앱 다운로드(Android beta, 약 59 MB, iOS 버전 미제공)**: [DS-Bot-0.4.12-alpha.1-android.apk](https://github.com/Fei-Craft/DS-Bot/releases/download/v0.4.12-alpha.1/DS-Bot-0.4.12-alpha.1-android.apk)
 2. **PC에서 페어링 코드 생성**: DS Bot의 **설정 → 연결 → 모바일**에서 **모바일 액세스**를 켜고 **휴대폰 페어링** → **QR 코드 표시**(일회용 코드, 몇 분 후 만료 — 공개 대화에 올리지 마세요).
-3. **QR만 찍으면 사용**: 휴대폰의 DS Bot 앱으로 한 번 찍으면 이후 자동 연결됩니다. 전제는 PC의 DS Bot 데스크톱 버전이 켜져 있고 인터넷에 연결되어 있는 것뿐입니다.
+3. 휴대폰의 DS Bot 앱으로 코드를 스캔하세요. 컴퓨터를 인터넷에 연결하고 DeepSeek Harness를 실행한 상태에서 DS Bot 플러그인을 활성화하세요. 휴대폰으로 답변이 오는지 확인하세요.
 
 > 자세한 절차와 안전 주의: [`references/04d-mobile-remote-access.md`](references/04d-mobile-remote-access.md).
 
 ### 다른 Agent에서 사용하기 (Claude Code / Codex / agy / OpenCode)
 
-이 스킬은 텍스트와 스크립트뿐이라 **DSH에 묶이지 않습니다**. 각 Agent의 스킬 디렉터리에 넣으세요.
+아래 경로는 선택지입니다. 기존 설치를 먼저 확인하고 여러 클라이언트가 한 설치본을 공유하세요. 플러그인과 파일 설치본을 함께 두지 마세요.
 
 | Agent | 위치 |
 |---|---|
@@ -214,7 +201,17 @@ Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-p
 | Codex CLI | `~/.codex/skills/dsbot-hive/` |
 | OpenCode / `SKILL.md`를 읽는 기타 Agent | 각 Agent의 스킬 디렉터리 |
 
-**능력 차이는 분명히 말합니다**: 이런 Agent에는 `create_bot` / `create_group`이 없어 **Bot을 만들 수 없습니다**. 대신 `references/14`에 따라 수동 체크리스트를 출력하니 DS Bot 화면에서 차례로 클릭하면 됩니다. 지식 베이스·워크벤치·백업·스크립트는 그대로 작동합니다.
+팀 생성 도구가 없으면 [분책 14](references/14-team-bootstrap-execution.md)에 따라 DS Bot에서 직접 진행하세요. 컴퓨터를 조작할 수 없는 도우미는 한 번에 한 단계만 안내하고 결과를 기다립니다. 확인하지 못한 팀과 권한은 보류합니다.
+
+<a id="hive-verify"></a>
+
+### 업데이트, 누락 보완 및 검증
+
+1. 실행 전에 공식 GitHub 저장소의 버전 목록과 검증 정보를 직접 확인하고 확인할 수 없으면 변경 없이 중단하세요. `node scripts/update.mjs flow --json` · [20](references/20-update-prompt.md)
+2. **범위별로 백업하세요.** 업데이트 전에 대상 폴더 밖으로 백업합니다. 쓰기 실패 시 `recovery.json`을 확인하고 이후 변경이 있으면 멈춰서 대조하세요. 폴더 전체를 덮어쓰지 마세요. 호스트 백업에는 별도 보관함이 포함되지 않습니다. [04c](references/04c-kb-tiers-and-cold-backup.md)에서 범위를 선택하고 비공개 보관함은 별도 동의를 받으세요. 쓰기를 중단하고 백업한 뒤 새 폴더에 복원해 검증합니다.
+3. **기능별로 검증하세요.** 팀 권한, 실제 포트와 상태 응답, 노트 검색, 복원 결과 및 활성 작업을 확인합니다. 로컬 보관함은 수동으로 사용하며 확장 서비스는 별도로 확인합니다. 건너뛴 재시도는 미등록이고 대기열 등록만으로는 미완료입니다. 업데이트 후 다시 실행하여 종료 코드 0, `ok=true`, `completed=true`, `status=complete`가 모두 확인돼야 완료입니다. 사용 가능, 선택 미설치, 확인 대기, 차단 항목을 구분해 보고하세요.
+
+[08](references/08-incremental-upgrade.md) · [20](references/20-update-prompt.md)
 
 ---
 
@@ -257,7 +254,8 @@ Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-p
   <img src="docs/images/workbench-tour.gif" alt="모바일 워크벤치 스크롤 시연" width="320">
 </div>
 
-<p align="center"><sub>위 두 녹화: 상단 탭 전환 &rarr; 각 화면을 스크롤해 지표와 진행 항목 확인 &rarr; 오늘의 작전대 / 콘텐츠 관리 / 발행 일정 / 소재 보관함 / Q&amp;A·리드 / 운영</sub></p>
+<p align="center"><sub>데스크톱에서는 오늘의 작전대, 콘텐츠 관리, 발행 일정, 소재 보관함, Q&amp;A 및 리드, 운영 화면을 차례로 보여 줍니다. 모바일에서는 페이지를 스크롤하는 모습을 보여 줍니다.</sub></p>
+<p align="center"><sub>데스크톱 시연에서는 제3자의 콘텐츠를 직접 만든 예시로 교체하고 화면 하단에 잘려 보이던 해당 항목의 글자를 삭제했습니다. 기존 운영 데이터는 예시와 관련이 없습니다.</sub></p>
 
 <p align="center"><sub>모바일: 같은 파일이 5개 기기 구간에 자동 대응, 홈 화면에 추가 가능</sub></p>
 
@@ -276,10 +274,11 @@ Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-p
 |---|---|
 | **멀티 Bot 팀** | 핵심 5역(아키텍트 / 개발 / 감사 / 지식 관리 / 수석 비서) + 콘텐츠 6역. 모델 슬롯, 권한 권장, 행동 지침 포함 |
 | **그룹 협업** | 그룹 하나가 프로젝트 하나, 공지를 전황 지도로, 그룹 메모리, Bot 간 위임 |
-| **지식 베이스** | Obsidian 메인 + 프라이빗, 7폴더 규칙, 웹 클리핑, 로컬 자동 백업(암호화 및 오프사이트 사본은 선택), 복원 훈련 |
-| **워크벤치** | 의존성 없는 단일 파일 버전(PC·모바일 공용), 고정 4모듈 + 핫플러그 업무 모듈 + PWA. 게시 자동 감지(한 번 누르면 게시 확인), 세로·가로 표지, 토픽 배차 큐, 멀티 플랫폼 팔로워 성장 대시보드 및 크로스 플랫폼 CLI 스냅샷 가져오기 포함(로그인 후 필요 시 활성화: [`references/26-follower-snapshot-guide.md`](references/26-follower-snapshot-guide.md)) |
-| **자동화** | 창 없는 부팅 자동 시작, 7단계 스케줄, `wb.mjs heartbeat` 정기 작업 하트비트 감시(26시간 초과 경고 및 자동 복구), 로컬 상태 백업과 상태 점검; 콘텐츠 플랫폼 활성화 시 09:30 토픽 선정 → 09:45 배차 지원 |
-| **실전 경험 라이브러리** | `references/17-playbook/`: 플랫폼 제한·접힘, 지식 베이스 함정, DS Bot 권한과 세션 리셋, 콘텐츠 제작 루프의 실제 경험. 매주 자동 스캔하고 릴리스마다 갱신 |
+| **지식 베이스** | Obsidian 메인 + 선택 사항인 프라이빗, 7폴더 규칙, 웹 클리핑, 필요할 때 로컬 백업(암호화 및 오프사이트 사본은 선택), 복원 훈련 |
+| **워크벤치** | PC와 모바일에서 같은 워크벤치를 사용합니다. 계정 연결 후 게시 확인 및 [팔로워 기록](references/26-follower-snapshot-guide.md)을 선택할 수 있습니다. |
+| **자동화** | 자동 시작 설정을 확인하세요. 워크벤치 폴더에서 `node bin/wb.mjs heartbeat check --json`을 실행하고 활성화한 작업별로 상태와 경고를 확인하세요. [분책 22](references/22-scheduled-task-templates.md)에서 기존 작업을 확인한 뒤 작업과 시간을 정하세요. |
+| **실전 경험 라이브러리** | 업데이트할 때 공식 사본과 색인을 대조하며 개인 기록을 보존합니다. |
+| 동일 버전 복구 및 업데이트 | [업데이트, 누락 보완 및 검증](#hive-verify) |
 | **품질 게이트** | 독립 감사 흐름, 릴리스 전 체크리스트, UI 시각 검수 규칙 |
 | **직접 녹음 음성 클로닝(선택)** | 10~15초 참고 음성을 녹음해 로컬 클론 음성을 내레이션에 연결하는 방법은 [`references/23-voice-cloning-optional-guide.md`](references/23-voice-cloning-optional-guide.md) 참고(선택 사항, 미설치해도 기본 환경에 영향 없음) |
 | **커버 템플릿 라이브러리(선택)** | 본인 브랜드에 맞춘 3~5종 커버 마스터 구축과 크로스 플랫폼 `wb.mjs cover` CLI(90/10 기본 분기·순환 선택·헤드리스 렌더링·우수 커버 템플릿화) 가이드는 [`references/24-cover-template-library-guide.md`](references/24-cover-template-library-guide.md) 참고(선택 사항, 제작자 템플릿·샘플 이미지 미포함) |
@@ -293,6 +292,7 @@ Bot 목록 맨 위의 별표 고래가 **Main Bot**입니다. [`references/18a-p
 | 로컬 에이전트 읽기 전용 권한 | [`local-cli-sandbox.mjs --probe`](references/36-local-cli-sandbox-readonly.md) |
 | 수요 분석, 벤치마킹 대상 선정 및 성장 분석(필요시) | [제37장 및 템플릿 3종](references/37-demand-calibration-and-benchmark-gate.md) |
 | 동영상 처리 환경 점검(2.9.1, 필요시) | [제38장 · 오프라인 재점검 및 선택적 문자 인식](references/38-video-extraction-deps.md) |
+| 중국어 원고 교정 (2.10.0) | [`zh-draft-polish`](references/30-content-visual-skill-pack.md) · 한 번에 한 편집자가 수정하고 자동 비교 후 의미 확인. 서식만 바꿀 때는 원문 유지 |
 | **영상 QA 게이트·읽기 전용 추천 및 플라이휠(선택)** | 내장 `video-render-audio-qa` 출고 품질 게이트 SOP([`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)), 제품 7박 A/B-Roll 추천 및 L0 오프라인 분석 가이드([`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)) 및 상업적 호환 컴포넌트 라이브러리 `templates/video-components/`(46종 `v0.6.0` + Apache-2.0 샷 카드 인덱스 157장) |
 
 <details>
@@ -325,22 +325,23 @@ dsbot-hive/
 
 이 저장소는 아래 프로젝트의 코드를 **포함하지 않습니다**. 직접 설치하고 각자의 라이선스를 따르세요.
 
-### 실행 시 필수
+### 실행 조건과 선택 도구
 
 | 프로젝트 | 용도 | 라이선스 |
 |---|---|---|
 | DeepSeek Harness | 기반 런타임(데스크톱 / CLI) | 공식 릴리스 기준 |
 | [DS Bot](https://github.com/Fei-Craft/DS-Bot) ≥ **0.4.12** | 멀티 Bot 플러그인(기준 0.4.12) | 공식 저장소 기준 |
 | Node.js ≥ 22.19 | 스크립트와 워크벤치 런타임 | MIT |
-| Python 3.11 / 3.12 | 지식 베이스 도구 체인 | PSF |
-| `obsidian-cli` 1.15.1 | 명령줄로 Obsidian 제어 | Obsidian에 포함 |
+| Git | `git --version` | GPL-2.0 |
+| Python 3.11 / 3.12 | 최종 검증에 필요합니다. 로컬 OCR과 음성 전사에는 각각 추가 의존성이 필요합니다 | PSF |
+| Obsidian CLI | 선택 사항, 명령은 별도 확인 | Obsidian |
 
 ### 권장 조합(선택)
 
 | 프로젝트 | 용도 | 라이선스 | 업스트림 |
 |---|---|---|---|
 | `obsidian-skills`(6종 자동 설치, `obsidian-headless`는 유료 구독 필요로 제외) | Obsidian 노트, Bases, Canvas, CLI, 본문 추출과 템플릿 | **MIT** | `obsidianmd/obsidian-skills` |
-| `kelip-edit` | 토크·지식 영상 편집 계획 | **MIT** | `skJack/kelip-edit` |
+| `kelip-edit` (검증 전 설치 불가) | 토크·지식 영상 편집 계획 | **MIT** | `skJack/kelip-edit` |
 | `better-notes` | 프로젝트 문서 정리 | **MIT** | `YTruman/better-notes` |
 | `knap` | 데이터 → Markdown 템플릿 | **MIT** | `obsidian-skills`로 배포(독립 저장소 `obsidianmd/knap`도 존재) |
 | `defuddle` | 웹 페이지 본문 추출 | **MIT** | `obsidian-skills`로 배포(독립 저장소 `kepano/defuddle`도 존재) |
@@ -351,14 +352,14 @@ dsbot-hive/
 | `director-cut-studio` | 영상 연출, 참고 영상 분해 및 키프레임 품질 게이트 | **MIT** | `OldBulls/director-cut-studio` |
 | `marketing-copy-psychology` | 전환과 마케팅 심리 구조 | **MIT**(업스트림 개작) | `coreyhaines31/marketingskills` |
 | `yt-dlp` | 영상 자막·오디오·메타데이터 | **Unlicense** | `yt-dlp/yt-dlp` |
-| `restic`(선택 CLI) | 로컬 자동 백업(암호화 및 오프사이트 사본은 선택) | **BSD-2-Clause** | `restic/restic` |
+| `restic`(선택 CLI) | 필요할 때 로컬 백업(암호화 및 오프사이트 사본은 선택) | **BSD-2-Clause** | `restic/restic` |
 
 ### 명시적으로 포함하지 않음 (명시적 동의 후 공식 출처에서 선택 설치 가능)
 
 아래는 **하나도 포함하지 않으며** `--all` / `--only` 로도 자동 설치하지 않습니다.
 
 - **유료 / 구독형 도구**: 유료 클라우드 동기화·게시 서비스(`obsidian-headless` 등), 유료 CLI, 종량제 API 등. 필요하면 공식 방식으로 직접 개통하고 약관을 따르세요(대리 설치 불가).
-- **재배포가 금지된 스킬**: `lieflat-less-ai-tone`(**CC BY-NC 4.0**, 비상업·`shiujan` 저작자 표시; 공식: `npx skills add larashero3-dotcom/lieflat-less-ai-tone`)과 `dbskill`(자체 조항·재배포/번들 금지; 공식: `npx -y skills add dontbesilent2025/dbskill -g --all`). 이 프로젝트는 포함도 재판매도 하지 않습니다. 라이선스를 확인하고 명시적으로 동의하면 메인 봇이 `node <스킬 디렉터리>/scripts/install-skills.mjs --install-restricted <이름 또는 소스ID> --user-authorized` 로 공식 업스트림에서 본인 기기에 설치해 드릴 수 있습니다(상세: `references/16-skill-attachment-matrix.md`).
+라이선스를 검토한 뒤 승인한 이름만 공식 출처에서 설치하세요. `node <스킬 디렉터리>/scripts/install-skills.mjs --install-restricted <이름 또는 소스ID> --user-authorized` · [dbskill](references/16-skill-attachment-matrix.md)
 
 > **미포함 ≠ 비추천**: 이러한 선택 스킬은 사용자의 명시적 동의와 설치를 거쳐야 전체 기능(작성자 환경과 동일)을 경험할 수 있으며, 설치하지 않아도 기반 구축과 일상 사용에는 영향이 없습니다.
 
@@ -367,7 +368,7 @@ dsbot-hive/
 ## XPAN MCP(선택형 추가 서비스)
 
 > **이 프로젝트 작성자가 직접 개발·운영하는 서비스이며 서드파티 제품이 아닙니다.**
-> 이 스킬의 **다른 기능은 모두 무료**이고 유료 플랜과 묶여 있지 않습니다. XPAN MCP는 완전히 선택 사항이라 **없어도 기반 전체가 동작합니다**.
+> XPAN MCP는 선택 사항입니다. 기본 패키지 설치에 유료 구독은 필요하지 않습니다. 모델과 외부 서비스 비용은 따로 확인하세요.
 
 읽기 전용 원격 MCP 인터페이스를 제공하며, 권한이 부여된 범위에서 다음이 가능합니다.
 
@@ -403,19 +404,19 @@ dsbot-hive/
 <details>
 <summary><b>돈이 드나요?</b></summary>
 
-아니요. 이 스킬 자체가 무료이고 모든 기능이 무료입니다. 모델은 로컬 CLI나 본인의 API 한도로 돌릴 수 있습니다. XPAN MCP는 선택 사항입니다.
+기본 패키지는 무료입니다. 모델, 구독, 종량제 호출과 외부 서비스는 활성화 전에 비용을 확인하세요.
 </details>
 
 <details>
 <summary><b>NAS나 외장 하드 드라이브가 필요한가요?</b></summary>
 
-필요하지 않습니다. 지식 베이스, 워크벤치, 자동 백업 모두 기본적으로 로컬 폴더에 저장되어 일반 컴퓨터 한 대로 복원 훈련까지 완전히 동작합니다. 나중에 외장 드라이브나 네트워크 저장소가 생기면 경로 한 줄만 바꿔 오프사이트 사본을 추가할 수 있습니다.
+필요하지 않습니다. 호스트 백업은 호스트 데이터만 포함합니다. [04c](references/04c-kb-tiers-and-cold-backup.md)의 `vault-backup.mjs`로 기본 및 비공개 보관소, 진행 파일, 워크벤치를 직접 선택하고 보호된 새 폴더에 복원하여 대조하세요.
 </details>
 
 <details>
 <summary><b>Windows에서도 되나요?</b></summary>
 
-됩니다. 스크립트에 `.ps1` 버전이 있고 워크벤치·지식 베이스는 크로스 플랫폼입니다. 시스템 드라이브와 한글·중문 디렉터리 이름은 피하세요.
+네. PowerShell에서 같은 Node 명령을 실행하고 공백이 있는 경로는 따옴표로 감싸세요.
 </details>
 
 <details>
@@ -423,13 +424,13 @@ dsbot-hive/
 
 작성자 환경에는 **패키지에 포함할 수 없는** 스킬이 설치되어 있습니다(라이선스가 재배포를 금지하거나 비공개 도구에 의존). **미포함 ≠ 비추천: 이러한 선택 스킬은 사용자의 명시적 동의와 설치를 거쳐야 전체 기능(작성자 환경과 동일)을 경험할 수 있으며, 설치하지 않아도 기반 구축과 일상 사용에는 영향이 없습니다.**
 
-이 스킬은 모든 사용자에게 동일한 기능을 제공하며 **유료 버전 잠금 해제는 없습니다**. `dbskill`·`lieflat-less-ai-tone` 은 라이선스 확인과 명시적 동의 후 `install-skills.mjs --install-restricted <이름 또는 소스ID> --user-authorized` 로 공식 업스트림에서 로컬에 설치할 수 있고, 나머지는 각 공식 채널에서 설치하세요. 영상 결과물에 실제로 영향을 주는 것은 `ffmpeg`, `yt-dlp`, 그리고 선택한 렌더링 경로(`hyperframes` 또는 `remotion`)입니다.
+이 스킬은 모든 사용자에게 동일한 기능을 제공하며 **유료 버전 잠금 해제는 없습니다**. `dbskill`은 라이선스 확인과 명시적 동의 후 `install-skills.mjs --install-restricted <이름 또는 소스ID> --user-authorized` 로 공식 업스트림에서 로컬에 설치할 수 있고, 나머지는 각 공식 채널에서 설치하세요. 영상 결과물에 실제로 영향을 주는 것은 `ffmpeg`, `yt-dlp`, 그리고 선택한 렌더링 경로(`hyperframes` 또는 `remotion`)입니다.
 </details>
 
 <details>
 <summary><b>프로젝트를 망가뜨리지 않나요?</b></summary>
 
-스크립트는 기본적으로 읽기 전용 탐지만 하고, 쓰기 전에 백업하며, 삭제는 반드시 확인합니다. 팀 규칙에 "수정 전에 읽기, 이동 전에 절대 경로 확인"이 명시되어 있습니다.
+먼저 읽기 전용으로 미리 확인합니다. 대상, 백업과 충돌을 검토한 후에만 쓰기를 승인하세요. [업데이트, 누락 보완 및 검증](#hive-verify)
 </details>
 
 ---
@@ -455,3 +456,11 @@ dsbot-hive/
 실제 시행착오에서 나왔습니다. Node 버전 충돌, 로컬 CLI 모델 ID 불일치, 플러그인 승인 거부, 긴 노트 잘림, 복원 훈련을 하지 않은 백업…… 하나하나가 분책이 되었습니다. 다음 사람이 조금 덜 돌아가기를 바랍니다.
 
 도움이 되었다면 ⭐ 또는 어디서 막혔는지 Issue로 알려 주세요.
+
+
+defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — 출처 고정, 초기 환경 미설치. 다음 네 항목은 설치 및 연결 금지.
+
+- watch — MIT, 전체 커밋과 원본 해시 미확인
+- yt-dlp-watch — 자체 원본, 버전, 라이선스 및 해시 미확인
+- kelip-edit — MIT, 원본 해시 미확인
+- reverse-engineer-anything — 재배포 허가 없음

@@ -75,6 +75,33 @@ export function createDsbotHiveSkillProvider(options = {}) {
     path: fileURLToPath(packageRootUrl),
   });
 
+  async function router(load=false) {
+    const base=new URL('./templates/skill-orchestrator/',packageRootUrl);
+    const locator=new URL('SKILL.md',base);
+    const {lstat,realpath}=await import('node:fs/promises');
+    if(!(await lstat(locator)).isFile()||await realpath(locator)!==fileURLToPath(locator))throw Error('编排入口异常');
+    const item={name:'skill-orchestrator',description:'仅按当前动作定位和读取选中技能',locator,
+      provider:PROVIDER_NAME,invocation:INVOCATION,source:'bundled',rank:BUNDLED_SKILL_RANK,
+      resourceBase:{kind:'directory',path:fileURLToPath(base)}};
+    if(load){
+      const {createHash}=await import('node:crypto');
+      const body=await readFile(locator);
+      if(createHash('sha256').update(body).digest('hex')!=='853c81074970d9852c8989abcf2c708fc91f7eaf6cb59f585eddf0b8345963a4')throw Error('编排入口已变动');
+      item.content=parseSkillMarkdown(body.toString()).content;
+    }
+    return item;
+  }
+  async function polish() {
+    const {verifyPolish} = await import('./scripts/lib/bundled-polish.mjs');
+    verifyPolish(fileURLToPath(packageRootUrl));
+    const base = new URL('./templates/zh-draft-polish/', packageRootUrl);
+    const locator = new URL('SKILL.md', base);
+    const parsed = parseSkillMarkdown(await readFile(locator, 'utf8'));
+    return { ...parsed, locator, provider: PROVIDER_NAME, invocation: INVOCATION,
+      source: 'bundled', rank: BUNDLED_SKILL_RANK,
+      resourceBase: { kind: 'directory', path: fileURLToPath(base) } };
+  }
+
   async function loadParsed() {
     const raw = await readFile(skillMdUrl, 'utf8');
     return parseSkillMarkdown(raw);
@@ -84,7 +111,7 @@ export function createDsbotHiveSkillProvider(options = {}) {
     name: PROVIDER_NAME,
     async list() {
       const parsed = await loadParsed();
-      return [
+      const candidates = [
         {
           name: parsed.name,
           description: parsed.description,
@@ -96,8 +123,18 @@ export function createDsbotHiveSkillProvider(options = {}) {
           locator: skillMdUrl,
         },
       ];
+      try {
+        const { content, ...entry } = await polish();
+        candidates.push(entry);
+      } catch {
+        // 保留底座修复入口。缺件、指纹异常由 upgrade-audit 明示。
+      }
+      try { candidates.push(await router()); } catch {}
+      return candidates;
     },
     async get(candidate) {
+      if(candidate?.name==='skill-orchestrator')return router(true);
+      if (candidate?.name === 'zh-draft-polish') return polish();
       const parsed = await loadParsed();
       return {
         name: candidate?.name || parsed.name,

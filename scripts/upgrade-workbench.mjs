@@ -5,7 +5,7 @@
  * 用法：
  *   node scripts/upgrade-workbench.mjs --target <学员工作台目录> --package <新版发布目录> [--dry-run]
  *   其它：--backup-dir <目录>  备份落地位置（默认 ~/.dsbot-hive/backups）
- *         --assume-pristine   目标目录里没有上一版清单时，仍按「未改过」覆盖（需学员明确同意）
+ *         --assume-pristine   已禁用，不能绕过保护
  *         --skip-selftest     只升级不自检（不推荐，仅排障用）
  *         --json              额外输出一份机器可读的计划/结果
  *
@@ -15,6 +15,7 @@
  * 红线：不删除任何用户文件；所有「移走」都落到 .upgrade/removed/；用户自己新增的文件永不触碰。
  */
 import crypto from 'node:crypto';
+import {checkRenderChain,testEnv as isolatedTestEnv} from './lib/render-policy.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -50,14 +51,9 @@ function usage() {
     '工作台增量升级（只覆盖通用层）',
     '',
     '用法：',
-    '  node scripts/upgrade-workbench.mjs --target <工作台目录> --package <新版发布目录> [选项]',
-    '',
-    '选项：',
-    '  --dry-run           只打印计划，不写任何文件',
-    '  --backup-dir <目录>  备份落地位置（默认 ~/.dsbot-hive/backups）',
-    '  --assume-pristine   没有上一版清单时，仍按未改过覆盖（需学员确认）',
-    '  --skip-selftest     跳过单测与冒烟（不推荐）',
-    '  --json              额外输出机器可读结果',
+    '  node scripts/update.mjs flow --json',
+    '先只读预演。确认目标、变更和备份后，按返回的 afterApproval 参数执行。不得跳过自测。',
+    '可按需指定 --target <工作台目录> 或 --backup-dir <备份目录>。',
   ].join('\n');
 }
 
@@ -131,8 +127,6 @@ export function computePlan({ target, pkgManifest, prevManifest, assumePristine 
     const prevHash = prevMap.get(rel);
     if (prevHash && prevHash === localHash) {
       plan.overwrite.push({ path: rel, sha256: entry.sha256 });
-    } else if (!prevHash && !prevManifest && assumePristine) {
-      plan.overwrite.push({ path: rel, sha256: entry.sha256, forced: true });
     } else {
       plan.conflict.push({ path: rel, sha256: entry.sha256, reason: prevHash ? '本地文件被改过' : '上一版清单里没有这个文件' });
     }
@@ -141,7 +135,8 @@ export function computePlan({ target, pkgManifest, prevManifest, assumePristine 
   if (prevManifest) {
     for (const [rel] of prevMap) {
       if (!newMap.has(rel) && fs.existsSync(path.join(target, rel))) {
-        plan.remove.push({ path: rel });
+        if (sha256File(path.join(target, rel)) === prevMap.get(rel)) plan.remove.push({ path: rel });
+        else plan.conflict.push({path:rel,retired:true,reason:'已修改的退役文件，保留本地'});
       }
     }
   }
@@ -201,12 +196,12 @@ function httpGet(port, urlPath, timeoutMs = 1500) {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function runCommand(cmd, args, { cwd, timeoutMs = 180000, env = null } = {}) {
+async function runCommand(cmd, args, { cwd, timeoutMs = 180000, env = null, baseEnv = process.env } = {}) {
   return new Promise((resolve) => {
     const child = spawn(cmd, args, {
       cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
-      env: { ...process.env, CI: '1', ...(env || {}) },
+      env: { ...baseEnv, CI: '1', ...(env || {}) },
     });
     let out = '';
     let errOut = '';
@@ -274,7 +269,17 @@ async function runMigrations(target) {
   }
 }
 
-async function runSelfTest(target, { conflictPaths = [] } = {}) {
+export async function runSelfTest(target, { conflictPaths = [], isolatedHome='' } = {}) {
+  checkRenderChain(target);
+  const home = isolatedHome || fs.mkdtempSync(path.join(os.tmpdir(), 'wb-selftest-home-'));
+  try {
+    return await runIsolatedChecks(target, conflictPaths, isolatedTestEnv(home,process.env,target));
+  } finally {
+    if (!isolatedHome) fs.rmSync(home, {recursive:true, force:true});
+  }
+}
+
+async function runIsolatedChecks(target, conflictPaths, baseEnv) {
   const report = { tests: null, server: null };
   const normalizedConflicts = Array.isArray(conflictPaths)
     ? conflictPaths.map((p) => String(p || '').replace(/\\/g, '/').trim()).filter(Boolean)
@@ -302,7 +307,7 @@ async function runSelfTest(target, { conflictPaths = [] } = {}) {
         const res = await runCommand(
           process.execPath,
           ['--test', '--test-concurrency=1', ...testFiles.map((name) => path.join('test', name))],
-          { cwd: target, env: testEnv }
+          { cwd: target, env: testEnv, baseEnv }
         );
         report.tests = {
           ok: res.code === 0,
@@ -329,7 +334,7 @@ async function runSelfTest(target, { conflictPaths = [] } = {}) {
       cwd: target,
       stdio: ['ignore', 'pipe', 'pipe'],
       env: {
-        ...process.env,
+        ...baseEnv,
         PORT: String(port),
         WB_TEST_PORT: String(port),
         WB_ALLOW_DEFAULT_CONFIG: '1',
@@ -549,7 +554,9 @@ export async function upgrade(opts) {
   }
 
   const pkgManifest = loadManifest(packageDir);
-  const prevManifest = loadManifest(target, { required: false });
+  let prevManifest = loadManifest(target, { required: false });
+  const instFile=path.join(target,INSTALLED_REL);
+  if (prevManifest && fs.existsSync(instFile) && readJson(instFile)?.components?.core?.coreManifestSha256 !== sha256File(path.join(target,MANIFEST_NAME))) prevManifest=null;
   const oldVersion = readVersion(target).version;
   const plan = computePlan({ target, pkgManifest, prevManifest, assumePristine: opts.assumePristine });
 
@@ -598,6 +605,7 @@ export async function upgrade(opts) {
     }
     for (const item of plan.conflict) {
       const src = path.join(packageDir, item.path);
+      if(item.retired){ conflicts.push(item.path); continue; }
       const dest = path.join(upgradeDir, 'conflicts', item.path);
       copyFilePreserve(src, dest);
       conflicts.push(item.path);
@@ -609,7 +617,7 @@ export async function upgrade(opts) {
       moved.push(item.path);
     }
 
-    copyFilePreserve(path.join(packageDir, MANIFEST_NAME), path.join(target, MANIFEST_NAME));
+    if(!conflicts.length) copyFilePreserve(path.join(packageDir, MANIFEST_NAME), path.join(target, MANIFEST_NAME));
 
     console.log('');
     console.log('已写入文件，开始数据库迁移…');
@@ -636,11 +644,11 @@ export async function upgrade(opts) {
       console.log('已按参数跳过自检。');
     }
 
-    const state = writeState(target, { version: pkgManifest.version, previousVersion: oldVersion });
+    const state = conflicts.length ? null : writeState(target, { version: pkgManifest.version, previousVersion: oldVersion });
     const archivedLegacyState = state && typeof state === 'object' && 'archivedLegacyState' in state ? state.archivedLegacyState : null;
 
     const report = {
-      ok: true,
+      ok: !conflicts.length, completed:false, migration,
       at: new Date().toISOString(),
       fromVersion: oldVersion,
       toVersion: pkgManifest.version,
@@ -657,11 +665,12 @@ export async function upgrade(opts) {
       ...(archivedLegacyState ? { archivedLegacyState } : {}),
       state,
     };
+    if(conflicts.length) fs.writeFileSync(path.join(backupDir,'conflicts-'+crypto.randomUUID()+'.json'),JSON.stringify(plan.conflict));
     mkdirp(upgradeDir);
     fs.writeFileSync(path.join(upgradeDir, 'last-report.json'), JSON.stringify(report, null, 2) + '\n', 'utf8');
 
     console.log('');
-    console.log(`完成：${summary}`);
+    console.log(`${conflicts.length?'尚有冲突':'文件步骤完成，待复验'}：${summary}`);
     if (conflicts.length > 0) {
       console.log(`跳过的文件已放到：${path.join(upgradeDir, 'conflicts')}`);
       console.log('这些是你改过的文件，需要你自己合；不合也能用，只是拿不到新版改动。');
@@ -696,25 +705,7 @@ const isMain = (() => {
   }
 })();
 if (isMain) {
-  let opts;
-  try {
-    opts = parseArgs(process.argv.slice(2));
-  } catch (err) {
-    console.error(String(err.message));
-    console.error(usage());
-    process.exit(2);
-  }
-  if (opts.help || !opts.target || !opts.packageDir) {
-    console.log(usage());
-    process.exit(opts.help ? 0 : 2);
-  }
-  upgrade(opts)
-    .then((result) => {
-      if (opts.json) console.log(JSON.stringify({ plan: result.plan, counts: result.counts, ok: result.ok, dryRun: Boolean(result.dryRun) }, null, 2));
-      process.exit(result.ok ? 0 : 1);
-    })
-    .catch((err) => {
-      console.error(`升级失败：${String(err?.message || err)}`);
-      process.exit(1);
-    });
+  const args=process.argv.slice(2).map(a=>a==='--package'?'--template-dir':a);
+  if(args.includes('--help')||args.includes('-h')) console.log(usage());
+  else import('./lib/upgrade-flow.mjs').then(m=>m.cli(['apply',...args]));
 }

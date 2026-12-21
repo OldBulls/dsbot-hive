@@ -808,25 +808,25 @@ export async function renderOps(root, anchor, { isStale = () => false } = {}) {
               el('h3', { text: `入库失败任务（${jItems.length} 条）` }),
               el('div', {
                 class: 'muted ops-jobs-sub',
-                text: jItems.length > 0 ? '瞬时失败会在 10 分钟后自动延迟重试（最多 2 轮），也可立刻手动重试' : '当前无失败任务',
+                text: jItems.length > 0 ? '按任务状态决定能否重试。受理后仍须核对入库结果' : '当前无失败任务',
               }),
             ]),
           ]),
-          isAdmin && jItems.length
+          isAdmin && jItems.some(j => j.can_replay === true && j.state === 'DEAD_LETTER')
             ? el('button', {
                 class: 'btn btn-sm btn-coral',
                 type: 'button',
-                text: '全部重试',
+                text: '重试可处理项',
                 onClick: (ev) =>
                   withBusyButton(ev.currentTarget, '重试中…', async () => {
                     try {
                       const { data: r } = await apiFetch('/api/ops/jobs/replay-all', { method: 'POST', body: {} });
-                      showToast(`批量重试完成：成功 ${r.succeeded}，失败 ${r.failed}`);
+                      showToast(`本批已受理 ${r.accepted} 条，跳过 ${r.skipped} 条，拒绝 ${r.rejected} 条，待核 ${r.unconfirmed} 条`);
                       state.pagers.opsJobs.page = 1;
                       await refreshFaults({ force: true });
                       await renderRoute({ preserveScroll: true });
                     } catch (err) {
-                      showToast(formatActionErrorZh('全部重试', err));
+                      showToast(formatActionErrorZh('重试可处理项', err));
                     }
                   }),
               })
@@ -851,7 +851,7 @@ export async function renderOps(root, anchor, { isStale = () => false } = {}) {
                 el('strong', { text: safeTruncate(j.title || labelOf(SOURCE_LABELS, j.source_platform, '入库任务'), 36) }),
                 el('div', { class: 'muted', text: `${fmtTime(j.updated_at)} · ${describeCodeZh(j.last_error_code || 'DEAD_LETTER')}` }),
               ]),
-              isAdmin
+              isAdmin && j.can_replay !== false
                 ? el('button', {
                     class: 'btn btn-sm',
                     type: 'button',
@@ -859,8 +859,8 @@ export async function renderOps(root, anchor, { isStale = () => false } = {}) {
                     onClick: (ev) =>
                       withBusyButton(ev.currentTarget, '重试…', async () => {
                         try {
-                          await apiFetch(`/api/ops/jobs/${encodeURIComponent(j.job_id)}/replay`, { method: 'POST', body: {} });
-                          showToast('已重新加入入库队列');
+                          const { data: receipt } = await apiFetch(`/api/ops/jobs/${encodeURIComponent(j.job_id)}/replay`, { method: 'POST', body: {} });
+                          showToast(receipt?.accepted === true && receipt.job_id === j.job_id ? '重试已受理，待核对入库结果' : '受理情况待核，请先刷新');
                           await refreshFaults({ force: true });
                           await renderRoute({ preserveScroll: true });
                         } catch (err) {

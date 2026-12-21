@@ -234,7 +234,8 @@ export function evaluateFaults(snap) {
         'red',
         '视频的基础提取组件出了问题，新视频只能入库文字信息',
         '#/ops#card-video',
-        '一键重试修复'
+        '重新检测',
+        { repair_action: 'recheck' }
       );
     }
 

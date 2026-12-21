@@ -1,7 +1,10 @@
+import {createHash} from 'node:crypto';
+import {spawnSync as runAuditCli} from 'node:child_process';
 /**
  * W322 回归测试：官方/个人经验安全整合（playbook-merge.mjs）+ 老版本升级体检（upgrade-audit.mjs）
  */
 import test from 'node:test';
+import { polishLinks } from '../lib/bundled-polish.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,7 +16,7 @@ import { MANAGED_INDEX_MARKER, mergePlaybooks } from '../playbook-merge.mjs';
 import { runUpgradeAudit } from '../upgrade-audit.mjs';
 import { parsePorcelain, runSelfUpdate } from '../update.mjs';
 import { initKbVault } from '../init-kb-vault.mjs';
-import { buildCatalog, loadLock } from '../install-skills.mjs';
+import { installFromRepo, buildCatalog, loadLock } from '../install-skills.mjs';
 import { detectPluginCompatibility } from '../lib/paths.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -33,11 +36,24 @@ function writeFile(filePath, content) {
 }
 
 function syncFixtureCoreManifest(wbDir) {
-  const tplManifest = path.join(REPO_ROOT, 'templates', 'workbench-shell', 'core-manifest.json');
-  if (fs.existsSync(tplManifest)) {
-    fs.mkdirSync(wbDir, { recursive: true });
-    fs.copyFileSync(tplManifest, path.join(wbDir, 'core-manifest.json'));
+  const release=path.join(wbDir,'..','release');
+  fs.mkdirSync(release,{recursive:true});
+  for(const name of ['scripts','templates','references','SKILL.md','SKILL.lock','versions.manifest.json'])
+    fs.cpSync(path.join(REPO_ROOT,name),path.join(release,name),{recursive:true});
+  const tpl=path.join(release,'templates','workbench-shell');
+  const file=path.join(tpl,'core-manifest.json');
+  const data=JSON.parse(fs.readFileSync(file));
+  data.version='2.0.0';
+  for(const f of data.files){
+    const bytes=fs.readFileSync(path.join(tpl,f.path));
+    f.sha256=createHash('sha256').update(bytes).digest('hex');
+    writeFile(path.join(wbDir,f.path),bytes);
   }
+  fs.writeFileSync(file,JSON.stringify(data));
+  fs.copyFileSync(file,path.join(wbDir,'core-manifest.json'));
+  const installed=path.join(wbDir,'.workbench/installed.json');
+  writeFile(installed,JSON.stringify({...JSON.parse(fs.readFileSync(installed)),components:{core:{coreManifestSha256:createHash('sha256').update(fs.readFileSync(file)).digest('hex')}}}));
+  return release;
 }
 
 test('W322-1: playbook-merge 官方 v2.0.0→v2.0.1 整合、个人零覆盖、手写 INDEX 防冲突、备份、幂等、dry-run 与 _official 改动救援', () => {
@@ -277,7 +293,7 @@ test('W322-3: upgrade-audit 只读体检准确检出老版本缺项/误装/假�
     assert.match(byId(auditBefore, 'classASkills').fix, /install-skills\.mjs/);
 
     assert.equal(byId(auditBefore, 'workbench').status, 'misconfigured');
-    assert.match(byId(auditBefore, 'workbench').fix, /update\.mjs.*apply/);
+    assert.match(byId(auditBefore, 'workbench').fix, /update\.mjs.*flow --json/);
 
     assert.equal(byId(auditBefore, 'knowledgeBase').status, 'missing');
     assert.match(byId(auditBefore, 'knowledgeBase').fix, /init-kb-vault\.mjs/);
@@ -312,21 +328,25 @@ test('W322-3: upgrade-audit 只读体检准确检出老版本缺项/误装/假�
     // 确认只读：playbookDir 仍不存在，未改盘
     assert.equal(fs.existsSync(playbookDir), false);
 
+    // 无回执的旧样本先模拟本人另存，禁止 force 覆盖。
+    fs.renameSync(path.join(skillsDir,'better-notes'),path.join(fakeHome,'原有技能'));
     // 2. 按体检修复命令逐项补齐：补齐全部 A 类技能、移走误装项、升工作台至 v2、初始化 KB 并回绑、跑 playbook-merge、补齐 state.json
     const catalog = buildCatalog(loadLock(path.join(REPO_ROOT, 'SKILL.lock')));
     for (const e of catalog.filter((x) => x.installable)) {
-      writeFile(path.join(skillsDir, e.skill, 'SKILL.md'), `# ${e.skill}\n`);
+      const src=path.join(fakeHome,'来源',e.skill);
+      writeFile(path.join(src,'SKILL.md'), `# ${e.skill}\n测试样本\n`);
+      assert.equal(installFromRepo(e,src,{dir:skillsDir,force:true}).ok,true,e.skill);
     }
     fs.rmSync(path.join(skillsDir, 'obsidian-headless'), { recursive: true, force: true });
 
     writeFile(path.join(wbDir, '.workbench', 'installed.json'), JSON.stringify({ schema: 2, workbenchVersion: '2.0.0' }));
-    syncFixtureCoreManifest(wbDir);
+    const release=syncFixtureCoreManifest(wbDir);
     writeFile(
       path.join(wbDir, 'user', 'workbench.json'),
       JSON.stringify({ schema: 2, listen: { host: '127.0.0.1', port: 8799 }, adapters: { kb: { mode: 'none', vaultDir: '' } }, depsRefreshedAt: '2026-12-15T00:00:00Z' })
     );
     await initKbVault({ vaultDir, bindWorkbenchDir: wbDir, stateFile, homeDir: fakeHome, restart: false, skillRoot: REPO_ROOT });
-    mergePlaybooks({ skillDir: REPO_ROOT, localDir: playbookDir, backupDir: path.join(fakeHome, '.dsbot-hive', 'backups') });
+    mergePlaybooks({ skillDir: release, localDir: playbookDir, backupDir: path.join(fakeHome, '.dsbot-hive', 'backups') });
 
     const validSha = 'a'.repeat(64);
     writeFile(
@@ -350,15 +370,16 @@ test('W322-3: upgrade-audit 只读体检准确检出老版本缺项/误装/假�
       })
     );
 
+    assert.ok(polishLinks({root: REPO_ROOT, home: fakeHome, env: {DSH_HOME: fakeDsh}, apply: true}).ok);
     const auditAfter = await runUpgradeAudit({
-      skillDir: REPO_ROOT,
+      skillDir: release,
       homeDir: fakeHome,
       env: { DSH_HOME: fakeDsh },
       stateFile,
       playbookLocalDir: playbookDir,
       isPidAlive: (pid) => pid === process.pid,
     });
-    assert.equal(auditAfter.ok, true, `补齐后体检必须通过，实际摘要：${JSON.stringify(auditAfter.summary)}`);
+    assert.equal(auditAfter.ok, false, `待主助手核验不能通过，实际摘要：${JSON.stringify(auditAfter.summary)}`);
     assert.equal(auditAfter.summary.missing, 0);
     assert.equal(auditAfter.summary.misconfigured, 0);
     assert.equal(auditAfter.summary.needsGuide, 0);
@@ -373,7 +394,7 @@ test('W322-3: upgrade-audit 只读体检准确检出老版本缺项/误装/假�
     const corruptState = path.join(tmp, 'corrupt-state.json');
     writeFile(corruptState, '{broken json');
     const auditCorrupt = await runUpgradeAudit({
-      skillDir: REPO_ROOT,
+      skillDir: release,
       homeDir: fakeHome,
       env: { DSH_HOME: fakeDsh },
       stateFile: corruptState,
@@ -386,15 +407,11 @@ test('W322-3: upgrade-audit 只读体检准确检出老版本缺项/误装/假�
     assert.match(helpOut, /upgrade-audit\.mjs/);
     const auditCliEnv = { ...process.env, HOME: fakeHome, USERPROFILE: fakeHome, DSH_HOME: fakeDsh };
     delete auditCliEnv.DSH_PROFILE;
-    const cliJson = JSON.parse(
-      execFileSync(
-        process.execPath,
-        [path.join(REPO_ROOT, 'scripts', 'upgrade-audit.mjs'), '--json', '--state-file', stateFile, '--playbook-dir', playbookDir],
-        { env: auditCliEnv, encoding: 'utf8' }
-      )
-    );
+    const cli=runAuditCli(process.execPath,[path.join(REPO_ROOT,'scripts','upgrade-audit.mjs'),'--json','--state-file',stateFile,'--playbook-dir',playbookDir],{env:auditCliEnv,encoding:'utf8'});
+    assert.equal(cli.status,1);
+    const cliJson=JSON.parse(cli.stdout);
     assert.equal(cliJson.readOnly, true);
-    assert.equal(cliJson.ok, true);
+    assert.equal(cliJson.ok, false);
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -620,10 +637,12 @@ test('W331-2 (P2-1 / P2-2 / P2-3): upgrade-audit 补齐 s1/s4-s7 假完成与 ne
     // 准备全部 A 类技能、2.0 工作台、playbook-merge 与自定义路径私密库
     const catalog = buildCatalog(loadLock(path.join(REPO_ROOT, 'SKILL.lock')));
     for (const e of catalog.filter((x) => x.installable)) {
-      writeFile(path.join(skillsDir, e.skill, 'SKILL.md'), `# ${e.skill}\n`);
+      const src=path.join(fakeHome,'来源',e.skill);
+      writeFile(path.join(src,'SKILL.md'), `# ${e.skill}\n测试样本\n`);
+      assert.equal(installFromRepo(e,src,{dir:skillsDir,force:true}).ok,true,e.skill);
     }
     writeFile(path.join(wbDir, '.workbench', 'installed.json'), JSON.stringify({ schema: 2, workbenchVersion: '2.0.0' }));
-    syncFixtureCoreManifest(wbDir);
+    const release=syncFixtureCoreManifest(wbDir);
     writeFile(
       path.join(wbDir, 'user', 'workbench.json'),
       JSON.stringify({ schema: 2, listen: { host: '127.0.0.1', port: 8799 }, adapters: { kb: { mode: 'none', vaultDir: '' } }, depsRefreshedAt: '2026-12-15T00:00:00Z' })
@@ -638,7 +657,7 @@ test('W331-2 (P2-1 / P2-2 / P2-3): upgrade-audit 补齐 s1/s4-s7 假完成与 ne
       restart: false,
       skillRoot: REPO_ROOT,
     });
-    mergePlaybooks({ skillDir: REPO_ROOT, localDir: playbookDir, backupDir: path.join(fakeHome, '.dsbot-hive', 'backups') });
+    mergePlaybooks({ skillDir: release, localDir: playbookDir, backupDir: path.join(fakeHome, '.dsbot-hive', 'backups') });
 
     // 验证 initKbVault 已把自定义 privateVaultPath 持久化到 state.json
     const stAfterInit = JSON.parse(fs.readFileSync(stateFile, 'utf8'));
@@ -706,7 +725,7 @@ test('W331-2 (P2-1 / P2-2 / P2-3): upgrade-audit 补齐 s1/s4-s7 假完成与 ne
       })
     );
     const fakeAudit = await runUpgradeAudit({
-      skillDir: REPO_ROOT,
+      skillDir: release,
       homeDir: fakeHome,
       env: { DSH_HOME: fakeDsh, DSH_PROFILE: 'ghost-profile' },
       stateFile,
@@ -743,8 +762,9 @@ test('W331-2 (P2-1 / P2-2 / P2-3): upgrade-audit 补齐 s1/s4-s7 假完成与 ne
         skippedSteps: ['s4-xpan'],
       })
     );
+    assert.ok(polishLinks({root: REPO_ROOT, home: fakeHome, env: {DSH_HOME: fakeDsh}, apply: true}).ok);
     const guideAudit = await runUpgradeAudit({
-      skillDir: REPO_ROOT,
+      skillDir: release,
       homeDir: fakeHome,
       env: { DSH_HOME: fakeDsh },
       stateFile,
@@ -826,7 +846,7 @@ test('W340-1 (A2): state-ctl init 保留已有 privateVaultPath 与 noPrivateVau
 
     // 3. 初始化自定义私密库后重跑 state-ctl init，再跑 upgrade-audit 确认知识库项不误报缺 <vault>_Private
     writeFile(path.join(wbDir, '.workbench', 'installed.json'), JSON.stringify({ schema: 2, workbenchVersion: '2.0.0' }));
-    syncFixtureCoreManifest(wbDir);
+    const release=syncFixtureCoreManifest(wbDir);
     writeFile(
       path.join(wbDir, 'user', 'workbench.json'),
       JSON.stringify({ schema: 2, listen: { host: '127.0.0.1', port: 8799 }, adapters: { kb: { mode: 'none', vaultDir: '' } }, depsRefreshedAt: '2026-12-15T00:00:00Z' })

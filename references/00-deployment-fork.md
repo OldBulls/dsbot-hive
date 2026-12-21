@@ -1,6 +1,8 @@
 # 00 · 宿主形态对照、系统门槛与状态机口令
 
-> **`<技能目录>` 定义（二选一，严禁并存）**：① 文件系统方式为 `~/.agents/skills/dsbot-hive`（Windows：`%USERPROFILE%\.agents\skills\dsbot-hive`）；② DSH 插件方式为 `preflight --stage 1 --json` / 交接卡片里的 `skill.dir`（即 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`）。已通过 DSH 插件安装切勿再复制到 `~/.agents/skills/`（文件系统 `rank=500` 会覆盖插件 `rank=600`）。
+> 蜂群只用[首屏原句](../README.md#hive-start)和[官方版本清单执行卡](20-update-prompt.md)。未按官方版本清单核对前停止。下文阶段操作仅供核对后查阅。 `node scripts/update.mjs flow --json` 仅供核对后只读诊断。
+
+技能目录指经核验的本地生效目录。
 
 ## 一、2.0 统一宿主架构（不再区分「免 Node 独立包」）
 
@@ -26,14 +28,14 @@
 
 - 用户拒绝升级不达标系统时，不硬装运行时，降级为纯 Obsidian Tier 0 知识库方案并讲清能力边界。
 
-## 三、Skill 投放、升级、卸载（方式一 vs DSH 插件二选一）
+## 三、独立离线制品
 
 | 动作 | 怎么做 |
 |---|---|
-| 安装 | **二选一勿并存**：方式一（文件系统）`git clone` 或解压至 `~/.agents/skills/dsbot-hive/`（Windows `%USERPROFILE%\.agents\skills\dsbot-hive\`）；方式二（DSH 插件）经插件索引安装（见 README），已装插件勿再复制 |
+| 安装 | 由助手按分册 20 核验。 |
 | 校验 | 运行 `node <技能目录>/scripts/preflight.mjs --stage 1 --json`，核对 `skill.dir` 存在且 `dualCopy=false`（目录下须含 `SKILL.md`、`SKILL.lock`、`references/`、`templates/`） |
-| 升级 | 方式一运行 `node <技能目录>/scripts/update.mjs self`；方式二在 DeepSeek Harness 插件页更新 `dsbot-hive`（勿手拷 ZIP 覆盖 `node_modules`） |
-| 卸载 | 方式一删 `dsbot-hive/`（勿动其他技能）；方式二在 DSH 插件页卸载；均不动知识库与工作台数据 |
+| 升级 | 只查原号，未具备条件时留旧。 |
+| 卸载 | 保留个人资产与业务库，先核实恢复路径。 |
 
 ## 四、验收清单（阶段 0–1 结束必须全为「是」）
 
@@ -49,7 +51,7 @@
 |---|---|
 | Windows 桌面版敲 `dsh` 报找不到命令 | 正常现象！桌面版自带嵌入式运行时，不向 PATH 注册 `dsh`，装插件只在桌面界面点 |
 | 装完说 Bot 和记忆消失了 | 检查是否同时装了旧 `~/.ds-bot` 与 `~/.dsh`，或换了不同 profile |
-| 升级插件后看到旧版文档 | 是否同时存在 `~/.agents/skills/dsbot-hive`（`rank=500` 覆盖插件 `rank=600`），移走其一 |
+| 出现重复副本 | 保持原状，核实已登记路径与实际加载版本 |
 | 网页打不开或 `state.lock` 报错 | 是否同时开了桌面版与命令行版，二选一关闭另一个 |
 
 ## 六、状态机唯一写入口令（`scripts/state-ctl.mjs` / `.sh` / `.ps1`）
@@ -63,9 +65,9 @@
 | `verify-and-advance` | 客观验真并推进阶段 | `--step <阶段id>` + 条件参数（`--skill-dir`、`--target`、`--evidence`、`--roster-tier 5\|11`、`--group-name`） |
 | `skip` | 跳过允许跳过的阶段（2.0 仅 `s4-xpan`） | `--step s4-xpan [--reason <说明>]` |
 | `record-env-change` | 登记 npm prefix/cache 等环境变更 | `--key <项> --before <旧> --after <新> --undo <撤销命令>` |
-| `migrate` | 版本迁移 | `--target-version 2.0.0` |
+| `migrate` | 仅预览旧状态映射，完成版本由统一入口验收后写入 | `--target-version 2.0.0` |
 
 **2.0 七阶段前置链（跳步将被 `E-STAGE-ORDER` 拦下）**：
-`s0-probe` → `s1-install`（`--skill-dir` 可选，`--work-dir` 自动预建）→ `s2-workbench`（`--target`）→ `s3-deps`（`--target`，须先 `--refresh-deps`）→ `s4-xpan`（可 `skip`）→ `s5-team`（`--evidence <list_bots 回执文件>` + `--roster-tier 5\|11`，5 人核心团队传 `5`、11 人完整团队传 `11`）→ `s6-verify`（`--target` + `--evidence`）→ `s7-first-run`（`--group-name`）。
+`s0-probe` → `s1-install`（`--skill-dir` 可选，`--work-dir` 自动预建）→ `s2-workbench`（`--target`）→ `s3-deps`（`--target`，须已核实依赖刷新记录）→ `s4-xpan`（可 `skip`）→ `s5-team`（`--evidence <list_bots 回执文件>` + `--roster-tier 5\|11`，5 人核心团队传 `5`、11 人完整团队传 `11`）→ `s6-verify`（`--target` + `--evidence`）→ `s7-first-run`（`--group-name`）。
 
 > 兼容 1.x 旧步名：`probe`、`host-ready`、`vault-init`、`obsidian-cli`、`skills-installed`、`bot-roster`、`cold-backup`（仍可由 `state-ctl` 识别与迁移）。返回 `verified: false` 时严禁宣称完成，按 `detail` 修完重跑。

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 2.0 Obsidian 知识库骨架一键初始化与工作台回绑脚本（scripts/init-kb-vault.mjs）
+ * 2.0 Obsidian 知识库骨架一键初始化脚本（scripts/init-kb-vault.mjs）
  *
  * 严格按 references/04b-obsidian-dirs-and-clipper.md 与 templates/vault-skeleton 执行：
  * 1. 复制 templates/vault-skeleton/ 到 <vault>（不增不减 16 个二级目录 + .gitkeep + 顶层索引 + 协议/模板 + .gitignore）；
@@ -10,11 +10,11 @@
  *    复制 templates/web-clipper-default.json 到 <vault>/90_System/Templates/web-clipper-default.json；
  * 3. 复制 templates/private-vault-skeleton/ 到 <vault>_Private（独立私密库，可传 --private-vault 或 --no-private）；
  * 4. 绝不覆盖已有用户笔记（仅补缺失文件，显式传 --force 才覆盖模板文件）；拒绝同步盘禁区；
- * 5. 可选传入 --bind-workbench <工作台目录> 调用 bindKbVault 回绑 user/workbench.json 与 state.json.vaultPath。
+ * 5. 旧回绑入口已停用。
  *
  * 用法：
  *   node scripts/init-kb-vault.mjs --vault <工作目录>/kb [--private-vault <工作目录>/kb_Private]
- *        [--bind-workbench <工作目录>/workbench] [--state-file <路径>] [--no-restart] [--json]
+ *        [--state-file <路径>] [--json]
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -80,6 +80,7 @@ export async function initKbVault({
   restart = true,
   skillRoot = SKILL_ROOT,
 } = {}) {
+  if (bindWorkbenchDir) return bindKbVault();
   if (!vaultDir || !String(vaultDir).trim()) {
     throw new Error('缺少必需参数 --vault <知识库目录>（推荐 <总工作目录>/kb）');
   }
@@ -162,15 +163,7 @@ export async function initKbVault({
     }
   }
 
-  let workbenchBind = null;
-  if (bindWorkbenchDir && String(bindWorkbenchDir).trim()) {
-    workbenchBind = await bindKbVault(bindWorkbenchDir, resolvedVault, {
-      homeDir,
-      stateFile: resolvedStateFile,
-      restart,
-    });
-  }
-
+  const workbenchBind = null;
   return {
     ok: true,
     vaultDir: resolvedVault,
@@ -201,7 +194,6 @@ function parseCliArgs(argv) {
     if (a === '--vault' || a === '--dest') opts.vaultDir = argv[++i] || '';
     else if (a === '--private-vault') opts.privateVaultDir = argv[++i] || '';
     else if (a === '--no-private') opts.noPrivate = true;
-    else if (a === '--bind-workbench') opts.bindWorkbenchDir = argv[++i] || '';
     else if (a === '--state-file') opts.stateFile = argv[++i] || '';
     else if (a === '--force') opts.force = true;
     else if (a === '--no-restart') opts.restart = false;
@@ -221,10 +213,11 @@ const isDirectCli = (() => {
   }
 })();
 if (isDirectCli) {
-  const opts = parseCliArgs(process.argv.slice(2));
+  const argv = process.argv.slice(2);
+  const opts = argv.includes('--bind-workbench') ? { bindWorkbenchDir: true } : parseCliArgs(argv);
   if (opts.help) {
     console.log(
-      '用法：node scripts/init-kb-vault.mjs --vault <工作目录>/kb [--private-vault <目录>] [--no-private] [--bind-workbench <工作目录>/workbench] [--state-file <路径>] [--no-restart] [--json]'
+      '用法：node scripts/init-kb-vault.mjs --vault <工作目录>/kb [--private-vault <目录>] [--no-private] [--state-file <路径>] [--json]'
     );
     process.exit(0);
   }

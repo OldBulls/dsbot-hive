@@ -511,13 +511,39 @@ export async function handleOpsAlertsAckAll(ctx, req, res, params, url, traceId)
   sendJson(res, 200, result.body);
 }
 
+// 失败回执也可能携带历史列表或快照。可省略的标志一旦出现，必须明确且一致。
+function responseFlagsValid(data) {
+  return data != null && typeof data === 'object' && !Array.isArray(data)
+    && ['ok', 'success', 'accepted', 'passed'].every(key => !Object.hasOwn(data, key) || data[key] === true)
+    && ['skipped', 'rejected'].every(key => !Object.hasOwn(data, key) || data[key] === false)
+    && !data.error && (data.errors == null || (Array.isArray(data.errors) && data.errors.length === 0));
+}
+
+async function loadFailedJobs(kb) {
+  const response = await kb.listPublicJobs({ state: 'DEAD_LETTER', limit: 50 });
+  if (response?.status >= 400) throw upstreamError(response, 'KB_ERROR');
+  const data = response?.data;
+  if (response?.status !== 200 || !responseFlagsValid(data) || !Array.isArray(data.items)) {
+    throw new WbError('KB_ERROR', 502, '失败任务列表未核实，请先刷新');
+  }
+  return data;
+}
+
 export async function handleOpsJobs(ctx, req, res) {
   ctx.auth.requireBrowserAuth(req);
-  const kbRes = await ctx.kb.listPublicJobs({ state: 'DEAD_LETTER', limit: 50 });
-  if (kbRes.status >= 400) {
-    throw upstreamError(kbRes, 'KB_ERROR');
-  }
-  sendJson(res, 200, kbRes.data);
+  sendJson(res, 200, await loadFailedJobs(ctx.kb));
+}
+
+// 引擎按原编号从断点继续。这里只确认重试已受理，不核销提醒或宣告索引完成。
+const REPLAY_STATES = new Set(['QUEUED', 'FETCHED', 'MEDIA_PROCESSED', 'COMPILED']);
+function replayOutcome(response, jobId) {
+  const { status, data } = response ?? {};
+  if (data?.skipped) return 'skipped';
+  if (Number.isInteger(status) && status >= 400) return 'rejected';
+  if (data?.ok === false || data?.accepted === false || data?.error) return 'rejected';
+  if (status !== 200 || !responseFlagsValid(data) || data.job_id !== jobId || !REPLAY_STATES.has(data.state)
+      || data.duplicate || data.completed) return 'unconfirmed';
+  return 'accepted';
 }
 
 export async function handleOpsJobReplay(ctx, req, res, params, url, traceId) {
@@ -525,16 +551,29 @@ export async function handleOpsJobReplay(ctx, req, res, params, url, traceId) {
   await readJsonBody(req);
   const jobId = assertJobId(params.id);
   const result = await ctx.actions.run('job_replay', { targetId: jobId, traceId }, async () => {
-    const kbRes = await ctx.kb.replayJob(jobId, { idempotencyKey: `wb_replay_${traceId}` });
-    recordOpsAudit(ctx, session, traceId, 'job_replay', jobId, kbRes.status < 400 ? 'ok' : 'error', {
-      job_id: jobId,
-      upstream_status: kbRes.status,
-    });
-    if (kbRes.status >= 400) {
-      throw upstreamError(kbRes, 'NOT_FOUND');
+    let response;
+    try {
+      response = await ctx.kb.replayJob(jobId, { idempotencyKey: `wb_replay_${traceId}` });
+    } catch {
+      // 超时后可能已被受理，不自动再次提交。
     }
+    const outcome = replayOutcome(response, jobId);
+    const accepted = outcome === 'accepted';
+    recordOpsAudit(ctx, session, traceId, 'job_replay', jobId, accepted ? 'ok' : 'error', {
+      job_id: jobId, upstream_status: response?.status, outcome,
+      ...(accepted ? { resume_state: response.data.state } : {}),
+    });
     invalidateFaultsCache(ctx);
-    return { body: kbRes.data, message_zh: '已重新加入入库队列' };
+    if (!accepted) {
+      if (response?.status >= 400 && response.status < 600) throw upstreamError(response, 'KB_ERROR');
+      if (outcome === 'unconfirmed') throw new WbError('KB_REPLAY_UNCONFIRMED', 502, '未取得对应任务的受理回执，请先核对任务进度');
+      throw new WbError('KB_REPLAY_NOT_ACCEPTED', 409, outcome === 'skipped'
+        ? '当前知识库模式不支持重试，已跳过' : '知识库拒绝重试，请核实任务状态');
+    }
+    return {
+      body: { job_id: jobId, state: response.data.state, accepted: true, completed: false },
+      message_zh: '重试已受理，待核对入库结果',
+    };
   });
   sendJson(res, 200, result.body);
 }
@@ -543,35 +582,48 @@ export async function handleOpsJobsReplayAll(ctx, req, res, params, url, traceId
   const session = ctx.auth.requireBrowserAuth(req, { requireAdmin: true });
   await readJsonBody(req);
   const result = await ctx.actions.run('jobs_replay_all', { traceId }, async () => {
-    const listRes = await ctx.kb.listPublicJobs({ state: 'DEAD_LETTER', limit: 50 });
-    if (listRes.status >= 400) {
-      throw upstreamError(listRes, 'KB_ERROR');
+    let list;
+    try {
+      list = await loadFailedJobs(ctx.kb);
+    } catch (err) {
+      recordOpsAudit(ctx, session, traceId, 'jobs_replay_all', null, 'error', {
+        outcome: 'list_unconfirmed', accepted: 0, completed: false,
+      });
+      throw err;
     }
-    const items = Array.isArray(listRes.data?.items) ? listRes.data.items.slice(0, 50) : [];
-    let succeeded = 0;
-    let failed = 0;
-    for (const it of items) {
-      if (!JOB_ID_RE.test(String(it.job_id || ''))) {
-        failed += 1;
+    const items = list.items.slice(0, 50);
+    const counts = { accepted: 0, skipped: 0, rejected: 0, unconfirmed: 0 };
+    const seen = new Set();
+    for (const item of items) {
+      const id = item?.job_id;
+      if (typeof id !== 'string' || !JOB_ID_RE.test(id)) {
+        counts.rejected++;
         continue;
       }
-      try {
-        const r = await ctx.kb.replayJob(it.job_id, { idempotencyKey: `wb_rall_${traceId}_${it.job_id}` });
-        if (r.status < 400) succeeded += 1;
-        else failed += 1;
-      } catch {
-        failed += 1;
+      if (seen.has(id) || item.can_replay !== true || item.state !== 'DEAD_LETTER') {
+        counts.skipped++;
+        continue;
       }
+      seen.add(id);
+      let outcome;
+      try {
+        const response = await ctx.kb.replayJob(id, { idempotencyKey: `wb_rall_${traceId}_${id}` });
+        outcome = replayOutcome(response, id);
+      } catch {
+        outcome = 'unconfirmed';
+      }
+      counts[outcome]++;
     }
-    recordOpsAudit(ctx, session, traceId, 'jobs_replay_all', null, failed === 0 ? 'ok' : 'partial', {
-      total: items.length,
-      succeeded,
-      failed,
-    });
+    const failed = items.length - counts.accepted;
+    const ok = counts.accepted > 0 && failed === 0;
+    const body = { ...counts, total: items.length, succeeded: counts.accepted, failed, ok, completed: false };
+    recordOpsAudit(ctx, session, traceId, 'jobs_replay_all', null, ok ? 'ok' : counts.accepted ? 'partial' : 'error', body);
     invalidateFaultsCache(ctx);
     return {
-      body: { total: items.length, succeeded, failed },
-      message_zh: `批量重试完成：成功 ${succeeded} 条，失败 ${failed} 条`,
+      body, actionOk: ok,
+      message_zh: items.length
+        ? `本批已受理 ${counts.accepted} 条，跳过 ${counts.skipped} 条，拒绝 ${counts.rejected} 条，待核 ${counts.unconfirmed} 条。入库结果另验`
+        : '本批没有可重试的任务，未提交',
     };
   });
   sendJson(res, 200, result.body);
@@ -668,14 +720,54 @@ export function handleOpsActions(ctx, req, res) {
   });
 }
 
-export async function handleOpsVideoModeGet(ctx, req, res) {
+// 学员只提供显式复检，不开放安装、清理或其他运维操作。
+export async function handleOpsVideoRecheck(ctx, req, res, params, url, traceId) {
+  const session = ctx.auth.requireBrowserAuth(req, { requireAdmin: true });
+  const { body } = await readJsonBody(req);
+  if (body?.action !== 'recheck' || Object.keys(body).length !== 1) {
+    throw new WbError('INVALID_REQUEST', 400, '只支持手动复检');
+  }
+  const video = getVideoAiAdapter(ctx);
+  if (!video?.available?.() || typeof video.repair !== 'function') {
+    throw new WbError('VIDEO_AI_UNAVAILABLE', 503, '未启用视频理解引擎，请先在运维页核对配置');
+  }
+  const result = await ctx.actions.run('video_repair', { traceId }, async () => {
+    let response;
+    try {
+      response = await video.repair({ action: 'recheck' }, { idempotencyKey: `wb_recheck_${traceId}` });
+    } catch {
+      // 请求失败时没有有效检测回执，不能用上次的成功结果。
+    }
+    const data = response?.data;
+    const verified = response?.status === 200 && responseFlagsValid(data)
+      && data.action === 'recheck' && data.state === 'ok';
+    const snapshot = verified ? data.snapshot : null;
+    const checks = responseFlagsValid(snapshot) ? snapshot.mode_checks : null;
+    // 单项未通过仍是有效检测结果，但单项通过不能与自身的错误标志冲突。
+    const valid = Array.isArray(checks) && checks.length > 0
+      && checks.every(c => c?.ok === false || (c?.ok === true && responseFlagsValid(c)));
+    const passed = valid && checks.every(c => c.ok);
+    recordOpsAudit(ctx, session, traceId, 'video_repair', null, passed ? 'ok' : 'error',
+      { action: 'recheck', upstream_status: response?.status, checked: valid ? checks.length : 0 });
+    invalidateFaultsCache(ctx);
+    if (!valid) {
+      if (response?.status >= 400 && response.status < 600) throw upstreamError(response, 'KB_ERROR');
+      throw new WbError('KB_ERROR', 502, '视频复检未返回有效检查结果，请核对服务');
+    }
+    return { body: { action: 'recheck', state: 'ok', passed, snapshot: { mode_checks: checks.map(({ok}) => ({ok})) } },
+      actionOk: passed, message_zh: passed ? '视频基础组件复检通过' : '仍有视频基础组件未通过' };
+  });
+  sendJson(res, 200, result.body);
+}
+
+export async function handleOpsVideoModeGet(ctx, req, res, extendedRepair = false) {
   ctx.auth.requireBrowserAuth(req);
   const videoAdapter = getVideoAiAdapter(ctx);
   const kbRes = videoAdapter ? await videoAdapter.getMode() : await ctx.kb.videoMode();
   if (kbRes.status >= 400) {
     throw upstreamError(kbRes, 'KB_ERROR');
   }
-  sendJson(res, 200, kbRes.data);
+  sendJson(res, 200, { ...kbRes.data, extended_repair: extendedRepair === true });
 }
 
 export async function handleOpsVideoModeSwitch(ctx, req, res, params, url, traceId) {

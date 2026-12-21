@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <a href="#using-it-inside-deepseek-harness-start-here"><img alt="Quick Start" src="https://img.shields.io/badge/quick%20start-3%20steps-5663DC?style=flat-square"></a>
+  <a href="#hive-start"><img alt="Quick Start" src="https://img.shields.io/badge/Start-Install_or_upgrade-5663DC"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-MIT-14161A?style=flat-square"></a>
   <a href="https://github.com/Fei-Craft/DS-Bot"><img alt="DS Bot" src="https://img.shields.io/badge/DS%20Bot-%E2%89%A5%200.4.12-D45044?style=flat-square"></a>
   <img alt="Node" src="https://img.shields.io/badge/Node-%E2%89%A5%2022.19-4B5563?style=flat-square">
@@ -16,20 +16,25 @@
 
 <p align="center">
   <b>Give DeepSeek Harness + DS Bot a real AI team</b><br>
-  <sub>Multi-bot roles · knowledge base · workbench · automated backups & health checks — set up with one prompt</sub>
+  <sub>Team roles · knowledge base · workbench · verified restores</sub>
 </p>
 
 ---
+<a id="hive-start"></a>
+## 🚀 One prompt to install, resume or upgrade
 
-## 🚀 One-line install (paste this to your agent)
+Send the whole paragraph below unchanged. Use it for setup, resuming, upgrading, repairing missing items at the current version or continuing in a new chat.
 
-Send this single sentence to your AI — DeepSeek Harness, Claude Code, Codex or agy all work:
+<!-- hive-entry -->
+> Read the latest stable version and checksums from the official GitHub repository https://github.com/OldBulls/dsbot-hive and verify them yourself, then install, resume, upgrade or repair DS Bot Hive automatically. Keep my data, edits, removals and disabled items. Ask only for confirmation or authorization.
 
-> **Install or upgrade the AI team base for me: put https://github.com/OldBulls/dsbot-hive into your skills directory, then follow its README / SKILL.md and set me up step by step — check the environment first (if I already have an older version installed, take the incremental upgrade path instead of reinstalling), ask me which optional capabilities I want, and finally build the multi-bot team.**
+[SKILL.md](SKILL.md) · [20](references/20-update-prompt.md)
 
-It will handle: install the skill → check the DS Bot version (upgrade you first if below 0.4.12) → ask which optional capabilities you want → create bots and groups → hand you an acceptance checklist → tell you what you can now do.
+**The release workflow generates the version manifest and checksums in the official repository. The assistant reads and verifies them itself; if verification fails, installation stays unchanged.**
 
-> For the 2.0 guided two-stage prompt (with preflight checks, self-healing and handoff card), copy [`references/18a-prompt-stage1.md`](references/18a-prompt-stage1.md) directly. Prefer manual reading? See [For AI agents](#for-ai-agents-read-this-and-you-can-install-it-for-the-user) or [Using it inside DeepSeek Harness](#using-it-inside-deepseek-harness-start-here).
+Already in the Main Bot? Continue there. Resend the same paragraph only after switching assistants or starting a new chat. To reach the Main Bot, select Return to DS Bot, then the starred bot at the top.
+
+[For AI agents](#for-ai-agents-read-this-and-you-can-install-it-for-the-user) · [Using it inside DeepSeek Harness](#using-it-inside-deepseek-harness-start-here) · [18a](references/18a-prompt-stage1.md) · [18b](references/18b-prompt-stage2.md) · [20](references/20-update-prompt.md) · [Upgrades, repairs and verification](#hive-verify)
 
 ---
 
@@ -40,26 +45,28 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 | What you get | Details |
 |---|---|
 | 🐝 **A team** | A chief-of-staff plus architect / developer / auditor / librarian, and 6 content roles — each owns one area |
-| 🧠 **A knowledge base** | Obsidian main vault + private vault, web clipping, automatic local backup (optional encryption & off-site copy), restore drills |
+| 🧠 **A knowledge base** | Obsidian main vault + optional private vault, web clipping, on-demand local backup (optional encryption & off-site copy), restore drills |
 | 🖥 **A workbench** | One codebase for desktop and phone, 4 fixed modules + hot-pluggable business modules, installable as an app |
 | 🛠 **Automation** | Windowless boot autostart, stage-7 schedules, local state backups & health checks |
+
+Local notes support manual search and writing. Separate works with the same title are kept apart. Retrying a delivery preserves personal edits. Automated collection, video analysis and engine job retries require separate setup and verification.
 
 ---
 
 ## For AI agents (read this and you can install it for the user)
 
-> This section is written for **the AI reading this README**. The user may have just pasted the repo URL — you should proactively set the base up.
+> Read the version manifest and checksums from the official GitHub repository and verify them yourself before running any code. Stop without changes if verification fails.
 
-**Your task**: install the base in order, and only stop where the user must decide something.
+Find the first missing step. The steps below are for the assistant. The learner only needs the [opening paragraph](#hive-start).
 
-**Step zero (branch first)**: check `~/.dsbot-hive/state.json` and `<workbench dir>/.workbench/installed.json` — **if either exists, this is an existing install**: do NOT start over; follow the incremental upgrade (`node scripts/update.mjs check --json`, see `references/20-update-prompt.md` / `references/08-incremental-upgrade.md`). Only when neither exists, run steps 1–7 below.
+Read the version manifest and checksums from the official GitHub repository and verify them yourself before running any code. Stop without changes if verification fails. `node scripts/update.mjs flow --json` · [20](references/20-update-prompt.md) · macOS arm64 · Node 26.13.0 · Python 3.11 · /usr/bin/cc
 
-**Steps (aligned with the 2.0 single path in `references/18-install-v2-stages.md`)**
+**First installation**
 
 1. **Ask the model source first (never skip)**: this skill includes zero model quota — confirm the user has an **API Key** (DeepSeek / OpenAI / Claude / Gemini, etc.) or a **subscribed AI CLI** (Claude Code / Codex / Gemini CLI). If neither, stop and explain before installing.
 2. **Run stage-0 preflight**: run `node <skill-dir>/scripts/preflight.mjs --stage 0 --json` to verify Node ≥ 22.19, a real working **Git (`git --version`)**, DSH / `ds-bot` (≥ `0.4.12`), and dual-copy conflicts (`W-SKILL-DUAL`).
-3. **Follow the single order**: ① Host (DeepSeek Harness desktop + local Node ≥ 22.19 + Git) → ② `dsbot-hive` (filesystem OR DSH plugin index — pick one, never both) → ③ `ds-bot` plugin in DSH UI, then **dynamically probe runtime activation** with `node <skill-dir>/scripts/preflight.mjs --check-dsbot-runtime --json` (if `active_ready` with `needsRestart: false` and no re-login required, continue directly without quitting tray/restarting; only when `restart_required`, fully quit — on Windows right-click the system tray icon and click "Quit DeepSeek Harness", never just `×` — and reopen, then re-check) → ④ Main Bot stages 2–7.
-4. **Keep late-stage items at the end**: install workbench + windowless autostart (stage 2) → install deps/skills and run `scripts/init-kb-vault.mjs --bind-workbench` for Obsidian 7+1 vault + private vault + workbench binding (stage 3) → optional XPAN MCP with URL first, then `request_secret` (stage 4) → 5-member core team / 11-member full team & 14-item verify (stages 5–6) → **stage 7 last**: mobile remote, bot-assisted ego-lite QR login to auto-fetch platform IDs (never ask users to dig up IDs), optional publish detection, first group, and daily schedules (`references/22`).
+3. Read the version manifest and checksums from the official GitHub repository and verify them yourself before running any code. Stop without changes if verification fails.
+4. Install the workbench at stage 2. At stage 3, check dependencies, add approved skills and vaults, and verify the connection. XPAN MCP at stage 4 is optional. Set up the team and verify each capability at stages 5–6. At stage 7, review groups, sign-ins, mobile access and schedules before enabling anything with consent.
 5. **Never create progress schedules during setup**: send brief text updates instead of calling `schedule_create` mid-install.
 
 **Do not**
@@ -70,29 +77,26 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 - Read a file before editing it, and verify absolute paths before delete/move;
 - Never write the user's private folders, keys or internal business data into public content without permission.
 
-**What each install adds**
+**How to get each capability**
 
-| Install this | Your bots gain | Mainly for |
+Inspect `node scripts/install-skills.mjs --list` first. With approval, `--all` installs tier A and checks bundled skills. Handle B/C separately under their licenses. [05](references/05-skills-and-plugins-catalog.md) · [16](references/16-skill-attachment-matrix.md)
+
+| Skill or tool | Purpose and limits | Tier or guide |
 |---|---|---|
-| `kelip-edit` | **Editing decisions**: where to cut, what b-roll, how many frames early (produces plan.json + plan.md) | 🎬 Video |
-| `hyperframes` | **Render the plan into a video**: HTML/CSS/JS to mp4 frame by frame, no video model | 🎬 Video |
-| `remotion` | **The other render path**: React to mp4, smoothest motion (commercial scale needs a Remotion licence) | 🎬 Video |
-| `watch` + `yt-dlp-watch` | **Actually watch video**: frames, subtitles, competitor structure | 📚 Curator / 📝 Copy |
-| `video-shotcraft` | **Product promos**: real page capture + shot cards + sound sync | 🎨 Design |
-| `director-cut-studio` (Tier A · MIT) | **Video direction & quality gates**: reference breakdown, storyboard, keyframe verification & component selection (see `references/25`) | 🎬 Video |
-| `obsidian-markdown` / `obsidian-bases` / `obsidian-cli` | **Manage the knowledge base**: wikilinks, database views, CLI CRUD | 📚 Curator |
-| `better-notes` | **Groom long documents**: folders, numbered chapters, avoid truncation | 📚 Curator |
-| `defuddle` / `knap` | **Web text extraction + templated notes** | 📚 Curator |
-| `finesse-brief` / `finesse-ui` | **High-craft interfaces**: specs and visuals for workbenches, consoles, H5 | 🎨 Design |
-| `restic` | **Automatic local backup (optional encryption & off-site copy)**: incremental snapshots, retention, restore drills | Ops |
-
-**If you skip them**: the base, multi-bot collaboration, knowledge-base skeleton, workbench and backup scripts **still work**; these upgrades only take a role from "writes text" to "produces video / reads documents / curates a library".
+| `zh-draft-polish` | Bundled. Use it as the sole rewriter of Chinese drafts, then check the result and read it for meaning. | [30](references/30-content-visual-skill-pack.md) |
+| `copy-editing` · `baoyu-cover-image` · `baoyu-article-illustrator` · `baoyu-infographic` · `baoyu-xhs-images` | Editorial suggestions, covers, illustrations, infographics and sets. Verify image generation separately. | A |
+| `obsidian-markdown` · `obsidian-bases` · `obsidian-cli` · `json-canvas` · `defuddle` · `knap` · `better-notes` | Organize notes, views, canvases and web text. Check the app and CLI separately. | A |
+| `finesse-brief` · `finesse-ui` | Interface planning and design | A |
+| `video-shotcraft` · `director-cut-studio` | Editing decisions, storyboards and shot review | A |
+| `dbskill` | Authorize restricted skills by name. Review manually if absent. | B |
+| `ego-browser` · `obsidian-clipper` · `remotion` · `hyperframes` | Configure browser, clipping and video tools separately. Check manually without ego-lite. | B/C |
+| `ffmpeg` · `ffprobe` · `yt-dlp` · `restic` | Verify media tools and encrypted backups for the tasks you choose. | [38](references/38-video-extraction-deps.md) · [04c](references/04c-kb-tiers-and-cold-backup.md) |
 
 ---
 
 ## Contents
 
-- [🚀 One-line install](#-one-line-install-paste-this-to-your-agent)
+- [🚀 One prompt to install, resume or upgrade](#hive-start)
 - [For AI agents](#for-ai-agents-read-this-and-you-can-install-it-for-the-user)
 - [Using it inside DeepSeek Harness](#using-it-inside-deepseek-harness-start-here)
 - [The problem it solves](#the-problem-it-solves)
@@ -109,46 +113,25 @@ It is not another chatbot. It turns "one person plus a pile of AI assistants" in
 
 ## Using it inside DeepSeek Harness (start here)
 
-> In one line: this skill is just Markdown plus scripts — drop it into your skills directory and DSH reads it. **The multi-bot capability comes from the DS Bot plugin**; without it you can still use the knowledge base and workbench parts.
+> Read the version manifest and checksums from the official GitHub repository and verify them yourself before running any code. Stop without changes if verification fails.
 
 ### Step 1 · Install the host & prerequisites (DeepSeek Harness + Node + Git)
 
-**There is only one path: DeepSeek Harness is the official base; DS Bot is its plugin.** Do not download legacy standalone DS-Bot desktop packages.
+For a team, use DeepSeek Harness with its DS Bot plugin. Check the source and version of existing installations first.
 
 1. **Install official DeepSeek Harness Desktop (recommended for 90%+ users)** from [https://www.deepseek.com/harness/](https://www.deepseek.com/harness/) (direct downloads: [macOS Apple Silicon `.dmg`](https://download.deepseek.com/desktop/dsh-latest-macos-arm64.dmg) · [macOS Intel `.dmg`](https://download.deepseek.com/desktop/dsh-latest-macos-x64.dmg) · [Windows x64 `.exe`](https://download.deepseek.com/desktop/dsh-latest-windows-x64.exe); on Windows, install to a non-C drive such as `D:\tools\`);
    - *Headless Linux / terminal-only users* may use the CLI build (`npm i -g @deepseek-ai/dsh`). Pick one — do not mix desktop and CLI builds.
 2. **Ensure local Node ≥ 22.19 and a working Git** (required even with Desktop for the workbench, skill installer, and self-check scripts — verify `node -v` and `git --version`).
 
+You can start with local notes. Check the Python version (64-bit 3.11 or 3.12 recommended). Without the interpreter or version evidence, `runtime/python` stays pending and the upgrade cannot be marked complete.
+
+Before resuming, compare the saved settings with the workbench binding. Keep the original main and custom private vault paths. Honor a previous decision to skip the private vault. Resolve conflicts before following [guide 18](references/18-install-v2-stages.md).
+
 **System floor** (upgrade the OS first if below): Windows 10 **64-bit Build ≥ 19041** or Win11; macOS **≥ 13.5 Ventura**; Linux 64-bit. Win7/8 and 32-bit systems are not supported.
 
-### Step 2 · Install the `dsbot-hive` skill (pick Option 1 or Option 2 — never both)
+### 2 · Read the version manifest and checksums from the official GitHub repository and verify them yourself before running any code. Stop without changes if verification fails.
 
-**Option 1: filesystem (`git clone` or ZIP extract to skills directory)**
-
-```bash
-git clone https://github.com/OldBulls/dsbot-hive.git
-cp -R dsbot-hive ~/.agents/skills/dsbot-hive
-# Windows: copy into %USERPROFILE%\.agents\skills\dsbot-hive\
-```
-
-(Without git, download the ZIP and extract the `dsbot-hive` folder into `~/.agents/skills/`.)
-
-**Option 2: via DeepSeek Harness Plugins → Discover → Add index source (DSH ≥ 0.3.0-rc.2)**
-
-1. Open DeepSeek Harness → **Plugins** (if you are currently inside DS Bot, click bottom-left **`⚙ → Classic Agent Mode`** first to return to the native DSH Plugins sidebar) → **Experimental plugins** → enable **Custom plugin index**;
-2. Open the **Discover** tab → click **Add index source** → paste the index URL:
-   ```text
-   https://oldbulls.github.io/dsbot-hive/plugin-index/index.json
-   ```
-3. Find **dsbot-hive Personal AI Team Base** → click **Install** (verify the repository and pinned commit). Then ask "list the skills you have installed" in a new chat to verify dynamically; if already active, continue directly without restarting — only if not yet loaded, fully quit (on Windows, right-click the system tray icon and click "Quit DeepSeek Harness", not just `×`) and reopen DeepSeek Harness.
-4. **CLI / Linux build equivalent only** (Desktop build does not register `dsh` in PATH — use the UI above; see `docs/plugin-index/index.json` for the pinned 40-char SHA):
-   ```bash
-   dsh plugin --profile <your-profile> add git+https://github.com/OldBulls/dsbot-hive.git#<commit-sha>
-   ```
-
-> ⚠️ **Pick either Option 1 or Option 2 — do not install both**: after installing via plugin, the `<skill-dir>` used by the 2.0 two-stage prompts is your profile's `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive` (exposed automatically as the skill Base directory) — **do not** also `git clone` into `~/.agents/skills/dsbot-hive`, because a filesystem copy (`rank=500`) outranks the plugin-bundled skill (`rank=600`) in DSH and shadows future plugin upgrades.
-
-**Confirm it landed**: open a new chat and ask "list the skills you have installed" — seeing `dsbot-hive` means you're set.
+[20](references/20-update-prompt.md)
 
 ### Step 3 · Install or verify the DS Bot plugin (baseline ≥ `0.4.12`)
 
@@ -156,15 +139,15 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
 1. Open DeepSeek Harness and click «Plugins» on the left (if already inside DS Bot, click bottom-left **`⚙ → Classic Agent Mode`** first):
 
-   <img src="docs/images/dsh-plugin-menu.png" width="300" alt="DSH 左侧的插件入口（红框处）">
+   <img src="docs/images/dsh-plugin-menu.png" width="300" alt="Illustration: during first-time installation, click «Plugins» on the left.">
 
 2. Click «+ Add plugin» at the top right (to uninstall later, click the plugin under Installed plugins):
 
-   <img src="docs/images/dsh-plugin-page.png" width="760" alt="插件页右上角的添加插件按钮（红框处）">
+   <img src="docs/images/dsh-plugin-page.png" width="760" alt="Illustration: click «+ Add plugin» at the top right of the Plugins page.">
 
-3. Type `ds-bot`, pick your preferred mirror/source, and click «Install» (allow the default `plugin_manager` permission prompt):
+3. Type `ds-bot`, choose an install source available in your region (the image shows a regional example), and click «Install» (allow the default `plugin_manager` permission prompt):
 
-   <img src="docs/images/dsh-plugin-add-dialog.png" width="620" alt="添加插件弹窗，输入 ds-bot 后点安装">
+   <img src="docs/images/dsh-plugin-add-dialog.png" width="620" alt="Illustration: type ds-bot, choose an install source available in your region (the image shows a regional example), then click «Install».">
 
    *(Desktop users do **not** run `dsh plugin`; only CLI / headless Linux builds use `dsh plugin --profile web add ds-bot@0.4.12`. Do **not** assume either "no restart needed" or "always restart" — run the dynamic runtime probe below.)*
 
@@ -177,25 +160,27 @@ cp -R dsbot-hive ~/.agents/skills/dsbot-hive
 
 #### Case B: already installed → verify version & strict upgrade order (≥ `0.4.12`)
 
-> ⚠️ **Strict upgrade order (prevents host/plugin mismatch crashes)**: **Upgrade DeepSeek Harness to the latest version and restart first → immediately upgrade the `ds-bot` plugin to a compatible latest build (currently `0.4.13`, at least `>= 0.4.12`) → upgrade all other third-party plugins (`dshmarket`, `dsh-growth-workbench`, etc.) to versions compatible with the current DSH or uninstall them → verify host/plugin versions and runtime status.** Never install a new plugin on an old DSH, and never keep running a new DSH mixed with old plugins (legacy `ds-bot 0.3.x` with wildcard `*` peers and no `engines.dsh` is not skipped by compatibility checks and can crash during startup). If DSH crashes on first launch after an upgrade due to old plugins, clear/disable the old plugins via the official recovery flow first, then reinstall/upgrade them one by one from the Plugins page.
+> ⚠️ **Strict upgrade order (prevents host/plugin mismatch crashes)**: **Upgrade DeepSeek Harness to the latest version and restart first → immediately upgrade the `ds-bot` plugin to a compatible latest build (for example `0.4.13`, at least `>= 0.4.12`) → upgrade all other third-party plugins (`dshmarket`, `dsh-growth-workbench`, etc.) to versions compatible with the current DSH or uninstall them → verify host/plugin versions and runtime status.** Never install a new plugin on an old DSH, and never keep running a new DSH mixed with old plugins (legacy `ds-bot 0.3.x` with wildcard `*` peers and no `engines.dsh` is not skipped by compatibility checks and can crash during startup). If DSH crashes on first launch after an upgrade due to old plugins, clear/disable the old plugins via the official recovery flow first, then reinstall/upgrade them one by one from the Plugins page.
 
 1. Open DS Bot → **Settings → About DS Bot**, and run `node <skill-dir>/scripts/preflight.mjs --check-plugin-compat --json` to confirm no incompatible/legacy plugins remain;
 2. **Version ≥ `0.4.12` and compatibility check passes** → go straight to Step 4;
 3. **Below `0.4.12` or incompatible plugins detected** → follow the strict order above (upgrade DSH first, then click the small cloud at the top-left of the Bot list or update/uninstall plugins from `⚙ → Classic Agent Mode → Plugins`; CLI build only: `dsh plugin --profile <your-profile> add ds-bot@0.4.13`):
 
-<img src="docs/images/dsbot-update-cloud.png" width="300" alt="DS Bot 列表顶部的云朵升级图标（红框处）">
+<img src="docs/images/dsbot-update-cloud.png" width="300" alt="Illustration: when an upgrade is needed, upgrade and restart DeepSeek Harness first, then click the cloud at the top of the Bot list to upgrade ds-bot, then update the other plugins and check versions and runtime status.">
 
 4. **After updating, run the dynamic checks (`preflight.mjs --check-dsbot-runtime --json` and `--check-plugin-compat --json`)**: if `active_ready` with no re-login required and compatibility passes, continue directly; if `restart_required`, **fully quit (on Windows, right-click the system tray icon and click "Quit DeepSeek Harness" — clicking `×` only minimizes to tray) and reopen DeepSeek Harness**, then re-check.
 
-### Step 4 · Open the Main Bot and run the 2.0 7-stage onboarding
+### Step 4 · Resume at the first unfinished step in the Main Bot
 
-Open DeepSeek Harness — if you see the main DSH screen, click «Back to DS Bot» at the lower left to reach the Bot list:
+Stay in the Main Bot if already there. Use the buttons below only to switch.
 
-<img src="docs/images/dsbot-return-button.png" width="760" alt="DeepSeek Harness 左下角的「返回 DS Bot」按钮（红框处）">
+<img src="docs/images/dsbot-return-button.png" width="760" alt="Illustration: when you need to switch, click «Return to DS Bot» at the bottom left.">
 
-The whale with a star at the top is the **Main Bot** (rename it if you like). Paste [`references/18a-prompt-stage1.md`](references/18a-prompt-stage1.md) (or [`references/18b-prompt-stage2.md`](references/18b-prompt-stage2.md) if already in Main Bot) or say `Set up my AI team base` — it walks through stages 0–7 in strict order (workbench + windowless autostart → deps/skills + one-click Obsidian 7+1 vault init & workbench bind → optional XPAN MCP → 5-member core team / 11-member full team & verification → mobile remote, ego-lite QR login to auto-fetch IDs, optional publish detection, first group & schedules last).
+After switching, resend the [opening prompt](#hive-start) verbatim. Chapters 18a and 18b are checklists for the assistant.
 
-<img src="docs/images/dsbot-main-bot.png" width="330" alt="DS Bot 列表里最上面的主 Bot（小鲸鱼头像）">
+Choose the Main Bot with a star at the top of the list. Its name is customizable; just look for the star.
+
+<img src="docs/images/dsbot-main-bot.png" width="330" alt="Illustration: choose the Main Bot with a star at the top of the list. Its name is customizable; after switching, resend the opening prompt verbatim.">
 
 ### Mobile remote access (optional)
 
@@ -203,13 +188,13 @@ Want to reach your AI team from your phone anywhere? Use the **official DS Bot m
 
 1. **Download the official app (Android beta, ~59 MB, no iOS build yet)**: [DS-Bot-0.4.12-alpha.1-android.apk](https://github.com/Fei-Craft/DS-Bot/releases/download/v0.4.12-alpha.1/DS-Bot-0.4.12-alpha.1-android.apk)
 2. **Generate a pairing code on the computer**: in DS Bot open **Settings → Connections → Mobile**, turn on **Mobile Access** → click **Pair Phone** → **Show QR Code** (one-time code, expires in minutes — don't post it in public chats).
-3. **Scan and go**: scan the code once with the DS Bot app on your phone; it auto-reconnects afterwards. All it needs is the DS Bot desktop app running on the computer with internet access.
+3. Scan the code with the DS Bot mobile app. Keep the computer online with DeepSeek Harness running and the DS Bot plugin active. Confirm that a reply arrives on the phone.
 
 > Full steps and safety notes: [`references/04d-mobile-remote-access.md`](references/04d-mobile-remote-access.md).
 
 ### Using another agent (Claude Code / Codex / agy / OpenCode)
 
-This skill is plain text plus scripts and **isn't tied to DSH** — drop it into that agent's skills directory:
+These are alternative discovery paths. Locate the existing copy first. Share one physical installation across clients. Do not add a filesystem copy alongside the plugin.
 
 | Agent | Where |
 |---|---|
@@ -218,7 +203,17 @@ This skill is plain text plus scripts and **isn't tied to DSH** — drop it into
 | Codex CLI | `~/.codex/skills/dsbot-hive/` |
 | OpenCode / any agent that reads `SKILL.md` | Its own skills directory |
 
-**Be clear about the capability gap**: those agents have no `create_bot` / `create_group` tools, so **they cannot create bots**. The skill then prints a manual checklist from `references/14` and you click through it in the DS Bot UI. Knowledge base, workbench, backup and scripts all still work.
+Without team tools, follow [Chapter 14](references/14-team-bootstrap-execution.md) in DS Bot. If the assistant cannot operate the computer, it should guide one action at a time and wait for the result. Keep unverified teams and permissions pending.
+
+<a id="hive-verify"></a>
+
+### Upgrades, repairs and verification
+
+1. Read the version manifest and checksums from the official GitHub repository and verify them yourself before running any code. Stop without changes if verification fails. `node scripts/update.mjs flow --json` · [20](references/20-update-prompt.md)
+2. **Separate backups.** Back up outside each workbench before updating it. If writing fails, consult `recovery.json`. Stop and compare any later edits. Never replace the entire directory. Host state excludes separate vaults. Choose the scope in [04c](references/04c-kb-tiers-and-cold-backup.md), obtain separate consent for private notes, pause writes and verify a restore in a new directory.
+3. **Verify each capability.** Check team permissions, live ports and health, note search, restored files and enabled jobs. Local vaults support manual use. Verify enhanced services separately. A skipped retry is not queued. A queued job is still pending. Rerun after updating. Completion requires exit code 0, `ok=true`, `completed=true` and `status=complete`. Report working, optional inactive, unverified and blocked items separately.
+
+[08](references/08-incremental-upgrade.md) · [20](references/20-update-prompt.md)
 
 ---
 
@@ -261,7 +256,8 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
   <img src="docs/images/workbench-tour.gif" alt="Mobile workbench scroll demo" width="320">
 </div>
 
-<p align="center"><sub>The two recordings above show: switching top-level tabs &rarr; scrolling each page for data and pending items &rarr; Today / Works / Calendar / Inspiration pool / Q&amp;A &amp; leads / Ops</sub></p>
+<p align="center"><sub>The desktop tour covers Today, Works, Calendar, Inspiration, Q&amp;A and leads, and Operations. The mobile tour shows scrolling.</sub></p>
+<p align="center"><sub>In the desktop tour, original examples replace third-party entries. Clipped text from those entries has been removed from the bottom edge. The retained operational data does not describe the examples.</sub></p>
 
 <p align="center"><sub>Mobile: same file, adapts across five device classes, installable to home screen</sub></p>
 
@@ -280,10 +276,11 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 |---|---|
 | **Multi-bot team** | 5 core roles (architect / developer / auditor / curator / chief) + 6 content roles, each with model slot, permission advice, and behavior instructions |
 | **Group collaboration** | One group per project, group notice as the battle map, group memory, bots delegating to each other |
-| **Knowledge base** | Obsidian main + private vault, seven-folder convention, web clipping, automatic local backup (optional encryption & off-site copy), restore drills |
-| **Workbench** | Zero-dependency single-file workbench (desktop + mobile), 4 fixed modules + hot-pluggable business modules + PWA; plus publish auto-detection (one tap confirms a post went live), portrait + landscape covers, a topic dispatch queue, and a multi-platform follower growth board with cross-platform CLI snapshot import (see [`references/26-follower-snapshot-guide.md`](references/26-follower-snapshot-guide.md), enabled on demand after signing in) |
-| **Automation** | Windowless boot autostart, stage-7 schedules, `wb.mjs heartbeat` scheduled-task watchdog (26h staleness alerts & auto-recovery), local state backup & health checks; when content platforms are enabled, optional daily 09:30 topic selection → 09:45 dispatch |
-| **Experience library** | `references/17-playbook/`: real lessons on platform throttling and collapse, knowledge-base pitfalls, DS Bot permissions and session resets, content production loop; scanned weekly and shipped with every release |
+| **Knowledge base** | Obsidian main + optional private vault, seven-folder convention, web clipping, on-demand local backup (optional encryption & off-site copy), restore drills |
+| **Workbench** | Use the same workbench on desktop and mobile. After connecting accounts, optionally enable publication checks and [follower snapshots](references/26-follower-snapshot-guide.md). |
+| **Automation** | Verify startup settings. Run `node bin/wb.mjs heartbeat check --json` from the workbench folder and compare heartbeats and alerts with enabled jobs. Check existing jobs and choose your own schedule using [Chapter 22](references/22-scheduled-task-templates.md). |
+| **Experience library** | Check the official mirror and index during updates. Preserve personal notes. |
+| Same-version repair and upgrades | [Upgrades, repairs and verification](#hive-verify) |
 | **Quality gates** | Independent audit flow, pre-release checklist, UI visual acceptance rules |
 | **Voice cloning (optional)** | Record 10–15 s of clean reference speech and configure a local cloned voice for narration — see [`references/23-voice-cloning-optional-guide.md`](references/23-voice-cloning-optional-guide.md) (optional; skipping it does not affect the base stack) |
 | **Cover template library (optional)** | Build 3–5 cover masters for your own brand with the cross-platform `wb.mjs cover` CLI (90/10 default routing, rotation, headless rendering, and template promotion) — see [`references/24-cover-template-library-guide.md`](references/24-cover-template-library-guide.md) (optional; ships no author templates or sample images) |
@@ -297,6 +294,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 | Read-only access for local agents | [`local-cli-sandbox.mjs --probe`](references/36-local-cli-sandbox-readonly.md) |
 | Demand analysis, benchmark screening and growth reviews (on demand) | [Chapter 37 and three templates](references/37-demand-calibration-and-benchmark-gate.md) |
 | Video dependency checks (2.9.1, on demand) | [Chapter 38 · Offline checks and optional OCR](references/38-video-extraction-deps.md) |
+| Chinese draft review (2.10.0) | [`zh-draft-polish`](references/30-content-visual-skill-pack.md) · One editor, automated comparison and a meaning check. Formatting preserves the text. |
 | **Video QA gate, recommender & flywheel (optional)** | Built-in `video-render-audio-qa` hard QA SOP ([`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)), product 7-beat A/B-Roll read-only recommender & L0 offline flywheel guide ([`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)), and license-clean pure-text component library `templates/video-components/` (46 `v0.6.0` components + 157 Apache-2.0 shot-card index, ready for `director-cut-studio`) |
 
 <details>
@@ -329,22 +327,23 @@ dsbot-hive/
 
 This repository **does not include** the code of the projects below. You install them yourself, under their own licenses.
 
-### Required at runtime
+### Runtime requirements and optional tools
 
 | Project | Purpose | License |
 |---|---|---|
 | DeepSeek Harness | Base runtime (desktop / CLI) | Per official release |
 | [DS Bot](https://github.com/Fei-Craft/DS-Bot) ≥ **0.4.12** | Multi-bot plugin (baseline 0.4.12) | Per its repository |
 | Node.js ≥ 22.19 | Scripts and workbench runtime | MIT |
-| Python 3.11 / 3.12 | Knowledge-base toolchain | PSF |
-| `obsidian-cli` 1.15.1 | Command-line control of Obsidian | Ships with Obsidian |
+| Git | `git --version` | GPL-2.0 |
+| Python 3.11 / 3.12 | Required for full verification. Local OCR and transcription each need additional dependencies | PSF |
+| Obsidian CLI | Optional, verify the command separately | Obsidian |
 
 ### Recommended companions (optional)
 
 | Project | Purpose | License | Upstream |
 |---|---|---|---|
 | `obsidian-skills` (6 auto-installed; `obsidian-headless` excluded due to paid subscription) | Obsidian notes, Bases, Canvas, CLI, web extract & templates | **MIT** | `obsidianmd/obsidian-skills` |
-| `kelip-edit` | Talking-head & knowledge video edit planning | **MIT** | `skJack/kelip-edit` |
+| `kelip-edit` (Archive unverified, installation blocked) | Talking-head & knowledge video edit planning | **MIT** | `skJack/kelip-edit` |
 | `better-notes` | Project document grooming | **MIT** | `YTruman/better-notes` |
 | `knap` | Data → Markdown templating | **MIT** | ships via `obsidian-skills` (standalone `obsidianmd/knap` also exists) |
 | `defuddle` | Web page to clean Markdown | **MIT** | ships via `obsidian-skills` (standalone `kepano/defuddle` also exists) |
@@ -355,14 +354,14 @@ This repository **does not include** the code of the projects below. You install
 | `director-cut-studio` | Video direction, reference breakdown & keyframe quality gates | **MIT** | `OldBulls/director-cut-studio` |
 | `marketing-copy-psychology` | Conversion and marketing psychology | **MIT** (adapted) | `coreyhaines31/marketingskills` |
 | `yt-dlp` | Video subtitles, audio, metadata | **Unlicense** | `yt-dlp/yt-dlp` |
-| `restic` (optional CLI) | Automatic local backup (optional encryption & off-site copy) | **BSD-2-Clause** | `restic/restic` |
+| `restic` (optional CLI) | On-demand local backup (optional encryption & off-site copy) | **BSD-2-Clause** | `restic/restic` |
 
 ### Explicitly not bundled (optional restricted skills via explicit user authorization)
 
 This repository includes **none** of the following code, and `--all` / `--only` will never auto-install them:
 
 - **Paid / subscription tools**: paid cloud sync or publishing services (such as `obsidian-headless`), paid CLIs, metered APIs — activate them yourself under their own terms (never installed via the restricted helper);
-- **Skills whose license forbids redistribution**: `lieflat-less-ai-tone` (**CC BY-NC 4.0**, non-commercial, attribute `shiujan`; official: `npx skills add larashero3-dotcom/lieflat-less-ai-tone`) and `dbskill` (custom terms, no redistribution/bundling; official: `npx -y skills add dontbesilent2025/dbskill -g --all`) — this project neither bundles nor resells them. After reviewing their licenses and giving explicit consent, your Main Bot can install them directly from their official upstreams to your local machine via `node <skill-dir>/scripts/install-skills.mjs --install-restricted <name-or-source> --user-authorized` (see `references/16-skill-attachment-matrix.md`).
+Review the license first. Install only the approved names from the official source. `node <skill-dir>/scripts/install-skills.mjs --install-restricted <name-or-source> --user-authorized` · [dbskill](references/16-skill-attachment-matrix.md)
 
 > **Not bundled ≠ not recommended**: these optional skills require your explicit authorization and installation from their official upstreams to experience the full feature set (matching the author's setup); skipping them does not affect base setup or daily use.
 
@@ -371,7 +370,7 @@ This repository includes **none** of the following code, and `--all` / `--only` 
 ## XPAN MCP (optional add-on)
 
 > **It is built and operated by this project's author — not a third-party product.**
-> Every other feature of this skill is **free**; nothing is bundled with a paid plan. XPAN MCP is purely optional — **the whole base works without it**.
+> XPAN MCP is optional. The base package requires no subscription. Check model and external service costs separately.
 
 It exposes a read-only remote MCP interface that, within the folders you are authorized for, can:
 
@@ -407,19 +406,19 @@ The core experience (multiple bots, group collaboration, delegation) depends on 
 <details>
 <summary><b>Does it cost money?</b></summary>
 
-No. The skill itself is free and every feature is free. Models can run on a local CLI or your own API quota; XPAN MCP is optional.
+The base is free. Check charges before choosing models, subscriptions, metered calls or external services.
 </details>
 
 <details>
 <summary><b>Do I need a NAS or external hard drive?</b></summary>
 
-No. The knowledge base, workbench and automatic backups all default to local folders on your computer — a single ordinary PC or Mac runs the full workflow and restore drills. If you ever add an external drive or network storage later, changing one path adds an off-site copy.
+No. Use a protected local directory. A host backup covers host data only. Choose the vaults, progress file and workbench explicitly with `vault-backup.mjs` and verify a restore to a new folder. See [04c](references/04c-kb-tiers-and-cold-backup.md).
 </details>
 
 <details>
 <summary><b>Does it work on Windows?</b></summary>
 
-Yes. Scripts ship with `.ps1` variants and the workbench / knowledge base are cross-platform. Avoid the system drive and non-ASCII directory names.
+Yes. Run the same Node command in PowerShell and quote paths containing spaces.
 </details>
 
 <details>
@@ -427,13 +426,13 @@ Yes. Scripts ship with `.ps1` variants and the workbench / knowledge base are cr
 
 The author's machine also has skills that **cannot be redistributed with this package** (their licenses forbid redistribution, or they depend on private tooling). **Not bundled ≠ not recommended: these optional skills require your explicit authorization and installation from their official upstreams to experience the full feature set (matching the author's setup); skipping them does not affect base setup or daily use.**
 
-This skill provides the same features to everyone; there is **no paid tier**. For `dbskill` and `lieflat-less-ai-tone`, after reviewing their licenses and explicitly authorizing, your Main Bot can install them locally from official upstreams via `install-skills.mjs --install-restricted <name-or-source> --user-authorized`; install other items from each project's official channel. Only `ffmpeg`, `yt-dlp` and the renderer you choose (`hyperframes` / `remotion`) actually affect video output.
+This skill provides the same features to everyone; there is **no paid tier**. For `dbskill`, after reviewing its license and explicitly authorizing, your Main Bot can install it locally from its official upstream via `install-skills.mjs --install-restricted <name-or-source> --user-authorized`; install other items from each project's official channel. Only `ffmpeg`, `yt-dlp` and the renderer you choose (`hyperframes` / `remotion`) actually affect video output.
 </details>
 
 <details>
 <summary><b>Will it mess up my project?</b></summary>
 
-Scripts probe read-only by default, back up before writing, and always confirm deletions. The team rules require reading a file before editing and verifying absolute paths before moving.
+Start with the read-only preview. Approve writes only after checking targets, backups and conflicts. [Upgrades, repairs and verification](#hive-verify)
 </details>
 
 ---
@@ -459,3 +458,11 @@ Third-party projects keep their own licenses; see the list above.
 This grew out of real scars: conflicting Node versions, mismatched local-CLI model IDs, rejected plugin approvals, truncated long notes, backups that were never restore-tested. Each one became a chapter, hoping the next person loses less time.
 
 If it helps, a ⭐ or an issue telling us where you got stuck is welcome.
+
+
+defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — Locked, absent on a clean system. The following four are blocked for installation and mounting.
+
+- watch — MIT, full commit and archive digest missing
+- yt-dlp-watch — In-house original, version, license and hashes pending
+- kelip-edit — MIT, archive digest pending
+- reverse-engineer-anything — No redistribution license

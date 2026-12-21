@@ -1,7 +1,7 @@
 # 全 CLI 通用密钥文件与 DS Bot 运行时环境差异
 
 > 依据：2026-12-15 实测，同一条密钥在不同 Bot / CLI 宿主下通过 `$DSH_SECRET_*` 环境变量注入表现不一致。**结论：不要依赖宿主自动注入环境变量，统一以本机通用密钥文件为主路径。**
-> **下文 `<技能目录>` 定义（二选一）**：① 文件系统方式为 `~/.agents/skills/dsbot-hive`（Windows：`%USERPROFILE%\.agents\skills\dsbot-hive`）；② DSH 插件方式为 `preflight --stage 1 --json` 或交接卡片里的 `skill.dir`（即 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`）。
+> 工作目录指本人选定的目录，技能目录须与受管登记和实际加载路径一致。
 
 ---
 

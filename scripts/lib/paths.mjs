@@ -318,26 +318,7 @@ export function validateInstallDest(
 ) {
   const rec = recommendWorkDir({ platform, homeDir, uid, availableDrives, checkWritable });
   const recommendedWorkDir = rec.recommendedWorkDir || (platform === 'win32' ? 'D:\\ai-team' : `/opt/ai-team-${resolveCurrentUid(uid)}`);
-  const suggestedDest =
-    platform === 'win32'
-      ? `${recommendedWorkDir}\\workbench`
-      : path.posix.join(recommendedWorkDir, 'workbench');
-
-  const buildAltCmd = () => {
-    const out = ['node', 'scripts/install-workbench.mjs'];
-    let replaced = false;
-    for (let i = 0; i < originalArgs.length; i += 1) {
-      if (originalArgs[i] === '--dest' && i + 1 < originalArgs.length) {
-        out.push('--dest', suggestedDest);
-        replaced = true;
-        i += 1;
-      } else {
-        out.push(originalArgs[i]);
-      }
-    }
-    if (!replaced) out.push('--dest', suggestedDest);
-    return out.join(' ');
-  };
+  const buildAltCmd = () => '请按 README.md#hive-start 首屏原句核验，保留原状。';
 
   const check = checkPathIssues(dest, { platform, acceptSystemDrive });
   if (!check.ok) {
@@ -374,6 +355,14 @@ export function validateInstallDest(
   };
 }
 
+// 与宿主同源的目录语义。空白覆盖项回落，非空路径保留原有空格。
+export function resolveHostRoot(home, raw, fallback, platform = process.platform) {
+  const api = platform === 'win32' && !home.startsWith('/') ? path.win32 : path;
+  if (!raw?.trim()) return api.resolve(home, fallback);
+  if (raw === '~') return api.resolve(home);
+  return /^[~][\\/]/.test(raw) ? api.resolve(api.join(home,raw.slice(2))) : api.resolve(raw);
+}
+
 function joinPlatformPath(platform, ...parts) {
   const first = String(parts[0] || '');
   if (platform === 'win32' && !first.startsWith('/')) {
@@ -397,7 +386,7 @@ export function getDshCandidateRoots({
     if (!clean) return;
     if (!roots.includes(clean)) roots.push(clean);
   };
-  if (env?.DSH_HOME) pushUnique(env.DSH_HOME);
+  if (env?.DSH_HOME?.trim()) roots.push(resolveHostRoot(homeDir, env.DSH_HOME, '.dsh', platform));
   if (homeDir) pushUnique(joinPlatformPath(platform, homeDir, '.dsh'));
   if (platform === 'win32') {
     if (env?.APPDATA) {
@@ -446,7 +435,10 @@ export function findDshProfilePackageDirs({
   fsMod = fs,
   checkComplete = null,
 } = {}) {
-  const roots = getDshCandidateRoots({ platform, homeDir, env });
+  // 显式指定宿主后，默认目录中的旧配置不属于生效的插件来源。
+  const roots = env?.DSH_HOME?.trim()
+    ? [resolveHostRoot(homeDir, env.DSH_HOME, '.dsh', platform)]
+    : getDshCandidateRoots({ platform, homeDir, env });
   const found = [];
   const seen = new Set();
   const addIfMatch = (cand) => {
@@ -483,7 +475,7 @@ export function findDshProfilePackageDirs({
 
 /**
  * 检测 dsbot-hive 是否同时存在「文件系统副本 (~/.agents/skills/dsbot-hive)」与「DSH 插件副本」
- * 若并存，明确告知当前实际生效副本（文件系统 rank=500 覆盖插件 rank=600）与清理命令。
+ * 按宿主目录、共享目录、插件顺序识别，文件系统软链指向同一实体时仅计一次。
  */
 export function detectDualSkillCopies({
   platform = process.platform,
@@ -491,8 +483,12 @@ export function detectDualSkillCopies({
   env = process.env,
   fsMod = fs,
 } = {}) {
-  const fsDir = joinPlatformPath(platform, homeDir, '.agents', 'skills', 'dsbot-hive');
-  const hasFsCopy = fsMod.existsSync(joinPlatformPath(platform, fsDir, 'SKILL.md'));
+  const shared = resolveHostRoot(homeDir, env?.DSH_AGENTS_HOME, '.agents', platform);
+  const host = resolveHostRoot(homeDir, env?.DSH_HOME, '.dsh', platform);
+  const fileRoots = [...new Set([host, shared].map(dir => joinPlatformPath(platform, dir, 'skills', 'dsbot-hive')))];
+  const installed = fileRoots.filter(dir => fsMod.existsSync(joinPlatformPath(platform, dir, 'SKILL.md')));
+  const fsDir = installed[0] || fileRoots.at(-1);
+  const hasFsCopy = installed.length > 0;
   const pluginDirs = findDshProfilePackageDirs({
     packageName: 'dsbot-hive',
     platform,
@@ -501,18 +497,16 @@ export function detectDualSkillCopies({
     fsMod,
     checkComplete: (dir) => fsMod.existsSync(joinPlatformPath(platform, dir, 'SKILL.md')),
   });
-  const hasDualCopy = hasFsCopy && pluginDirs.length > 0;
+  const fileCopies = new Set(installed.map(dir => fsMod.realpathSync?.(dir) || dir));
+  const hasDualCopy = fileCopies.size + pluginDirs.length > 1;
   const activeDir = hasFsCopy ? fsDir : pluginDirs[0] || '';
   const activeSource = hasFsCopy ? 'filesystem' : pluginDirs.length > 0 ? 'dsh-plugin' : 'none';
-  const removeFsCmd =
-    platform === 'win32'
-      ? `Remove-Item -Recurse -Force "${fsDir}"`
-      : `rm -rf "${fsDir}"`;
   const cleanupHint = hasDualCopy
-    ? `检测到双副本并存：当前生效的是文件系统副本 ${fsDir}（rank=500），会覆盖插件副本 ${pluginDirs[0]}（rank=600）。` +
-      `建议二选一保留：① 保留插件版 → 执行 ${removeFsCmd} 移除手动副本；② 保留文件系统版 → 在 DSH 插件页卸载 dsbot-hive 插件`
+    ? '检测到多个技能副本。宿主目录 rank=400、共享目录 rank=500、插件 rank=600。请先定位并备份，再经独立离线核验后再保留一份。'
     : '';
   return {
+    fileRoots,
+    installed,
     hasDualCopy,
     hasFsCopy,
     fsDir,
@@ -1385,4 +1379,27 @@ export function detectPluginCompatibility({
     warnings,
     upgradeOrderHint,
   };
+}
+
+export const LEGACY_STEP_MAP = Object.freeze({
+  probe: 's0-probe',
+  'host-ready': 's1-install',
+  'skills-installed': 's3-deps',
+  'bot-roster': 's5-team',
+});
+export function normalizeCompletedSteps(state) {
+  const completed = new Set();
+  const skipped = new Set();
+  for (const s of Array.isArray(state?.completedSteps) ? state.completedSteps : []) {
+    const val = String(s);
+    completed.add(val);
+    if (LEGACY_STEP_MAP[val]) completed.add(LEGACY_STEP_MAP[val]);
+  }
+  for (const s of Array.isArray(state?.skippedSteps) ? state.skippedSteps : []) {
+    skipped.add(String(s));
+  }
+  for (const s of Array.isArray(state?.skippedOptionalSteps) ? state.skippedOptionalSteps : []) {
+    skipped.add(String(s));
+  }
+  return { completed, skipped };
 }

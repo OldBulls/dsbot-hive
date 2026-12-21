@@ -226,7 +226,7 @@ test('M2.2-G5③ BFF guards: readonly 403, missing CSRF 403, invalid backend_id 
     }
     if (req.url === '/api/v1/video-mode/repair' && req.method === 'POST') {
       res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ action: body.action, state: 'ok', hint_zh: 'brew install ffmpeg' }));
+      res.end(JSON.stringify({ action: body.action, state: 'ok', snapshot: {mode_checks:[{ok:true}]}, hint_zh: 'brew install ffmpeg' }));
       return;
     }
     if (req.url.startsWith('/api/v1/media/deep-watch/') && req.method === 'POST') {
@@ -258,6 +258,7 @@ test('M2.2-G5③ BFF guards: readonly 403, missing CSRF 403, invalid backend_id 
     });
     assert.equal(roGet.status, 200);
     assert.equal(roGet.data.mode, 'offline_ocr');
+    if (!HAS_PRIVATE_OPS) assert.equal(roGet.data.extended_repair, false);
 
     // readonly POST /api/ops/video-mode -> 403
     const callsBeforeRo = fakeKb.calls.length;
@@ -305,6 +306,18 @@ test('M2.2-G5③ BFF guards: readonly 403, missing CSRF 403, invalid backend_id 
     });
     assert.equal(badDoc.status, 400);
     assert.equal(fakeKb.calls.length, callsBeforeBad, 'Invalid requests must never hit upstream 8790');
+
+    const recheck = (cookie, token, body) => httpReq(wbPort, 'POST', '/api/ops/video-mode/recheck', {
+      headers: { Cookie: cookie, 'X-CSRF-Token': token, Origin: `http://127.0.0.1:${wbPort}` }, body,
+    });
+    assert.equal((await recheck(roCookie, roCsrf, {action:'recheck'})).status,403);
+    assert.equal((await recheck(admCookie, admCsrf, {action:'clean_temp'})).status,400);
+    assert.equal((await recheck(admCookie, admCsrf, {action:'recheck',auto:true})).status,400);
+    assert.equal(fakeKb.calls.length,callsBeforeBad);
+    const checked = await recheck(admCookie,admCsrf,{action:'recheck'});
+    assert.equal(checked.status,200);
+    assert.equal(checked.data.passed,true);
+    assert.deepEqual(fakeKb.calls.at(-1).body,{action:'recheck'});
 
     // Valid switch strips extra unknown fields and forwards cleanly
     const okSwitch = await httpReq(wbPort, 'POST', '/api/ops/video-mode', {

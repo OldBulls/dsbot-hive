@@ -2,7 +2,7 @@
  * W316 学员安装引导全链路整改回归测试
  *
  * 覆盖：
- * 1) 真实 SKILL.lock（obsidian-headless/marketing-copy-psychology 拦截、kelip-edit 可装、16 分册 A 类对齐）+ 隔离区静态扫描 + 多 CLI 软链
+ * 1) 真实 SKILL.lock（obsidian-headless/marketing-copy-psychology 拦截、kelip-edit 待核、16 分册 A 类对齐）+ 隔离区静态扫描 + 多 CLI 软链
  * 2) Windows 无黑框自启（wscript.exe + start-workbench.vbs + cmd.exe /d /c + --no-warnings）与 --bind-kb-vault 状态回读
  * 3) init-kb-vault.mjs 一键 7+1 知识库骨架 + 私密库 + cn-folders.css + Bases + Web Clipper + 非破坏性 + 同步盘拦截 + 回绑工作台
  * 4) preflight.mjs 阶段 0 僵尸 Git 拦截（E-GIT-MISSING）+ paths.mjs 非默认 DSH_HOME / profiles/desktop / 双副本告警（W-SKILL-DUAL）
@@ -80,13 +80,13 @@ test('W316-1: 真实 SKILL.lock 白名单与 16 分册 A 类对齐 + 安全扫�
   assert.ok(mkt, 'SKILL.lock 应含 marketing-copy-psychology');
   assert.equal(mkt.installable, false, 'marketing-copy-psychology 应保持 autoInstall:false');
 
-  // kelip-edit 已真实锁定 MIT 40 位 commit 且可装
+  // kelip-edit 只有提交锁定，缺归档摘要
   const kelip = byName.get('kelip-edit');
   assert.ok(kelip, 'SKILL.lock 必须正式录入 kelip-edit');
-  assert.equal(kelip.installable, true, 'kelip-edit 必须可自动安装');
+  assert.equal(kelip.installable, false, 'kelip-edit 归档未核禁止安装');
   assert.equal(kelip.license, 'MIT');
 
-  // 16 分册全部 A 类技能均在真实 SKILL.lock 中可装（2.7.0 增加四项配图与一项文案审校，共 17 项）
+  // 16 分册全部 A 类技能均在真实 SKILL.lock 中可装（2.7.0 增加四项配图与一项文案审校，当前可装 16 项）
   const expectedTierA = [
     'obsidian-markdown',
     'obsidian-bases',
@@ -98,7 +98,6 @@ test('W316-1: 真实 SKILL.lock 白名单与 16 分册 A 类对齐 + 安全扫�
     'finesse-brief',
     'finesse-ui',
     'video-shotcraft',
-    'kelip-edit',
     'director-cut-studio',
     'baoyu-cover-image',
     'baoyu-article-illustrator',
@@ -134,7 +133,7 @@ test('W316-1: 真实 SKILL.lock 白名单与 16 分册 A 类对齐 + 安全扫�
     assert.equal(badRes.ok, false);
     assert.ok(badRes.findings.length >= 2, '恶意命令与 secrets.json 均应命中扫描');
 
-    // P1-1 回归：video-shotcraft / lieflat-less-ai-tone 真实 BY-NC 许可文本不得被 net-tunnel-tool 误拦，且 installFromRepo 成功
+    // P1-1 回归：video-shotcraft 真实 BY-NC 许可文本不得被 net-tunnel-tool 误拦，且 installFromRepo 成功
     const vsRepo = path.join(tmp, 'vs-repo');
     const vsSkill = path.join(vsRepo, 'video-shotcraft');
     fs.mkdirSync(path.join(vsSkill, 'references'), { recursive: true });
@@ -1054,8 +1053,9 @@ test('W316-12: 升级顺序与旧插件混搭检测（ds-bot 0.3.10 + engines.ds
       env: { DSH_HOME: fakeDsh },
       stateFile: path.join(fakeHome, '.dsbot-hive', 'state.json'),
     });
-    assert.equal(updGood.ok, true);
-    assert.equal(updGood.blocked, false);
+    assert.equal(updGood.pluginCompatibility.ok,true);
+    assert.equal(updGood.ok,false);
+    assert.equal(updGood.blocked,true,'没有目标不得通过');
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -1194,7 +1194,8 @@ test('W316-14: P1-3 CLI-only/RC 预发布版本全入口一致 + P2-4 profile �
     const updExact = checkUpdates({ homeDir: fakeHome, platform: 'darwin', env: { DSH_HOME: fakeDsh }, stateFile, runCmd: mockRunCmd });
     assert.equal(s0Exact.pluginCompatibility.ok, true, 'stage 0 对精确 0.3.0-rc.2 不得误报');
     assert.equal(s1Exact.pluginCompatibility.ok, true, 'stage 1 对精确 0.3.0-rc.2 不得误报');
-    assert.equal(updExact.ok, true, 'update check 对精确 0.3.0-rc.2 不得误报');
+    assert.equal(updExact.ok,false);
+    assert.equal(updExact.pluginCompatibility.ok, true, 'update check 对精确 0.3.0-rc.2 不得误报');
 
     // 3. P2-4：desktop 激活且兼容、未激活 web profile 有旧 ds-bot@0.3.10 → 不阻断主流程，仅出 warning 并标明 profile=web
     const desktopProf = path.join(fakeDsh, 'profiles', 'desktop');
@@ -1303,7 +1304,7 @@ test('W316-15: W321 横幅 SVG 胶囊居中对齐 + bot-roster 分组布局（1�
 
   // 2. templates/bot-roster.json 有序分组 sections 与每角色 section 字段契约
   const roster = JSON.parse(readRepo('templates/bot-roster.json'));
-  assert.equal(roster.rosterVersion, '3.5.0', 'bot-roster.json 的 rosterVersion 应为 3.5.0');
+  assert.equal(roster.rosterVersion, '3.6.0', 'bot-roster.json 的 rosterVersion 应为 3.6.0');
   assert.ok(Array.isArray(roster.sections), 'bot-roster.json 必须包含顶层 sections 数组');
   assert.deepEqual(
     roster.sections.map((s) => s.order),

@@ -14,6 +14,10 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import os from 'node:os';
+import { createHash } from 'node:crypto';
+import {checkRenderChain, requireReleaseRender, shellPath} from './lib/render-policy.mjs';
+import { inventoryPath, prepareIndexUpdate, regular, verifyInventory } from './lib/upgrade-coverage.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -428,6 +432,54 @@ function verifyGitCommitForVersion({ gitCwd, commit, expectedName, expectedVersi
   }
 }
 
+// X 是可安装本体，Y 仅回写索引及两个关联摘要。逐个校验原始对象，
+// 不用工作区的替换引用、过滤器或未跟踪文件拼出另一份待测母版。
+function verifyReleaseSource(gitCwd, root, commit, render = false) {
+  const git = (...args) => execFileSync('git', ['--no-replace-objects', ...args], {
+    cwd: gitCwd, stdio: ['ignore','pipe','pipe'], maxBuffer: 8 * 1024 * 1024,
+    env: {...process.env, GIT_NO_LAZY_FETCH: '1'},
+  });
+  if (git('cat-file', '-t', commit).toString().trim() !== 'commit')
+    throw Error('source.commit 必须直接指向本体提交');
+  const index = 'docs/plugin-index/index.json';
+  const derived = new Set([index, inventoryPath, 'scripts/update.mjs']);
+  const inv = verifyInventory(root);
+  const pending = new Set([...Object.keys(inv.files), inventoryPath, '.gitignore']);
+  const tree = git('ls-tree','-rz','--full-tree',commit).toString().split('\0').filter(Boolean);
+  const copy = fs.mkdtempSync(path.join(os.tmpdir(), 'hive-index-source-'));
+  try {
+    for (const row of tree) {
+      const [,mode,id,file] = /^(100644|100755) blob ([0-9a-f]{40})\t(.+)$/u.exec(row) || [];
+      if (!pending.delete(file)) throw Error('source.commit 包含未登记文件或非普通文件');
+      const local = regular(root, file);
+      const bytes = derived.has(file) ? git('cat-file','blob',id) : fs.readFileSync(local);
+      const actual = createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+      if (actual !== id) throw Error('source.commit 与验收文件不一致：'+file);
+      const target = regular(copy, file);
+      fs.mkdirSync(path.dirname(target), {recursive:true});
+      fs.writeFileSync(target, bytes, {flag:'wx',mode:parseInt(mode,8)});
+    }
+    if (pending.size) throw Error('source.commit 缺少发行文件：'+pending.values().next().value);
+    // 在临时副本重演 X 到当前索引的唯一合法变换，禁止借更新摘要夹带脚本改动。
+    const finish = prepareIndexUpdate(copy);
+    fs.copyFileSync(regular(root,index), regular(copy,index));
+    finish();
+    for (const file of derived) {
+      if (!fs.readFileSync(regular(copy,file)).equals(fs.readFileSync(regular(root,file))))
+        throw Error('source.commit 与索引回写内容不符：'+file);
+    }
+    const shell = path.join(copy,'templates','workbench-shell');
+    checkRenderChain(shell,true);
+    if (render) {
+      requireReleaseRender(shell);
+      verifyInventory(copy);
+      verifyInventory(root);
+    }
+  } finally {
+    fs.rmSync(copy, {recursive:true,force:true,maxRetries:3});
+  }
+}
+
 export function checkExistingIndex({
   repoRoot = REPO_ROOT,
   outDir = DEFAULT_OUT_DIR,
@@ -457,6 +509,12 @@ export function checkExistingIndex({
     if (!fs.existsSync(iconFile)) throw new Error(`索引引用的相对图标文件不存在：${iconFile}`);
   }
 
+  const release = fs.existsSync(path.join(repoRoot,'scripts/lib/render-policy.mjs')) ||
+    fs.existsSync(path.join(repoRoot,inventoryPath));
+  if (release && (!checkGit || latest.source.type !== 'git' || Object.hasOwn(latest.source,'path') ||
+      latest.source.url !== pkg.repository?.url?.replace(/^git\+/, '').replace(/\.git$/, ''))) {
+    throw Error('发行索引必须核验公开仓根目录的 Git 本体提交');
+  }
   let gitVerified = false;
   let gitSkipReason = '';
   const gitVersions = entry.versions.filter((v) => v.source?.type === 'git');
@@ -471,8 +529,13 @@ export function checkExistingIndex({
           expectedVersion: verEntry.version,
         });
       }
+      if (release) {
+        const root = fs.existsSync(path.join(repoRoot, 'sync.manifest.json')) ? gitCwd : repoRoot;
+        verifyReleaseSource(gitCwd, root, latest.source.commit);
+      }
       gitVerified = true;
     } else {
+      if (release) throw Error('无法读取发行索引对应的公开仓本体提交');
       gitSkipReason = skipReason || 'skipped';
     }
   }
@@ -565,6 +628,13 @@ function main() {
   });
 
   const pkg = readJson(path.join(REPO_ROOT, 'package.json'));
+  shellPath();
+  const finishIndex = opts.outDir === DEFAULT_OUT_DIR ? prepareIndexUpdate(REPO_ROOT) : null;
+  if (opts.noGitCheck) throw Error('生成插件索引必须核实本体提交');
+  const {gitCwd} = resolveGitRepoForIndexCheck(REPO_ROOT,opts.gitRepoDir);
+  if (!gitCwd) throw Error('生成插件索引必须使用可核验的公开仓');
+  verifyGitCommitForVersion({gitCwd,commit,expectedName:pkg.name,expectedVersion:pkg.version});
+  verifyReleaseSource(gitCwd, REPO_ROOT, commit, true);
   fs.mkdirSync(path.join(opts.outDir, 'icons'), { recursive: true });
   const srcIcon = path.join(REPO_ROOT, String(pkg.icon || 'icon.svg'));
   const dstIcon = path.join(opts.outDir, 'icons', `${pkg.name}.svg`);
@@ -574,6 +644,7 @@ function main() {
   const indexPath = path.join(opts.outDir, 'index.json');
   fs.writeFileSync(indexPath, JSON.stringify(indexDoc, null, 2) + '\n', 'utf8');
 
+  finishIndex?.();
   const verified = checkExistingIndex({
     repoRoot: REPO_ROOT,
     outDir: opts.outDir,

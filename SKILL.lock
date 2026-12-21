@@ -2,6 +2,14 @@
   "$schema": "https://dsbot-hive.local/schema/skill-lock.v1.json",
   "lockVersion": "1.0.0",
   "generatedAt": "2026-12-18",
+  "routerBlocked": {"watch": ["不可用，禁止安装或挂载。第三方 MIT，缺完整提交和原始归档摘要", "MIT, full commit and archive digest missing", "MIT、完全なコミットとアーカイブのハッシュ未確認", "MIT, 전체 커밋과 원본 해시 미확인"], "yt-dlp-watch": ["不可用，禁止安装或挂载。自研原稿、版本、许可及逐件摘要待核", "In-house original, version, license and hashes pending", "自社原稿・版・許諾・ハッシュ未確認", "자체 원본, 버전, 라이선스 및 해시 미확인"], "kelip-edit": ["不可用，禁止安装或挂载。第三方 MIT，原始归档摘要待核", "MIT, archive digest pending", "MIT、アーカイブのハッシュ未確認", "MIT, 원본 해시 미확인"], "reverse-engineer-anything": ["不可用，禁止安装或挂载。无再分发许可", "No redistribution license", "再配布許諾なし", "재배포 허가 없음"]},
+  "bundledSkills": {
+    "skill-orchestrator": {"files":21,"license":"MIT","sha256":"3c63aba9faa88f12e49a494d8afc731125676eb82fcff932f6ae9728497d447d"},
+    "zh-draft-polish": {
+      "files": 9,
+      "sha256": "77d5cb429c2eedce4f0d558f1bc121d8ca34913cca7a2c497fb81f1282d36633"
+    }
+  },
   "bundledDeskCamera": {
     "version": "2.7.1",
     "sha256": {
@@ -195,48 +203,6 @@
       "note": "v4.5.0 上游共 40 个技能目录（含 dbs 总控），锁表重点列 18 项。另有 22 项未登记（dbs-action / dbs-ai-check / dbs-benchmark / dbs-chatroom / dbs-chatroom-austrian / dbs-computer-use / dbs-content-value / dbs-decision / dbs-deconstruct / dbs-goal-hold / dbs-good-question / dbs-install-skill / dbs-restore / dbs-save / dbs-speak-human / dbs-spread / dbs-standard-answer / dbs-sync-to-dondon / dbs-team-drive / dbs-theory-grounding / dbs-update / dbs-video-info-overlay）。"
     },
     {
-      "id": "lieflat-less-ai-tone",
-      "displayName": "lieflat-less-ai-tone 去 AI 味 Skill",
-      "upstream": "https://github.com/larashero3-dotcom/lieflat-less-ai-tone",
-      "pinnedCommitSha": "fe77df00a27cf94428632ad449a4aecdcb83db41",
-      "tarballSha256": "ec317c8f8ba620b898665bf602e5d6d26f9d3501e8cdad92b1f4b624f3e1908f",
-      "verifiedBy": "git ls-remote HEAD + codeload tarball sha256",
-      "license": {
-        "spdx": "CC-BY-NC-4.0",
-        "verifiedFrom": "上游 LICENSE 首行 'Attribution-NonCommercial 4.0 International (CC BY-NC 4.0)'",
-        "commercialUse": false,
-        "redistribution": "条件允许但禁商用",
-        "note": "NonCommercial：付费社群教学包属商业用途，禁止打包分发；仅可提供链接由学员自行安装（署名 shiujan）。",
-        "verdict": "RESTRICTED-NO-BUNDLE"
-      },
-      "groups": ["optional-growth"],
-      "tier": "按需选装",
-      "install": {
-        "method": "禁止自动安装、禁止随包分发；仅在用户明确授权后由本机从官方上游安装（官方 `npx skills add larashero3-dotcom/lieflat-less-ai-tone` 或按锁定 commit 隔离扫描装到用户本机）",
-        "targetPathUnix": "~/.agents/skills/lieflat-less-ai-tone/（用户明确授权后仅装在本机，本 Skill 不打包）",
-        "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\lieflat-less-ai-tone\\（同上）",
-        "sourceSubPath": "/",
-        "autoInstall": false,
-        "distributionAllowed": false,
-        "userAuthorized": {
-          "enabled": true,
-          "officialInstallMethod": "npx-skills-cli",
-          "officialCommand": "npx skills add larashero3-dotcom/lieflat-less-ai-tone",
-          "officialCommandArgs": ["skills", "add", "larashero3-dotcom/lieflat-less-ai-tone"],
-          "officialCommandNonInteractive": false,
-          "officialInstallUrl": "https://github.com/larashero3-dotcom/lieflat-less-ai-tone#8-安装与使用",
-          "verifiedFrom": "pinned commit fe77df00a27cf94428632ad449a4aecdcb83db41 README.md §8 安装与使用 + LICENSE（CC BY-NC 4.0）",
-          "directPinnedFetchAllowed": true,
-          "recommendedBots": ["📝爆款文案"],
-          "licenseSummary": "CC BY-NC 4.0（署名-非商业性使用，Copyright (c) 2026 shiujan）：仅限非商业性使用且须保留 shiujan 署名与许可链接；商业使用须到 https://lieflat.work/skills/less-ai-tone/#pricing 购买授权；严禁打包进付费课程/教学包。",
-          "personalUseReminder": "仅限你本机非商业使用并保留 shiujan 署名；如需商用请向作者另购授权，切勿再分发或打包。"
-        }
-      },
-      "skills": [
-        { "name": "lieflat-less-ai-tone", "purpose": "按白名单规则清理写作中的 AI 痕迹", "group": "optional-growth" }
-      ]
-    },
-    {
       "id": "video-shotcraft",
       "displayName": "video-shotcraft 产品片/镜头卡 Skill",
       "upstream": "https://github.com/Vincentwei1021/video-shotcraft",
@@ -382,8 +348,8 @@
         "targetPathUnix": "~/.agents/skills/kelip-edit/",
         "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\kelip-edit\\",
         "sourceSubPath": "/",
-        "autoInstall": true,
-        "distributionAllowed": true
+        "autoInstall": false,
+        "distributionAllowed": false
       },
       "skills": [
         {
@@ -565,7 +531,7 @@
     },
     {
       "id": "locally-authored-skills",
-      "items": ["engineering-discipline", "finesse-brief", "finesse-ui", "goal-grill", "session-resource-governor", "hyperframes", "remotion", "koubo-video", "sound-effects", "sfxmint", "earshot", "watch", "ego-browser", "office*", "reverse-engineer-anything"],
+      "items": ["engineering-discipline", "goal-grill", "session-resource-governor", "hyperframes", "remotion", "koubo-video", "sound-effects", "sfxmint", "earshot", "watch", "ego-browser", "office*", "reverse-engineer-anything"],
       "reason": "本地自建或从非公开渠道获得，无公开上游可锁定；发版前须过 sanitize-scan 脱敏与红队审查，不参与第三方自动安装。"
     }
   ],
@@ -577,12 +543,12 @@
     }
   ],
   "summary": {
-    "sourcesTotal": 12,
-    "autoInstallable": 9,
-    "restrictedNoBundle": 2,
+    "sourcesTotal": 11,
+    "autoInstallable": 8,
+    "restrictedNoBundle": 1,
     "paidExcluded": 1,
-    "unknownHold": 0,
+    "unknownHold": 1,
     "coreRequiredSources": 2,
-    "optionalSources": 10
+    "optionalSources": 9
   }
 }

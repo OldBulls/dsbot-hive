@@ -73,6 +73,10 @@ function parseArgs(argv) {
     if (a.startsWith('--')) {
       const k = a.slice(2);
       const next = argv[i + 1];
+      if (k.startsWith('chrome=') || (k === 'chrome' &&
+          (Object.hasOwn(flags, k) || !next?.trim() || next.startsWith('--')))) {
+        throw new Error('请仅指定一次 --chrome <独立无头程序绝对路径>，路径有空格时请加引号');
+      }
       if (next && !next.startsWith('--')) {
         flags[k] = next;
         i++;
@@ -425,18 +429,13 @@ async function cmdWorks(sub, arg, flags) {
   }
 }
 
-const SKILL_DIR_HINT =
-  '（<技能目录> 为 ~/.agents/skills/dsbot-hive 或 DSH 插件的 profiles/<profile>/node_modules/dsbot-hive，以 preflight --stage 1 --json 的 skill.dir 为准）';
+const AUTOSTART_HINT =
+  '已保持原状。请将官方仓库首屏的同一句话发给助手，由助手按官方版本清单执行卡核验。';
 
 function cmdInstallLaunchd() {
   const { src, dst } = resolveLaunchdPaths();
   if (!fs.existsSync(src)) {
-    console.error(
-      `当前工作台目录未内置 launchd 模板文件（${src}）。\n` +
-      '2.0 工作台的跨平台开机自启统一由安装器管理，请执行：\n' +
-      '  node <技能目录>/scripts/install-workbench.mjs --autostart --target <工作台目录>\n' +
-      SKILL_DIR_HINT
-    );
+    console.error('工作台缺少开机自启模板。' + AUTOSTART_HINT);
     process.exit(1);
   }
   fs.mkdirSync(path.dirname(dst), { recursive: true });
@@ -454,11 +453,7 @@ function cmdInstallLaunchd() {
 function cmdUninstallLaunchd() {
   const { dst } = resolveLaunchdPaths();
   if (!fs.existsSync(dst)) {
-    console.log(
-      `未检测到对应的 LaunchAgent 文件（${dst}）。若通过 2.0 安装器配置自启，请执行：\n` +
-      '  node <技能目录>/scripts/uninstall-workbench.mjs --target <工作台目录>\n' +
-      SKILL_DIR_HINT
-    );
+    console.log('未找到对应的开机自启项。' + AUTOSTART_HINT);
     return;
   }
   const uid = process.getuid();
@@ -502,7 +497,9 @@ function printCoverUsage(exitCode = 1) {
       '      按 90/10 默认分流与轮换策略选择封面模板（旗舰档 --tier flagship / --key 仅返回指引，绝不自动触发付费生图）',
       '  render --style <id> --platform <p> [--variant <v>] --vars <变量JSON文件路径> --out <dir|.png>',
       '         [--out-root <dir>] [--tier routine|flagship] [--key] [--legacy-size] [--chrome <path>] [--registry <path>]',
-      '      调用本机无头 Chrome/Chromium 渲染封面 PNG 并校验 IHDR 像素尺寸（--key 与 --tier routine 不能同传）',
+      '      离线批量排版仅用独立 chrome-headless-shell，校验 PNG 尺寸，不回退桌面浏览器。',
+      '      日常登录、网页截图与交互验收优先用 ego-lite。--key 与 --tier routine 不能同传。',
+      '      发行专项：node test/m115-w369-cover-cli.test.mjs --real-render（普通回归使用模拟）',
       '  record --platform <p> [--variant <v>] [--template <id>] [--tier routine|flagship] [--key]',
       '         [--date YYYY-MM-DD] [--work-id <id>] [--title <标题>] [--registry <path>] [--usage <path>]',
       '      并发安全地记录封面选用（SQLite 事务或 JSON 独占锁，支持 routine 与 flagship 统计）',
@@ -875,6 +872,7 @@ function cmdCover(sub, flags) {
     const chrome = detectChromeBinary({
       explicitPath: typeof flags.chrome === 'string' ? flags.chrome : cfg?.cover?.chromePath || '',
     });
+    if (!chrome.found) process.exitCode = 1;
     const registryExists = fs.existsSync(registryPath);
     let styleCount = 0;
     let registryError = null;

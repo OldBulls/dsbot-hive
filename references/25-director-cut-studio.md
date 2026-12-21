@@ -1,5 +1,7 @@
 # 25 · 视频导演编排与质量门禁（`director-cut-studio`，可选 A 类）
 
+> 蜂群只用[首屏原句](../README.md#hive-start)和[官方版本清单执行卡](20-update-prompt.md)。未按官方版本清单核对前停止。下文阶段操作仅供核对后查阅。
+
 > **可选声明**：`director-cut-studio`（导演级视频工坊）是 **A 类可选技能**，**不装完全不影响多 Bot 底座、知识库与工作台的日常使用**；当你开始做知识口播或产品宣传视频时启用它，用来统一导演编排与质量把关。
 > **来源与许可**：独立公开仓 [OldBulls/director-cut-studio](https://github.com/OldBulls/director-cut-studio)（**MIT**，`Copyright (c) 2026 OldBulls`），纯文本技能加零依赖 Node 脚本，不含第三方代码、媒体、字体或商业渲染器。
 
@@ -77,7 +79,7 @@
   # 或仅单装这一个技能：
   node <技能目录>/scripts/install-skills.mjs --only director-cut-studio
   ```
-- **2.0.x 老用户升级**：运行 `node <技能目录>/scripts/update.mjs check --json` 与 `upgrade-audit.mjs` 时会自动检出新增 A 类技能并提示一键补装。
+- 老用户补齐先按[官方版本清单执行卡](20-update-prompt.md)核验，再核对新增技能。
 - **角色协同（按 `references/16-skill-attachment-matrix.md`）**：属本机全局发现技能（无需逐 Bot 调 `attach_capability`）。**主用 `🎬视频剪辑`**，按环节协同 **`🎨视觉设计`**（皮肤、版式与产品页面镜头）、**`📝爆款文案`**（锁稿与双轨文本）、**`💡增长策划`**（选题与对标拆解）与 **`📚知识管家`**（参考资料归档）。
 
 ---

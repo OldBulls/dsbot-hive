@@ -27,7 +27,7 @@ test('写作模板的字数、积木编号、索引、分册与六平台门禁',
     for (const guide of [a,b]) assert.ok(read(file).includes(guide),file);
   }
   const draft = read('references/' + a);
-  for (const word of ['全自动（默认）','强制暂停等确认','2–3 块','拟改','F 指纹','非商用','未过','dbs-content-risk-check',
+  for (const word of ['默认在母稿','平台适配之前暂停一次','明确选择全自动','2–3 块','拟改','保真复测','商用稿','未过','dbs-content-risk-check',
     'zhihu_ai_trace_check.py','dbs-wechat-html','知乎','小红书','抖音','B站','微信视频号','微信公众号']) assert.ok(draft.includes(word),word);
   const guide = read('references/' + b);
   assert.deepEqual([...guide.matchAll(/^## (.)、/gm)].map(x=>x[1]),[...'〇一二三四五']);

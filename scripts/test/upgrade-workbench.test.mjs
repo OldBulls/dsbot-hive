@@ -13,6 +13,13 @@ import path from 'node:path';
 import test from 'node:test';
 import { computePlan, loadManifest, upgrade } from '../upgrade-workbench.mjs';
 
+// 这里的最小项目不含渲染器，显式路径透传由完整母版及升级入口用例验证。
+test.beforeEach(t => {
+  const previous = process.env.WB_CHROME_PATH;
+  delete process.env.WB_CHROME_PATH;
+  t.after(() => { if (previous !== undefined) process.env.WB_CHROME_PATH = previous; });
+});
+
 function sha(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
 }
@@ -94,7 +101,7 @@ test('改过的文件被跳过，新版落到 .upgrade/conflicts', async () => {
 
   const result = await quietly(() => upgrade({ target, packageDir: pkg, backupDir: tmpdir('bk'), skipSelftest: true }));
 
-  assert.equal(result.ok, true);
+  assert.equal(result.ok, false);
   assert.equal(result.counts.overwrite, 1);
   assert.equal(result.counts.conflict, 1);
   assert.equal(fs.readFileSync(path.join(target, 'src/server.mjs'), 'utf8'), 'v2 server', '未改动的应被覆盖');
@@ -208,10 +215,11 @@ test('没有上一版清单时默认保守：只加新增，已存在的一律�
   assert.equal(plan.overwrite.length, 0);
 
   const forced = computePlan({ target, pkgManifest: loadManifest(pkg), prevManifest: null, assumePristine: true });
-  assert.equal(forced.overwrite.length, 1);
+  assert.equal(forced.overwrite.length, 0);
+  assert.equal(forced.conflict.length, 1);
 
   const result = await quietly(() => upgrade({ target, packageDir: pkg, backupDir: tmpdir('bk'), skipSelftest: true }));
-  assert.equal(result.ok, true);
+  assert.equal(result.ok, false);
   assert.equal(fs.readFileSync(path.join(target, 'src/server.mjs'), 'utf8'), 'unknown origin');
 });
 
@@ -275,7 +283,7 @@ test('冲突文件走 WB_UPGRADE_CONFLICT_PATHS 豁免静态文案断言，非�
   write(target, 'public/components/help.js', 'export const HELP = "old-copy"; /* user-tweak */\n');
 
   const result = await quietly(() => upgrade({ target, packageDir: pkg, backupDir: bk }));
-  assert.equal(result.ok, true, `预期升级通过，实得：${JSON.stringify(result)}`);
+  assert.equal(result.ok, false, `冲突不得报通过，实得：${JSON.stringify(result)}`);
   assert.equal(result.counts.overwrite, 1);
   assert.equal(result.counts.conflict, 1);
   assert.equal(result.counts.add, 1);

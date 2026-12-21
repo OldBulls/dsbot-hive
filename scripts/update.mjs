@@ -1,11 +1,12 @@
 #!/usr/bin/env node
+// hive-inventory:13f2e0f7515fb8bbfe05f63884869d00bc8018d864cb9bb9f0495166e5758da5
 /**
  * 统一版本升级与迁移入口（scripts/update.mjs · §7.1–§7.6）
  *
  * 子命令：
  *   node scripts/update.mjs check [--target <目录>] [--json]
- *   node scripts/update.mjs apply --target <目录> [--yes] [--dry-run] [--template-dir <目录>] [--backup-dir <目录>] [--skip-start]
- *   node scripts/update.mjs self [--on-dirty backup-reset|stash|merge-md] [--skill-dir <目录>] [--backup-dir <目录>] [--json]
+ *   node scripts/update.mjs flow --json（预演；仅供只读诊断）
+ *   独立离线包只提供本地诊断。
  *
  * 硬规则：
  *   - 判定链直白分支，无迁移器注册表（§7.2）；
@@ -15,6 +16,8 @@
  *   - 路径 B（2.0.x 增量）复用 upgrade-workbench.mjs，版本基准只读写 .workbench/installed.json，归档残留 state.json.1x-bak。
  */
 import crypto from 'node:crypto';
+import {core as verifyCore,regular,hashAt} from './lib/upgrade-coverage.mjs';
+import {discoverTargets} from './lib/upgrade-disk.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -25,7 +28,6 @@ import { installWorkbench, SKILL_ROOT } from './install-workbench.mjs';
 import { upgrade as upgradeIncremental, timestamp as upgradeTimestamp } from './upgrade-workbench.mjs';
 import { migrateV1AutomationToWorks } from './migrations/v1-automation-to-works.mjs';
 import { detectPluginCompatibility, probeOptionalTranscription } from './lib/paths.mjs';
-import { rescuePlaybooksFromSkill } from './playbook-merge.mjs';
 
 const DEFAULT_BACKUP_ROOT = path.join(os.homedir(), '.dsbot-hive', 'backups');
 const DEFAULT_HIVE_STATE_FILE = path.join(os.homedir(), '.dsbot-hive', 'state.json');
@@ -120,15 +122,37 @@ export function decide(dir, { skillDir = SKILL_ROOT, skillSchema = null, targetV
   const instExists = fs.existsSync(instPath);
   const inst = instExists ? readJsonSafe(instPath) : null;
 
-  if (!instExists) {
+  if (!instExists || inst?.schema===1) {
+    // 一代身份必须绑定本目录的服务文件。单独的代数、空清单或普通数据库均不足以切换目录。
     const cm = readJsonSafe(path.join(absDir, 'core-manifest.json'));
     const st1x = readJsonSafe(path.join(absDir, 'state.json'));
-    if (String(cm?.version || '').startsWith('1.') || String(st1x?.workbenchVersion || '').startsWith('1.')) {
-      return { kind: 'migrate-1x-to-2', inferredVersion: String(cm?.version || st1x?.workbenchVersion) };
-    }
-    if (fs.existsSync(path.join(absDir, 'src', 'server.mjs')) || fs.existsSync(path.join(absDir, '.workbench', 'modules'))) {
-      return { kind: 'migrate-1x-to-2', inferredVersion: 'unknown-1.x', needConfirm: true };
-    }
+    const versions=[cm?.version,st1x?.workbenchVersion,inst?.workbenchVersion].filter(v=>v!==undefined);
+    const server=path.join(absDir,'src/server.mjs');
+    const localServer=fs.lstatSync(server,{throwIfNoEntry:false})?.isFile() &&
+      fs.lstatSync(path.dirname(server)).isDirectory();
+    try {
+      const pkgPath=regular(absDir,'package.json');
+      const legacyPackage=readJsonSafe(pkgPath);
+      const name='ai-team-workbench-shell';
+      const namedPackage=legacyPackage?.name===name && legacyPackage.version===versions[0];
+      const hasManifest=fs.existsSync(regular(absDir,'core-manifest.json'));
+      const consistent=(!fs.existsSync(pkgPath)||namedPackage) &&
+        (!fs.existsSync(regular(absDir,'state.json'))||!!st1x?.workbenchVersion) &&
+        (!instExists||!!inst.workbenchVersion) && (cm?.template===undefined||cm.template===name) &&
+        versions.length && versions.every(v=>typeof v==='string'&&isValidSemver(v)&&v.startsWith('1.')&&v===versions[0]);
+      if(consistent && localServer && hashAt(absDir,'rules/default-lexicon.json')){
+        const files=hasManifest?verifyCore(absDir,false).files:[];
+        // 一代允许学员编辑默认词表，仍要求它存在，迁移按个人文件保留。
+        const identified=hasManifest
+          ? (cm?.template===name||namedPackage) && files.some(f=>f.path==='src/server.mjs') &&
+            files.every(f=>{
+              const actual=hashAt(absDir,f.path);
+              return actual===f.sha256 || (f.path==='rules/default-lexicon.json' && !!actual);
+            })
+          : namedPackage && Number.isFinite(Date.parse(st1x?.installedAt||inst?.installedAt));
+        if(identified) return {kind:'migrate-1x-to-2',inferredVersion:versions[0],fromVersion:versions[0]};
+      }
+    } catch { /* 缺件、摘要或身份不符均转待定位，禁止切换。 */ }
     if (!fs.existsSync(absDir) || isDirEmpty(absDir)) {
       return { kind: 'fresh' };
     }
@@ -154,13 +178,9 @@ export function decide(dir, { skillDir = SKILL_ROOT, skillSchema = null, targetV
     return {
       kind: 'blocked',
       code: 'SKILL_TOO_OLD',
-      msg: '工作台代数高于当前技能，请先运行 update.mjs self 升级技能，绝不降级',
+      msg: '工作台代数较高，保留原版并重新核对独立制品',
     };
   }
-  if (inst.schema === 1) {
-    return { kind: 'migrate-1x-to-2', fromVersion: String(inst.workbenchVersion || '1.x') };
-  }
-
   // inst.schema === 2
   if (!isValidSemver(inst.workbenchVersion)) {
     return {
@@ -185,7 +205,7 @@ export function decide(dir, { skillDir = SKILL_ROOT, skillSchema = null, targetV
             ? String(inst.components.core.coreManifestSha256)
             : null;
           const localFileSha = fs.existsSync(localManifestPath) ? sha256File(localManifestPath) : null;
-          const installedSha = recordedSha || localFileSha;
+          const installedSha = recordedSha && localFileSha && recordedSha===localFileSha ? recordedSha : null;
           if (!installedSha) {
             return {
               kind: 'incremental-v2',
@@ -216,6 +236,15 @@ export function decide(dir, { skillDir = SKILL_ROOT, skillSchema = null, targetV
         }
       }
     }
+    if(manifestDir) {
+      const tpl=readJsonSafe(path.join(manifestDir,'core-manifest.json'));
+      if(!tpl?.files?.length || tpl.version!==pkgVer) return {kind:'blocked',code:'INVALID_MANIFEST',msg:'目标清单缺损或版本不符'};
+      for(const f of tpl.files){
+        if(!f.path || /(^[\\/]|\.\.|:)/.test(f.path) || !/^[a-f0-9]{64}$/.test(f.sha256)) return {kind:'blocked',code:'INVALID_MANIFEST'};
+        const local=path.join(absDir,f.path);
+        if(!fs.existsSync(local)||sha256File(local)!==f.sha256) return {kind:'incremental-v2',reason:'disk-drift',fromVersion:pkgVer,toVersion:pkgVer};
+      }
+    }
     return { kind: 'up-to-date', version: inst.workbenchVersion };
   }
   if (cmp > 0) {
@@ -230,7 +259,8 @@ export function decide(dir, { skillDir = SKILL_ROOT, skillSchema = null, targetV
 
 function gitRun(skillDir, args, { allowFail = false, trim = true } = {}) {
   try {
-    const raw = execFileSync('git', ['-C', skillDir, ...args], {
+    const raw = execFileSync('git', ['-C', skillDir, '-c', 'core.fsmonitor=false', ...args], {
+      env: {...process.env, GIT_NO_LAZY_FETCH:'1', GIT_ALLOW_PROTOCOL:'', GIT_OPTIONAL_LOCKS:'0', GIT_TERMINAL_PROMPT:'0'},
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -315,188 +345,13 @@ export function parsePorcelain(porcelain) {
   return entries;
 }
 
-function removeEmptyParentDirs(filePath, stopDir) {
-  let cur = path.dirname(path.resolve(filePath));
-  const stop = path.resolve(stopDir);
-  while (cur !== stop && cur.startsWith(stop + path.sep)) {
-    try {
-      if (fs.readdirSync(cur).length > 0) break;
-      fs.rmdirSync(cur);
-      cur = path.dirname(cur);
-    } catch {
-      break;
-    }
-  }
+/** 兼容旧调用方。所有目录类型在读取路径及备份前统一停止。 */
+export function runSelfUpdate() {
+  return {ok:false,completed:false,blocked:true,code:'OFFLINE_ONLY',
+    next:'旧入口停止，请按 references/20-update-prompt.md 核对官方首屏原句。'};
 }
 
-/**
- * §7.3 `update.mjs self`：技能自身更新，本地有改动提供三出口（backup-reset / stash / merge-md）
- */
-export function runSelfUpdate({
-  skillDir = SKILL_ROOT,
-  onDirty = '',
-  backupDir = DEFAULT_BACKUP_ROOT,
-  playbookLocalDir = path.join(process.env.HOME || process.env.USERPROFILE || os.homedir(), '.dsbot-hive', 'playbook-local'),
-  remote = 'origin',
-  branch = '',
-} = {}) {
-  const dir = path.resolve(skillDir);
-  const realDir = fs.existsSync(dir) ? fs.realpathSync(dir) : dir;
-  const normalizedDir = dir.split(path.sep).join('/');
-  const normalizedReal = realDir.split(path.sep).join('/');
-  if (normalizedDir.includes('/node_modules/dsbot-hive') || normalizedReal.includes('/node_modules/dsbot-hive')) {
-    return {
-      ok: true,
-      pluginManaged: true,
-      mode: 'dsh-plugin',
-      skillDir: dir,
-      msg: '当前 dsbot-hive 通过 DeepSeek Harness 插件安装（位于 node_modules/dsbot-hive），严禁手动下载 ZIP 覆盖该目录；请打开 DeepSeek Harness → 插件 → 找到 dsbot-hive 点击「更新」（更新完成后完全退出并重新打开 DSH 生效）',
-    };
-  }
-  if (!fs.existsSync(path.join(dir, '.git'))) {
-    const ts = upgradeTimestamp();
-    const bakDest = path.join(path.resolve(backupDir), `skill-${ts}`);
-    fs.mkdirSync(bakDest, { recursive: true });
-    fs.cpSync(dir, bakDest, { recursive: true, verbatimSymlinks: true });
-    return {
-      ok: true,
-      nonGit: true,
-      backupPath: bakDest,
-      msg: `非 git 安装，已整目录备份到 ${bakDest}，请下载最新发布包覆盖`,
-    };
-  }
-
-  const curBranch = branch || gitRun(dir, ['rev-parse', '--abbrev-ref', 'HEAD']).out || 'main';
-  gitRun(dir, ['fetch', remote]);
-  const upstreamRef = `${remote}/${curBranch}`;
-  const porcelain = gitRun(dir, ['-c', 'core.quotePath=false', 'status', '--porcelain', '-z', '-uall'], { trim: false }).out;
-  const dirtyEntries = parsePorcelain(porcelain);
-  const dirtyFiles = dirtyEntries.map((e) => e.path);
-
-  if (dirtyEntries.length === 0) {
-    gitRun(dir, ['pull', '--ff-only', remote, curBranch]);
-    const headAfter = gitRun(dir, ['rev-parse', '--short', 'HEAD']).out;
-    return { ok: true, mode: 'clean-ff', dirtyFiles: [], headAfter };
-  }
-
-  const allMd = dirtyFiles.every((f) => f.toLowerCase().endsWith('.md'));
-  const allowedChoices = allMd ? ['backup-reset', 'stash', 'merge-md'] : ['backup-reset', 'stash'];
-
-  if (!onDirty) {
-    return {
-      ok: false,
-      needChoice: true,
-      code: 'SKILL_DIRTY',
-      dirtyFiles,
-      choices: allowedChoices,
-      msg: `技能目录存在 ${dirtyFiles.length} 处本地改动，请传 --on-dirty ${allowedChoices.join('|')}`,
-    };
-  }
-
-  if (!allowedChoices.includes(onDirty)) {
-    throw new Error(`不允许的 --on-dirty 策略：${onDirty}（当前仅允许 ${allowedChoices.join(' / ')}）`);
-  }
-
-  // 三出口（backup-reset / stash / merge-md）操作前统一先安全救援误写进技能目录 references/17-playbook/ 的个人经验
-  const rescuedPlaybooks = rescuePlaybooksFromSkill({
-    skillDir: dir,
-    dirtyPaths: dirtyEntries.map((e) => e.path),
-    localDir: playbookLocalDir,
-  });
-
-  const doBackupReset = (alreadyRescued = rescuedPlaybooks) => {
-    const ts = `${upgradeTimestamp()}-${crypto.randomBytes(2).toString('hex')}`;
-    const bakRoot = path.join(path.resolve(backupDir), `skill-${ts}`);
-    const filesBak = path.join(bakRoot, 'files');
-    fs.mkdirSync(filesBak, { recursive: true });
-
-    const backedUp = [];
-    for (const entry of dirtyEntries) {
-      const src = path.join(dir, entry.path);
-      if (fs.existsSync(src) && fs.statSync(src).isFile()) {
-        const dest = path.join(filesBak, entry.path);
-        fs.mkdirSync(path.dirname(dest), { recursive: true });
-        fs.copyFileSync(src, dest);
-        backedUp.push({ path: entry.path, untracked: entry.untracked, sha256: sha256File(src) });
-      }
-    }
-    const diffPatch = gitRun(dir, ['-c', 'core.quotePath=false', 'diff', 'HEAD'], { allowFail: true }).out;
-    fs.writeFileSync(path.join(bakRoot, 'local-changes.patch'), diffPatch + (diffPatch ? '\n' : ''), 'utf8');
-    fs.writeFileSync(
-      path.join(bakRoot, 'manifest.json'),
-      JSON.stringify({ at: new Date().toISOString(), skillDir: dir, upstreamRef, backedUp }, null, 2) + '\n',
-      'utf8'
-    );
-
-    gitRun(dir, ['reset', '--hard', upstreamRef]);
-    for (const entry of dirtyEntries) {
-      if (entry.untracked) {
-        const p = path.join(dir, entry.path);
-        if (fs.existsSync(p)) {
-          fs.rmSync(p, { recursive: true, force: true });
-          removeEmptyParentDirs(p, dir);
-        }
-      }
-    }
-    const headAfter = gitRun(dir, ['rev-parse', '--short', 'HEAD']).out;
-    return {
-      ok: true,
-      mode: 'backup-reset',
-      backupPath: bakRoot,
-      backedUpFiles: backedUp.map((b) => b.path),
-      rescuedPlaybooks: alreadyRescued,
-      headAfter,
-    };
-  };
-
-  if (onDirty === 'backup-reset') {
-    return doBackupReset(rescuedPlaybooks);
-  }
-
-  if (onDirty === 'stash') {
-    const ts = upgradeTimestamp();
-    gitRun(dir, ['stash', 'push', '-u', '-m', `dsbot-hive-update-${ts}`]);
-    gitRun(dir, ['pull', '--ff-only', remote, curBranch]);
-    const headAfter = gitRun(dir, ['rev-parse', '--short', 'HEAD']).out;
-    return { ok: true, mode: 'stash', stashedCount: dirtyFiles.length, dirtyFiles, rescuedPlaybooks, headAfter };
-  }
-
-  // merge-md（仅全为 *.md 时进入；若冲突自动退回 backup-reset）
-  const ts = upgradeTimestamp();
-  gitRun(dir, ['stash', 'push', '-u', '-m', `dsbot-hive-merge-md-${ts}`]);
-  gitRun(dir, ['pull', '--ff-only', remote, curBranch]);
-  const pop = gitRun(dir, ['stash', 'pop'], { allowFail: true });
-  if (!pop.ok) {
-    // 发生三方合并冲突：先恢复合并冲突前的本地改动再走 backup-reset
-    gitRun(dir, ['checkout', '--theirs', '.'], { allowFail: true });
-    const res = doBackupReset(rescuedPlaybooks);
-    return { ...res, mode: 'merge-md-fallback-backup-reset', mergeConflict: true };
-  }
-  // 无冲突合并后：对已确认安全救援至 playbook-local 的未跟踪个人 playbook 文件，清理技能目录残留（校验副本字节一致，绝不删唯一副本）
-  const untrackedSet = new Set(dirtyEntries.filter((e) => e.untracked).map((e) => e.path));
-  const cleanedRescuedPlaybooks = [];
-  for (const r of rescuedPlaybooks) {
-    if (!untrackedSet.has(r.sourceRel)) continue;
-    const srcAbs = path.join(dir, ...r.sourceRel.split('/'));
-    if (!fs.existsSync(srcAbs) || !fs.statSync(srcAbs).isFile()) continue;
-    if (!r.rescuedPath || !fs.existsSync(r.rescuedPath)) continue;
-    if (!fs.readFileSync(srcAbs).equals(fs.readFileSync(r.rescuedPath))) continue;
-    fs.rmSync(srcAbs, { force: true });
-    removeEmptyParentDirs(srcAbs, dir);
-    cleanedRescuedPlaybooks.push(r.sourceRel);
-  }
-  const headAfter = gitRun(dir, ['rev-parse', '--short', 'HEAD']).out;
-  return {
-    ok: true,
-    mode: 'merge-md',
-    mergedFiles: dirtyFiles,
-    rescuedPlaybooks,
-    cleanedRescuedPlaybooks,
-    headAfter,
-  };
-}
-
-function findPendingSwitchFiles(targetDir) {
+export function findPendingSwitchFiles(targetDir) {
   const abs = path.resolve(targetDir);
   const parent = path.dirname(abs);
   if (!fs.existsSync(parent)) return [];
@@ -524,8 +379,12 @@ function findStaleV2Dirs(targetDir) {
 }
 
 function resolveV1DbPath(oldDir, oldCfg) {
+  if(oldCfg?.db_path){
+    const file=path.resolve(oldDir,String(oldCfg.db_path));
+    if(!fs.lstatSync(file,{throwIfNoEntry:false})?.isFile()) throw Error('配置指定的旧数据库缺失或不是普通文件');
+    return file;
+  }
   const candidates = [
-    oldCfg?.db_path ? path.resolve(oldDir, String(oldCfg.db_path)) : null,
     path.join(oldDir, 'workbench.sqlite'),
     path.join(oldDir, 'data', 'workbench.sqlite'),
     path.join(oldDir, 'workbench.db'),
@@ -664,7 +523,8 @@ function migrateModules(oldDir, v2Dir) {
 /**
  * 恢复上次 A7 中断留下的 .workbench-switch-*.json 事务标记
  */
-export function recoverInterruptedSwitch(switchFile) {
+export function recoverInterruptedSwitch() { return runSelfUpdate(); }
+function recoverLegacySwitch(switchFile) {
   const state = readJsonSafe(switchFile);
   if (!state) {
     fs.rmSync(switchFile, { force: true });
@@ -722,6 +582,11 @@ async function executePathA({
     };
   }
 
+  if(!isValidSemver(oldVersion)) throw Error('旧版本无效，请定位原始清单');
+  const oldCfg = readOldV1Config(absTarget);
+  if(fs.existsSync(path.join(absTarget,'config.json'))&&!oldCfg) throw Error('旧配置无法解析');
+  const oldDbPath = resolveV1DbPath(absTarget, oldCfg);
+  if(!oldDbPath || !fs.statSync(oldDbPath).size) throw Error('旧数据库缺失或为空，禁止切换');
   const v2Dir = path.join(parentDir, `${baseName}-v2`);
   const bak1xDir = path.join(parentDir, `${baseName}-1.x-${ts}`);
   const switchFile = path.join(parentDir, `.workbench-switch-${ts}.json`);
@@ -733,7 +598,7 @@ async function executePathA({
       dryRun: true,
       path: 'migrate-1x-to-2',
       target: absTarget,
-      plannedBackupDir: backupDest,
+      oldDbPath, plannedBackupDir: backupDest,
       staleV2Found: fs.existsSync(v2Dir) ? v2Dir : null,
       pendingSwitch: pendingSwitches[0]?.file || null,
     };
@@ -743,9 +608,7 @@ async function executePathA({
   fs.mkdirSync(backupDest, { recursive: true });
   fs.cpSync(absTarget, path.join(backupDest, 'workbench-dir'), { recursive: true, verbatimSymlinks: true });
 
-  const oldCfg = readOldV1Config(absTarget);
   const oldState1x = readJsonSafe(path.join(absTarget, 'state.json'));
-  const oldDbPath = resolveV1DbPath(absTarget, oldCfg);
   const backupDbPath = path.join(backupDest, 'workbench.db');
   let beforeCounts = {};
 
@@ -857,6 +720,7 @@ async function executePathA({
 
     // A3b：config.json 字段级迁移（保留 adminKeyHash/botKeyHash/keys.*，补齐 2.0 默认键，0600 权限）
     configMigration = migrateConfigFields(oldCfg, instRes.port);
+    if(oldCfg?.db_path) configMigration.migrated.db_path=path.join(absTarget,"workbench.sqlite");
     const v2CfgPath = path.join(v2Dir, 'config.json');
     fs.writeFileSync(v2CfgPath, JSON.stringify(configMigration.migrated, null, 2) + '\n', 'utf8');
     try {
@@ -1056,15 +920,8 @@ export function checkUpdates({
     activeProfile,
     ...(typeof runCmd === 'function' ? { runCmd } : {}),
   });
-  const dirSet = new Set();
-  for (const t of targets) {
-    if (t) dirSet.add(path.resolve(t));
-  }
   const hiveState = readJsonSafe(resolvedStateFile);
-  if (hiveState?.workbenchDir) dirSet.add(path.resolve(hiveState.workbenchDir));
-  if (Array.isArray(hiveState?.extraWorkbenchDirs)) {
-    for (const d of hiveState.extraWorkbenchDirs) if (d) dirSet.add(path.resolve(d));
-  }
+  const dirSet=discoverTargets({targets,state:hiveState,homeDir});
 
   let dirtyFiles = [];
   if (fs.existsSync(path.join(skillDir, '.git'))) {
@@ -1098,8 +955,8 @@ export function checkUpdates({
 
   return {
     localTranscription: probeOptionalTranscription(),
-    ok: pluginCompatibility.ok,
-    blocked: !pluginCompatibility.ok,
+    ok:false, completed:false, scope:'preview', next:'node scripts/update.mjs flow --json',
+    blocked: !pluginCompatibility.ok || !workbenches.length || workbenches.some(w=>w.decision.kind==='blocked'),
     blocking: pluginCompatibility.blocking,
     warnings: pluginCompatibility.warnings || [],
     pluginCompatibility,
@@ -1117,7 +974,7 @@ export function checkUpdates({
           to: meta.skillVersion,
           stateFile: resolvedStateFile,
           command: `node "${path.join(path.resolve(skillDir), 'scripts', 'state-ctl.mjs')}" migrate`,
-          hint: `本地 state.json 记录的技能版本（${stateRecorded || '未记录'}）落后于当前技能版本（${meta.skillVersion}），请在升级与体检补装完成后运行 state-ctl.mjs migrate 刷新状态版本`,
+          hint: `本地 state.json 记录的技能版本（${stateRecorded || '未记录'}）落后于当前技能版本（${meta.skillVersion}），state-ctl.mjs migrate 仅预览，请用 update.mjs flow 逐项复验`,
         }
       : {
           needMigrate: false,
@@ -1130,7 +987,8 @@ export function checkUpdates({
 /**
  * `update.mjs apply`：执行恢复 / 路径 A（1.x → 2.0）/ 路径 B（2.0.x 增量）
  */
-export async function applyUpdate({
+export async function applyUpdate() { return runSelfUpdate(); }
+async function legacyApply({
   target,
   skillDir = SKILL_ROOT,
   templateDir = process.env.WB_TEMPLATE_DIR || path.join(skillDir, 'templates', 'workbench-shell'),
@@ -1263,55 +1121,10 @@ const isDirectCli = (() => {
   }
 })();
 if (isDirectCli) {
-  const opts = parseCli(process.argv.slice(2));
-  (async () => {
-    if (opts.help || opts.cmd === '--help' || opts.cmd === '-h') {
-      console.log(
-        '用法：\n' +
-          '  node scripts/update.mjs check [--target <目录>] [--json]\n' +
-          '  node scripts/update.mjs apply --target <目录> [--yes] [--dry-run] [--template-dir <目录>] [--backup-dir <目录>] [--skip-start]\n' +
-          '  node scripts/update.mjs self [--on-dirty backup-reset|stash|merge-md] [--skill-dir <目录>] [--backup-dir <目录>] [--json]'
-      );
-      process.exit(0);
-    }
-    if (opts.cmd === 'check') {
-      const res = checkUpdates({
-        skillDir: opts.skillDir,
-        targets: opts.target ? [opts.target] : [],
-        templateDir: opts.templateDir,
-      });
-      console.log(JSON.stringify(res, null, 2));
-      if (!res.ok) process.exit(1);
-      return;
-    }
-    if (opts.cmd === 'self') {
-      const res = runSelfUpdate({
-        skillDir: opts.skillDir,
-        onDirty: opts.onDirty,
-        backupDir: opts.backupDir,
-      });
-      console.log(JSON.stringify(res, null, 2));
-      process.exit(res.ok ? 0 : 1);
-      return;
-    }
-    if (opts.cmd === 'apply') {
-      const res = await applyUpdate({
-        target: opts.target,
-        skillDir: opts.skillDir,
-        templateDir: opts.templateDir,
-        backupDir: opts.backupDir,
-        dryRun: opts.dryRun,
-        skipStart: opts.skipStart,
-        skipSelftest: opts.skipSelftest,
-      });
-      console.log(JSON.stringify(res, null, 2));
-      process.exit(res.ok ? 0 : 1);
-      return;
-    }
-    console.error('用法：node scripts/update.mjs <check|apply|self> [选项]');
-    process.exit(2);
-  })().catch((err) => {
-    console.error(err?.message || err);
-    process.exit(1);
-  });
+  const args=process.argv.slice(2);
+  if (args.includes('--help')||args.includes('-h')) console.log('node scripts/update.mjs flow --json');
+  else if (!['flow','check'].includes(args[0]) || args.some(a=>['self','--self','--self-update','--on-dirty'].includes(a)) || args.includes('--yes')) {
+    console.log(JSON.stringify(runSelfUpdate()));
+    process.exitCode=1;
+  } else import('./lib/upgrade-flow.mjs').then(m=>m.cli(args));
 }

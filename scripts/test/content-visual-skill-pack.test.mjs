@@ -16,7 +16,7 @@ test('内容与配图的两个自动安装来源锁定完整，营销改编版�
   const sources = new Map(lock.sources.map((s) => [s.id, s]));
   assert.equal(sources.size, lock.summary.sourcesTotal);
   assert.equal(lock.summary.optionalSources, lock.sources.filter((s) => !s.groups.includes('core-required')).length);
-  assert.equal(lock.summary.restrictedNoBundle, 2);
+  assert.equal(lock.summary.restrictedNoBundle, 1);
   for (const [id, names] of [['baoyu-skills', images], ['marketingskills', ['copy-editing']]]) {
     const source = sources.get(id);
     assert.equal(source.license.spdx, 'MIT');
@@ -56,7 +56,7 @@ test('分册 30、四语入口及四个角色覆盖十项技能，数字核实�
   const roles = JSON.parse(read('templates/bot-roster.json')).tiers.flatMap((t) => t.bots);
   const expected = {
     'growth-strategy': ['dbs-resonate', 'dbs-title-cover-intro'],
-    copywriter: ['dbs-resonate', 'copy-editing', 'dbs-content-risk-check', 'dbs-wechat-html'],
+    copywriter: ['dbs-resonate', 'copy-editing', 'zh-draft-polish', 'dbs-content-risk-check', 'dbs-wechat-html'],
     visual: ['dbs-title-cover-intro', ...images],
     video: ['dbs-script-flow', 'kelip-edit'],
   };
@@ -134,7 +134,16 @@ test('公众号打磨示例只选一个主改，闸门通过后才排版', () =>
   const example = read(chapter).split('### 文案打磨')[1].split('### 封面与配图')[0];
   const chain = example.split('\n').find((line) => line.includes('→')).split('→')
     .map((item) => item.trim().replaceAll('`', ''));
-  assert.deepEqual(chain, ['dbs-resonate', 'copy-editing', 'dbs-content-risk-check', 'dbs-wechat-html']);
-  assert.match(example, /lieflat-less-ai-tone.*替换.*copy-editing/);
-  assert.match(example, /非商用.*CC BY-NC 4\.0.*shiujan/);
+  assert.deepEqual(chain, ['dbs-resonate', 'zh-draft-polish', 'dbs-content-risk-check', 'dbs-wechat-html']);
+  assert.match(example, /个人稿和商用稿都只设一个主改/);
+  assert.match(example, /保真复测.*34-copy-atomic-blocks/);
+});
+
+test('母稿和公众号草稿都要核对段末标点，排版和刷新各核对一次', () => {
+  for (const file of [draftGuide, 'references/34-copy-atomic-blocks.md']) {
+    const text = read(file);
+    assert.match(text, /完整句按语气保留段末标点.*列表、引用/);
+    assert.match(text, /标题、图位、短语不强加标点/);
+    assert.match(text, /排版后与保存草稿刷新后.*逐段对照定稿，不能忽略标点/);
+  }
 });

@@ -7,7 +7,7 @@ import { helpButton } from '../../components/help.js';
 import { scrollAnchorIntoView, renderPager } from '../../components/pager.js';
 import { fmtTime, fmtHHMM, kbRecoveryLabel } from '../../components/format.js';
 import { makeIconTile } from '../../components/viz.js';
-import { state, withBusyButton, navigateTarget, renderRoute } from '../../components/api.js';
+import { state, withBusyButton, attentionActionProps, renderRoute } from '../../components/api.js';
 
 export function buildAttentionCenterCard(att) {
   const card = el('article', { class: 'panel att-center-card', id: 'card-alerts' });
@@ -97,8 +97,7 @@ export function buildAttentionCenterCard(att) {
               el('button', {
                 class: 'btn btn-sm btn-coral att-human-cta',
                 type: 'button',
-                text: item.cta_label_zh || '去处理',
-                onClick: () => navigateTarget(item.target || '#/ops'),
+                ...attentionActionProps(item, null, '#/ops'),
               }),
             ]),
           ]);

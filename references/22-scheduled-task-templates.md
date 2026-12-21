@@ -1,7 +1,7 @@
 # 22 · 2.0 定时任务铁律与跨平台可复制模板
 
 > 适用：阶段 7 **最后一步**（所有 Bot 建好、依赖/知识库/技能装齐、账号登录就绪后才配置）或随时重建日常定时任务。全部使用 DS Bot 原生普通定时任务 `schedule_create`（**非**零 Token `schedule_script`），完全权限下可直接执行；**安装过程中严禁创建任何「每 5 分钟汇报进度」等临时定时任务**。
-> **路径占位（建任务时替换为本机实际路径）**：`<工作目录>` 即你的总工作目录（如 `~/ai-team` / `D:\ai-team`）；`<技能目录>` 分两种安装方式二选一——① 文件系统方式为 `~/.agents/skills/dsbot-hive`（Windows：`%USERPROFILE%\.agents\skills\dsbot-hive`）；② DSH 插件方式为 `preflight --stage 1 --json` 或交接卡片里的 `skill.dir`（即 `<DSH_HOME>/profiles/<profile>/node_modules/dsbot-hive`）。
+> 工作目录指本人选定的目录，技能目录须与受管登记和实际加载路径一致。
 
 ## 一、建任务铁律（建前必看）
 

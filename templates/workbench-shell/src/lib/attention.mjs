@@ -208,6 +208,7 @@ function normalizeWbFault(f) {
     cta: tier === 'human' ? 'open_target' : null,
     cta_label_zh: tier === 'human' ? f.action_label_zh || '去处理' : null,
     target: f.target || '#/ops',
+    ...(f.id === 'VIDEO_BASE_DEPS' && f.repair_action === 'recheck' ? { repair_action: 'recheck' } : {}),
     occurrences: 1,
     escalated: false,
     created_at: Number(f.checked_at || Date.now()),

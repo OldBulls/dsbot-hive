@@ -76,6 +76,7 @@ function rel(file) {
 }
 
 function shouldInclude(relPath) {
+  if (relPath === 'src/adapters/media/vision.swift') return true;
   if (EXCLUDE_FILES.includes(relPath)) return false;
   if (EXCLUDE_PREFIXES.some((p) => relPath.startsWith(p))) return false;
   if (!ALLOWED_EXTS.has(path.extname(relPath).toLowerCase())) return false;

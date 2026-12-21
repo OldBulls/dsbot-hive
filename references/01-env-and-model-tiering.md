@@ -40,7 +40,7 @@
 | Node.js | `node -v` | **22.19+ LTS 或 24 LTS 优先** |
 | npm / pnpm | `npm -v` / `pnpm -v` | 有输出；路线 B 必须 pnpm |
 | Git | `git --version` | 有输出（macOS 须确认 Xcode CLT 真装了，防空壳弹窗） |
-| Python | `python3 --version` | **3.11 / 3.12 优先** |
+| Python | `python3 --version` | **3.11 / 3.12 优先**，完整验收必核，缺证时 `runtime/python` 待核 |
 | uv | `uv --version` | 有则用，无则按需装 |
 | SQLite | `sqlite3 --version` | 实测 FTS5 可用（见下） |
 | Obsidian / CLI | `obsidian version` | 见 `04a` |

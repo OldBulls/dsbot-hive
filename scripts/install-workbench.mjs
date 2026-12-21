@@ -2,16 +2,7 @@
 /**
  * 2.0 工作台安装器（scripts/install-workbench.mjs · §4.3 / P0-3 / P0-4 / P1-10 / P1-13）
  *
- * 用法：
- *   node scripts/install-workbench.mjs --dest <目录> --brand "<名称>" [--platforms ...]
- *        [--port 8788] [--kb-vault <目录>] [--no-start] [--autostart] [--service-name <id>]
- *        [--autostart-dir <目录>] [--no-load-autostart] [--bot-token-name WORKBENCH_BOT_TOKEN]
- *        [--show-credentials] [--json]
- *        [--migrate-from <1.x 工作台目录>] [--accept-system-drive] [--template-dir <模板目录>]
- *   node scripts/install-workbench.mjs --refresh-deps --target <工作台目录> [--no-restart] [--json]
- *   node scripts/install-workbench.mjs --configure-detect --target <工作台目录>
- *        [--bilibili-mid <UID>] [--enable-wechat-mp] [--wechat-mp-mode freepublish|masssend]
- *        [--enable-deep zhihu,douyin,...] [--disable-detect ...] [--json]
+ * 仅保留状态查询与历史实现，写入请按 README.md#hive-start 首屏原句核验。
  *   node scripts/install-workbench.mjs --status --target <工作台目录> [--json]
  */
 import crypto from 'node:crypto';
@@ -37,6 +28,18 @@ export { recommendWorkDir, validateInstallDest };
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const stopped = '旧工作台入口拒绝写入。请按 README.md#hive-start 首屏原句及 references/20-update-prompt.md 核验，保持原状。';
+function rejectWrite() { throw new Error(stopped); }
+async function rejectAsyncWrite() { rejectWrite(); }
+
+// 公开写接口在参数解构前停止。旧实现仅留作历史迁移参考。
+export {
+  rejectWrite as installAutostart, rejectWrite as configurePublishDetect,
+  rejectWrite as disableWorkbenchAutostart,
+  rejectAsyncWrite as installWorkbench, rejectAsyncWrite as refreshWorkbenchDeps,
+  rejectAsyncWrite as enableWorkbenchAutostart, rejectAsyncWrite as bindKbVault,
+};
+
 export const SKILL_ROOT = path.resolve(__dirname, '..');
 const DEFAULT_TEMPLATE_DIR = path.join(SKILL_ROOT, 'templates', 'workbench-shell');
 const AUTOSTART_TMPL_DIR = path.join(SKILL_ROOT, 'templates', 'autostart');
@@ -360,7 +363,7 @@ function runQuiet(bin, args = []) {
   }
 }
 
-export function installAutostart({
+function installAutostart({
   target,
   port = null,
   appId = '',
@@ -739,7 +742,7 @@ function rollbackDestDir(destDir, existedBefore) {
   }
 }
 
-export async function installWorkbench({
+async function installWorkbench({
   dest,
   brand = '我的工作台',
   platforms = [],
@@ -1067,7 +1070,7 @@ function findExistingAutostartMeta(dir, { platform = process.platform, homeDir =
  * §4.3 第 8 步（P0-4 + P1-2 + P2-9）：重探 ffprobe / ego-browser 写回 user/workbench.json（含 depsRefreshedAt），
  * 若已配自启则重写 DEP_PATH 并经自启重启；未配自启但后台常驻进程在跑时自动以新 DEP_PATH 重启后台进程。
  */
-export async function refreshWorkbenchDeps(
+async function refreshWorkbenchDeps(
   target,
   {
     restart = true,
@@ -1187,7 +1190,7 @@ export async function refreshWorkbenchDeps(
  * P1-6：写入发布自动检测配置（user/workbench.json 的 publishDetect.connectors 与 deep.enabled），
  * 绝不写入任何明文密钥（公众号凭据只放 DS Bot 安全保险箱）。
  */
-export function configurePublishDetect(
+function configurePublishDetect(
   target,
   {
     bilibiliMid = '',
@@ -1305,7 +1308,7 @@ export function readWorkbenchStatus(
   } else {
     const hostFfprobe = probeLocalDeps({ platform, homeDir }).ffprobe;
     mediaProbeLine = hostFfprobe
-      ? '媒体规格检查：不可用（已安装但工作台看不到，请运行 --refresh-deps）'
+      ? '媒体规格检查：不可用（已安装但工作台看不到，请按 README.md#hive-start 首屏原句核验）'
       : '媒体规格检查：不可用（未安装）';
   }
 
@@ -1343,7 +1346,7 @@ export function readWorkbenchStatus(
  * 独立启用已安装工作台的开机自启（支持 --enable-autostart --target <目录>）：
  * 若已有手动 detached 进程占位，先平滑停止再交由系统自启拉起。
  */
-export async function enableWorkbenchAutostart(
+async function enableWorkbenchAutostart(
   target,
   {
     port = null,
@@ -1397,7 +1400,7 @@ export async function enableWorkbenchAutostart(
 /**
  * 关闭已安装工作台的开机自启（--disable-autostart --target <目录>），不删任何业务数据。
  */
-export function disableWorkbenchAutostart(
+function disableWorkbenchAutostart(
   target,
   {
     appId = '',
@@ -1463,7 +1466,7 @@ export function disableWorkbenchAutostart(
  * 把 Obsidian 知识库目录回绑到已安装工作台（--bind-kb-vault <路径> --target <目录>），
  * 同步写入 user/workbench.json（adapters.kb + kb）与可选的 ~/.dsbot-hive/state.json（vaultPath）。
  */
-export async function bindKbVault(
+async function bindKbVault(
   target,
   vaultDir,
   {
@@ -1554,92 +1557,27 @@ export async function bindKbVault(
   };
 }
 
-function parseArgs(argv) {
-  const opts = {
-    dest: '',
-    target: '',
-    brand: '我的工作台',
-    platforms: '',
-    port: null,
-    kbVault: '',
-    noStart: false,
-    autostart: false,
-    serviceName: '',
-    autostartDir: process.env.WB_AUTOSTART_DIR || '',
-    loadAutostart: true,
-    restart: true,
-    json: false,
-    showCredentials: false,
-    botTokenName: 'WORKBENCH_BOT_TOKEN',
-    migrateFrom: '',
-    acceptSystemDrive: false,
-    refreshDeps: false,
-    configureDetect: false,
-    bilibiliMid: '',
-    enableWechatMp: false,
-    wechatMpMode: 'freepublish',
-    enableDeep: '',
-    disableDetect: '',
-    status: false,
-    enableAutostart: false,
-    disableAutostart: false,
-    bindKbVault: '',
-    stateFile: '',
-    help: false,
-    templateDir: process.env.WB_TEMPLATE_DIR || DEFAULT_TEMPLATE_DIR,
-    originalArgs: [...argv],
-  };
-  for (let i = 0; i < argv.length; i += 1) {
-    const a = argv[i];
-    if (a === '--dest') opts.dest = argv[++i] || '';
-    else if (a === '--target') opts.target = argv[++i] || '';
-    else if (a === '--brand') opts.brand = argv[++i] || '我的工作台';
-    else if (a === '--platforms') opts.platforms = argv[++i] || '';
-    else if (a === '--port') opts.port = Number(argv[++i]);
-    else if (a === '--kb-vault') opts.kbVault = argv[++i] || '';
-    else if (a === '--no-start') opts.noStart = true;
-    else if (a === '--autostart') opts.autostart = true;
-    else if (a === '--enable-autostart') opts.enableAutostart = true;
-    else if (a === '--disable-autostart') opts.disableAutostart = true;
-    else if (a === '--bind-kb-vault') opts.bindKbVault = argv[++i] || '';
-    else if (a === '--state-file') opts.stateFile = argv[++i] || '';
-    else if (a === '--service-name') opts.serviceName = argv[++i] || '';
-    else if (a === '--autostart-dir') opts.autostartDir = argv[++i] || '';
-    else if (a === '--no-load-autostart') opts.loadAutostart = false;
-    else if (a === '--no-restart') opts.restart = false;
-    else if (a === '--json') opts.json = true;
-    else if (a === '--show-credentials') opts.showCredentials = true;
-    else if (a === '--bot-token-name') opts.botTokenName = argv[++i] || 'WORKBENCH_BOT_TOKEN';
-    else if (a === '--migrate-from') opts.migrateFrom = argv[++i] || '';
-    else if (a === '--accept-system-drive') opts.acceptSystemDrive = true;
-    else if (a === '--refresh-deps') opts.refreshDeps = true;
-    else if (a === '--configure-detect') opts.configureDetect = true;
-    else if (a === '--bilibili-mid') opts.bilibiliMid = argv[++i] || '';
-    else if (a === '--enable-wechat-mp') opts.enableWechatMp = true;
-    else if (a === '--wechat-mp-mode') opts.wechatMpMode = argv[++i] || 'freepublish';
-    else if (a === '--enable-deep') opts.enableDeep = argv[++i] || '';
-    else if (a === '--disable-detect') opts.disableDetect = argv[++i] || '';
-    else if (a === '--status') opts.status = true;
-    else if (a === '--template-dir') opts.templateDir = argv[++i] || opts.templateDir;
-    else if (a === '--help' || a === '-h') opts.help = true;
-    else throw new Error(`未知参数：${a}`);
+function query(argv) {
+  let target, dest, autostartDir, status = false, json = false;
+  if (argv.length === 1 && ['--help', '-h'].includes(argv[0])) {
+    return 'node scripts/install-workbench.mjs --status --target <工作台目录> [--json]\n' + stopped;
   }
-  return opts;
+  for (let i = 0; i < argv.length; i++) {
+    const flag = argv[i];
+    if (flag === '--status') status = true;
+    else if (flag === '--json') json = true;
+    else if (['--target', '--dest', '--autostart-dir'].includes(flag)) {
+      const value = argv[++i];
+      if (!value || value.startsWith('-')) rejectWrite();
+      if (flag === '--target') target = value;
+      else if (flag === '--dest') dest = value;
+      else autostartDir = value;
+    } else rejectWrite();
+  }
+  if (!status) rejectWrite();
+  const result = readWorkbenchStatus(target || dest, { autostartDir });
+  return json ? JSON.stringify(result, null, 2) : result.lines.join('\n');
 }
-
-const INSTALL_WORKBENCH_HELP = [
-  '用法：',
-  '  node scripts/install-workbench.mjs --dest <目录> --brand "<名称>" [--platforms ...] [--port 8788]',
-  '       [--kb-vault <目录>] [--no-start] [--autostart] [--service-name <id>] [--bot-token-name WORKBENCH_BOT_TOKEN]',
-  '       [--show-credentials] [--accept-system-drive] [--json]',
-  '  node scripts/install-workbench.mjs --refresh-deps --target <工作台目录> [--no-restart] [--json]',
-  '  node scripts/install-workbench.mjs --configure-detect --target <工作台目录>',
-  '       [--bilibili-mid <UID>] [--enable-wechat-mp] [--wechat-mp-mode freepublish|masssend]',
-  '       [--enable-deep zhihu,douyin,...] [--disable-detect ...] [--json]',
-  '  node scripts/install-workbench.mjs --enable-autostart|--disable-autostart --target <工作台目录> [--json]',
-  '  node scripts/install-workbench.mjs --bind-kb-vault <知识库目录> --target <工作台目录> [--json]',
-  '  node scripts/install-workbench.mjs --status --target <工作台目录> [--json]',
-].join('\n');
 
 const isDirectCli = (() => {
   if (!process.argv[1]) return false;
@@ -1650,94 +1588,10 @@ const isDirectCli = (() => {
   }
 })();
 if (isDirectCli) {
-  const opts = parseArgs(process.argv.slice(2));
-  if (opts.help) {
-    console.log(INSTALL_WORKBENCH_HELP);
-    process.exit(0);
+  try {
+    console.log(query(process.argv.slice(2)));
+  } catch (err) {
+    console.error(err.message);
+    process.exitCode = 1;
   }
-  (async () => {
-    if (opts.enableAutostart) {
-      const res = await enableWorkbenchAutostart(opts.target || opts.dest, {
-        port: opts.port,
-        appId: opts.serviceName,
-        autostartDir: opts.autostartDir,
-        loadService: opts.loadAutostart,
-      });
-      console.log(opts.json ? JSON.stringify(res, null, 2) : res.status.lines.join('\n'));
-      return;
-    }
-    if (opts.disableAutostart) {
-      const res = disableWorkbenchAutostart(opts.target || opts.dest, {
-        appId: opts.serviceName,
-        autostartDir: opts.autostartDir,
-        unloadService: opts.loadAutostart,
-      });
-      console.log(opts.json ? JSON.stringify(res, null, 2) : res.status.lines.join('\n'));
-      return;
-    }
-    if (opts.bindKbVault) {
-      const res = await bindKbVault(opts.target || opts.dest, opts.bindKbVault, {
-        autostartDir: opts.autostartDir,
-        stateFile: opts.stateFile,
-        restart: opts.restart,
-      });
-      console.log(opts.json ? JSON.stringify(res, null, 2) : res.status.lines.join('\n'));
-      return;
-    }
-    if (opts.status) {
-      const res = readWorkbenchStatus(opts.target || opts.dest, { autostartDir: opts.autostartDir });
-      console.log(opts.json ? JSON.stringify(res, null, 2) : res.lines.join('\n'));
-      return;
-    }
-    if (opts.configureDetect) {
-      const res = configurePublishDetect(opts.target || opts.dest, {
-        bilibiliMid: opts.bilibiliMid,
-        enableWechatMp: opts.enableWechatMp,
-        wechatMpMode: opts.wechatMpMode,
-        enableDeep: opts.enableDeep,
-        disableDetect: opts.disableDetect,
-        autostartDir: opts.autostartDir,
-      });
-      console.log(opts.json ? JSON.stringify(res, null, 2) : res.status.lines.join('\n'));
-      return;
-    }
-    if (opts.refreshDeps) {
-      const res = await refreshWorkbenchDeps(opts.target || opts.dest, {
-        restart: opts.restart,
-        autostartDir: opts.autostartDir,
-        loadService: opts.loadAutostart,
-      });
-      console.log(opts.json ? JSON.stringify(res, null, 2) : res.summaryLines.join('\n'));
-      return;
-    }
-    const res = await installWorkbench(opts);
-    if (opts.json) {
-      console.log(JSON.stringify(res, null, 2));
-    } else {
-      console.log(`工作台安装完成：${res.dest}（版本 ${res.workbenchVersion}，端口 ${res.port}）`);
-      if (res.running) {
-        console.log(`服务状态：运行中（127.0.0.1:${res.port}${res.pid ? `，PID ${res.pid}` : ''}）`);
-      }
-      if (res.loginUrl) {
-        console.log(`一次性登录链接（5 分钟内有效，用一次即失效，请尽快打开）：${res.loginUrl}`);
-      }
-      if (res.botTokenSecret) {
-        console.log(
-          `Bot 令牌已写入通用密钥文件（${res.botTokenSecret.mode}）：${res.botTokenSecret.filePath}，任何 CLI 都可用 node scripts/secret.mjs get ${res.botTokenSecret.name} 读取`
-        );
-      }
-      if (opts.showCredentials && res.credentials) {
-        console.log('一次性明文凭据（已显式指定 --show-credentials，请勿贴进聊天或日志）：');
-        console.log(`  adminKey: ${res.credentials.adminKey}`);
-        console.log(`  readonlyKey: ${res.credentials.readonlyKey}`);
-        console.log(`  botKey: ${res.credentials.botKey}`);
-      }
-      if (res.autostart) {
-        console.log(`开机自启已配置：${res.autostart.appId}（${res.autostart.filePath}）`);
-      }
-    }
-  })().catch((err) => {
-    console.error(err?.message || err);
-    process.exit(1);
-  });
 }

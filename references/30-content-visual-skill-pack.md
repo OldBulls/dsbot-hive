@@ -1,13 +1,14 @@
-# 30 · 用十个技能改稿、配图和检查口播
+# 30 · 中文成稿审校、配图和口播检查
 
-> 已经有初稿时，从下表选任务。五个 A 类技能可按需选装。另五个属于受限的 `dbskill`，按需授权。
+> 已经有初稿时，从下表选任务。中文审校随包提供。五个 A 类技能可按需选装。另五个属于受限的 `dbskill`，按需授权。
 > 命令在底座技能根目录中运行。找不到目录时，请主助手按[分册 00](00-deployment-fork.md)定位。
 
 ## 一、按任务选技能
 
 | 你想做什么 | 技能 | 类别 |
 |---|---|---|
-| 删套话、校对事实、标出缺少出处的数字 | `copy-editing` | A |
+| 中文成稿、商业宣传稿、品牌文案、产品宣传稿去 AI 味 | `zh-draft-polish` | 随包自研 |
+| 可选前级编辑参考，只标出缺少出处的数字 | `copy-editing` | A |
 | 为文章或视频设计一张封面 | `baoyu-cover-image` | A |
 | 标出正文需要插图的位置，逐段设计配图 | `baoyu-article-illustrator` | A |
 | 把流程、对比或数据整理成信息图 | `baoyu-infographic` | A |
@@ -19,6 +20,17 @@
 | 检查口播逐字稿的逻辑跳跃和观众可能划走的位置 | `dbs-script-flow` | B |
 
 ## 二、先装需要的部分
+
+**随包技能如何发现**
+DeepSeek Harness 插件加载时直接列出 `zh-draft-polish`。文件系统新装的 `--all` 会先校验并安装该包。升级、换机或补装客户端时先看 `node scripts/upgrade-audit.mjs --json` 的 `zhDraftPolish`。缺少实体或链接时执行下面的离线命令，再复检。
+
+```bash
+node scripts/install-skills.mjs --only zh-draft-polish
+node scripts/upgrade-audit.mjs --json
+```
+
+从 `templates/zh-draft-polish/` 校验九文件后，在 `~/.agents/skills/zh-draft-polish` 安装一份。已存在的 Claude、Codex、DeepSeek Harness、OpenCode 用户目录只建链接。若配置了 `DSH_AGENTS_HOME` 或 `DSH_HOME`，按宿主实际生效的根目录解析对应的 `skills`。Windows 使用目录联接，失败会报错，保留已装实体，确认权限后重试，不复制第二份。
+指定多个技能时，未知项或不可自动安装项会让本次选择整单停止。检查各端 `SKILL.md` 与实际来源，刷新技能列表或新开会话。声明同名的单文件或其他目录、个人改动、错链、断链都保留并报告，先由本人核对，不自动删除或强制覆盖。校验异常先核对来源与完整性，不运行可疑文件。
 
 **A 类可自动安装。** 四个配图技能和原版审校技能采用 MIT 许可。已运行过新版 `--all` 的学员无需重复安装。只补这五个时运行
 
@@ -42,11 +54,11 @@ node scripts/install-skills.mjs --install-restricted dbs-resonate,dbs-title-cove
 
 ### 文案打磨
 
-`dbs-resonate` → `copy-editing` → `dbs-content-risk-check` → `dbs-wechat-html`
+`dbs-resonate` → `zh-draft-polish` → `dbs-content-risk-check` → `dbs-wechat-html`
 
-先诊断读者需求，再由一个主技能改稿。风险检查通过后，公众号稿件才进入排版。按[分册 32](32-skill-collaboration-and-selection.md)取舍，成稿无需重复改写。受限项未装时可人工完成对应步骤。
+`copy-editing` 仅作可选前级编辑参考，不再改写一遍。纯排版不改稿，点改只动指定处。先诊断读者需求，再由一个主技能改稿。风险检查通过后，公众号稿件才进入排版。按[分册 32](32-skill-collaboration-and-selection.md)取舍，成稿无需重复改写。受限项未装时可人工完成对应步骤。
 
-若非商用稿只需调整语气，可用 `lieflat-less-ai-tone` 替换 `copy-editing` 主改，不能让两者轮流覆盖原稿。前者须单独授权，按 CC BY-NC 4.0 署名 `shiujan`。商用稿不用该技能。
+个人稿和商用稿都只设一个主改。复核只标注问题，主改据此修订，再做保真复测。具体流程见[分册 34](34-copy-atomic-blocks.md)。
 
 从 `copy-editing` 2.2.5 起，具体数字必须有可核实来源。比如只知道“节省时间”，不能自行写成“每周省四小时”。可在草稿中标记 `[NEED: verified hours saved per week]`，发布前补齐可核查的依据或删去数字。
 

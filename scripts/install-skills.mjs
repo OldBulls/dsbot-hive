@@ -421,6 +421,7 @@ export function buildCatalog(lock) {
 
     for (const skill of skills) {
       const reasons = [];
+      if (!/^[0-9a-f]{64}$/i.test(source.tarballSha256||'')) reasons.push('归档摘要待核，禁止安装');
       if (skill.excluded === true) {
         reasons.push(String(skill.exclusionReason || '锁表显式标记 excluded=true，禁止自动安装'));
       }
@@ -429,7 +430,7 @@ export function buildCatalog(lock) {
       }
       if (!licenseOk) reasons.push(`许可 ${spdx} 不在白名单（只允许 ${[...LICENSE_WHITELIST].join(' / ')}）`);
       if (!pinOk) reasons.push('没有锁定 40 位 commit，按 UNKNOWN-HOLD 处理，不得自动安装');
-      if (!autoInstall) reasons.push('锁表标记 autoInstall=false（需人工确认后自行安装）');
+      if (!autoInstall) reasons.push('锁表标记 autoInstall=false（禁止自动安装）');
       if (!redistribution) reasons.push('许可不允许再分发');
       if (!commercial) reasons.push('许可含 NonCommercial 条款，禁止随付费教学包分发');
       if (!isPathLike(source?.install?.sourceSubPath) && source?.install?.sourceSubPath != null) {
@@ -450,7 +451,7 @@ export function buildCatalog(lock) {
         sourceId: String(source.id),
         sourceDisplayName: String(source.displayName || source.id),
         repo: String(source.upstream || ''),
-        commit: sha,
+        commit: sha, archive: source.tarballSha256,
         license: spdx,
         verdict,
         subPath,
@@ -558,20 +559,20 @@ export function formatList(entries) {
 
   if (excluded.length > 0) {
     lines.push('');
-    lines.push(`付费排除 / 仅自行安装（${excluded.length}，禁止自动安装且不可授权代装，逐条给原因）：`);
+    lines.push(`付费排除 / 不可代装（${excluded.length}，禁止自动安装且不可授权代装，逐条给原因）：`);
     for (const e of excluded) {
       lines.push(`  - ${e.skill}（${e.sourceId}，${e.license}）：${e.reasons.join('；')}（来源：${e.repo}）`);
     }
   }
   lines.push('');
   lines.push(
-    `合计 ${entries.length} 条（按锁表登记条目计）：可自动安装 A 类 ${ok.length}，受限可授权安装 ${restricted.length}，付费排除/仅自行安装 ${excluded.length}。`
+    `合计 ${entries.length} 条（按锁表登记条目计）：可自动安装 A 类 ${ok.length}，受限可授权安装 ${restricted.length}，付费排除/不可代装 ${excluded.length}。`
   );
   return lines.join('\n');
 }
 
 /**
- * 解析 --install-restricted 目标（支持传来源 id 如 dbskill 或具体技能名如 dbs-content / lieflat-less-ai-tone）。
+ * 解析 --install-restricted 目标（支持传来源 id 如 dbskill 或具体技能名如 dbs-content）。
  * 绝不放行付费排除项、非白名单未登记 userAuthorized 项或 A 类项。
  */
 export function planRestrictedInstall(entries, targets = []) {
@@ -595,7 +596,7 @@ export function planRestrictedInstall(entries, targets = []) {
     const sourceItems = bySource.get(token);
 
     if (sourceItems && sourceItems.length > 0) {
-      // 优先检查作为来源 id（若与同名技能重合，例如 lieflat-less-ai-tone，两条路径结果一致）
+      // 优先检查作为来源 id（若与同名技能重合，按来源处理）
       const authItems = sourceItems.filter((e) => e.userAuthorized);
       const autoItems = sourceItems.filter((e) => e.installable);
       const blockedItems = sourceItems.filter((e) => !e.installable && !e.userAuthorized);
@@ -735,6 +736,11 @@ function runGit(args, { cwd = null, timeoutMs = 120000, gitRunner = null } = {})
  * 取回一个源仓库到临时目录，并切到锁定 commit。
  * 用 init + fetch --depth 1 <sha>，比整仓 clone 快，也能精确锁版本。
  */
+function archiveMissing(entry){
+  if(![entry.skill,entry.sourceId].includes('kelip-edit'))return false;
+  const locked=loadLock().sources.find(s=>s.id==='kelip-edit');
+  return !locked?.install?.autoInstall || !/^[0-9a-f]{64}$/i.test(locked.tarballSha256) || entry.archive!==locked.tarballSha256;
+}
 async function fetchSource(entry, { gitRunner = null } = {}) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'skill-src-'));
   const steps = [
@@ -763,6 +769,30 @@ async function fetchSource(entry, { gitRunner = null } = {}) {
   return tmp;
 }
 
+import {createHash as receiptHash} from 'node:crypto';
+const proofFile='.hive-installed.json';
+function skillDigest(dir,proof={}) {
+  if(!fs.lstatSync(dir).isDirectory()) throw Error('请定位技能实际目录');
+  const hash=receiptHash('sha256');
+  for(const name of fs.readdirSync(dir,{recursive:true}).sort()){
+    if(name===proofFile || name.split(path.sep)[0]==='.git') continue;
+    const file=path.join(dir,name), stat=fs.lstatSync(file);
+    if(stat.isDirectory()) continue;
+    if(!stat.isFile()) throw Error('技能含链接或特殊文件，需单独核对');
+    const bytes=fs.readFileSync(file);
+    hash.update(JSON.stringify([name.split(path.sep).join('/'),stat.size])).update(bytes);
+    if(name==='SKILL.md')proof.entryHash=receiptHash('sha256').update(bytes).digest('hex');
+  }
+  return hash.digest('hex');
+}
+export function checkSkillReceipt(dir,entry){
+  try {
+    const receipt=JSON.parse(fs.readFileSync(path.join(dir,proofFile),'utf8'));
+    const proof={}, sum=skillDigest(dir,proof);
+    return (!Object.hasOwn(receipt,'entryHash')||receipt.entryHash===proof.entryHash) && receipt.repo===entry.repo && receipt.commit===entry.commit && receipt.skill===entry.skill &&
+      receipt.sha256===sum && fs.statSync(path.join(dir,'SKILL.md')).size>0;
+  } catch {return false;}
+}
 function copyDir(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
   fs.cpSync(src, dest, { recursive: true });
@@ -784,6 +814,7 @@ export function installFromRepo(
   repoDir,
   { dir, force = false, skipSecurityScan = false, blockedPatterns = DEFAULT_BLOCKED_PATTERNS, linkClis = false, homeDir = os.homedir() } = {}
 ) {
+  if(archiveMissing(entry))return {ok:false,error:'归档摘要待核',kind:'missing-archive'};
   const targetDir = path.join(dir, entry.skill);
   if (fs.existsSync(targetDir) && !force) {
     return { ok: true, skipped: true, reason: `已存在，跳过（要覆盖加 --force）：${targetDir}` };
@@ -804,12 +835,45 @@ export function installFromRepo(
       };
     }
   }
-  copyDir(skillDir, targetDir);
-  if (!fs.existsSync(path.join(targetDir, 'SKILL.md'))) {
-    return { ok: false, error: `复制后缺少 SKILL.md：${targetDir}`, kind: 'missing-skill-md' };
+  // 同卷预验候选。只允许替换有同源回执且内容未改的受管副本。
+  fs.mkdirSync(dir,{recursive:true});
+  const transaction=fs.mkdtempSync(path.join(dir,'.hive-stage-'));
+  const staged=path.join(transaction,'candidate');
+  const backup=path.join(transaction,'previous');
+  let moved=false;
+  try {
+    const sum=skillDigest(skillDir);
+    if(fs.lstatSync(path.join(skillDir,proofFile),{throwIfNoEntry:false})) throw Error('来源含保留回执');
+    copyDir(skillDir,staged);
+    const proof={};
+    if(skillDigest(staged,proof)!==sum || !fs.statSync(path.join(staged,'SKILL.md')).size) throw Error('候选技能复制不完整');
+    if(!skipSecurityScan && entry.commit && entry.repo){
+      fs.writeFileSync(path.join(staged,proofFile),JSON.stringify({repo:entry.repo,commit:entry.commit,skill:entry.skill,sha256:sum,archive:entry.archive,...proof}),{flag:'wx'});
+      if(!checkSkillReceipt(staged,entry)) throw Error('候选回执未通过');
+    }
+    if(fs.lstatSync(targetDir,{throwIfNoEntry:false})){
+      const local=path.join(targetDir,proofFile);
+      if(!force||skipSecurityScan||!fs.lstatSync(targetDir).isDirectory()||
+        !fs.lstatSync(local,{throwIfNoEntry:false})?.isFile()) throw Error('现有目录无可信回执，请保留原件并在独立目录核对');
+      const prev=JSON.parse(fs.readFileSync(local,'utf8'));
+      if(!checkSkillReceipt(targetDir,{...entry,commit:prev.commit})||!checkSkillReceipt(staged,entry))
+        throw Error('现有技能含个人改动或来源不符，未替换');
+      fs.renameSync(targetDir,backup);
+      moved=true;
+    }
+    fs.renameSync(staged,targetDir);
+  } catch(err) {
+    if(moved){
+      if(fs.lstatSync(targetDir,{throwIfNoEntry:false})) throw Error('目标已变化，原件保留于 '+backup);
+      fs.renameSync(backup,targetDir);
+      moved=false;
+    }
+    return {ok:false,kind:'receipt',error:err.message};
+  } finally {
+    if(!moved) fs.rmSync(transaction,{recursive:true,force:true});
   }
   const linked = linkClis ? linkSkillToOtherClis(entry.skill, targetDir, { homeDir }) : [];
-  return { ok: true, installed: targetDir, linked };
+  return { ok: true, installed: targetDir, linked, ...(moved?{backup}:{}) };
 }
 
 /**
@@ -820,6 +884,7 @@ export async function installOne(
   entry,
   { dir, gitRunner = null, force = false, retries = MAX_ATTEMPTS - 1, blockedPatterns = DEFAULT_BLOCKED_PATTERNS, linkClis = false, homeDir = os.homedir() } = {}
 ) {
+  if(archiveMissing(entry))return {ok:false,error:'归档摘要待核',kind:'missing-archive'};
   const targetDir = path.join(dir, entry.skill);
   if (fs.existsSync(targetDir) && !force) {
     return { ok: true, skipped: true, reason: `已存在，跳过（要覆盖加 --force）：${targetDir}` };
@@ -869,6 +934,7 @@ export async function installGroup(
   { dir, force = false, gitRunner = null, retries = MAX_ATTEMPTS - 1, blockedPatterns = DEFAULT_BLOCKED_PATTERNS, linkClis = false, homeDir = os.homedir() } = {}
 ) {
   const results = new Map();
+  if(entries.some(archiveMissing))return new Map(entries.map(e=>[e.skill,{ok:false,error:'归档摘要待核',kind:'missing-archive'}]));
   const repoDir = await fetchSource(entries[0], { gitRunner }).catch((err) => {
     const kind = err instanceof GitError ? err.kind : 'other';
     return { error: err, kind };
@@ -1198,7 +1264,7 @@ export async function executeRestrictedInstall({
     for (const entry of group) {
       const res = results.get(entry.skill);
       if (res.ok && res.skipped) skipped.push({ skill: entry.skill, sourceId: entry.sourceId, reason: res.reason });
-      else if (res.ok) installed.push({ skill: entry.skill, sourceId: entry.sourceId, path: res.installed, linked: res.linked || [] });
+      else if (res.ok) installed.push({ skill: entry.skill, sourceId: entry.sourceId, path: res.installed, backup:res.backup, linked: res.linked || [] });
       else failedItems.push({ skill: entry.skill, sourceId: entry.sourceId, kind: res.kind, error: res.error });
     }
   }
@@ -1241,15 +1307,25 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === '--list') opts.list = true;
     else if (a === '--all') opts.all = true;
-    else if (a === '--only') opts.only = String(argv[++i] || '').split(',').map((s) => s.trim()).filter(Boolean);
-    else if (a === '--install-restricted') {
+    else if (a === '--only') {
+      const value = argv[++i];
+      if (!value || value.startsWith('--')) throw new Error('--only 需要指定技能名');
+      if (opts.only.length) throw new Error('--only 仅可指定一次，请用逗号分隔');
+      opts.only = value.split(',').map(s => s.trim()).filter(Boolean);
+      if (!opts.only.length) throw new Error('--only 需要指定技能名');
+    } else if (a === '--install-restricted') {
       const next = argv[++i];
       if (!next || next.startsWith('--')) throw new Error('--install-restricted 需要指定来源 id 或技能名（逗号分隔）');
       opts.installRestricted = String(next).split(',').map((s) => s.trim()).filter(Boolean);
+      if (!opts.installRestricted.length) throw new Error('--install-restricted 需要指定来源 id 或技能名');
     } else if (a === '--user-authorized') opts.userAuthorized = true;
     else if (a === '--use-official-cli') opts.useOfficialCli = true;
     else if (a === '--json') opts.json = true;
-    else if (a === '--dir') opts.dir = argv[++i] || '';
+    else if (a === '--dir') {
+      const next = argv[++i];
+      if (!next?.trim() || next.startsWith('--')) throw new Error('--dir 缺少目标目录');
+      opts.dir = next;
+    }
     else if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--force') opts.force = true;
     else if (a === '--help' || a === '-h') opts.help = true;
@@ -1264,8 +1340,8 @@ function usage() {
     '',
     '用法：',
     '  node scripts/install-skills.mjs --list [--json]                                       看 A 类 / 受限可授权 / 排除清单',
-    '  node scripts/install-skills.mjs --all [--dry-run]                                     装全部 A 类白名单项（绝不装受限项）',
-    '  node scripts/install-skills.mjs --only a,b,c [--dry-run]                              只装指定 A 类白名单项（拒绝受限项）',
+    '  node scripts/install-skills.mjs --all [--dry-run]                                     安装自研技能及全部 A 类白名单项（绝不装受限项）',
+    '  node scripts/install-skills.mjs --only a,b,c [--dry-run]                              只装指定自研技能或 A 类白名单项（拒绝受限项）',
     '  node scripts/install-skills.mjs --install-restricted <名或来源> --user-authorized     用户明确授权后从官方源装受限项到本机',
     '',
     '选项：',
@@ -1301,7 +1377,7 @@ function printRestrictedResult(result) {
       console.log(`${c.ok ? '已执行' : '失败'} [${c.sourceId}]：${c.officialCommand}`);
     }
   } else {
-    for (const item of result.installed || []) console.log(`已安装 ${item.skill} → ${item.path}`);
+    for (const item of result.installed || []) console.log(`已安装 ${item.skill} → ${item.path}${item.backup?"，原件备份 "+item.backup:""}`);
     for (const item of result.skipped || []) console.log(`跳过 ${item.skill}：${item.reason}`);
     for (const item of result.failedItems || []) console.log(`安装失败 ${item.skill}：${item.error}`);
   }
@@ -1322,11 +1398,19 @@ async function main() {
   const lock = loadLock();
   const catalog = buildCatalog(lock);
 
+  const blocked=Object.fromEntries(Object.entries(lock.routerBlocked||{}).map(([n,row])=>[n,row[0]]));
+  const denied=[...opts.only,...opts.installRestricted].filter(n=>Object.hasOwn(blocked,n));
+  if(denied.length){
+    const message=denied.map(n=>n+' '+blocked[n]).join('、');
+    console.log(opts.json?JSON.stringify({ok:false,message}):message);
+    return 2;
+  }
   if (opts.list) {
     if (opts.json) {
       console.log(
         JSON.stringify(
           {
+            blocked, bundled: ['zh-draft-polish','skill-orchestrator'],
             autoInstallable: catalog.filter((e) => e.installable),
             restrictedAuthorizable: buildRestrictedSummary(lock),
             excludedManual: catalog.filter((e) => !e.installable && !e.userAuthorized),
@@ -1337,7 +1421,9 @@ async function main() {
         )
       );
     } else {
+      console.log('随包自研：skill-orchestrator（随底座登记，不建链）、zh-draft-polish（离线校验和链接，不计入第三方清单）');
       console.log(formatList(catalog));
+      for(const [n,reason] of Object.entries(blocked))console.log(n+' '+reason);
     }
     return 0;
   }
@@ -1367,9 +1453,45 @@ async function main() {
     return result.exitCode;
   }
 
-  const plan = planInstall(catalog, { only: opts.only, all: opts.all });
+  if (opts.all && opts.only.length) throw new Error('--all 与 --only 不能同时指定');
+  if(opts.all||opts.only.includes('skill-orchestrator')){
+    const {routerStatus}=await import('./lib/bundled-router.mjs');
+    const report=routerStatus(REPO_ROOT,getHomeDir());
+    opts.only=opts.only.filter(n=>n!=='skill-orchestrator');
+    if(!opts.all&&!opts.only.length){
+      console.log(opts.json?JSON.stringify(report):'随包编排程序完整，已有安装与删停选择保留，未挂载。');
+      return 0;
+    }
+  }
+  const bundled = opts.only.length ? opts.only.includes('zh-draft-polish') : opts.all;
+  const only = opts.only.filter(name => name !== 'zh-draft-polish');
+  const plan = bundled && opts.only.length && !only.length
+    ? { picked: [], missing: [], rejected: [] }
+    : planInstall(catalog, { only, all: opts.all });
   const homeDir = getHomeDir();
   const dir = path.resolve(opts.dir || path.join(homeDir, '.agents', 'skills'));
+
+  if (opts.only.length && (bundled || plan.picked.length) && (plan.missing.length || plan.rejected.length)) {
+    const invalid = [...plan.missing, ...plan.rejected.map(e => e.skill)];
+    console.log(opts.json ? JSON.stringify({ok:false, invalid, installed:[]})
+      : '整单未安装，含未知或不可自动安装项：' + invalid.join('、'));
+    return 2;
+  }
+
+  if (bundled) {
+    const { polishLinks } = await import('./lib/bundled-polish.mjs');
+    const report = polishLinks({ root: REPO_ROOT, home: homeDir, env: process.env, dir: opts.dir, apply: !opts.dryRun });
+    if (opts.json && !plan.picked.length && !plan.missing.length && !plan.rejected.length) {
+      console.log(JSON.stringify(report));
+    } else {
+      console.log('随包自研 zh-draft-polish：' + (opts.dryRun ? '只读预演' : '本地校验与链接'));
+      for (const error of report.errors) console.log(error.message, error.file);
+      for (const {file,status} of report.entries)
+        console.log(({ok:'已就绪',missing:'待补装',unverified:'声明过长，请人工核对','root-error':'根目录异常',conflict:'同名冲突，保留原件，请人工核对'})[status], file);
+    }
+    if (report.conflict || report.errors.length || (!opts.dryRun && !report.ok)) return 1;
+    if (!plan.picked.length && !plan.missing.length && !plan.rejected.length) return 0;
+  }
 
   if (plan.missing.length > 0) console.log(`锁表里没有这些 Skill，已忽略：${plan.missing.join('、')}`);
   if (plan.rejected.length > 0) {
@@ -1387,7 +1509,7 @@ async function main() {
 
   if (plan.picked.length === 0) {
     console.log('没有可安装项。');
-    return 0;
+    return opts.only.length ? 2 : 0;
   }
   if (opts.dryRun) {
     console.log('dry-run：以上只是计划，本次没有克隆也没有写入任何文件。');
@@ -1414,7 +1536,7 @@ async function main() {
     for (const entry of group) {
       const res = results.get(entry.skill);
       if (res.ok && res.skipped) console.log(`跳过 ${entry.skill}：${res.reason}`);
-      else if (res.ok) console.log(`已安装 ${entry.skill} → ${res.installed}`);
+      else if (res.ok) console.log(`已安装 ${entry.skill} → ${res.installed}${res.backup?"，原件备份 "+res.backup:""}`);
       else {
         failed += 1;
         console.log(`安装失败 ${entry.skill}：${res.error}`);

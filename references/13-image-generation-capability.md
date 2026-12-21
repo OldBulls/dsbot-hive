@@ -68,7 +68,7 @@ node scripts/imagegen-route.mjs --task general --json
 
 ## 五、没有可用通道时
 
-复制 `templates/poster-starter/` 到自己的项目，修改标题、数字和结论，再在副本目录运行下列命令。需要本机浏览器，也可用 HTML、CSS 或 SVG 排版后自行截图。
+复制 `templates/poster-starter/` 到自己的项目，修改标题、数字和结论，再在副本目录运行下列命令。网页检查与截图优先用 ego-lite。离线批量出图只接受独立 chrome-headless-shell，用 WB_CHROME_PATH 或 --chrome 指定可信安装的绝对路径。缺失时保留模板，禁止回退到桌面浏览器。
 
 ```sh
 node render-2x.mjs --input card-3x4.html --output card.png --width 1080 --height 1440

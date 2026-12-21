@@ -123,6 +123,11 @@ export function buildVideoModeCard(vm, isAdmin, { vmFetchedAt = 0 } = {}) {
     return card;
   }
 
+  if (vm.available === false || vm.mode === 'none') {
+    card.appendChild(el('p', {class:'muted',text:'尚未启用视频理解引擎。先核对服务与授权，当前可手动管理笔记。'}));
+    return card;
+  }
+  const extendedRepair = vm.extended_repair === true;
   const backends = Array.isArray(vm.backends) ? vm.backends : [];
   const modeChecks = Array.isArray(vm.mode_checks) ? vm.mode_checks : [];
   const repair = vm.repair || { state: 'idle', action: null, tail_zh: '' };
@@ -164,7 +169,7 @@ export function buildVideoModeCard(vm, isAdmin, { vmFetchedAt = 0 } = {}) {
     isAdmin &&
     !repairRunning &&
     !switchBusy &&
-    state.handshakeAutoKey !== handshakeAutoKey &&
+    extendedRepair && state.handshakeAutoKey !== handshakeAutoKey &&
     typeof localStorage !== 'undefined' &&
     localStorage.getItem('vm-handshake-model') !== handshakeAutoKey
   ) {
@@ -824,7 +829,7 @@ export function buildVideoModeCard(vm, isAdmin, { vmFetchedAt = 0 } = {}) {
       await renderRoute({ preserveScroll: true });
       // 模型/模式变了：识图握手必须按新模型重验一次（同模型不重复跑）
       const handshakeKey = `${targetMode}:${targetBackendId || ''}`;
-      if (typeof localStorage !== 'undefined' && localStorage.getItem('vm-handshake-model') !== handshakeKey) {
+      if (extendedRepair && typeof localStorage !== 'undefined' && localStorage.getItem('vm-handshake-model') !== handshakeKey) {
         localStorage.setItem('vm-handshake-model', handshakeKey);
         triggerRepair('recheck', null, null, { auto: true });
       }
@@ -855,15 +860,20 @@ export function buildVideoModeCard(vm, isAdmin, { vmFetchedAt = 0 } = {}) {
       if (target) body.target = target;
       if (backendId) body.backend_id = backendId;
       if (auto) body.auto = true;
-      const { data: r } = await apiFetch('/api/ops/video-mode/repair', { method: 'POST', body });
+      const manualCheck = action === 'recheck' && !auto && !backendId && !target;
+      const endpoint = manualCheck ? '/api/ops/video-mode/recheck' : '/api/ops/video-mode/repair';
+      const { data: r } = await apiFetch(endpoint, { method: 'POST', body });
       if (action === 'install_hint' && r?.hint_zh) {
         state.videoHintZh = r.hint_zh;
         if (!auto) showToast('已生成对应系统的安装指引');
       } else if (action === 'clean_temp') {
         if (!auto) showToast(r?.tail_zh || '临时文件清理完成');
       } else if (action === 'recheck') {
-        state.videoLastFailed = null;
-        if (!auto) showToast('依赖重新检测完成');
+        const checks = r?.snapshot?.mode_checks;
+        const verified = r?.action === 'recheck' && r.state === 'ok' && Array.isArray(checks) &&
+          checks.length > 0 && checks.every(c => c?.ok === true) && (!manualCheck || r.passed === true);
+        if (verified) state.videoLastFailed = null;
+        if (!auto) showToast(verified ? '视频基础组件复检通过' : '依赖未通过或结果不完整，请核对运维详情');
       } else {
         if (!auto) showToast(`已启动「${labelOf(VIDEO_REPAIR_ACTION_LABELS, action, '依赖修复')}」`);
       }
@@ -871,6 +881,11 @@ export function buildVideoModeCard(vm, isAdmin, { vmFetchedAt = 0 } = {}) {
       await renderRoute({ preserveScroll: true });
     } catch (err) {
       if (!auto) showToast(formatActionErrorZh('修复操作', err));
+    } finally {
+      if (action === 'recheck' && state.handshakeLocal === 'verifying') {
+        state.handshakeLocal = '';
+        await renderRoute({preserveScroll:true});
+      }
     }
   };
 
@@ -906,14 +921,14 @@ export function buildVideoModeCard(vm, isAdmin, { vmFetchedAt = 0 } = {}) {
           text: '重新检测',
           onClick: (ev) => withBusyButton(ev.currentTarget, '检测中…', () => triggerRepair('recheck')),
         }),
-        el('span', { class: 'vm-maint-sep', 'aria-hidden': 'true', text: '·' }),
-        el('button', {
+        extendedRepair ? el('span', { class: 'vm-maint-sep', 'aria-hidden': 'true', text: '·' }) : null,
+        extendedRepair ? el('button', {
           class: 'vm-maint-link',
           type: 'button',
           disabled: repairRunning || switchBusy,
           text: '清理临时文件',
           onClick: (ev) => withBusyButton(ev.currentTarget, '清理中…', () => triggerRepair('clean_temp')),
-        }),
+        }) : null,
       ]),
     ]);
   }
@@ -926,7 +941,7 @@ export function buildVideoModeCard(vm, isAdmin, { vmFetchedAt = 0 } = {}) {
     // 只保留失败态的文案：其它三态由自动重验在背后处理，不再占用页面
     const hs = {
       title: (handshake && handshake.reason_zh) || '当前模型无法识图',
-      sub: '换模型或切模式会自动重验；也可以现在重试',
+      sub: extendedRepair ? '换模型或切模式会自动重验，也可以现在重试' : '手动复检后请核对识图状态和基础组件结果。',
     };
     handshakeNode = el('div', { class: `vm-handshake is-${handshakeState}`, role: 'status', 'aria-live': 'polite' }, [
       el('span', { class: 'vm-handshake-dot', 'aria-hidden': 'true' }),
@@ -946,9 +961,7 @@ export function buildVideoModeCard(vm, isAdmin, { vmFetchedAt = 0 } = {}) {
               state.handshakeLocal = 'verifying';
               renderRoute({ preserveScroll: true });
               triggerRepair('recheck');
-              window.setTimeout(() => {
-                state.handshakeLocal = '';
-              }, 15000);
+
             },
           }),
     ]);
@@ -1163,7 +1176,7 @@ export function buildVideoModeCard(vm, isAdmin, { vmFetchedAt = 0 } = {}) {
       const fixBtns = [];
       if (isAdmin) {
         const fixStr = String(chk.fix || '');
-        if (fixStr.startsWith('install_hint:')) {
+        if (extendedRepair && fixStr.startsWith('install_hint:')) {
           const tgt = fixStr.split(':')[1] || 'ffmpeg';
           fixBtns.push(
             el('button', {
@@ -1185,7 +1198,7 @@ export function buildVideoModeCard(vm, isAdmin, { vmFetchedAt = 0 } = {}) {
               })
             );
           }
-        } else if (fixStr === 'ollama_pull') {
+        } else if (extendedRepair && fixStr === 'ollama_pull') {
           fixBtns.push(
             el('button', {
               class: 'btn btn-sm pri',

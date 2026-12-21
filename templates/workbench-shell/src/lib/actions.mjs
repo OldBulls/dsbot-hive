@@ -134,7 +134,7 @@ export class ActionTracker {
     try {
       const result = await fn();
       rec.finished_at = nowMs();
-      rec.ok = true;
+      rec.ok = result?.actionOk !== false;
       rec.message_zh = String(result?.message_zh || '已完成').slice(0, 120);
       this._persistUpdate(rec);
       return result;

@@ -147,10 +147,12 @@ function createV2TemplateFixture(rootDir, version = '2.0.0') {
 async function createV1FixtureWorkbench(dir, { seedKind = 'normal' } = {}) {
   fs.cpSync(V1_SHELL_DIR, dir, { recursive: true });
   // 1.3.7 工作台仅包含 0001_base / 0002_automation 两份迁移且无 .workbench/installed.json
+  const removedMigrations = new Set();
   const migDir = path.join(dir, 'src', 'migrations');
   if (fs.existsSync(migDir)) {
     for (const f of fs.readdirSync(migDir)) {
       if (f !== '0001_base.sql' && f !== '0002_automation.sql') {
+        removedMigrations.add('src/migrations/' + f);
         fs.rmSync(path.join(migDir, f), { force: true });
       }
     }
@@ -253,6 +255,18 @@ async function createV1FixtureWorkbench(dir, { seedKind = 'normal' } = {}) {
     fs.writeFileSync(lexPath, JSON.stringify(lex, null, 2) + '\n', 'utf8');
   }
   writeFile(dir, 'rules/custom-rules.json', JSON.stringify({ customFlag: true, owner: 'student' }, null, 2) + '\n');
+  // 公开母版已有二代迁移。模拟一代时只剔除上面主动移走的条目，不重算任何文件指纹。
+  if (removedMigrations.size) {
+    assert.equal(decide(dir).kind, 'blocked', '缺件的一代清单不能获准迁移');
+    const file = path.join(dir, 'core-manifest.json');
+    const core = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const n = core.files.length;
+    core.files = core.files.filter(f => !removedMigrations.has(f.path));
+    assert.equal(n - core.files.length, removedMigrations.size);
+    core.fileCount = core.files.length;
+    core.totalBytes = core.files.reduce((sum, f) => sum + f.bytes, 0);
+    fs.writeFileSync(file, JSON.stringify(core, null, 2) + '\n');
+  }
   return { adminKeyHash, botKeyHash };
 }
 
@@ -514,13 +528,17 @@ test('批 4 验收 ③：2.0.0 → 2.0.1 走路径 B，冲突进 .upgrade/confli
       )
     );
 
+    const installed=path.join(target,'.workbench/installed.json');
+    const original=JSON.parse(fs.readFileSync(installed));
+    original.components.core.coreManifestSha256=sha(fs.readFileSync(path.join(target,'core-manifest.json')));
+    fs.writeFileSync(installed,JSON.stringify(original));
     const d = decide(target, { templateDir: pkg201 });
     assert.equal(d.kind, 'incremental-v2');
     assert.equal(d.fromVersion, '2.0.0');
     assert.equal(d.toVersion, '2.0.1');
 
     const res = await applyUpdate({ target, templateDir: pkg201, backupDir: bk, skipSelftest: true });
-    assert.equal(res.ok, true);
+    assert.equal(res.ok, false);
     assert.equal(res.path, 'incremental-v2');
     assert.equal(res.counts.overwrite, 1);
     assert.equal(res.counts.conflict, 1);
@@ -531,6 +549,10 @@ test('批 4 验收 ③：2.0.0 → 2.0.1 走路径 B，冲突进 .upgrade/confli
     assert.equal(fs.readFileSync(path.join(target, '.upgrade/conflicts/public/app.css'), 'utf8'), '/* v2.0.1 css */\n');
     assert.equal(fs.readFileSync(path.join(target, 'src/core.mjs'), 'utf8'), 'export const VER = "2.0.1";\n');
 
+    assert.deepEqual(JSON.parse(fs.readFileSync(installed)),original);
+    assert.equal(sha(fs.readFileSync(path.join(target,'core-manifest.json'))),original.components.core.coreManifestSha256);
+    fs.copyFileSync(path.join(pkg201,'public/app.css'),path.join(target,'public/app.css'));
+    assert.equal((await applyUpdate({target,templateDir:pkg201,backupDir:path.join(bk,'retry'),skipSelftest:true})).ok,true);
     // 版本基准只读写 installed.json，且残留 state.json 已归档为 state.json.1x-bak
     assert.equal(fs.existsSync(path.join(target, 'state.json')), false, '升级后根目录不得残留 state.json');
     assert.equal(fs.existsSync(path.join(target, 'state.json.1x-bak')), true, '残留 state.json 必须归档为 state.json.1x-bak');
@@ -844,7 +866,11 @@ test('W382 P2-12：同版本目标缺失 core-manifest 与 coreManifestSha256 �
       skipSelftest: true,
       skipCompatCheck: true,
     });
-    assert.equal(applied.ok, true);
+    assert.equal(applied.ok,false);
+    assert.equal(applied.counts.conflict,1);
+    assert.equal(fs.existsSync(path.join(targetNoManifest,'core-manifest.json')),false);
+    fs.copyFileSync(path.join(tpl,'bin/wb.mjs'),path.join(targetNoManifest,'bin/wb.mjs'));
+    assert.equal((await applyUpdate({target:targetNoManifest,templateDir:tpl,backupDir:path.join(bk,'retry'),skipSelftest:true,skipCompatCheck:true})).ok,true);
     assert.equal(applied.path, 'incremental-v2');
     const instAfter = JSON.parse(fs.readFileSync(path.join(targetNoManifest, '.workbench/installed.json'), 'utf8'));
     assert.equal(instAfter.components.core.coreManifestSha256, tplSha);

@@ -86,8 +86,8 @@ test('W382-G1 (P1-1 & P2-11): references/24 与 references/26 严守 ≤150 行�
 test('W382-G2 (P1-2 & P2-5 & P2-13): 版本 2.2.0 对齐、CHANGELOG 2.2.0 与 2.1.0 清晰分离、四语 README 同步', () => {
   const pkg = JSON.parse(readRepo('package.json'));
   const manifest = JSON.parse(readRepo('versions.manifest.json'));
-  assert.equal(pkg.version, '2.9.1');
-  assert.equal(manifest.skillVersion, '2.9.1');
+  assert.equal(pkg.version, '2.10.0');
+  assert.equal(manifest.skillVersion, '2.10.0');
   assert.equal(manifest.templateVersions?.workbenchShell, '2.0.0');
 
   const changelog = readRepo('CHANGELOG.md');

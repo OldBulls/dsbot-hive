@@ -1,10 +1,12 @@
 # 02 · 本体安装、真实界面路径与权限接力
 
+> 蜂群只用[首屏原句](../README.md#hive-start)和[官方版本清单执行卡](20-update-prompt.md)。未按官方版本清单核对前停止。下文阶段操作仅供核对后查阅。 `node scripts/update.mjs flow --json` 仅供核对后只读诊断。
+
 ## 一、安装与生效口径（桌面版优先）
 
 - **DeepSeek Harness 桌面版（推荐）**：前往官方下载页 `https://www.deepseek.com/harness/` 下载桌面安装包（直链：macOS Apple 芯片 `https://download.deepseek.com/desktop/dsh-latest-macos-arm64.dmg`、macOS Intel `https://download.deepseek.com/desktop/dsh-latest-macos-x64.dmg`、Windows 64 位 `https://download.deepseek.com/desktop/dsh-latest-windows-x64.exe`；Windows 装到**非 C 盘**，同时备齐本机 Node ≥ 22.19 与可用 Git）→ 打开后在左侧「插件」页点「+ 添加插件」搜 `ds-bot` 安装（**无需敲 `dsh plugin` 命令**，桌面版不向 PATH 注册 `dsh`）。
 - **DeepSeek Harness CLI 版（Linux 无桌面 / 纯终端）**：`npm i -g @deepseek-ai/dsh` → `dsh plugin --profile <name> add ds-bot@0.4.12`。
-- **升级顺序铁律（防旧插件混搭闪退）**：**先把 DeepSeek Harness 升到最新并重启 → 紧接着把 `ds-bot` 插件升到兼容的最新版（当前 `0.4.13`，至少 `>= 0.4.12`）→ 把其他第三方插件（`dshmarket`、`dsh-growth-workbench` 等）一并升到与当前 DSH 兼容的版本或卸载 → 核对 host/插件版本与运行态**。禁止在旧 DSH 上先装新版插件，也不要把新 DSH 与旧插件（尤其 `ds-bot 0.3.x` 这类无 `engines.dsh`、peer 全 `*` 不会被自动跳过的旧版）长期混搭，两者都可能被跳过或在原生模块初始化阶段闪退。升级 DSH 后如果首次启动因旧插件闪退，先从官方恢复路径清理/停用旧插件，再进插件页逐个升回最新版。
+- **升级顺序铁律（防旧插件混搭闪退）**：**先把 DeepSeek Harness 升到最新并重启 → 紧接着把 `ds-bot` 插件升到兼容的最新版（版本示例 `0.4.13`，至少 `>= 0.4.12`）→ 把其他第三方插件（`dshmarket`、`dsh-growth-workbench` 等）一并升到与当前 DSH 兼容的版本或卸载 → 核对 host/插件版本与运行态**。禁止在旧 DSH 上先装新版插件，也不要把新 DSH 与旧插件（尤其 `ds-bot 0.3.x` 这类无 `engines.dsh`、peer 全 `*` 不会被自动跳过的旧版）长期混搭，两者都可能被跳过或在原生模块初始化阶段闪退。升级 DSH 后如果首次启动因旧插件闪退，先从官方恢复路径清理/停用旧插件，再进插件页逐个升回最新版。
 - **生效动态检测（不预设免重启，也不一刀切强退）**：安装或更新 `ds-bot` 插件后，运行 `node <技能目录>/scripts/preflight.mjs --check-dsbot-runtime --json` 与 `preflight.mjs --check-plugin-compat --json`（均内嵌于阶段 1 预检与 `state-ctl.mjs verify-and-advance --step s1-install`）：
   - 若 `pluginCompatibility` 报当前激活 profile 旧插件不兼容或旧 `ds-bot < 0.4.12`（`E-DSBOT-LEGACY-MIX` / `E-PLUGIN-INCOMPATIBLE`，消息均标明 `profile=<名>`；其他未激活 profile 仅作 `W-*` 提示不误阻断）→ 按上面升级顺序先处理，禁止带病继续；
   - 若 `dsBotRuntime` 返回 `active_ready`（`needsRestart: false`）→ 已在当前宿主激活（已核验存活锁与 `pidStart`），**直接继续下一步，不要退出托盘、不要重启 DeepSeek Harness**（`authStatus=detected` 时无需重新登录；若 `authStatus=unverified` 且界面提示登录再按提示完成，使用 API Key / 本地会员 CLI 可忽略）；
@@ -14,8 +16,8 @@
 
 ### A. 判断当前入口（看工具表是否有 `list_bots` / `create_bot`）
 
-- **还没有（在裸 Agent / DSH 经典 Agent 模式 / 外部 CLI）**：跑完阶段 0–1（`preflight` + `state-ctl`），输出阶段 1 交接卡片，明确告知「进度已写入 `~/.dsbot-hive/state.json`，切进主 Bot 不会重做」。
-- **已经在 DS Bot 主 Bot 内**：若 `state.json` 尚未初始化，先原地跑 `state-ctl init` → `s0-probe` → `s1-install`；随后先做主 Bot 4 项自检，补齐后无缝续跑阶段 2–7。
+- **裸 Agent** 最多执行阶段 0–1，验真落盘后按 18a 交接。已完成的阶段不重复跑。
+- **已在主 Bot** 按 flow 的首缺阶段原地补 0–1 或继续 2–7。先做主 Bot 4 项自检。无工具仅给当前动作，不推断成功。
 
 ### B. 认准主 Bot 并配好 4 项基础信息（一次只做一项）
 
@@ -30,9 +32,9 @@
 | ③ | 总工作目录 | 选纯英文非系统盘目录（macOS/Linux：`~/ai-team`；Windows：`D:\ai-team`），**勿挂整个 `C:\` 或 `/`** |
 | ④ | 权限档位 | **必须由用户本人点选**：`设置 → Team（团队） → Bots → 具体 Bot → 权限`（或打开该 Bot → 右上角「**详情**」抽屉 → 权限），建议切「**完全权限**」减少弹窗 |
 
-### C. 切到主 Bot 后的续跑提示词
+### C. 跨会话接力
 
-把阶段 1 交接卡片或 [`references/18b-prompt-stage2.md`](18b-prompt-stage2.md) 整段发给主 Bot；它会自动读 `state.json` 接着执行，绝不从头重来。
+按上表切换后发送对应语言 README 首屏同一句。重跑 `node scripts/update.mjs flow --json` 读本机进度，助手按需读 [18b](18b-prompt-stage2.md)。只有实际缺项才补，不重建已有团队、工作台或定时任务。
 
 ## 三、真实菜单导航中英对照（禁止编造菜单名）
 

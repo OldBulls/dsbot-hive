@@ -18,9 +18,11 @@ import { createRequire } from 'node:module';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
+import {mergePlaybooks} from './playbook-merge.mjs';
+import {discoverTargets} from './lib/upgrade-disk.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NOT_BUNDLED_NOTICE, buildCatalog, buildRestrictedSummary, loadLock } from './install-skills.mjs';
+import { checkSkillReceipt, NOT_BUNDLED_NOTICE, buildCatalog, buildRestrictedSummary, loadLock } from './install-skills.mjs';
 import {
   compareSemverFull,
   detectDsBotRuntimeStatus,
@@ -36,11 +38,36 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 export const SKILL_ROOT = path.resolve(__dirname, '..');
 
+import {verifyInventory} from './lib/upgrade-coverage.mjs';
 const REQUIRED_SKILL_FILES = [
+  'scripts/release/attempt.mjs',
+  'scripts/release/business.mjs',
+  'scripts/release/first-dir.c',
+  'scripts/release/first.mjs',
+  'scripts/release/first_host.py',
+  'scripts/release/host.mjs',
+  'scripts/release/installed.mjs',
+  'scripts/release/local.mjs',
+  'scripts/release/managed-app.mjs',
+  'scripts/本地.mjs',
+  'scripts/本地.py',
   'SKILL.md',
   'SKILL.lock',
   'versions.manifest.json',
   'templates/bot-roster.json',
+  'scripts/lib/bundled-polish.mjs',
+  'scripts/vault-backup.mjs',
+  'scripts/lib/render-policy.mjs',
+  'scripts/lib/vendor/yaml.cjs',
+  'templates/zh-draft-polish/SKILL.md',
+  'templates/zh-draft-polish/examples/短.json',
+  'templates/zh-draft-polish/examples/短.md',
+  'templates/zh-draft-polish/examples/长.json',
+  'templates/zh-draft-polish/examples/长.md',
+  'templates/zh-draft-polish/references/edit.md',
+  'templates/zh-draft-polish/references/io.md',
+  'templates/zh-draft-polish/scripts/polish.mjs',
+  'templates/zh-draft-polish/tests/run.mjs',
   'references/17-playbook/README.md',
   'references/18-install-v2-stages.md',
   'references/20-update-prompt.md',
@@ -138,13 +165,20 @@ function readJsonQuiet(filePath, fsMod = fs) {
 
 function defaultProbeHealth(port, timeoutMs = 800) {
   return new Promise((resolve) => {
-    if (!Number.isInteger(port) || port <= 0) {
+    if (!Number.isInteger(port) || port <= 0 || port>65535) {
       resolve({ reachable: false, status: 0 });
       return;
     }
     const req = http.get({ hostname: '127.0.0.1', port, path: '/api/health', timeout: timeoutMs }, (res) => {
-      res.resume();
-      resolve({ reachable: res.statusCode === 200, status: res.statusCode || 0 });
+      let body='';
+      res.on('data',chunk=>{body+=chunk;if(body.length>65536) req.destroy(new Error('响应过大'));});
+      res.on('error',()=>resolve({reachable:false,status:0}));
+      res.on('end',()=>{
+        let obj;
+        try {obj=JSON.parse(body);} catch {}
+        resolve({reachable:res.statusCode===200 && obj?.ok===true && !['error','failed','down'].includes(obj?.status),status:res.statusCode||0,
+          version:obj?.workbenchVersion??obj?.version??null, fingerprint:obj?.coreManifestSha256??null});
+      });
     });
     req.once('timeout', () => {
       req.destroy();
@@ -214,7 +248,7 @@ export function checkVideoFlywheelAssetSync({
       status: 'missing',
       autoFixable: true,
       detail: `技能目录缺少视频推荐核心资产：${missingFiles.join('、')}`,
-      fix: `先更新 dsbot-hive 至最新 2.4.0+，或运行 node ${quoteArg(path.join(absSkill, 'scripts', 'build-shot-index.mjs'))} 重建镜头卡索引。`,
+      fix: '先核对独立制品与对应能力，缺件时保护现场，逐项预演。',
       evidence: { vcDir, missingFiles, syncedWithDcs: false },
     };
   }
@@ -246,7 +280,7 @@ export function checkVideoFlywheelAssetSync({
       status: 'misconfigured',
       autoFixable: true,
       detail: `视频组件库版本或条目数异常（catalog=${catVersion}/${catCount}条，shot-cards=${idxCount}条，期望 0.6.0/46 与 157）`,
-      fix: `请升级 dsbot-hive 至 2.4.0+ 并运行 node ${quoteArg(path.join(absSkill, 'scripts', 'build-shot-index.mjs'))} --verify。`,
+      fix: '先核对独立制品与对应能力，缺件时保护现场，逐项预演。',
       evidence: { vcDir, catVersion, catCount, idxCount, syncedWithDcs: false },
     };
   }
@@ -342,7 +376,7 @@ export function checkVideoFlywheelAssetSync({
       status: 'misconfigured',
       autoFixable: true,
       detail: `dsbot-hive 视频资产哈希与本机 director-cut-studio 白名单不一致（catalog=${catMatched ? '一致' : '失配'}，shot-index=${idxMatched ? '一致' : '失配'}）`,
-      fix: `请同步升级 dsbot-hive 与 director-cut-studio（node ${quoteArg(path.join(absSkill, 'scripts', 'install-skills.mjs'))} --only director-cut-studio --force）。`,
+      fix: '先核对独立制品与对应能力，缺件时保护现场，逐项预演。',
       evidence: {
         vcDir,
         dcsDir: resolvedDcs,
@@ -446,6 +480,15 @@ export async function runUpgradeAudit({
 
   const checks = [];
 
+  let status='ok';
+  try {
+    const inv=verifyInventory(absSkill);
+    const required=JSON.parse(fsMod.readFileSync(path.join(absSkill,'versions.manifest.json'))).opsTooling.localBaseline;
+    if (![required.script,...required.dependencies].every(k=>inv.files[k])) throw Error();
+  } catch {status='misconfigured'}
+  checks.push({id:'localBaseline',title:'独立安装入口与随包依赖完整性',status,
+    detail:status==='ok'?'制品清单一致，运行授权仍须另核':'文件、能力目录或摘要不符，保留原版',
+    autoFixable:false,fix:status==='ok'?'':'请从独立入口重新核对制品，禁止自动更新'});
   // 1. 技能目录关键文件完整性 + 双副本冲突
   const missingSkillFiles = REQUIRED_SKILL_FILES.filter((rel) => !fsMod.existsSync(path.join(absSkill, ...rel.split('/'))));
   const dualCopies = detectDualSkillCopies({ platform, homeDir, env, fsMod });
@@ -455,11 +498,11 @@ export async function runUpgradeAudit({
   if (missingSkillFiles.length > 0) {
     skillStatus = 'missing';
     skillDetail = `技能目录缺少 ${missingSkillFiles.length} 个关键文件（可能未升级完整）：${missingSkillFiles.slice(0, 6).join('、')}`;
-    skillFix = `先更新技能本身：文件系统方式运行 node ${quoteArg(path.join(absSkill, 'scripts', 'update.mjs'))} self；DSH 插件方式在 DeepSeek Harness 左侧「插件」更新 dsbot-hive。`;
+    skillFix = `按 references/20-update-prompt.md 核验，禁止自动覆盖。`;
   } else if (dualCopies.hasDualCopy) {
     skillStatus = 'misconfigured';
-    skillDetail = `检测到文件系统副本与 DSH 插件副本并存（文件系统 rank=500 会覆盖插件 rank=600）`;
-    skillFix = dualCopies.cleanupHint;
+    skillDetail = `检测到多个技能副本，需核实宿主目录、共享目录和插件来源`;
+    skillFix = '先备份并定位当前生效副本，未经确认不得移除任何副本';
   }
   checks.push({
     id: 'skillIntegrity',
@@ -476,7 +519,39 @@ export async function runUpgradeAudit({
     },
   });
 
+  try {
+    const {routerStatus}=await import('./lib/bundled-router.mjs');
+    const evidence=routerStatus(absSkill,homeDir,env);
+    checks.push({id:'skillOrchestrator',title:'随包编排程序',status:'ok',autoFixable:false,
+      evidence,detail:'程序完整。外部依赖、挂载与真实加载单独核对。'});
+  } catch {
+    checks.push({id:'skillOrchestrator',title:'随包编排程序',status:'misconfigured',autoFixable:false,
+      detail:'缺件或变更，保留个人选择，禁止自动补写。'});
+  }
+  // 自研包独立核对，不改变第三方授权分类。仅提供修复动作，不在体检中写盘。
+  let polish;
+  try {
+    if (missingSkillFiles.includes('scripts/lib/bundled-polish.mjs')) throw Error();
+    const { polishLinks } = await import('./lib/bundled-polish.mjs');
+    const evidence = polishLinks({ root: absSkill, home: homeDir, env });
+    const { ok, entries } = evidence;
+    const conflict = evidence.conflict || evidence.errors.length > 0;
+    polish = {
+      status: ok ? 'ok' : conflict ? 'misconfigured' : 'missing',
+      autoFixable: !ok && !conflict, evidence,
+      detail: ok ? '受审指纹与本机入口一致' : entries.filter(e => e.status !== 'ok')
+        .map(e => ({conflict:'同名冲突 ',unverified:'声明过长 ', 'root-error':'目录异常 ',missing:'待补装 '}[e.status]) + e.file).join('、'),
+      fix: ok ? '' : conflict ? '保留原件，先核对同名声明、目录权限或失效链接。'
+        : 'node ' + quoteArg(path.join(absSkill, 'scripts', 'install-skills.mjs')) + ' --only zh-draft-polish',
+    };
+  } catch {
+    polish = {status: 'misconfigured', autoFixable: false, detail: '无法核实受审包指纹或技能目录',
+      fix: '先核对目录权限、随包文件和锁表。保留自定义内容，恢复受审包后复检。'};
+  }
+  checks.push({id: 'zhDraftPolish', title: '中文审校 zh-draft-polish', ...polish});
+
   // 2. A 类依赖技能实盘核对 + 历史上误装的排除项核对 + 受限可选 Skill（未装不算缺失）
+  const unverifiedClassA=[];
   let missingClassA = [];
   let installedClassA = [];
   let misinstalledExcluded = [];
@@ -488,7 +563,10 @@ export async function runUpgradeAudit({
     for (const entry of catalog) {
       if (entry.installable) {
         const skillMd = path.join(skillsInstallRoot, entry.skill, 'SKILL.md');
-        if (fsMod.existsSync(skillMd)) installedClassA.push(entry.skill);
+        if (fsMod.existsSync(skillMd)) {
+          installedClassA.push(entry.skill);
+          if(!checkSkillReceipt(path.dirname(skillMd),entry)) unverifiedClassA.push(entry.skill);
+        }
         else missingClassA.push(entry.skill);
       }
     }
@@ -538,7 +616,7 @@ export async function runUpgradeAudit({
   if (lockError) {
     skillsStatus = 'misconfigured';
     skillsDetail = `无法读取 SKILL.lock：${lockError}`;
-    skillsFix = '请先更新 dsbot-hive 技能目录恢复完整 SKILL.lock。';
+      skillsFix = '请核对已验证离线包的 SKILL.lock，核对前保留现状。';
   } else if (missingClassA.length > 0) {
     skillsStatus = 'missing';
     skillsAutoFixable = true;
@@ -555,6 +633,11 @@ export async function runUpgradeAudit({
     skillsDetail = `全部 A 类技能齐全，但检出历史误装的排除项：${misinstalledExcluded.map((x) => `${x.skill}（${x.reason}）`).join('；')}`;
     skillsFix = `请提示用户确认后手动移除排除技能目录（严禁自动删除）：${misinstalledExcluded.map((x) => x.path).join('、')}`;
   }
+  if(skillsStatus==='ok' && unverifiedClassA.length){
+    skillsStatus='misconfigured';
+    skillsDetail='锁定来源、提交或文件指纹待核：'+unverifiedClassA.join('、');
+    skillsFix='保留本地目录，先备份对照，再经授权隔离安装锁定版并复验，禁止强制覆盖';
+  }
   checks.push({
     id: 'classASkills',
     title: 'A 类依赖技能与排除项核对',
@@ -564,7 +647,7 @@ export async function runUpgradeAudit({
     fix: skillsFix,
     evidence: {
       skillsDir: skillsInstallRoot,
-      installedCount: installedClassA.length,
+      unverifiedClassA,installedCount: installedClassA.length,
       missingClassA,
       misinstalledExcluded,
       optionalRestrictedSkills,
@@ -580,32 +663,32 @@ export async function runUpgradeAudit({
 
   if (!resolvedWb || !fsMod.existsSync(resolvedWb)) {
     wbStatus = 'missing';
-    wbAutoFixable = true;
+    wbAutoFixable = false;
     wbDetail = '未检测到已安装的工作台目录（可能被旧引导漏装或路径未登记）';
-    wbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'install-workbench.mjs'))} --dest ${quoteArg(path.join(workDir, 'workbench'))} --brand "我的工作台"`;
+    wbFix = '按 references/20-update-prompt.md 核验，保留原状。';
   } else if (wbDecision.kind === 'migrate-1x-to-2') {
     wbStatus = 'misconfigured';
-    wbAutoFixable = true;
+    wbAutoFixable = false;
     wbDetail = `检测到 1.x 旧版工作台（${wbDecision.fromVersion || wbDecision.inferredVersion || '1.x'}），尚未完成 2.0 架构迁移`;
-    wbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'update.mjs'))} apply --target ${quoteArg(resolvedWb)} --yes`;
+    wbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'update.mjs'))} flow --json --target ${quoteArg(resolvedWb)}`;
   } else if (wbDecision.kind === 'incremental-v2') {
     wbStatus = 'misconfigured';
-    wbAutoFixable = true;
+    wbAutoFixable = false;
     wbDetail = `工作台版本 ${wbDecision.fromVersion} 落后于目标版本 ${wbDecision.toVersion}，待执行 2.0 增量升级`;
-    wbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'update.mjs'))} apply --target ${quoteArg(resolvedWb)} --yes`;
+    wbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'update.mjs'))} flow --json --target ${quoteArg(resolvedWb)}`;
   } else if (wbDecision.kind === 'blocked') {
     wbStatus = 'misconfigured';
     wbDetail = `工作台目录状态异常（${wbDecision.code}）：${wbDecision.msg}`;
-    wbFix = '请先查看工作台 .workbench/installed.json 与 ~/.dsbot-hive/backups/ 备份后修复，切勿强行覆盖。';
+    wbFix = `请先查看工作台 .workbench/installed.json 与 ~/.dsbot-hive/backups/ 备份，切勿强行覆盖。定位后执行 node ${quoteArg(path.join(absSkill,'scripts','update.mjs'))} flow --json --target ${quoteArg(resolvedWb)}`;
   } else if (!wbInstalled || wbInstalled.schema !== 2 || !wbUserCfg) {
     wbStatus = 'misconfigured';
     wbDetail = `工作台缺少 schema=2 的 .workbench/installed.json 或 user/workbench.json`;
-    wbFix = `检查 ${resolvedWb} 是否为有效工作台，或运行 update.mjs check --target ${quoteArg(resolvedWb)} --json 诊断。`;
+    wbFix = `检查 ${resolvedWb} 是否为有效工作台，或运行 update.mjs flow --target ${quoteArg(resolvedWb)} --json 诊断。`;
   } else if (!String(wbUserCfg.depsRefreshedAt || '').trim()) {
     wbStatus = 'misconfigured';
-    wbAutoFixable = true;
-    wbDetail = `工作台（v${wbInstalled.workbenchVersion}）已安装，但未执行 --refresh-deps 刷新本机依赖路径`;
-    wbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'install-workbench.mjs'))} --refresh-deps --target ${quoteArg(resolvedWb)}`;
+    wbAutoFixable = false;
+    wbDetail = `工作台（v${wbInstalled.workbenchVersion}）已安装，但未刷新本机依赖路径`;
+    wbFix = '按 references/20-update-prompt.md 核验，保留原状。';
   } else {
     const port = Number(wbUserCfg?.listen?.port || wbConfig?.listen?.port || 0);
     if (probeHealth && port > 0) {
@@ -616,6 +699,14 @@ export async function runUpgradeAudit({
       `工作台已就绪（${resolvedWb}，v${wbInstalled.workbenchVersion}，schema=2` +
       (wbHealth ? `，端口 ${port} 健康检查=${wbHealth.reachable ? '200' : `未响应(${wbHealth.status})`}` : '') +
       '）';
+  }
+  // 文件差异、依赖待刷新与服务可达性分别取证，续装不能因前两项跳过探测。
+  if(probeHealth && !wbHealth && wbInstalled?.schema===2 && wbUserCfg){
+    const port=Number(wbUserCfg.listen?.port||wbConfig?.listen?.port||0);
+    if(port>0) wbHealth=await checkHealth(port);
+  }
+  if(wbStatus==='ok'&&probeHealth&&(!wbHealth?.reachable || (wbHealth.version && wbHealth.version!==wbInstalled.workbenchVersion))) {
+    wbStatus='misconfigured';wbDetail='配置端口健康或版本检查失败';wbFix='检查服务、实际监听端口与启动版本后复测';
   }
   checks.push({
     id: 'workbench',
@@ -650,18 +741,39 @@ export async function runUpgradeAudit({
       : resolvedVault
         ? `${resolvedVault}_Private`
         : '';
+  // 跟随随包骨架检查实际文件类型，允许用户编辑，空目录不能冒充文件。
+  const valid = (name, dir) => {
+    try {
+      const entry = fsMod.lstatSync(name);
+      return dir ? entry.isDirectory() : entry.isFile() && entry.size > 0;
+    } catch { return false; }
+  };
+  function inspectSkeleton(root, template, extraDirs, extraFiles, prefix) {
+    const dirs = new Set(extraDirs), files = new Set(extraFiles);
+    const source = path.join(absSkill, 'templates', template);
+    function walk(rel) {
+      for (const ent of fsMod.readdirSync(path.join(source, rel), {withFileTypes:true})) {
+        const name = rel ? rel + '/' + ent.name : ent.name;
+        if (ent.isDirectory()) { dirs.add(name); walk(name); }
+        else if (ent.name !== '.gitkeep') files.add(name);
+      }
+    }
+    try { walk(''); } catch { missingVaultDirs.push(prefix + '随包骨架缺失'); }
+    for (const name of dirs) if (!valid(path.join(root,name),true)) missingVaultDirs.push(prefix+name);
+    for (const name of files) if (!valid(path.join(root,name),false)) missingVaultFiles.push(prefix+name);
+  }
   let privateVaultExists = false;
-  if (resolvedVault && fsMod.existsSync(resolvedVault)) {
-    for (const d of REQUIRED_VAULT_DIRS) {
-      if (!fsMod.existsSync(path.join(resolvedVault, d))) missingVaultDirs.push(d);
+  if (resolvedVault && valid(resolvedVault,true)) {
+    inspectSkeleton(resolvedVault, 'vault-skeleton', REQUIRED_VAULT_DIRS, REQUIRED_VAULT_FILES, '');
+    privateVaultExists = noPrivateVault || Boolean(resolvedPrivateVault && valid(resolvedPrivateVault,true) &&
+      fsMod.realpathSync(resolvedPrivateVault) !== fsMod.realpathSync(resolvedVault));
+    if (!noPrivateVault && privateVaultExists) {
+      inspectSkeleton(resolvedPrivateVault, 'private-vault-skeleton', [], ['.obsidian/snippets/cn-folders.css'], '私密库/');
     }
-    for (const f of REQUIRED_VAULT_FILES) {
-      if (!fsMod.existsSync(path.join(resolvedVault, ...f.split('/')))) missingVaultFiles.push(f);
-    }
-    privateVaultExists = noPrivateVault ? true : Boolean(resolvedPrivateVault && fsMod.existsSync(resolvedPrivateVault));
   }
   const kbMode = String(wbUserCfg?.adapters?.kb?.mode || 'none');
-  const kbVaultBoundInWb = Boolean(resolvedWb && wbUserCfg && kbMode !== 'none' && String(wbUserCfg?.adapters?.kb?.vaultDir || '').trim());
+  const realDir = value=>{try{return fsMod.realpathSync(value);}catch{return path.resolve(value);}};
+  const kbVaultBoundInWb = Boolean(resolvedWb && wbUserCfg && ['obsidian-local','http'].includes(kbMode) && wbUserCfg?.adapters?.kb?.vaultDir && realDir(wbUserCfg.adapters.kb.vaultDir)===realDir(resolvedVault));
   const kbVaultInState = Boolean(String(state?.vaultPath || '').trim());
 
   let kbStatus = 'ok';
@@ -669,14 +781,13 @@ export async function runUpgradeAudit({
   let kbFix = '';
   let kbAutoFixable = false;
   const plannedVault = resolvedVault || path.join(workDir, 'kb');
-  const bindFlag = resolvedWb && fsMod.existsSync(resolvedWb) ? ` --bind-workbench ${quoteArg(resolvedWb)}` : '';
-  const privateFlag = !noPrivateVault && explicitPrivateVault ? ` --private-vault ${quoteArg(resolvedPrivateVault)}` : '';
+  const privateFlag = noPrivateVault ? ' --no-private' : explicitPrivateVault ? ` --private-vault ${quoteArg(resolvedPrivateVault)}` : '';
 
   if (!resolvedVault || !fsMod.existsSync(resolvedVault)) {
     kbStatus = 'missing';
     kbAutoFixable = true;
     kbDetail = '未检测到 Obsidian 知识库目录（可能被旧版本引导漏建）';
-    kbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'init-kb-vault.mjs'))} --vault ${quoteArg(plannedVault)}${privateFlag}${bindFlag}`;
+    kbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'init-kb-vault.mjs'))} --vault ${quoteArg(plannedVault)}${privateFlag}`;
   } else if (missingVaultDirs.length > 0 || missingVaultFiles.length > 0 || !privateVaultExists) {
     kbStatus = 'missing';
     kbAutoFixable = true;
@@ -691,17 +802,17 @@ export async function runUpgradeAudit({
       );
     }
     kbDetail = `知识库（${resolvedVault}）骨架或模板不完整：${parts.join('；')}（init-kb-vault 非破坏性补齐，绝不覆盖已有笔记）`;
-    kbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'init-kb-vault.mjs'))} --vault ${quoteArg(resolvedVault)}${privateFlag}${bindFlag}`;
-  } else if (resolvedWb && wbUserCfg && !kbVaultBoundInWb) {
+    kbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'init-kb-vault.mjs'))} --vault ${quoteArg(resolvedVault)}${privateFlag}`;
+  } else if (!kbVaultBoundInWb) {
     kbStatus = 'misconfigured';
-    kbAutoFixable = true;
+    kbAutoFixable = false;
     kbDetail = `知识库骨架已完整（${resolvedVault}），但工作台 adapters.kb.mode 仍为 "${kbMode}"，未完成回绑`;
-    kbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'install-workbench.mjs'))} --bind-kb-vault ${quoteArg(resolvedVault)} --target ${quoteArg(resolvedWb)}`;
+    kbFix = '按 references/20-update-prompt.md 核验，保留原状。';
   } else if (state && !kbVaultInState) {
     kbStatus = 'misconfigured';
     kbAutoFixable = true;
     kbDetail = `知识库已就绪，但 state.json 未登记 vaultPath`;
-    kbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'init-kb-vault.mjs'))} --vault ${quoteArg(resolvedVault)}${privateFlag}${bindFlag}`;
+    kbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'init-kb-vault.mjs'))} --vault ${quoteArg(resolvedVault)}${privateFlag}`;
   } else {
     kbStatus = 'ok';
     const privDesc = noPrivateVault
@@ -709,7 +820,7 @@ export async function runUpgradeAudit({
       : privateVaultIsDefaultConvention
         ? `（私密库默认路径：${resolvedPrivateVault}）`
         : `（自定义私密库：${resolvedPrivateVault}）`;
-    kbDetail = `知识库 7+1 骨架与全部预设模板完整（${resolvedVault}）${privDesc}，工作台已绑定（mode=${kbMode}）`;
+    kbDetail = `知识库 7+1 骨架与全部预设模板完整（${resolvedVault}）${privDesc}，工作台已绑定（${kbMode === 'obsidian-local' ? '本地手动模式，未启用采集及视频引擎' : '已配置，服务可用性需另验'}）`;
   }
   checks.push({
     id: 'knowledgeBase',
@@ -742,6 +853,13 @@ export async function runUpgradeAudit({
   let pbDetail = '';
   let pbFix = '';
   let pbAutoFixable = false;
+  let mirrorComplete = false;
+  if (syncMeta && indexExists && valid(officialMirrorDir, true)) {
+    try {
+      const plan = mergePlaybooks({skillDir:absSkill, localDir:resolvedPlaybookDir, dryRun:true});
+      mirrorComplete = plan.ok && !plan.changed && plan.officialTotal > 0;
+    } catch { /* 不可读取的镜像保留待修状态 */ }
+  }
   if (!syncMeta || !fsMod.existsSync(officialMirrorDir) || !indexExists) {
     pbStatus = 'missing';
     pbAutoFixable = true;
@@ -752,6 +870,11 @@ export async function runUpgradeAudit({
     pbAutoFixable = true;
     pbDetail = `本地经验镜像停留在 v${syncMeta.lastSyncedSkillVersion || 'unknown'}，落后于当前 v${currentSkillVersion}`;
     pbFix = `node ${quoteArg(path.join(absSkill, 'scripts', 'playbook-merge.mjs'))} --json`;
+  } else if (!mirrorComplete) {
+    pbStatus = 'misconfigured';
+    pbAutoFixable = true;
+    pbDetail = '经验镜像或索引不完整，版本号相同也需要核对';
+    pbFix = `node ${quoteArg(path.join(absSkill,'scripts','playbook-merge.mjs'))} --json`;
   } else {
     pbStatus = 'ok';
     pbDetail = `官方经验与个人经验索引已同步至 v${currentSkillVersion}（${resolvedPlaybookDir}）`;
@@ -824,7 +947,7 @@ export async function runUpgradeAudit({
   const allStages = ['s0-probe', 's1-install', 's2-workbench', 's3-deps', 's4-xpan', 's5-team', 's6-verify', 's7-first-run'];
   const stageMatrix = {};
   for (const st of allStages) {
-    stageMatrix[st] = completed.has(st) ? 'completed' : skipped.has(st) ? 'skipped' : 'pending';
+    stageMatrix[st] = completed.has(st) ? 'completed' : st==='s4-xpan' && skipped.has(st) ? 'skipped' : 'pending';
   }
 
   const isSha256Hex = (v) => typeof v === 'string' && /^[0-9a-f]{64}$/i.test(v.trim());
@@ -855,6 +978,9 @@ export async function runUpgradeAudit({
     });
   }
   if (completed.has('s3-deps')) {
+    if (polish.status !== 'ok') falseCompletions.push({
+      step: 's3-deps', reason: '中文审校入口未核实：' + polish.detail, fix: polish.fix,
+    });
     if (skillsStatus === 'missing') {
       falseCompletions.push({
         step: 's3-deps',
@@ -873,7 +999,7 @@ export async function runUpgradeAudit({
       falseCompletions.push({
         step: 's3-deps',
         reason: 'state.json 标记 s3-deps 已完成，但 user/workbench.json 缺少 depsRefreshedAt',
-        fix: `node ${quoteArg(path.join(absSkill, 'scripts', 'install-workbench.mjs'))} --refresh-deps --target ${quoteArg(resolvedWb)}`,
+        fix: '按 references/20-update-prompt.md 核验。',
       });
     }
   }
@@ -936,11 +1062,11 @@ export async function runUpgradeAudit({
   if (stateCorrupt) {
     stageStatus = 'misconfigured';
     stageDetail = `${resolvedStateFile} 存在但 JSON 损坏，无法读取安装阶段`;
-    stageFix = '请先从 ~/.dsbot-hive/backups/ 恢复 state.json，或运行 state-ctl.mjs init 重新初始化后逐项核对。';
+    stageFix = '先定位并保护原目录与状态备份，禁止直接初始化。';
   } else if (!stateExists) {
     stageStatus = 'needsGuide';
     stageDetail = '未检测到 ~/.dsbot-hive/state.json（可能为早期手动安装或尚未完成初始化）';
-    stageFix = '主 Bot 原地运行 state-ctl.mjs init 后按本报告补齐缺失项并依次推进对应阶段。';
+    stageFix = '运行 node scripts/update.mjs flow --json，先排除已有产物才可经授权初始化。';
   } else if (falseCompletions.length > 0) {
     stageStatus = 'misconfigured';
     stageDetail = `发现 ${falseCompletions.length} 处「state.json 标记完成但实际产物或客观证据缺失」：${falseCompletions.map((x) => x.step).join('、')}`;
@@ -1043,7 +1169,7 @@ export async function runUpgradeAudit({
       item: '需用户配合的补引导项（模型 / 手机远程 / 扫码登录取 ID / 发布检测）',
       tool: '主 Bot 分步引导',
       criteria: '仅补缺失项，绝不重做已配好且正常的部分',
-      action: '缺什么引什么：手机远程读 04d；平台扫码取 ID 用 ego-lite + --configure-detect；未配模型引 设置 → Models',
+      action: '缺什么引什么：手机远程读 04d；平台配置按 README.md#hive-start 首屏原句核验；未配模型引 设置 → Models',
     },
   ];
   checks.push({
@@ -1052,7 +1178,7 @@ export async function runUpgradeAudit({
     status: 'needsMainBot',
     autoFixable: false,
     detail: `共 ${mainBotItems.length} 项须由主 Bot 调 list_bots / schedule_list 实查或向用户确认（含 Bot 齐备度、1→2→3 分组顺序、权限与定时任务）`,
-    fix: '请按 references/20-update-prompt.md 逐项复核：能自动修的立即补齐，需用户配合的分步引导，完成后输出「升级体检完成」。',
+    fix: '请按 references/20-update-prompt.md 逐项复核：经授权按项补齐，只有统一入口复验通过才能报完成。',
     evidence: {
       teamMode,
       expectedSections: rosterSections.map((s) => ({ name: s.name, tiers: s.tiers, count: (s.botIds || []).length })),
@@ -1123,7 +1249,8 @@ export async function runUpgradeAudit({
   return {
     doubaoSecondOpinion,
     localTranscription,
-    ok: summary.missing === 0 && summary.misconfigured === 0 && summary.needsGuide === 0,
+    ok: versionCmp===0 && !!wbHealth?.reachable && wbHealth.version===wbInstalled?.workbenchVersion && summary.guideCount===0 && summary.missing===0 && summary.misconfigured===0,
+    versionMatches:versionCmp===0,completed:false,
     readOnly: true,
     auditKind: 'upgrade-audit',
     isExistingInstall,
@@ -1153,7 +1280,7 @@ function parseCliArgs(argv) {
     const a = argv[i];
     if (a === '--json') opts.json = true;
     else if (a === '--skill-dir') opts.skillDir = argv[++i] || opts.skillDir;
-    else if (a === '--target') opts.target = argv[++i] || '';
+    else if (a === '--target') (opts.targets??=[]).push(argv[++i] || '');
     else if (a === '--state-file') opts.stateFile = argv[++i] || '';
     else if (a === '--vault') opts.vaultDir = argv[++i] || '';
     else if (a === '--private-vault') opts.privateVaultDir = argv[++i] || '';
@@ -1192,14 +1319,22 @@ if (isDirectCli) {
       console.log(HELP_TEXT);
       process.exit(0);
     }
-    const res = await runUpgradeAudit(opts);
+    const state=readJsonQuiet(opts.stateFile||process.env.DSBOT_HIVE_STATE_FILE||path.join(getHomeDir(),'.dsbot-hive','state.json'),fs);
+    const dirs=discoverTargets({state,targets:opts.targets||[opts.target].filter(Boolean),homeDir:getHomeDir()});
+    const reports=[];
+    for(const target of dirs.length?dirs:['']){
+      try {reports.push(await runUpgradeAudit({...opts,target,probeHealth:true}));}
+      catch(err){reports.push({ok:false,lines:[err.message],target});}
+    }
+    const res={...reports[0],ok:false,completed:false,reports,lines:reports.flatMap(r=>r.lines)};
+    process.exitCode=1;
     if (opts.json) {
       console.log(JSON.stringify(res, null, 2));
     } else {
       console.log(res.lines.join('\n'));
     }
   })().catch((err) => {
-    console.error(err?.message || err);
-    process.exit(1);
+    console.log(JSON.stringify({ok:false,error:err.message}));
+    process.exitCode=2;
   });
 }

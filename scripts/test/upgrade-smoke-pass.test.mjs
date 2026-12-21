@@ -10,6 +10,13 @@ import path from 'node:path';
 import test from 'node:test';
 import { upgrade } from '../upgrade-workbench.mjs';
 
+// 这里的最小项目不含渲染器，显式路径透传由完整母版及升级入口用例验证。
+test.beforeEach(t => {
+  const previous = process.env.WB_CHROME_PATH;
+  delete process.env.WB_CHROME_PATH;
+  t.after(() => { if (previous !== undefined) process.env.WB_CHROME_PATH = previous; });
+});
+
 function sha(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
 }

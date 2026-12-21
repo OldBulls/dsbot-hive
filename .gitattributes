@@ -1,3 +1,6 @@
+# 清单按原始字节校验。所有文本按 LF 检出，二进制文件不转换。
+* text=auto eol=lf
 *.json text eol=lf
 *.mjs text eol=lf
 *.md text eol=lf
+scripts/lib/vendor/yaml.cjs text eol=lf

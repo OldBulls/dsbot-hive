@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { execFile } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
   LICENSE_WHITELIST,
@@ -30,9 +30,13 @@ function fakeLock(sources) {
   return { sources };
 }
 
+import {createHash} from 'node:crypto';
+import {gzipSync} from 'node:zlib';
+// 目录分类单测的本地空归档，仅用于假来源，绝不登记到发行锁表。
+const emptyArchive=gzipSync(Buffer.alloc(1024));
 function src(overrides = {}) {
   return {
-    id: 'demo-src',
+    id: 'demo-src', tarballSha256:createHash('sha256').update(emptyArchive).digest('hex'),
     upstream: 'https://example.invalid/demo.git',
     pinnedCommitSha: 'a'.repeat(40),
     license: { spdx: 'MIT', redistribution: true, commercialUse: true },
@@ -202,7 +206,7 @@ test('CLI --only 指定非白名单项：拒绝并说明原因', async () => {
       (err, stdout, stderr) => resolve({ err, stdout, stderr })
     );
   });
-  assert.equal(out.err, null, out.stderr);
+  assert.equal(out.err?.code, 2);
   assert.match(out.stdout, /被排除/);
   assert.match(out.stdout, /NOASSERTION/);
   assert.match(out.stdout, /没有可安装项/);
@@ -261,4 +265,25 @@ test('W371 摩擦点 5 & 6：libcurl 连接失败归类 timeout、GitError 错�
   const linkedRes = installFromRepo(entryA, repoDir, { dir: installDir, linkClis: true, homeDir: fakeHome });
   assert.equal(linkedRes.ok, true);
   assert.ok(fs.existsSync(path.join(fakeHome, '.claude', 'skills', 'skill-a')), '软链应创建在传入的 homeDir 下');
+});
+
+test('显式选择已撤下或空的技能时不回落到全部安装，保留用户自建文件', () => {
+  const home = tmp('skills-user');
+  const dir = path.join(home, '.agents', 'skills', 'retired-example');
+  fs.mkdirSync(dir, { recursive: true });
+  const file = path.join(dir, 'SKILL.md');
+  fs.writeFileSync(file, '用户自定义内容');
+  for (const flag of ['--only', '--install-restricted']) {
+    for (const args of [[flag, 'retired-example'], ['--all', flag, ','], ['--all', flag]]) {
+      const result = spawnSync(process.execPath, [SCRIPT, ...args, '--dry-run', '--user-authorized'], {
+        env: { ...process.env, HOME: home, USERPROFILE: home, GIT_ALLOW_PROTOCOL: 'file' },
+        encoding: 'utf8', timeout: 30000,
+      });
+      assert.ifError(result.error);
+      assert.ok(result.status > 0);
+      assert.doesNotMatch(result.stdout, /计划安装 [1-9]/);
+      assert.equal(fs.readFileSync(file, 'utf8'), '用户自定义内容');
+      assert.deepEqual(fs.readdirSync(path.dirname(dir)), ['retired-example']);
+    }
+  }
 });
