@@ -9,13 +9,13 @@ const digest=b=>createHash('sha256').update(b).digest('hex')
 const stat=p=>fs.lstatSync(p,{throwIfNoEntry:false})
 function read(root){
   const bytes=fs.readFileSync(path.join(root,'SKILL.lock'))
-  if(digest(bytes)!=='b46a85363540a802ecc6d4b6776bbc6a84d19b1f0bfab5054cc29292080c1ca3')throw Error('来源锁变动')
+  if(digest(bytes)!=='28705472fb53b6891252f985726fe8d80f7d9e942d18a62eb41998895b8b37f7')throw Error('来源锁变动')
   return JSON.parse(bytes)
 }
 export function verifyRouter(root){
   const dir=path.join(root,'templates',NAME)
   const lock=read(root).bundledSkills?.[NAME]
-  if(lock?.files!==21||lock.sha256!=='3c63aba9faa88f12e49a494d8afc731125676eb82fcff932f6ae9728497d447d'||!stat(path.dirname(dir))?.isDirectory())throw Error('编排登记异常')
+  if(lock?.files!==21||lock.sha256!=='d84c74cde7ac9339ea7ba9e43f383fcf034283775d016c6257a24e5f39118c42'||!stat(path.dirname(dir))?.isDirectory())throw Error('编排登记异常')
   const files=[]
   function walk(p,name=''){
     if(!stat(p)?.isDirectory())throw Error('编排目录异常')
@@ -45,6 +45,19 @@ export function blocked(root,name){
 }
 export function dependency(root,home,name,env=process.env,index){
   if(blocked(root,name))return '不可用'
+  const bundle=(read(root).bundledSkills||{})[name]
+  if(bundle){
+    try{
+      const dir=path.join(root,'templates',name), files=[]
+      const walk=(base,prefix)=>{for(const k of fs.readdirSync(base)){const f=path.join(base,k),s=stat(f)
+        if(s?.isDirectory())walk(f,prefix+k+'/')
+        else if(s?.isFile()&&s.nlink===1)files.push(prefix+k)
+        else throw Error('材料异常')}}
+      walk(dir,'')
+      const sum=digest(files.sort().map(k=>digest(fs.readFileSync(path.join(dir,k)))+'  '+k+'\n').join(''))
+      return files.length===bundle.files&&sum===bundle.sha256?'随包':'不可用'
+    }catch{return '不可用'}
+  }
   const lock=read(root), entry=buildCatalog(lock).find(x=>x.skill===name)
   const source=lock.sources.find(s=>s.id===entry?.sourceId)
   const {rootDir,skillsDir}=roots(home,env)[0]

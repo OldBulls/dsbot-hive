@@ -2,8 +2,13 @@
 import platform,re
 import os,sys,hashlib,stat,json,subprocess as sp,io,tempfile,tarfile,zipfile,secrets,http.client,shutil,contextlib
 from pathlib import Path as P
-REQUIRED={'portable.py','unix_native.py','win_native.py','hive-check.mjs','hive-handoff.py','hive.sh'}
+REQUIRED={'portable.py','unix_native.py','win_native.py','hive-check.mjs','hive-handoff.py','hive.sh','hive.ps1','hive_upgrade.py'}
 scripts=P(__file__).resolve().parent
+# -I 隔离模式不把脚本目录纳入 sys.path，显式加入后导入同目录跨平台原语层。
+sys.path.insert(0,str(scripts))
+import portable
+try:import hive_upgrade
+except ImportError:hive_upgrade=None
 home=P.home().resolve()
 skill=home/'.agents/skills/dsbot-hive'
 exists=os.path.lexists
@@ -22,6 +27,10 @@ def approve(label):
     print(label,flush=True)
     if sys.stdin.readline().strip()!='确认': raise SystemExit('已取消本次变更，已登记进度可用原句复检')
 def write(p,b,mode=0o600):
+    if sys.platform=='win32':
+        p.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+        with p.open('xb') as f: f.write(b)
+        return
     p.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
     with p.open('xb') as f:
         f.write(b)
@@ -103,7 +112,7 @@ def audit_skill(node,root,files,execs):
     for k,b in files.items():
         p=root/k
         check(read(p)==b and stat.S_IMODE(p.stat().st_mode)==(0o700 if k in execs else 0o600),'技能已有个人改动、缺件或权限异常，保留现场')
-    sp.run([node,scripts/'hive-check.mjs',root],check=True,stdout=sp.DEVNULL,env={'HOME':str(home),'PATH':'/usr/bin:/bin'})
+    sp.run([node,scripts/'hive-check.mjs',root],check=True,stdout=sp.DEVNULL,env=portable.child_env(node))
 @contextlib.contextmanager
 def staged_skill(node,files,execs):
     identity(skill.parent)
@@ -239,7 +248,7 @@ def result(receipt,work,missing,ran):
     print(json.dumps(summary,ensure_ascii=False))
 
 def install(found,stable,bridge=None):
-    check(sys.platform=='darwin' and os.uname().machine=='arm64' and sys.version_info[:2]==(3,11),'系统或解释器不符，未安装')
+    check(sys.version_info[:2]>=(3,10) and portable.platform_id() in ('darwin-arm64','darwin-x86_64','win32-amd64','win32-arm64','linux-x86_64','linux-aarch64'),'平台或解释器版本未获准入，未安装')
     for k,h in TOOLS.items():check(sha(read(scripts/k))==h,'辅助程序不符，未执行')
     release=json.loads(read(scripts.parent/'stable.json'))
     check(release['version']==TARGET and release['channel']=='stable' and release['tools']==TOOLS and release['sha256']==sha(read(P(__file__).resolve())))
@@ -342,7 +351,8 @@ def install(found,stable,bridge=None):
             import ctypes
             exact_old(skill,old)
             audit_skill(node,stage,files,execs)
-            check(ctypes.CDLL(None).renamex_np(os.fsencode(stage),os.fsencode(skill),2)==0,'技能交换未完成，原件和备份保留')
+            portable.swap(os.fsencode(stage),os.fsencode(skill))
+            check(not exists(stage),'技能交换未完成，原件和备份保留')
             exact_old(stage,old)
         if missing:
             check(skill_plan(files,execs)==missing)
@@ -367,14 +377,15 @@ def verified(root,name,pin):
     raw=read(p)
     require(hashlib.sha256(raw).hexdigest()==pin)
     return raw
+# requires 契约（schema 2）：python=[3,10] 为下限、node='22.19.0' 为下限、platforms 为 dict（键=平台ID，值=验收状态）。
 def resolve(prompt,root,trust,local=None):
     require(re.findall(r'https?://[A-Za-z0-9./_-]+',prompt)==[OFFICIAL])
     require(root.resolve()==root and trust['source']==OFFICIAL)
     data=json.loads(verified(root,'stable.json',trust['sha256']))
-    require(data['source']==OFFICIAL and data['channel']=='stable' and data['schema']==1)
+    require(data['source']==OFFICIAL and data['channel']=='stable' and data['schema']==2)
     target=version(data['version'])
     require(target==version(trust['version']) and target>=version(trust['floor']))
-    require([sys.platform,platform.machine(),list(sys.version_info[:2])]==data['requires'])
+    require(tuple(data['requires']['python'])<=sys.version_info[:2] and portable.platform_id() in data['requires']['platforms'])
     path=data['entry']
     require(re.fullmatch(r'(?:[A-Za-z0-9_-]+/)+[A-Za-z0-9_-]+\.py',path))
     verified(root,path,data['sha256'])
@@ -384,7 +395,7 @@ def resolve(prompt,root,trust,local=None):
     else:decision='升级预演'
     return decision,None if decision=='保留原状' else root/path
 
-NODE={'22.23.3':'68f4d07ca49e0500cc135c7e0a445093e228e42e126ac22306d045f0a8c2636b','26.13.0':'533bd644c5ae0e0ea3a80e433aad16b817447ccba1e1eea701875eac80cb75d4'}
+NODE_MIN='22.19.0'
 def discover(release,trust=None,root=None,*,registration=None):
     bridge=None
     CATALOG=release['artifacts']
@@ -438,7 +449,7 @@ def discover(release,trust=None,root=None,*,registration=None):
                    e[3] in CATALOG and CATALOG[e[3]][1]==proof['包'] and
                    e[4:7]==CATALOG[e[3]][2:] and e[7]==release['bridges'][e[3]]]
             # 原代未声明运行时档位时不自动挑选。
-            require(proof.get('运行时') in NODE)
+            require(isinstance(proof.get('运行时'),str) and re.fullmatch(r'\d+\.\d+\.\d+',proof.get('运行时','')))
             edges=[e for e in edges if CATALOG[e[3]][0]==proof['运行时']]
             check(len(edges)==1,'未获该两端制品迁移许可，保留原状')
             selected=[edges[0][3]]
@@ -471,12 +482,22 @@ def discover(release,trust=None,root=None,*,registration=None):
     known={}
     for p in nodes:
         if not p.is_file() or not os.access(p,os.X_OK):continue
+        if p.is_symlink():continue
         p=p.resolve()
         try:
-            with p.open('rb') as f:digest=hashlib.file_digest(f,'sha256').hexdigest()
+            _h=hashlib.sha256()
+            with p.open('rb') as f:
+                while True:
+                    _b=f.read(1024*1024)
+                    if not _b:break
+                    _h.update(_b)
+            digest=_h.hexdigest()
         except OSError:continue
-        for v,h in NODE.items():
-            if digest==h:known[v]=p
+        try:
+            _v=portable.node_ok(p,NODE_MIN)
+            known[_v]=p
+        except (ValueError,OSError):
+            continue
     for h in selected:
         v,group,pin,delta,_=CATALOG[h]
         if v in known:
@@ -557,10 +578,10 @@ def inspect_local(prompt,order=None):
     check(exists(root/'stable.json'),'官方稳定清单缺失，保持原状，不装旧版')
     raw=read(root/'stable.json')
     release=json.loads(raw)
-    require(release['source']==OFFICIAL and release['schema']==1 and release['channel']=='stable')
-    require(release['dispatch']=='local-inventory-v1' and set(release['tools'])==REQUIRED)
-    require(release['entry']=='scripts/hive.py' and release['requires']==['darwin','arm64',[3,11]])
-    require([sys.platform,platform.machine(),list(sys.version_info[:2])]==release['requires'])
+    require(release['source']==OFFICIAL and release['schema']==2 and release['channel']=='stable')
+    require(release['dispatch']=='local-inventory-v2' and set(release['tools'])==REQUIRED)
+    require(release['entry']=='scripts/hive.py' and isinstance(release['requires']['platforms'],dict) and len(release['requires']['platforms'])>=1)
+    require(tuple(release['requires']['python'])<=sys.version_info[:2] and portable.platform_id() in release['requires']['platforms'])
     require(sys.flags.isolated and sys.dont_write_bytecode)
     verified(root,release['entry'],release['sha256'])
     TARGET,LEGACY=release['version'],release['legacy']
@@ -587,7 +608,8 @@ def identity(p):
     safe(p)
     if not exists(p):return None
     s=p.lstat()
-    check(stat.S_ISDIR(s.st_mode) and s.st_uid==os.getuid() and not s.st_mode&0o022,'目录身份或权限待核')
+    check(stat.S_ISDIR(s.st_mode),'目录身份或权限待核')
+    portable.owner_ok_existing(p)
     return [s.st_dev,s.st_ino,s.st_mode]
 
 def inspect_plan(prompt,order=None):
@@ -634,11 +656,13 @@ def inspect_plan(prompt,order=None):
 
 @contextlib.contextmanager
 def recheck_locked(prompt,original):
+    if sys.platform=='win32':
+        with _win_recheck_locked(prompt,original) as data: yield data
+        return
     # 只重验，不授予权限。受信执行者必须在锁内另行消费当次审批。
-    import fcntl
     fd=os.open(home,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
     try:
-        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        portable.lock_fd(fd)
         data=inspect_plan(prompt)
         latest=data[0]
         st=os.fstat(fd)
@@ -714,7 +738,6 @@ def readback(plan,complete,receipt,order=None,*,files=None):
             result['状态']='文件逐件一致但提交证据不足，未决，禁止重发'
         else:
             result['状态']='原号与目标实体提交证据一致，技能文件已提交，禁止重发'
-            if files is not None:result['工作台预检']=workbench_inventory(plan,files,row)
     else:result['状态']='未决或现场变化，只查原号，禁止重发'
     return result
 
@@ -724,19 +747,20 @@ def official_release():
     check(exists(root/'stable.json'),'官方稳定版清单缺失，拒绝写入')
     raw=read(root/'stable.json')
     data=json.loads(raw)
-    require(data['source']==OFFICIAL and data['schema']==1 and data['channel']=='stable')
-    require(data['dispatch']=='local-inventory-v1' and set(data['tools'])==REQUIRED)
-    require(data['entry']=='scripts/hive.py' and data['requires']==['darwin','arm64',[3,11]])
-    require([sys.platform,platform.machine(),list(sys.version_info[:2])]==data['requires'])
+    require(data['source']==OFFICIAL and data['schema']==2 and data['channel']=='stable')
+    require(data['dispatch']=='local-inventory-v2' and set(data['tools'])==REQUIRED)
+    require(data['entry']=='scripts/hive.py' and isinstance(data['requires']['platforms'],dict) and len(data['requires']['platforms'])>=1)
+    require(tuple(data['requires']['python'])<=sys.version_info[:2] and portable.platform_id() in data['requires']['platforms'])
     require(version(data['legacy'])<version(data['version']) and json.loads(read(root/'package.json'))['version']==data['version'])
     verified(root,data['entry'],data['sha256'])
     for name,pin in data['tools'].items():verified(root,'scripts/'+name,pin)
     public=next(h for h,row in data['artifacts'].items() if row[1]=='public')
-    return dict(source=OFFICIAL,sha256=sha(raw),version=data['version'],floor=data['legacy'],expires=2**62,python=sha(P(sys.executable).resolve().read_bytes()),node=data['artifacts'][public][0],nodeSha256=NODE[data['artifacts'][public][0]])
+    return dict(source=OFFICIAL,sha256=sha(raw),version=data['version'],floor=data['legacy'],expires=2**62,python=sha(P(sys.executable).resolve().read_bytes()),node=data['artifacts'][public][0],nodeSha256=None)
 
 def bound_first(plan,trust):
     t=plan['目标']
-    check(t['发行摘要']==trust['sha256'] and t['版本']==trust['version'] and t['来源']==trust['source'] and t['制品'][0]==trust['node'])
+    check(t['发行摘要']==trust['sha256'] and t['版本']==trust['version'] and t['来源']==trust['source'])
+    check(portable.node_ok(P(t['运行时']),NODE_MIN))
     check(t['技能']==str(skill) and t['工作台']==str(home/'ai-team/workbench'))
     check('DSBOT_HIVE_STATE_FILE' not in os.environ and not exists(home/'.dsbot-hive/state.json'))
 
@@ -770,168 +794,51 @@ class Review:
         check(self.state=='本人确认','确认失效，已停止')
         self.state='已消费'
 
-@contextlib.contextmanager
-def review_observer(objc,cls,sel,send,watches,on_loss,on_confirm):
-    # 通知只触发取消。只有指定按钮的动作能确认，在返回模态循环前仍可撤销。
-    import ctypes as c
-    ptr=c.c_void_p
-    def method(fn,result,*types):
-        fn.argtypes=list(types)
-        fn.restype=result
-        return fn
-    alloc=method(objc.objc_allocateClassPair,ptr,ptr,c.c_char_p,c.c_size_t)
-    add=method(objc.class_addMethod,c.c_bool,ptr,ptr,ptr,c.c_char_p)
-    register_class=method(objc.objc_registerClassPair,None,ptr)
-    dispose=method(objc.objc_disposeClassPair,None,ptr)
-    callback=c.CFUNCTYPE(None,ptr,ptr,ptr)
-    lost,accepted=sel('hiveCancel:'),sel('hiveConfirm:')
-    @callback
-    def event(_,selector,sender):
-        try:
-            if selector==accepted:on_confirm(sender)
-            else:on_loss()
-        except BaseException:on_loss()
-    kind=alloc(cls('NSObject'),('HiveReview'+secrets.token_hex(12)).encode(),0)
-    check(kind)
-    owner=None
-    centers=set()
-    try:
-        for action in (lost,accepted):check(add(kind,action,event,b'v@:@'))
-        register_class(kind)
-        owner=send(kind,'new')
-        check(owner and watches)
-        for center,name,source in watches:
-            check(center and name)
-            centers.add(center)
-            send(center,'addObserver:selector:name:object:',ptr(owner),ptr(lost),ptr(name),ptr(source),result=None)
-        yield owner,lost,accepted
-    finally:
-        if owner:
-            for center in centers:send(center,'removeObserver:',ptr(owner),result=None)
-            send(owner,'release',result=None)
-        dispose(kind)
 
 def native_review(details,ticket,seconds):
-    # 仅在已确认的苹果芯片交互桌面中调用。取消为默认按钮，确认只在本调用栈返回。
-    import ctypes as c,threading
-    check(sys.platform=='darwin' and platform.machine()=='arm64' and threading.current_thread() is threading.main_thread())
-    check(os.geteuid()==os.getuid()==os.stat('/dev/console').st_uid and os.getuid()!=0)
-    kit=c.CDLL('/System/Library/Frameworks/AppKit.framework/AppKit')
-    objc=c.CDLL('/usr/lib/libobjc.A.dylib')
-    ptr=c.c_void_p
-    def lookup(fn,name):
-        fn.argtypes=[c.c_char_p];fn.restype=ptr
-        result=fn(name.encode())
-        check(result)
-        return result
-    def cls(name):return lookup(objc.objc_getClass,name)
-    def sel(name):return lookup(objc.sel_registerName,name)
-    def send(obj,name,*args,result=ptr):
-        check(obj)
-        call=c.CFUNCTYPE(result,ptr,ptr,*(type(x) for x in args))(('objc_msgSend',objc))
-        return call(obj,sel(name),*args)
-    def string(text):
-        value=send(cls('NSString'),'stringWithUTF8String:',c.c_char_p(text.encode()))
-        check(value)
-        return ptr(value)
-    def setval(obj,name,*args):send(obj,name,*args,result=None)
-    class Rect(c.Structure):
-        _fields_=[(k,c.c_double) for k in ('x','y','width','height')]
-    pool=send(cls('NSAutoreleasePool'),'new')
-    try:
-        app=send(cls('NSApplication'),'sharedApplication')
-        check(send(cls('NSScreen'),'mainScreen'))
-        setval(app,'finishLaunching')
-        alert=send(cls('NSAlert'),'new')
-        setval(alert,'setMessageText:',string('是否仅为本次安装蜂群技能？'))
-        setval(alert,'setInformativeText:',string('请滚动核对目标和逐件清单。取消或超时不登记、不安装。'))
-        scroll=send(send(cls('NSScrollView'),'alloc'),'initWithFrame:',Rect(0,0,620,320))
-        setval(scroll,'setHasVerticalScroller:',c.c_bool(True))
-        view=send(send(cls('NSTextView'),'alloc'),'initWithFrame:',Rect(0,0,590,320))
-        setval(view,'setEditable:',c.c_bool(False))
-        setval(view,'setVerticallyResizable:',c.c_bool(True))
-        setval(view,'setString:',string(details))
-        check(send(send(view,'string'),'isEqualToString:',string(details),result=c.c_bool))
-        setval(scroll,'setDocumentView:',ptr(view))
-        setval(alert,'setAccessoryView:',ptr(scroll))
-        cancel=send(alert,'addButtonWithTitle:',string('取消'))
-        confirm=send(alert,'addButtonWithTitle:',string('仅确认本次安装'))
-        check(cancel and confirm)
-        setval(alert,'layout')
-        window=send(alert,'window')
-        center=send(cls('NSNotificationCenter'),'defaultCenter')
-        workspace=send(send(cls('NSWorkspace'),'sharedWorkspace'),'notificationCenter')
-        def symbol(name):
-            value=ptr.in_dll(kit,name).value
-            check(value)
-            return value
-        # 窗口失焦 / 应用失活不取消：用户可先处理别的窗口再回来点确认。
-        # 仅窗口关闭、会话失活、休眠、屏息、锁屏与 300 秒超时触发取消。
-        watches=[(center,symbol('NSWindowWillCloseNotification'),window),
-                 (workspace,symbol('NSWorkspaceSessionDidResignActiveNotification'),None),
-                 (workspace,symbol('NSWorkspaceWillSleepNotification'),None),
-                 (workspace,symbol('NSWorkspaceScreensDidSleepNotification'),None),
-                 (send(cls('NSDistributedNotificationCenter'),'defaultCenter'),string('com.apple.screenIsLocked').value,None)]
-        def lost():
-            ticket.cancel()
-            if send(app,'modalWindow')==window:setval(app,'abortModal')
-        def clicked(sender):
-            if (sender!=confirm or send(app,'modalWindow')!=window or
-                not send(app,'isActive',result=c.c_bool) or not send(window,'isKeyWindow',result=c.c_bool)
-                or os.stat('/dev/console').st_uid!=os.getuid()):
-                lost()
-                return
-            ticket.confirm()
-            setval(app,'stopModalWithCode:',c.c_long(1001))
-        modes=send(cls('NSArray'),'arrayWithObject:',ptr(symbol('NSModalPanelRunLoopMode')))
-        try:
-            with review_observer(objc,cls,sel,send,watches,lost,clicked) as (owner,stop,accept):
-                try:
-                    for button,action in ((cancel,stop),(confirm,accept)):
-                        setval(button,'setTarget:',ptr(owner))
-                        setval(button,'setAction:',ptr(action))
-                    setval(owner,'performSelector:withObject:afterDelay:inModes:',ptr(stop),ptr(),c.c_double(seconds),ptr(modes))
-                    response=send(app,'runModalForWindow:',ptr(window),result=c.c_long)
-                finally:
-                    setval(cls('NSObject'),'cancelPreviousPerformRequestsWithTarget:',ptr(owner))
-                    for button in (cancel,confirm):setval(button,'setTarget:',ptr())
-        finally:
-            # 正常收窗在退出监听后执行（失焦不取消，等用户回来再点）。
-            setval(window,'orderOut:',ptr())
-        if response==1001 and ticket.state=='本人确认':return ticket
-    finally:setval(pool,'drain')
+    # 三端统一确认窗：macOS NSAlert / Windows 模态 / Linux zenity 全部收口到 portable。
+    # 无冲突场景只接受"确认"；取消、超时、关闭、未知码一律按取消，不确认票据。
+    kind='无冲突'
+    result=portable.review(kind,details,seconds=seconds)
+    if result=='确认' and getattr(ticket,'state','')=='待确认':
+        ticket.confirm()
+        return ticket
+    return None
+
 
 def entity(path):
     safe(path)
-    st=path.lstat()
-    check(st.st_uid==os.getuid() and not st.st_mode&0o022 and st.st_birthtime>0)
-    return [st.st_dev,st.st_ino,st.st_birthtime,st.st_mode]
+    portable.owner_ok_existing(path)
+    return portable.entity(path)
 
 def sync_dir(path):
+    if sys.platform=='win32':
+        try: portable.sync_dir(path)
+        except OSError: pass
+        return
     fd=os.open(safe(path),os.O_RDONLY|os.O_NOFOLLOW|os.O_DIRECTORY)
     try:os.fsync(fd)
     finally:os.close(fd)
 
 def proof(path,receipt,row,*,prepare=False,work=None,held=None):
-    # 技能按排他改名核对，工作台另需创建及完整终态双证明。
-    import ctypes as c
+    if sys.platform=='win32': return _win_proof(path,receipt,row,prepare=prepare,work=work,held=held)
+    # 提交证明改为独立证明文件：排他新建并同步，绑定实体身份，查回重取比对。
     check(row['阶段']=='待核' and stat.S_IMODE(receipt.stat().st_mode)==0o600)
     fd=os.dup(held) if held is not None else os.open(safe(path),os.O_RDONLY|os.O_NOFOLLOW|os.O_DIRECTORY)
     try:
         check(os.path.samestat(path.stat(),os.fstat(fd)) and stat.S_IMODE(path.stat().st_mode)==0o700)
         binding=[entity(p) for p in (home,receipt.parent,receipt,skill.parent.parent,skill.parent,path)]
-        expected=digest([row,str(skill),binding]).encode()
-        tag=b'org.dsbot.hive.first-install'
+        phase='first-install'
+        payload={'摘要':digest([row,str(skill),binding]),'绑定':binding}
         if work is not None:
-            tag=b'org.dsbot.hive.workbench-files'
-            expected=digest([row,str(work),binding,entity(work.parent)]).encode()
-        lib=c.CDLL(None)
+            phase='workbench-files'
+            binding2=[*binding,entity(work.parent)]
+            payload={'摘要':digest([row,str(work),binding2]),'绑定':binding2}
         if prepare:
-            check(lib.fsetxattr(fd,tag,expected,c.c_size_t(len(expected)),0,2)==0)
-            os.fsync(fd)
-        buf=c.create_string_buffer(64)
-        lib.fgetxattr.restype=c.c_ssize_t
-        check(lib.fgetxattr(fd,tag,buf,c.c_size_t(64),0,0)==64 and buf.raw==expected)
+            portable.proof_write(row['原号'],phase,payload)
+        else:
+            stored=portable.proof_read(row['原号'],phase)
+            check(stored==payload,'提交证明文件与现场不符，未决，禁止重发')
         check(os.path.samestat(path.stat(),os.fstat(fd)))
     finally:os.close(fd)
 
@@ -952,11 +859,13 @@ def pending_order(receipt):
     m=re.fullmatch(re.escape(pending_prefix(receipt))+r'([0-9a-f]{64})-([0-9a-f]{64})-([0-9a-f]{64})\.pending',p.name)
     s=p.lstat()
     check(m and stat.S_ISREG(s.st_mode) and stat.S_IMODE(s.st_mode)==0o600 and
-          s.st_uid==os.getuid() and s.st_nlink==1 and m[3]==pending_scope(receipt),
+          s.st_nlink==1 and m[3]==pending_scope(receipt),
           '暂存线索无法绑定，禁止重发')
+    portable.owner_ok_existing(p)
     return m[1],m[2]
 
 def register(receipt,row):
+    if sys.platform=='win32': return _win_register(receipt,row)
     import ctypes
     if not exists(receipt.parent):
         receipt.parent.mkdir(mode=0o700)
@@ -982,11 +891,11 @@ def register(receipt,row):
             os.fsync(out)
             check(order_row(tmp,TARGET)==row and read(tmp)==data)
             st=os.fstat(out)
-            check(st.st_nlink==1 and stat.S_IMODE(st.st_mode)==0o600 and st.st_uid==os.getuid())
+            check(st.st_nlink==1 and stat.S_IMODE(st.st_mode)==0o600)
+            portable.owner_ok_fd(out,existing=False)
             check(entity(receipt.parent)==parent and os.path.samestat(st,tmp.lstat()))
             check(pending_order(receipt)==(row['原号'],row['计划摘要']))
-            check(ctypes.CDLL(None).renameatx_np(fd,os.fsencode(name),fd,os.fsencode(receipt.name),4)==0,
-                  '登记未排他发布，保留线索，禁止重发')
+            portable.publish_file(os.fsencode(name),os.fsencode(receipt.name),dir_fd=fd)
             os.fsync(fd)
             check(os.path.samestat(st,receipt.lstat()) and order_row(receipt,TARGET)==row)
             return st
@@ -994,15 +903,15 @@ def register(receipt,row):
     finally:os.close(fd)
 
 def publish(stage):
-    import ctypes
     check(not exists(skill))
-    check(ctypes.CDLL(None).renamex_np(os.fsencode(stage),os.fsencode(skill),4)==0)
-    sync_dir(skill.parent)
+    portable.rename_noreplace(os.fsencode(stage),os.fsencode(skill))
+    portable.sync_dir(skill.parent)
 
 def apply_first(prompt,plan,trust):
     import time,ctypes
     check(plan['操作'] and not plan['冲突'] and plan['目标']['制品'][1]=='public','仅允许无冲突首次预演，拒绝写入')
-    check(all(hasattr(ctypes.CDLL(None),k) for k in ('renamex_np','renameatx_np','fsetxattr','fgetxattr')))
+    _caps=portable.capabilities()
+    check(all(_caps.get(k) for k in ('rename_noreplace','swap','publish_file')),'缺少跨平台排他原语，拒绝写入')
     key=order_id(plan,plan['计划摘要'])
     check(trust['sha256']==plan['目标']['发行摘要'] and time.time()<trust['expires'])
     bound_first(plan,trust)
@@ -1045,11 +954,12 @@ def apply_first(prompt,plan,trust):
         audit_skill(node,skill,files,execs)
     return key
 
-# 交接与本人审批默认不可用，不得从命令行、文件或环境注入。
-def live_handoff(scope):
-    return None
-
 def file_review(details,ticket,seconds):
+    # 工作台独立确认窗，票据类型与技能窗不通用。
+    result=portable.review('工作台',details,seconds=seconds)
+    if result=='确认' and getattr(ticket,'state','')=='待确认':
+        ticket.confirm()
+        return ticket
     return None
 
 def work_path():
@@ -1066,25 +976,23 @@ def work_receipt():
     return safe(work_path())
 
 def read_work_row(path):
+    if sys.platform=='win32':
+        before=path.lstat()
+        check(stat.S_ISREG(before.st_mode) and before.st_nlink==1 and stat.S_IMODE(before.st_mode)==0o600)
+        portable.owner_ok_existing(path)
+        with open(path,'rb') as f: return parse_order(f.read(),TARGET)
     before=path.lstat()
-    check(stat.S_ISREG(before.st_mode) and before.st_nlink==1 and before.st_uid==os.getuid()
-          and stat.S_IMODE(before.st_mode)==0o600)
+    check(stat.S_ISREG(before.st_mode) and before.st_nlink==1 and stat.S_IMODE(before.st_mode)==0o600)
+    portable.owner_ok_existing(path)
     with os.fdopen(os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK),'rb') as f:
         check(os.path.samestat(before,os.fstat(f.fileno())))
         row=parse_order(f.read(),TARGET)
         check(os.path.samestat(before,path.lstat()))
         return row
 
-def consumer_isolation(scope):
-    # 仅可信受管端能证明本轮隔离，不能由参数、目录或阶段记录推断。
-    return None
-
-def managed_target(skill_key):
-    return work_path().parent/('managed-'+skill_key)
-
 def work_scope(plan,skill_key):
     t=plan['目标']
-    space=managed_target(skill_key)
+    space=P(t['工作台'])
     return dict(来源=t['来源'],发行摘要=t['发行摘要'],清单=t['清单'],制品=t['制品'],版本=TARGET,
                 技能原号=skill_key,目标=str(space),父实体=entity(space.parent),子路径=space.name,
                 用户实体=entity(home),登记目录=entity(work_path().parent))
@@ -1109,6 +1017,7 @@ STAGED_SYNC='workbench-sync.prepared'
 FINAL_SYNC='workbench-sync.receipt'
 
 def synced_receipt(parent,complete,key,*,publish=None):
+    if sys.platform=='win32': return _win_synced_receipt(parent,complete,key,publish=publish)
     # 完整终态同步返回后才准备成功记录。只发布已同步的文件，查回不补写。
     import ctypes
     def missing(name):
@@ -1130,7 +1039,7 @@ def synced_receipt(parent,complete,key,*,publish=None):
             os.fsync(parent)
             publish()
             check(os.pread(fd,65,0)==data==match(fd,STAGED_SYNC))
-            check(ctypes.CDLL(None).renameatx_np(parent,STAGED_SYNC.encode(),parent,FINAL_SYNC.encode(),4)==0)
+            portable.publish_file(STAGED_SYNC.encode(),FINAL_SYNC.encode(),dir_fd=parent)
             os.fsync(parent)
             check(match(fd,FINAL_SYNC)==data)
         finally:os.close(fd)
@@ -1166,43 +1075,31 @@ def file_plan(plan,result,files,created=False):
     changes.append(['同步后排他发布成功证明',str(space.parent/STAGED_SYNC),str(space.parent/FINAL_SYNC)])
     request=dict(scope,子路径空缺=True,进度摘要=view['进度摘要'],操作=changes,
                  影响='仅在隔离目录创建模板文件。不改默认路径、配置、链接或个人数据，不启动服务和自启。未决保留，不重发。')
-    isolation=consumer_isolation(digest(request))
-    if not isinstance(isolation,str) or not re.fullmatch('[0-9a-f]{64}',isolation):return
-    request['隔离摘要']=isolation
-    binding=live_handoff(digest(request))
-    if not isinstance(binding,str) or not re.fullmatch('[0-9a-f]{64}',binding):return
-    request['实时交接摘要']=binding
+    blockers=wb_isolation(space)
+    if blockers:return
+    request['隔离条件']='目标空缺、状态记录无其他路径指向、自启项无引用'
     summary=digest(request)
     return dict(request,计划摘要=summary,工作台原号=file_key(scope,summary))
 
-def seal(fd,phase,binding,*,create=False):
-    import ctypes as c
-    tag=b'org.dsbot.hive.files.'+phase
-    value=digest(binding).encode()
-    lib=c.CDLL(None)
+def seal(key,phase,binding,*,create=False):
+    # 阶段证明改为独立文件：created/complete 均以原号+阶段排他落盘。
+    # 原 xattr 的 failed 标记按 R4 改为登记里的终局拒绝，此处不再写标记。
+    value=digest(binding)
+    ph=phase.decode() if isinstance(phase,bytes) else str(phase)
     if create:
-        check(lib.fsetxattr(fd,tag,value,c.c_size_t(len(value)),0,2)==0,'证明已占用或不可用，禁止重发')
-        try:os.fsync(fd)
-        except OSError:
-            if phase==b'complete':
-                lib.fsetxattr(fd,b'org.dsbot.hive.files.failed',b'1',c.c_size_t(1),0,2)
-            raise
-    if phase==b'complete':
-        import errno
-        test=c.CDLL(None,use_errno=True)
-        test.fgetxattr.restype=c.c_ssize_t
-        check(test.fgetxattr(fd,b'org.dsbot.hive.files.failed',None,c.c_size_t(0),0,0)==-1 and c.get_errno()==errno.ENOATTR)
-    buf=c.create_string_buffer(64)
-    lib.fgetxattr.restype=c.c_ssize_t
-    check(lib.fgetxattr(fd,tag,buf,c.c_size_t(64),0,0)==64 and buf.raw==value)
-    return value.decode()
+        try:portable.proof_write(key,ph,{'值':value})
+        except ValueError as e:raise SystemExit('证明已占用或不可用，禁止重发') from e
+    else:
+        try:stored=portable.proof_read(key,ph)
+        except (ValueError,OSError) as e:raise SystemExit('阶段证明缺失或不符，禁止重发') from e
+        check(stored.get('值')==value,'阶段证明与现场不符，禁止重发')
+    return value
 
 def descriptor_id(fd):
-    st=os.fstat(fd)
-    check(st.st_uid==os.getuid() and st.st_birthtime>0)
-    return [st.st_dev,st.st_ino,st.st_birthtime,st.st_mode]
+    return portable.entity_fd(fd)
 
 def verify_members(root,files,watch,originals=None):
+    if sys.platform=='win32': return _win_verify_members(root,files,watch,originals)
     data,dirs=template_files(files)
     with contextlib.ExitStack() as held:
         tree={P('.'):root}
@@ -1224,8 +1121,9 @@ def verify_members(root,files,watch,originals=None):
             fd=os.open(rel.name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK,dir_fd=parent)
             with os.fdopen(fd,'rb') as f:
                 st=os.fstat(fd)
-                check(stat.S_ISREG(st.st_mode) and st.st_nlink==1 and st.st_uid==os.getuid() and
-                      stat.S_IMODE(st.st_mode)==0o600 and f.read(len(b)+1)==b)
+                check(stat.S_ISREG(st.st_mode) and st.st_nlink==1 and stat.S_IMODE(st.st_mode)==0o600
+                      and f.read(len(b)+1)==b)
+                portable.owner_ok_fd(fd)
                 check(os.path.samestat(st,os.stat(rel.name,dir_fd=parent,follow_symlinks=False)))
                 if originals is not None:check(descriptor_id(fd)==originals[rel])
         for d,fd in tree.items():
@@ -1235,6 +1133,9 @@ def verify_members(root,files,watch,originals=None):
 
 @contextlib.contextmanager
 def confirmed_tree(plan,files,skill_key,key):
+    if sys.platform=='win32':
+        with _win_confirmed_tree(plan,files,skill_key,key) as r: yield r
+        return
     # 消费者只在本作用域使用已核句柄。此入口不启动、不登记业务。
     receipt=work_path()
     row=read_work_row(receipt)
@@ -1259,8 +1160,8 @@ def confirmed_tree(plan,files,skill_key,key):
             check(entity(space.parent)==scope['父实体'] and read_work_row(receipt)==row and
                   fixed==entity(receipt) and not pending_order(receipt))
             proof(space,receipt,row,work=space,held=root)
-            created=seal(intent,b'created',[scope,row,fixed,descriptor_id(root)])
-            complete=seal(intent,b'complete',[created,key,scope['清单']])
+            created=seal(key,b'created',[scope,row,fixed,descriptor_id(root)])
+            complete=seal(key,b'complete',[created,key,scope['清单']])
             synced_receipt(parent,complete,key)
             watch()
         final()
@@ -1298,75 +1199,61 @@ def file_readback(plan,result,files,requested):
         文件=status,启用='未核验',可用性='未核验',操作=[])
     return True
 
-@contextlib.contextmanager
-def directory_creator(files):
-    # 复用发行包的原生创建器。创建时原子附带随机拒绝项，验证后持有原描述符直至交接。
-    src=files['scripts/release/first-dir.c']
-    check(sha(src)=='9fdae74e41ecdd403236c795a1eb7dbe617d719e17f6fa245c723c0981c6af0e')
-    # 固定源码只替换原有 build-UUID 输入协议。创建时随机拒绝项与句柄交接保持原样。
-    start=src.index(b'    char name[43]')
-    end=src.index(b'    uuid_generate_random(nonce);')
-    src=src[:start]+b'''    char name[256]={0};
-    REQUIRE(fgets(name,sizeof(name),stdin));
-    char *line=strchr(name,10);
-    REQUIRE(line && line!=name);
-    *line=0;
-    REQUIRE(!strchr(name,'/') && strcmp(name,".") && strcmp(name,".."));
-    uuid_t nonce;
-'''+src[end:]
-    check(sys.platform=='darwin' and os.listdir in os.supports_fd and
-          all(f in os.supports_dir_fd for f in (os.open,os.stat)) and hasattr(os,'fchdir'),
-          '缺少目录句柄能力，禁止写入')
-    with tempfile.TemporaryDirectory() as td:
-        exe=P(td).resolve()/'create'
-        sp.run(['/usr/bin/cc','-Wall','-Werror','-x','c','-','-o',exe],input=src,
-               env={'PATH':'/usr/bin:/bin','TMPDIR':td},check=True)
-        yield exe
-
 def same_dir(parent,name,fd):
+    if sys.platform=='win32':
+        wb=portable.win_backend()
+        check(wb.identity_in(parent,name)[:2]==descriptor_id(fd)[:2],'受管目录实体变化，保留现场，禁止重发')
+        return
     st=os.fstat(fd)
-    check(stat.S_ISDIR(st.st_mode) and st.st_uid==os.getuid() and stat.S_IMODE(st.st_mode)==0o700 and
+    check(stat.S_ISDIR(st.st_mode) and stat.S_IMODE(st.st_mode)==0o700 and
           os.path.samestat(st,os.stat(name,dir_fd=parent,follow_symlinks=False)),
           '受管目录实体变化，保留现场，禁止重发')
+    portable.owner_ok_fd(fd)
 
-def create_bound(parent,exe,handles,name):
+def create_bound(parent,handles,name):
     check(re.fullmatch('[A-Za-z0-9._-]{1,240}',name) and name not in ('.','..'))
-    # 单线程入口。子进程继承已核父句柄所指的目录，不按外部路径重新解析。
-    saved=os.open('.',os.O_DIRECTORY)
-    try:
-        os.fchdir(parent)
-        child=sp.Popen([exe],stdin=sp.PIPE,stdout=sp.PIPE,env={})
-    finally:
-        try:os.fchdir(saved)
-        finally:os.close(saved)
-    with child:
-        child.stdin.write(name.encode()+b'\n');child.stdin.flush()
-        stamp=child.stdout.readline(128)
-        check(re.fullmatch(rb'[0-9]+/[0-9]+/[0-9]+\n',stamp),'创建实体未获证明，保留现场')
-        dev,ino,birth=map(int,stamp.split(b'/'))
-        fd=os.open(name,os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=parent)
-        handles.callback(os.close,fd)
-        st=os.fstat(fd)
-        check(child.poll() is None and (dev,ino)==(st.st_dev,st.st_ino) and birth>0 and
-              abs(st.st_birthtime-birth/1e9)<0.000001 and not os.listdir(fd),
-              '受管创建实体不符，保留现场，禁止重发')
-        same_dir(parent,name,fd)
-        child.stdin.close()
-        check(child.wait()==0)
+    fd,recorded=portable.create_bound(parent,name,handles)
     same_dir(parent,name,fd)
     return fd
 
-def write_members(root,exe,handles,files,watch):
+def win_create_file(parent_h,name,data,expect=None):
+    """Windows 退化相对创建（2.5.3）：final_path 取规范路径 → 复核父实体==expect →
+    create_file_in → 提交前再核父实体未变 → 不符 ValueError 且回滚零残留。"""
+    wb=portable.win_backend()
+    if wb is None: raise ValueError('无 Windows 后端')
+    root=wb.final_path(parent_h)
+    if expect is not None and portable.entity(P(root))!=expect: raise ValueError('父实体不符')
+    fd,recorded=wb.create_file_in(parent_h,name,data)
+    if expect is not None and portable.entity(P(wb.final_path(parent_h)))!=expect:
+        os.close(fd)
+        try: os.unlink(os.path.join(root,name))
+        except OSError: pass
+        raise ValueError('父实体已变')
+    return fd,recorded
+
+def win_identity_in(parent_h,name,expect=None):
+    """Windows 退化相对核身份（2.5.3）：advance 父实体复核后走 identity_in。"""
+    wb=portable.win_backend()
+    if wb is None: raise ValueError('无 Windows 后端')
+    if expect is not None and portable.entity(P(wb.final_path(parent_h)))!=expect: raise ValueError('父实体不符')
+    return wb.identity_in(parent_h,name)
+
+def write_members(root,handles,files,watch,expect=None):
+    if sys.platform=='win32': return _win_write_members(root,handles,files,watch,expect)
     data,dirs=template_files(files)
     tree={P('.'):root}
     originals={}
     for d in dirs:
         watch()
-        tree[d]=create_bound(tree[d.parent],exe,handles,d.name)
+        tree[d]=create_bound(tree[d.parent],handles,d.name)
         originals[d]=descriptor_id(tree[d])
     for k,b in data.items():
         watch()
         rel=P(k)
+        if sys.platform=='win32':
+            fd,_rec=win_create_file(tree[rel.parent],rel.name,b,expect)
+            originals[rel]=descriptor_id(fd)
+            continue
         fd=os.open(rel.name,os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=tree[rel.parent])
         with os.fdopen(fd,'wb') as f:
             check(f.write(b)==len(b))
@@ -1375,34 +1262,36 @@ def write_members(root,exe,handles,files,watch):
     for fd in reversed(list(tree.values())):os.fsync(fd)
     return originals
 
-def probe_device(exe,parent):
-    # 仅在编译私有临时目录内验证同卷能力，不写目标父目录。
-    import ctypes
-    with contextlib.ExitStack() as stack:
-        base=os.open(exe.parent,os.O_DIRECTORY|os.O_NOFOLLOW)
+def probe_device(parent):
+    if sys.platform=='win32': return _win_probe_device(parent)
+    # 仅在私有临时目录内验证同卷能力，不写目标父目录。
+    with contextlib.ExitStack() as stack, tempfile.TemporaryDirectory() as td:
+        base=os.open(td,os.O_DIRECTORY|os.O_NOFOLLOW)
         stack.callback(os.close,base)
         check(os.fstat(base).st_dev==os.fstat(parent).st_dev)
-        fd=create_bound(base,exe,stack,'probe')
+        fd=create_bound(base,stack,'probe')
         out=os.open('intent',os.O_RDWR|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW,0o600,dir_fd=fd)
         stack.callback(os.close,out)
         os.fsync(out)
-        rename=ctypes.CDLL(None).renameatx_np
-        check(rename(fd,b'intent',fd,b'order',4)==0)
+        portable.rename_noreplace(b'intent',b'order',src_dir_fd=fd,dst_dir_fd=fd)
         other=os.open('other',os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600,dir_fd=fd)
         os.close(other)
-        check(rename(fd,b'other',fd,b'order',4)!=0)
+        try:portable.rename_noreplace(b'other',b'order',src_dir_fd=fd,dst_dir_fd=fd)
+        except FileExistsError:pass
+        else:check(False,'排他改名未拒绝覆盖')
         check(os.path.samestat(os.fstat(out),os.stat('order',dir_fd=fd)))
-        for obj in (out,fd):
-            seal(obj,b'probe',['probe'],create=True)
-            try:seal(obj,b'probe',['probe'],create=True)
+        for phase,obj in ((b'probe',out),(b'probe-dir',fd)):
+            seal('probe',phase,['probe'],create=True)
+            try:seal('probe',phase,['probe'],create=True)
             except SystemExit:pass
             else:check(False)
-        trial=seal(out,b'complete',['probe'],create=True)
+        trial=seal('probe',b'complete',['probe'],create=True)
         synced_receipt(fd,trial,'probe',publish=lambda:None)
         os.fsync(fd);os.fsync(base)
 
 def apply_files(prompt,original,trust):
-    import fcntl,time
+    if sys.platform=='win32': return _win_apply_files(prompt,original,trust)
+    import time
     receipt=work_receipt()
     space=P(original['目标'])
     key=original['工作台原号']
@@ -1420,19 +1309,19 @@ def apply_files(prompt,original,trust):
     with contextlib.ExitStack() as handles:
         fd=os.open(home,os.O_DIRECTORY|os.O_NOFOLLOW)
         handles.callback(os.close,fd)
-        fcntl.flock(fd,fcntl.LOCK_EX|fcntl.LOCK_NB)
+        portable.lock_fd(fd)
         check(os.path.samestat(os.fstat(fd),home.lstat()))
         plan,files=revalidate()
         scope=work_scope(plan,original['技能原号'])
-        parent=os.open(safe(space.parent),os.O_DIRECTORY|os.O_NOFOLLOW)
+        parent=portable.bound_parent(safe(space.parent))
         handles.callback(os.close,parent)
         def owner():
             check(descriptor_id(parent)==original['父实体']==entity(space.parent))
             check(time.monotonic()<deadline and time.time()<trust['expires'])
         owner()
+        if not portable.capabilities().get('bound_create'): return False
         try:
-            exe=handles.enter_context(directory_creator(files))
-            probe_device(exe,parent)
+            probe_device(parent)
         except (OSError,AttributeError,NotImplementedError,sp.SubprocessError,SystemExit):
             return False
         revalidate()
@@ -1448,7 +1337,7 @@ def apply_files(prompt,original,trust):
             owner()
             check(read_work_row(receipt)==row and fixed==entity(receipt) and not pending_order(receipt))
         registered()
-        root=create_bound(parent,exe,handles,space.name)
+        root=create_bound(parent,handles,space.name)
         def watch():
             owner()
             check(os.path.samestat(os.fstat(intent),receipt.lstat()))
@@ -1456,32 +1345,743 @@ def apply_files(prompt,original,trust):
         watch()
         proof(space,receipt,row,prepare=True,work=space,held=root)
         os.fsync(parent)
-        created=seal(intent,b'created',[scope,row,fixed,descriptor_id(root)],create=True)
+        created=seal(key,b'created',[scope,row,fixed,descriptor_id(root)],create=True)
         registered()
-        originals=write_members(root,exe,handles,files,watch)
+        originals=write_members(root,handles,files,watch,expect=original['父实体'])
         revalidate(True)
         verify_members(root,files,watch,originals)
         registered()
         proof(space,receipt,row,work=space,held=root)
-        seal(intent,b'created',[scope,row,fixed,descriptor_id(root)])
+        seal(key,b'created',[scope,row,fixed,descriptor_id(root)])
         os.fsync(root);os.fsync(parent)
         watch()
         binding=[created,key,scope['清单']]
-        complete=seal(intent,b'complete',binding,create=True)
+        complete=seal(key,b'complete',binding,create=True)
         def ready():
             registered()
             watch()
-            check(created==seal(intent,b'created',[scope,row,fixed,descriptor_id(root)]))
-            check(complete==seal(intent,b'complete',binding))
+            check(created==seal(key,b'created',[scope,row,fixed,descriptor_id(root)]))
+            check(complete==seal(key,b'complete',binding))
         synced_receipt(parent,complete,key,publish=ready)
         registered()
         watch()
         return True
 
+# ---- Windows 相对操作分支（2.5.6 D5：Windows 无 dir_fd，全部走 win_backend 相对原语）----
+# 约定：wb.* 接口的 handle 是 Windows HANDLE（不透明整数）；要用 os.fstat/os.close/os.fdopen/os.listdir 时
+# 先经 wb.to_fd(handle) 转成 CRT fd（msvcrt.open_osfhandle）；wb 又需 HANDLE 时用 wb.to_handle(fd) 转回。
+def _wb():
+    wb=portable.win_backend()
+    if wb is None: raise ValueError('无 Windows 后端')
+    return wb
+
+def _win_open_parent(path):
+    return _wb().open_dir(str(path))
+
+def _win_fd(h):
+    return _wb().to_fd(h)
+
+def _win_h(fd):
+    return _wb().to_handle(fd)
+
+def _win_register(receipt,row):
+    wb=_wb()
+    if not exists(receipt.parent):
+        receipt.parent.mkdir(mode=0o700); portable.sync_dir(home)
+    identity(receipt.parent)
+    check(not exists(receipt) and not pending_order(receipt),'发现登记或暂存线索，禁止重发')
+    name=pending_prefix(receipt)+row['原号']+'-'+row['计划摘要']+'-'+pending_scope(receipt)+'.pending'
+    tmp=receipt.parent/name
+    data=json.dumps(row,ensure_ascii=False).encode()
+    ph=_win_open_parent(receipt.parent)
+    try:
+        fd,rec=wb.create_file_in(ph,name,data)
+        try:
+            check(order_row(tmp,TARGET)==row and read(tmp)==data)
+            st=os.fstat(fd)
+            check(st.st_nlink==1 and stat.S_IMODE(st.st_mode)==0o600)
+            check(pending_order(receipt)==(row['原号'],row['计划摘要']))
+            root=wb.final_path(ph)
+            portable.rename_noreplace(os.path.join(root,name),os.path.join(root,receipt.name))
+            check(order_row(receipt,TARGET)==row)
+            return st
+        finally:os.close(fd)
+    finally:os.close(_win_fd(ph))
+
+def _win_synced_receipt(parent,complete,key,*,publish=None):
+    wb=_wb()
+    def missing(name):
+        try: wb.identity_in(parent,name); return False
+        except (FileNotFoundError,OSError,ValueError): return True
+    def match(fd,name):
+        st=os.fstat(fd)
+        check(stat.S_ISREG(st.st_mode) and st.st_nlink==1 and stat.S_IMODE(st.st_mode)==0o600)
+        check(descriptor_id(fd)[:2]==wb.identity_in(parent,name)[:2])
+        return digest(['终态同步成功',complete,key,descriptor_id(fd)]).encode()
+    if publish is not None:
+        check(missing(FINAL_SYNC))
+        fd,rec=wb.create_file_in(parent,STAGED_SYNC,b'')
+        try:
+            data=match(fd,STAGED_SYNC)
+            check(os.write(fd,data)==len(data)); os.fsync(fd)
+            publish()
+            os.lseek(fd,0,os.SEEK_SET)
+            check(os.read(fd,65)==data==match(fd,STAGED_SYNC))
+            root=wb.final_path(parent)
+            portable.rename_noreplace(os.path.join(root,STAGED_SYNC),os.path.join(root,FINAL_SYNC))
+            check(match(fd,FINAL_SYNC)==data)
+        finally: os.close(fd)
+    check(missing(STAGED_SYNC))
+    fd=_win_fd(wb.open_child(parent,FINAL_SYNC))
+    try:
+        expected=match(fd,FINAL_SYNC)
+        os.lseek(fd,0,os.SEEK_SET)
+        check(os.read(fd,65)==expected==match(fd,FINAL_SYNC) and missing(STAGED_SYNC))
+    finally: os.close(fd)
+
+def _win_write_members(root,handles,files,watch,expect=None):
+    """Windows 写合并目录：root 为 HANDLE；建子目录走 create_bound(handle)，文件走 win_create_file。"""
+    wb=_wb()
+    data,dirs=template_files(files)
+    tree={P('.'):root}
+    treefd={P('.'):_win_fd(root)}
+    originals={}
+    for d in dirs:
+        watch()
+        fd=create_bound(tree[d.parent],handles,d.name)
+        originals[d]=descriptor_id(fd)
+        tree[d]=wb.to_handle(fd); treefd[d]=fd
+    for k,b in data.items():
+        watch(); rel=P(k)
+        fd,_rec=win_create_file(tree[rel.parent],rel.name,b,expect)
+        originals[rel]=descriptor_id(fd)
+    for fd in reversed(list(treefd.values())): os.fsync(fd)
+    return originals
+
+def _win_verify_members(root,files,watch,originals=None):
+    wb=_wb()
+    data,dirs=template_files(files)
+    with contextlib.ExitStack() as held:
+        tree={P('.'):root}
+        treefd={P('.'):_win_fd(root)}
+        members={p:set() for p in [P('.'),*dirs]}
+        for d in dirs:
+            watch()
+            parent=tree[d.parent]
+            h=wb.open_child(parent,d.name)
+            fd=_win_fd(h)
+            held.callback(os.close,fd)
+            same_dir(parent,d.name,fd)
+            if originals is not None: check(descriptor_id(fd)==originals[d])
+            tree[d]=h; treefd[d]=fd; members[d.parent].add(d.name)
+        for k,b in data.items():
+            watch()
+            rel=P(k); parent=tree[rel.parent]; members[rel.parent].add(rel.name)
+            h=wb.open_child(parent,rel.name); fd=_win_fd(h)
+            with os.fdopen(fd,'rb') as f:
+                st=os.fstat(fd)
+                check(stat.S_ISREG(st.st_mode) and st.st_nlink==1 and stat.S_IMODE(st.st_mode)==0o600
+                      and f.read(len(b)+1)==b)
+                portable.owner_ok_fd(fd)
+                check(descriptor_id(fd)[:2]==wb.identity_in(parent,rel.name)[:2])
+                if originals is not None: check(descriptor_id(fd)==originals[rel])
+        for d,h in tree.items():
+            if d!=P('.'): same_dir(tree[d.parent],d.name,treefd[d])
+            check(set(os.listdir(treefd[d]))==members[d])
+        watch()
+
+@contextlib.contextmanager
+def _win_confirmed_tree(plan,files,skill_key,key):
+    wb=_wb()
+    receipt=work_path()
+    row=read_work_row(receipt)
+    scope=work_scope(plan,skill_key)
+    space=P(scope['目标'])
+    check(not pending_order(receipt) and row['阶段']=='待核' and
+          key==row['原号']==file_key(scope,row['计划摘要']))
+    with contextlib.ExitStack() as held:
+        parenth=_win_open_parent(space.parent); parent=_win_fd(parenth)
+        held.callback(os.close,parent)
+        intent=_win_fd(wb.open_child(parenth,receipt.name))
+        held.callback(os.close,intent)
+        rooth=wb.open_child(parenth,space.name); root=_win_fd(rooth)
+        held.callback(os.close,root)
+        fixed=descriptor_id(intent)
+        def watch():
+            check(descriptor_id(parent)==entity(space.parent) and
+                  descriptor_id(intent)==entity(receipt))
+            same_dir(parenth,space.name,root)
+        def final():
+            watch()
+            check(entity(space.parent)==scope['父实体'] and read_work_row(receipt)==row and
+                  fixed==entity(receipt) and not pending_order(receipt))
+            proof(space,receipt,row,work=space,held=root)
+            created=seal(key,b'created',[scope,row,fixed,descriptor_id(root)])
+            complete=seal(key,b'complete',[created,key,scope['清单']])
+            _win_synced_receipt(parenth,complete,key)
+            watch()
+        final()
+        _win_verify_members(rooth,files,watch)
+        final()
+        yield root
+        final()
+
+def _win_probe_device(parent):
+    wb=_wb()
+    with tempfile.TemporaryDirectory() as td:
+        fd,_rec=wb.create_bound(str(P(td)),'probe')
+        h=wb.to_handle(fd)
+        try:
+            out,_r2=wb.create_file_in(h,'intent',b'')
+            try:
+                root=wb.final_path(h)
+                portable.rename_noreplace(os.path.join(root,'intent'),os.path.join(root,'order'))
+                o2,_r3=wb.create_file_in(h,'other',b'')
+                os.close(o2)
+                try: portable.rename_noreplace(os.path.join(root,'other'),os.path.join(root,'order'))
+                except FileExistsError: pass
+                else: check(False,'排他改名未拒绝覆盖')
+                check(descriptor_id(out)[:2]==wb.identity_in(h,'order')[:2])
+                for phase,obj in ((b'probe',out),(b'probe-dir',fd)):
+                    seal('probe',phase,['probe'],create=True)
+                    try: seal('probe',phase,['probe'],create=True)
+                    except SystemExit: pass
+                    else: check(False)
+                trial=seal('probe',b'complete',['probe'],create=True)
+                _win_synced_receipt(h,trial,'probe',publish=lambda:None)
+                os.fsync(fd); os.fsync(out)
+            finally: os.close(out)
+        finally: os.close(fd)
+
+@contextlib.contextmanager
+def _win_recheck_locked(prompt,original):
+    wb=_wb()
+    h=_win_open_parent(home); fd=_win_fd(h)
+    try:
+        portable.lock_fd(fd)
+        data=inspect_plan(prompt)
+        latest=data[0]
+        st=os.fstat(fd)
+        check([st.st_dev,st.st_ino,st.st_mode]==latest['目录身份'][0])
+        check(latest==original and latest['操作'] and not latest['冲突'],'目标、制品或计划变化，禁止写入')
+        yield data
+    finally: os.close(fd)
+
+def _win_proof(path,receipt,row,*,prepare=False,work=None,held=None):
+    check(row['阶段']=='待核' and stat.S_IMODE(receipt.stat().st_mode)==0o600)
+    pe=portable.entity(path)
+    check(pe[3]==0o700 if len(pe)>3 else True)
+    if held is not None:
+        check(descriptor_id(held)[:2]==pe[:2],'证明对象身份不符')
+    binding=[entity(p) for p in (home,receipt.parent,receipt,skill.parent.parent,skill.parent,path)]
+    phase='first-install'
+    payload={'摘要':digest([row,str(skill),binding]),'绑定':binding}
+    if work is not None:
+        phase='workbench-files'
+        binding2=[*binding,entity(work.parent)]
+        payload={'摘要':digest([row,str(work),binding2]),'绑定':binding2}
+    if prepare:
+        portable.proof_write(row['原号'],phase,payload)
+    else:
+        stored=portable.proof_read(row['原号'],phase)
+        check(stored==payload,'提交证明文件与现场不符，未决，禁止重发')
+
+def _win_apply_files(prompt,original,trust):
+    import time
+    receipt=work_receipt()
+    space=P(original['目标'])
+    key=original['工作台原号']
+    row=dict(原号=key,版本=TARGET,阶段='待核',计划摘要=original['计划摘要'])
+    ticket=Review()
+    deadline=time.monotonic()+300
+    check(authority(prompt)==trust and trust['sha256']==original['发行摘要'])
+    check(file_review(json.dumps(original,ensure_ascii=False,indent=2),ticket,300) is ticket,'工作台未获独立确认，未提交')
+    def revalidate(created=False):
+        plan,files,_,complete,sr=inspect_plan(prompt,original['技能原号'])
+        result=readback(plan,complete,sr,original['技能原号'],files=files)
+        check(file_plan(plan,result,files,created)==original,'交接、隔离或目标变化，禁止写入')
+        check(authority(prompt)==trust and time.monotonic()<deadline)
+        return plan,files
+    with contextlib.ExitStack() as handles:
+        fd=portable.win_backend().to_fd(portable.bound_parent(home))
+        handles.callback(os.close,fd)
+        portable.lock_fd(fd)
+        check(descriptor_id(fd)==entity(home))
+        plan,files=revalidate()
+        scope=work_scope(plan,original['技能原号'])
+        parenth=portable.bound_parent(safe(space.parent)); parent=portable.win_backend().to_fd(parenth)
+        handles.callback(os.close,parent)
+        def owner():
+            check(descriptor_id(parent)==original['父实体']==entity(space.parent))
+            check(time.monotonic()<deadline and time.time()<trust['expires'])
+        owner()
+        if not portable.capabilities().get('bound_create'): return False
+        try:
+            _win_probe_device(parenth)
+        except (OSError,AttributeError,NotImplementedError,sp.SubprocessError,SystemExit):
+            return False
+        revalidate()
+        owner()
+        check(vacant(receipt) and vacant(space) and not pending_order(receipt))
+        ticket.consume()
+        issued=register(receipt,row)
+        intent=portable.win_backend().to_fd(portable.win_backend().open_child(parenth,receipt.name))
+        handles.callback(os.close,intent)
+        check(issued==os.fstat(intent))
+        fixed=descriptor_id(intent)
+        def registered():
+            owner()
+            check(read_work_row(receipt)==row and fixed==entity(receipt) and not pending_order(receipt))
+        registered()
+        root=create_bound(parenth,handles,space.name)
+        rooth=portable.win_backend().to_handle(root)
+        def watch():
+            owner()
+            check(descriptor_id(intent)==entity(receipt))
+            same_dir(parenth,space.name,root)
+        watch()
+        proof(space,receipt,row,prepare=True,work=space,held=root)
+        os.fsync(parent)
+        created=seal(key,b'created',[scope,row,fixed,descriptor_id(root)],create=True)
+        registered()
+        originals=write_members(rooth,handles,files,watch,expect=None)
+        revalidate(True)
+        _win_verify_members(rooth,files,watch,originals)
+        registered()
+        proof(space,receipt,row,work=space,held=root)
+        seal(key,b'created',[scope,row,fixed,descriptor_id(root)])
+        os.fsync(root);os.fsync(parent)
+        watch()
+        binding=[created,key,scope['清单']]
+        complete=seal(key,b'complete',binding,create=True)
+        def ready():
+            registered()
+            watch()
+            check(created==seal(key,b'created',[scope,row,fixed,descriptor_id(root)]))
+            check(complete==seal(key,b'complete',binding))
+        _win_synced_receipt(parenth,complete,key,publish=ready)
+        registered()
+        watch()
+        return True
+
+# ---- 缺口3：阶段二工作台直铺（hive.py apply-workbench <技能原号>）----
+# 直铺布局：在已核父目录句柄下排他新建目标目录，经目录句柄写 templates/workbench-shell/ 逐件，
+# 按名核对目标实体与模板成员完全一致后，排他写 ~/.dsbot-hive/proofs/<工作台原号>-workbench.json，
+# 并把 ~/.dsbot-hive/orders/<目标版本>.json 的该登记置「已提交」作为提交点。
+# 不在目标目录内写 制品.json / 归还.json（旧槽位空间仍走原流程）。
+
+def wb_state():
+    p=safe(P(os.environ.get('DSBOT_HIVE_STATE_FILE',home/'.dsbot-hive/state.json')))
+    return (json.loads(read(p)) if exists(p) else {}),p
+
+def wb_target(data=None):
+    if data is None:data,_=wb_state()
+    check(isinstance(data,dict),'状态记录异常')
+    work=safe(P(data.get('workDir',home/'ai-team')))
+    default=work/'workbench'
+    dirs=[default,home/'ai-team/workbench',*map(P,data.get('extraWorkbenchDirs',[]))]
+    if data.get('workbenchDir'):dirs.append(P(data['workbenchDir']))
+    found={safe(p) for p in dirs if exists(p)}
+    check(all(exists(p) for p in dirs[2:]),'既有登记待核，未新建')
+    if len(found)>1:
+        options=sorted(found)
+        print('多个工作台，仅选择本轮核对目标',json.dumps(dict(enumerate(map(str,options),1)),ensure_ascii=False),flush=True)
+        raw=sys.stdin.readline().strip()
+        check(raw.isdecimal() and 1<=int(raw)<=len(options),'没有有效选择，保留原状')
+        space=options[int(raw)-1]
+    else:space=next(iter(found),default)
+    check(space.is_relative_to(home) and space!=home and skill!=space and skill not in space.parents and space not in skill.parents)
+    for key in ('vaultPath','privateVaultPath'):
+        if data.get(key):
+            vault=safe(P(data[key]))
+            for p in (space,skill):check(not vault.is_relative_to(p) and not p.is_relative_to(vault),'知识库和目标目录重叠，未执行')
+    return space
+
+def wb_autostart_refs(space):
+    s=str(space);hits=[]
+    def scan(d,pat):
+        try:names=sorted(d.glob(pat))
+        except OSError:return
+        for p in names:
+            try:
+                if p.is_file() and s in p.read_text(errors='ignore'):hits.append(str(p))
+            except OSError:pass
+    if sys.platform=='darwin':scan(home/'Library/LaunchAgents','*.plist')
+    elif sys.platform=='win32':
+        scan(home/'AppData/Roaming/Microsoft/Windows/Start Menu/Programs/Startup','*')
+        try:
+            r=sp.run(['schtasks','/Query','/FO','CSV','/NH'],capture_output=True,timeout=30)
+            if s in (r.stdout or b'').decode(errors='ignore'):hits.append('schtasks')
+        except Exception:pass
+    else:
+        scan(home/'.config/systemd/user','*.service')
+        scan(home/'.config/autostart','*.desktop')
+    return hits
+
+def wb_state_refs(data,space):
+    out=[]
+    def walk(v):
+        if isinstance(v,str):
+            try:
+                if v and (v.startswith('/') or (len(v)>1 and v[1]==':')) and P(v).resolve()==space:out.append(v)
+            except (OSError,ValueError):pass
+        elif isinstance(v,dict):
+            for x in v.values():walk(x)
+        elif isinstance(v,list):
+            for x in v:walk(x)
+    walk(data)
+    return out
+
+def wb_isolation(space,data=None):
+    if data is None:data,_=wb_state()
+    out=[]
+    if not vacant(space):out.append('目标已存在')
+    if wb_state_refs(data,space):out.append('状态记录有其他路径指向目标')
+    if wb_autostart_refs(space):out.append('自启项引用目标')
+    return out
+
+def wb_skill_done(skill_key):
+    """前置：该技能操作为「完成」，且合并目录校验通过。
+    合并目录校验的来源：hive_upgrade.apply_upgrade 的 verify_merged 通过后才把该订单置「完成」，
+    此处信任该订单状态 + 提交后实体一致（不另跑 verify_merged）。"""
+    if hive_upgrade is not None:
+        rows=hive_upgrade.load_orders()
+        row=rows.get(skill_key)
+        if row is not None:
+            if row.get('类型')=='工作台':return False
+            if row.get('子状态')!='完成':return False
+            ent=row.get('提交后实体')
+            return ent is None or portable.entity(skill)==ent
+    receipt=safe(home/'.dsbot-hive/hive-order.json')
+    if not exists(receipt):return False
+    try:r=parse_order(read(receipt),json.loads(read(scripts.parent/'stable.json'))['version'])
+    except (OSError,ValueError,SystemExit):return False
+    if r['原号']!=skill_key or r['阶段']=='拒绝':return False
+    try:proof(skill,receipt,r)
+    except (OSError,ValueError,SystemExit,AttributeError):return False
+    return True
+
+def wb_files():
+    stable=json.loads(read(scripts.parent/'stable.json'))
+    inv=sha(read(skill/'scripts/upgrade-inventory.json'))
+    sel=[h for h,row in stable['artifacts'].items() if row[4]==inv]
+    check(len(sel)==1,'技能来源或组别待核')
+    return hive_upgrade.load_new_release(scripts.parent,stable,stable['artifacts'][sel[0]][1])
+
+def wb_plan(skill_key,files=None):
+    if files is None:files=wb_files()
+    data,_=wb_state()
+    space=wb_target(data)
+    template,dirs=template_files(files)
+    check(template and 'references/18-install-v2-stages.md' in files)
+    tmap={k:sha(v) for k,v in template.items()}
+    acts=[['创建目录',str(space.parent),'0700（缺失时）'],['排他新建',str(space),'0700']]
+    acts.extend(['目录',str(p),'0700'] for p in dirs)
+    acts.extend(['新增',k,tmap[k],'0600'] for k in sorted(tmap))
+    plan=dict(类型='工作台',技能原号=skill_key,目标=str(space),父目录=str(space.parent),
+              模板件数=len(template),模板摘要=digest(tmap),操作=acts,
+              说明='直铺 templates/workbench-shell/，不含 制品.json / 归还.json；不启动服务、不改自启。')
+    plan['计划摘要']=digest(plan)
+    return plan,files,template,dirs
+
+def wb_new_order(ver,skill_key,plan_digest,entity_id,decisions_digest,target):
+    hive_upgrade.ensure_orders()
+    rows=hive_upgrade.load_orders()
+    seq=max((r.get('序号',0) for r in rows.values()),default=0)+1
+    oid=hive_upgrade.order_id(ver,'工作台',seq,plan_digest,entity_id)
+    check(oid not in rows,'同号操作已存在，禁止重发')
+    row=dict(原号=oid,版本=ver,类型='工作台',序号=seq,计划摘要=plan_digest,
+             决定表摘要=decisions_digest,子状态='确认',实体身份=entity_id,技能原号=skill_key,目标=target)
+    hive_upgrade.save_order(row)
+    return oid,row
+
+def wb_drop_order(ver,oid):
+    """提交前失败回滚：把本次新建的工作台登记从 orders 文件删掉（不留未决）。"""
+    path=hive_upgrade.ORDERS/(ver+'.json')
+    cur=hive_upgrade.load_json(path)
+    cur=[r for r in cur if r.get('原号')!=oid]
+    data=json.dumps(cur,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
+    tmp=hive_upgrade._write_tmp(path.name,data)
+    os.replace(hive_upgrade.ORDERS/tmp,path)
+    portable.sync_dir(str(hive_upgrade.ORDERS))
+
+def wb_rollback(space,st):
+    """阶段2 提交前失败：回收本次新建的目标目录（先核对实体没删错）与新建的父目录并把登记撤掉，
+    使用户目录快照与开始前一致。"""
+    if st.get('rootent') is not None and exists(space) and not space.is_symlink():
+        try:
+            if portable.entity(space)==st['rootent']: shutil.rmtree(space)
+        except (OSError,ValueError): pass
+    if st.get('made_parent'):
+        try: os.rmdir(space.parent)
+        except OSError: pass
+    if st.get('oid') is not None:
+        try: wb_drop_order(st['ver'],st['oid'])
+        except Exception: pass
+
+def wb_registered(skill_key):
+    if hive_upgrade is None:return None
+    rows=hive_upgrade.load_orders()
+    for r in rows.values():
+        if r.get('类型')=='工作台' and r.get('技能原号')==skill_key:return r
+    return None
+
+def wb_apply(prompt,skill_key,trust,plan,files):
+    if sys.platform=='win32':return _win_wb_apply(prompt,skill_key,trust,plan,files)
+    import time
+    deadline=time.monotonic()+300
+    space=P(plan['目标'])
+    ticket=Review()
+    check(authority(prompt)==trust)
+    check(file_review(json.dumps(plan,ensure_ascii=False,indent=2),ticket,300) is ticket,'工作台未获独立确认，未提交')
+    def revalidate():
+        p,f,_,_=wb_plan(skill_key)
+        check(p['计划摘要']==plan['计划摘要'],'目标、隔离或计划变化，禁止写入')
+        check(authority(prompt)==trust and time.monotonic()<deadline)
+        return f
+    st={'made_parent':False,'rootent':None,'oid':None,'ver':None,'committed':False}
+    try:
+        with contextlib.ExitStack() as handles:
+            fd=os.open(home,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+            handles.callback(os.close,fd)
+            portable.lock_fd(fd)
+            check(os.path.samestat(os.fstat(fd),home.lstat()))
+            files=revalidate()
+            check(not wb_isolation(space),'隔离条件未过，禁止写入')
+            check(vacant(space) and wb_registered(skill_key) is None,'已有工作台或登记，禁止重发')
+            if not exists(space.parent):
+                space.parent.mkdir(mode=0o700);portable.sync_dir(home);st['made_parent']=True
+            parent=portable.bound_parent(safe(space.parent))
+            handles.callback(os.close,parent)
+            parentent=entity(space.parent)
+            def owner():
+                check(descriptor_id(parent)==parentent==entity(space.parent))
+                check(time.monotonic()<deadline and time.time()<trust['expires'])
+            owner()
+            check(portable.capabilities().get('bound_create'),'同卷排他创建能力未核')
+            ticket.consume()
+            ver=json.loads(read(scripts.parent/'stable.json'))['version']
+            oid,row=wb_new_order(ver,skill_key,plan['计划摘要'],parentent,plan['模板摘要'],str(space))
+            st['oid']=oid;st['ver']=ver
+            root=create_bound(parent,handles,space.name)
+            st['rootent']=descriptor_id(root)
+            check(os.listdir(root)==[],'目标目录非空，未提交')
+            def watch():
+                owner()
+                same_dir(parent,space.name,root)
+            watch()
+            originals=write_members(root,handles,files,watch,expect=None)
+            revalidate()
+            verify_members(root,files,watch,originals)
+            os.fsync(root);os.fsync(parent)
+            watch()
+            payload={'工作台原号':oid,'技能原号':skill_key,'目标':str(space),'计划摘要':plan['计划摘要'],
+                     '模板摘要':plan['模板摘要'],'实体':portable.entity(space)}
+            payload['摘要']=digest(payload)
+            portable.proof_write(oid,'workbench',payload)
+            row['子状态']='已提交';hive_upgrade.save_order(row);st['committed']=True
+            row['子状态']='完成';hive_upgrade.save_order(row)
+            return dict(状态='已提交',工作台原号=oid,技能原号=skill_key,目标=str(space),计划摘要=plan['计划摘要'])
+    except BaseException:
+        if not st['committed']: wb_rollback(space,st)
+        raise
+
+def _win_wb_apply(prompt,skill_key,trust,plan,files):
+    import time
+    deadline=time.monotonic()+300
+    space=P(plan['目标'])
+    ticket=Review()
+    check(authority(prompt)==trust)
+    check(file_review(json.dumps(plan,ensure_ascii=False,indent=2),ticket,300) is ticket,'工作台未获独立确认，未提交')
+    def revalidate():
+        p,f,_,_=wb_plan(skill_key)
+        check(p['计划摘要']==plan['计划摘要'],'目标、隔离或计划变化，禁止写入')
+        check(authority(prompt)==trust and time.monotonic()<deadline)
+        return f
+    st={'made_parent':False,'rootent':None,'oid':None,'ver':None,'committed':False}
+    try:
+        with contextlib.ExitStack() as handles:
+            fd=portable.win_backend().to_fd(portable.bound_parent(home))
+            handles.callback(os.close,fd)
+            portable.lock_fd(fd)
+            check(descriptor_id(fd)==entity(home))
+            files=revalidate()
+            check(not wb_isolation(space),'隔离条件未过，禁止写入')
+            check(vacant(space) and wb_registered(skill_key) is None,'已有工作台或登记，禁止重发')
+            if not exists(space.parent):
+                space.parent.mkdir(mode=0o700);portable.sync_dir(home);st['made_parent']=True
+            parenth=portable.bound_parent(safe(space.parent)); parent=portable.win_backend().to_fd(parenth)
+            handles.callback(os.close,parent)
+            parentent=entity(space.parent)
+            def owner():
+                check(descriptor_id(parent)==parentent==entity(space.parent))
+                check(time.monotonic()<deadline and time.time()<trust['expires'])
+            owner()
+            check(portable.capabilities().get('bound_create'),'同卷排他创建能力未核')
+            ticket.consume()
+            ver=json.loads(read(scripts.parent/'stable.json'))['version']
+            oid,row=wb_new_order(ver,skill_key,plan['计划摘要'],parentent,plan['模板摘要'],str(space))
+            st['oid']=oid;st['ver']=ver
+            root=create_bound(parenth,handles,space.name)
+            st['rootent']=descriptor_id(root)
+            rooth=portable.win_backend().to_handle(root)
+            def watch():
+                owner()
+                same_dir(parenth,space.name,root)
+            watch()
+            originals=write_members(rooth,handles,files,watch,expect=None)
+            revalidate()
+            _win_verify_members(rooth,files,watch,originals)
+            os.fsync(root);os.fsync(parent)
+            watch()
+            payload={'工作台原号':oid,'技能原号':skill_key,'目标':str(space),'计划摘要':plan['计划摘要'],
+                     '模板摘要':plan['模板摘要'],'实体':portable.entity(space)}
+            payload['摘要']=digest(payload)
+            portable.proof_write(oid,'workbench',payload)
+            row['子状态']='已提交';hive_upgrade.save_order(row);st['committed']=True
+            row['子状态']='完成';hive_upgrade.save_order(row)
+            return dict(状态='已提交',工作台原号=oid,技能原号=skill_key,目标=str(space),计划摘要=plan['计划摘要'])
+    except BaseException:
+        if not st['committed']: wb_rollback(space,st)
+        raise
+
+def workbench_dispatch(prompt,args,trust=None):
+    if args[:1]!=['apply-workbench']:return False
+    check(len(args)==2 and re.fullmatch('[0-9a-f]{64}',args[1]),'技能原号格式不符')
+    skill_key=args[1]
+    if trust is None:trust=authority(prompt)
+    if hive_upgrade is None:check(False,'缺升级引擎，保留原状')
+    check(wb_skill_done(skill_key),'该技能操作未完成或合并目录校验未通过，保留原状')
+    row=wb_registered(skill_key)
+    if row is not None:
+        out=dict(状态='已提交' if row.get('子状态') in ('已提交','完成') else '在途无终局',
+                 工作台原号=row.get('原号'),技能原号=skill_key,目标=row.get('目标'),子状态=row.get('子状态'))
+        print(json.dumps(out,ensure_ascii=False));return True
+    pending=hive_upgrade.scan_pending()
+    if pending:
+        print(json.dumps({'状态':'存在未决操作，只可查回','未决':pending},ensure_ascii=False));return True
+    caps=portable.capabilities()
+    if not all(caps.get(k) for k in ('rename_noreplace','swap','publish_file','bound_create')):
+        print(json.dumps({'状态':'平台能力不齐，保留原状','能力':caps},ensure_ascii=False));return True
+    data,_=wb_state()
+    space=wb_target(data)
+    if exists(space):
+        if exists(space/'归还.json'):
+            print(json.dumps({'状态':'旧槽位受管','处理':'走旧槽位原流程，不与新装直铺混用','目标':str(space),'写入':False},ensure_ascii=False));return True
+        print(json.dumps({'状态':'未受管旧工作台','结论':'留旧','处理':'仅旧版只读预演与隔离副本核对，零写入','目标':str(space),'写入':False},ensure_ascii=False));return True
+    blockers=wb_isolation(space,data)
+    if blockers:
+        print(json.dumps({'状态':'只读','结论':'隔离条件未过','原因':blockers,'目标':str(space),'写入':False},ensure_ascii=False));return True
+    plan,files,template,dirs=wb_plan(skill_key)
+    print(json.dumps(plan,ensure_ascii=False))
+    out=wb_apply(prompt,skill_key,trust,plan,files)
+    print(json.dumps(out,ensure_ascii=False));return True
+
+def rollback_dispatch(prompt,args):
+    if args[:1]!=['rollback']:return False
+    check(len(args)==2 and re.fullmatch('[0-9a-f]{64}',args[1]),'回退原号格式不符')
+    authority(prompt)
+    if hive_upgrade is None:return False
+    row=hive_upgrade.load_orders().get(args[1])
+    check(row is not None and row.get('类型')=='升级' and row.get('子状态')=='完成','回退只接受已完成的升级原号')
+    root=scripts.parent
+    stable=json.loads(read(root/'stable.json'))
+    node=next((P(d)/'node' for d in os.get_exec_path() if (P(d)/'node').is_file()),None)
+    check(node is not None,'缺运行时 Node')
+    plan=hive_upgrade.plan_rollback(skill,root,stable,node,args[1])
+    if plan.get('冲突') or plan.get('硬冲突'):
+        print(json.dumps({'状态':'冲突保留原状','冲突':plan['冲突']},ensure_ascii=False));return True
+    details=json.dumps({'类型':'回退','原升级原号':args[1],'目标版本':plan['目标版本'],'决定项数':len(plan['决定表']),'计划摘要':plan['计划摘要']},ensure_ascii=False,indent=2)
+    got=portable.review('无冲突',details,seconds=300)
+    if got!='确认':
+        print(json.dumps({'状态':'已取消，保留原状'},ensure_ascii=False));return True
+    out=hive_upgrade.apply_rollback(skill,root,stable,node,True,args[1])
+    print(json.dumps(out,ensure_ascii=False));return True
+
+def repair_dispatch(prompt,args):
+    if args[:1]!=['repair']:return False
+    check(args==['repair'] or args==['repair','apply'],'仅支持补漏预演或确认应用')
+    if hive_upgrade is None:return False
+    authority(prompt)
+    root=scripts.parent
+    stable=json.loads(read(root/'stable.json'))
+    node=next((P(d)/'node' for d in os.get_exec_path() if (P(d)/'node').is_file()),None)
+    check(node is not None,'缺运行时 Node')
+    plan=hive_upgrade.plan_repair(skill,root,stable,node)
+    if args==['repair']:
+        print(json.dumps(plan,ensure_ascii=False));return True
+    details=json.dumps(plan,ensure_ascii=False,indent=2)
+    got=portable.review('无冲突',details,seconds=300)
+    if got!='确认':
+        print(json.dumps({'状态':'已取消，保留原状'},ensure_ascii=False));return True
+    out=hive_upgrade.apply_repair(skill,root,stable,node,True)
+    print(json.dumps(out,ensure_ascii=False));return True
+
+def upgrade_dispatch(prompt,args,trust=None):
+    """老用户升级分派：本机已有技能且版本在 upgrade_from 内时，走 hive_upgrade 引擎。
+    按 args 分派：apply → 本人确认后 apply_upgrade 落盘；plan/readback → 只读。"""
+    if hive_upgrade is None:return False
+    pkg=skill/'package.json'
+    if not (skill.exists() and pkg.is_file()):return False
+    try:local=json.loads(read(pkg)).get('version')
+    except Exception:return False
+    if local is None:return False
+    try:stable=json.loads(read(scripts.parent/'stable.json'))
+    except Exception:return False
+    if local==stable.get('version'):
+        # 同版：不进入旧首装/预演分支（那里会判「来源、身份或状态待核」）。
+        # 有新引擎 orders 登记时：readback 走订单终态；plan/apply 只报已是目标版本、不写盘。
+        orders=hive_upgrade.load_orders()
+        if orders:
+            if args[:1]==['readback']:
+                print(json.dumps(hive_upgrade.readback(args[1] if len(args)==2 else None),ensure_ascii=False));return True
+            if args in (['plan'],['apply']):
+                pending=[k for k,r in orders.items() if r.get('子状态') not in hive_upgrade.TERMINAL]
+                if pending:
+                    print(json.dumps({'状态':'存在未决操作，只可查回','未决':pending},ensure_ascii=False));return True
+                print(json.dumps({'状态':'已是目标版本','版本':local,
+                                  '提示':'无需升级；同版补漏用 hive.py repair，回退用 hive.py rollback <已完成升级原号>'},
+                                 ensure_ascii=False));return True
+        return False
+    if local not in stable.get('upgrade_from',[]):return False
+    root=scripts.parent
+    node=P(trust.get('nodePath','')) if trust and trust.get('nodePath') else None
+    if node is None or not node.is_file():
+        node=next((P(d)/'node' for d in os.get_exec_path() if (P(d)/'node').is_file()),None)
+    if node is None:return False
+    if args[:1]==['readback']:
+        print(json.dumps(hive_upgrade.readback(args[1] if len(args)==2 else None),ensure_ascii=False));return True
+    plan=hive_upgrade.plan_upgrade(skill,root,stable,node)
+    if args==['apply']:
+        if trust is None:return False
+        conflict=bool(plan['冲突'] or plan['硬冲突'])
+        details=json.dumps(hive_upgrade.plan_summary(plan),ensure_ascii=False,indent=2)
+        if conflict:
+            got=portable.review('有冲突',details,seconds=300)
+            if got=='另存后升级':
+                again=hive_upgrade.plan_upgrade(skill,root,stable,node)
+                check(again['计划摘要']==plan['计划摘要'],'计划已变化，禁止写入')
+                out=hive_upgrade.apply_upgrade_conflict(skill,root,stable,node,True)
+                print(json.dumps(out,ensure_ascii=False));return True
+            print(json.dumps({'状态':'冲突保留原状','冲突':plan['冲突']},ensure_ascii=False))
+            return True
+        got=portable.review('无冲突',details,seconds=300)
+        if got!='确认':
+            print(json.dumps({'状态':'已取消，保留原状'},ensure_ascii=False));return True
+        again=hive_upgrade.plan_upgrade(skill,root,stable,node)
+        check(again['计划摘要']==plan['计划摘要'],'计划已变化，禁止写入')
+        out=hive_upgrade.apply_upgrade(skill,root,stable,node,True)
+        print(json.dumps(out,ensure_ascii=False));return True
+    print(json.dumps(hive_upgrade.plan_summary(plan),ensure_ascii=False));return True
+
 def main(prompt):
     args=sys.argv[1:]
-    check(not args or args==['plan'] or args==['apply'] or (args[0]=='readback' and len(args)<=2),'仅支持预演、受控执行或原号查回')
+    check(not args or args==['plan'] or args==['apply'] or (args[0]=='readback' and len(args)<=2) or (args[0]=='apply-workbench' and len(args)==2) or (args[0]=='rollback' and len(args)==2) or args==['repair'] or args==['repair','apply'],'仅支持预演、受控执行、原号查回、工作台阶段二、回退或补漏')
+    if args[:1]==['apply-workbench']:return workbench_dispatch(prompt,args)
+    if args[:1]==['rollback']:return rollback_dispatch(prompt,args)
+    if args[:1]==['repair']:return repair_dispatch(prompt,args)
     trust=authority(prompt) if args==['apply'] else None
+    if upgrade_dispatch(prompt,args,trust):return
     if trust is not None:
         check(not work_trace() and not exists(home/'.dsbot-hive/hive-order.json'),
               '已有登记或非首装，只查原号，禁止重发')
@@ -1505,25 +2105,7 @@ def main(prompt):
         order=apply_first(prompt,plan,trust)
         plan,files,_,complete,receipt=inspect_plan(prompt,order)
     if args[:1]==['readback'] or exists(receipt) or plan['目标'].get('工作台原号') or order:
-        result=readback(plan,complete,receipt,order,files=files)
-        if prior:
-            if '工作台预检' in result:check(file_readback(plan,result,files,requested))
-            else:check(requested in (None,result.get('原号')),'技能证据不足，工作台待核，禁止重发')
-        elif trust is None and not first and args[:1]!=['readback'] and '工作台预检' in result:
-            proposal=file_plan(plan,result,files)
-            if proposal:
-                result.pop('工作台预检')
-                result['工作台独立预演']=proposal
-                if trust is not None:
-                    if not apply_files(prompt,proposal,trust):
-                        result.pop('工作台独立预演')
-                        result['工作台预检']=dict(首缺项='原生或同卷能力未核验',操作=[],启用='未核验',可用性='未核验')
-                        print(json.dumps(result,ensure_ascii=False))
-                        return
-                    plan,files,_,complete,receipt=inspect_plan(prompt,order)
-                    result=readback(plan,complete,receipt,order,files=files)
-                    check(file_readback(plan,result,files,proposal['工作台原号']))
-        plan=result
+        plan=readback(plan,complete,receipt,order,files=files)
     print(json.dumps(plan,ensure_ascii=False))
 
 if __name__=='__main__':

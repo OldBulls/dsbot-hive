@@ -69,7 +69,9 @@
 | `yt-dlp`（可选 CLI） | **Unlicense** | 提取 B站/YouTube 等千站视频字幕、纯音频与元数据 | 需 Python 3.11+；`uv tool install yt-dlp`（或 `brew`/`winget`）；优先 `--skip-download --write-auto-subs` 抽字幕，大视频禁塞热层知识库 |
 | `restic`（可选 CLI） | **BSD-2-Clause** | 加密增量冷备份、快照保留与恢复演练 | 非自动安装；三端包管理器装；口令必须走系统密钥库，禁止写进脚本 |
 | skill-orchestrator | MIT | 随底座受管登记，按需读取 | 不预装、不建链，分别核程序和外部依赖 |
-| kelip-edit | 第三方 MIT | 口播计划 | 归档摘要待核，禁止安装 |
+| kelip-edit | 第三方 MIT | 口播计划 | 上游锁表自动安装（锁定提交 5e45fbb0，归档摘要已核） |
+| watch | 第三方 MIT | 视频抽帧、字幕与转写 | 上游锁表自动安装（claude-video v0.3.2，白名单仅放行 scripts/gemini.py 与 scripts/whisper.py） |
+| yt-dlp-watch | 自研 MIT | yt-dlp 字幕/音频/元数据联动 | 随包，离线校验摘要后安装与建链 |
 | `hyperframes` | **Apache-2.0** | 用 HTML/CSS/JS 确定性逐帧渲染视频 | 需独立无头渲染器与 FFmpeg，禁止回退桌面浏览器；**须保留 LICENSE / NOTICE** |
 | `obsidian-clipper`（浏览器扩展） | **MIT** | 网页正文剪藏进知识库 | **不打包**，只给应用商店链接与离线包 sha256 校验；装前核对哈希 |
 
@@ -137,11 +139,11 @@
 - [ ] 仅对已选择且获准的客户端核对软链/联接（记 `linkMode`）；长入口文件已提醒并给拆分方案
 
 
-defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — 来源已锁，空机待装。以下四项不可用，禁止安装或挂载。
+defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — 来源已锁，空机待装。以下仅 reverse-engineer-anything 不可用，禁止安装或挂载。
 
-- watch — 不可用，禁止安装或挂载。第三方 MIT，缺完整提交和原始归档摘要
-- yt-dlp-watch — 不可用，禁止安装或挂载。自研原稿、版本、许可及逐件摘要待核
-- kelip-edit — 不可用，禁止安装或挂载。第三方 MIT，原始归档摘要待核
+- watch — 上游锁表自动安装（MIT，v0.3.2 提交 03ceb42f）；已审白名单仅放行 scripts/gemini.py 与 scripts/whisper.py
+- yt-dlp-watch — 随包自研（MIT），离线校验摘要后复制并建链
+- kelip-edit — 上游锁表自动安装（MIT，提交 5e45fbb0，归档摘要已核）
 - reverse-engineer-anything — 不可用，禁止安装或挂载。无再分发许可
 
 watch 上游 bradautomates/claude-video 的 skills/watch，0.3.2，Bradley Bonanno 版权所有。外部工具与模型许可另核。

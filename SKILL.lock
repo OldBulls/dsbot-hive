@@ -2,12 +2,28 @@
   "$schema": "https://dsbot-hive.local/schema/skill-lock.v1.json",
   "lockVersion": "1.0.0",
   "generatedAt": "2026-12-18",
-  "routerBlocked": {"watch": ["不可用，禁止安装或挂载。第三方 MIT，缺完整提交和原始归档摘要", "MIT, full commit and archive digest missing", "MIT、完全なコミットとアーカイブのハッシュ未確認", "MIT, 전체 커밋과 원본 해시 미확인"], "yt-dlp-watch": ["不可用，禁止安装或挂载。自研原稿、版本、许可及逐件摘要待核", "In-house original, version, license and hashes pending", "自社原稿・版・許諾・ハッシュ未確認", "자체 원본, 버전, 라이선스 및 해시 미확인"], "kelip-edit": ["不可用，禁止安装或挂载。第三方 MIT，原始归档摘要待核", "MIT, archive digest pending", "MIT、アーカイブのハッシュ未確認", "MIT, 원본 해시 미확인"], "reverse-engineer-anything": ["不可用，禁止安装或挂载。无再分发许可", "No redistribution license", "再配布許諾なし", "재배포 허가 없음"]},
+  "routerBlocked": {
+    "reverse-engineer-anything": [
+      "不可用，禁止安装或挂载。无再分发许可",
+      "No redistribution license",
+      "再配布許諾なし",
+      "재배포 허가 없음"
+    ]
+  },
   "bundledSkills": {
-    "skill-orchestrator": {"files":21,"license":"MIT","sha256":"3c63aba9faa88f12e49a494d8afc731125676eb82fcff932f6ae9728497d447d"},
+    "skill-orchestrator": {
+      "files": 21,
+      "license": "MIT",
+      "sha256": "d84c74cde7ac9339ea7ba9e43f383fcf034283775d016c6257a24e5f39118c42"
+    },
     "zh-draft-polish": {
       "files": 9,
       "sha256": "77d5cb429c2eedce4f0d558f1bc121d8ca34913cca7a2c497fb81f1282d36633"
+    },
+    "yt-dlp-watch": {
+      "files": 2,
+      "license": "MIT",
+      "sha256": "19df4fe3fb9eb298fa369d7595537f3b8445e9399af47d453d1fbad897ac9a8e"
     }
   },
   "bundledDeskCamera": {
@@ -72,7 +88,9 @@
         "redistribution": true,
         "note": "MIT 允许再分发与商用，随包分发须保留 LICENSE 与版权声明。"
       },
-      "groups": ["core-required"],
+      "groups": [
+        "core-required"
+      ],
       "tier": "Tier 0 基础（obsidian-markdown / obsidian-cli / json-canvas / obsidian-bases 零 Node）与 Tier 1（defuddle / knap 需 Node ≥ 20，obsidian-headless 需 Node ≥ 22 且订阅 Sync/Publish）",
       "install": {
         "method": "git archive / tarball 解包后整目录复制",
@@ -91,13 +109,17 @@
         {
           "name": "obsidian-cli",
           "purpose": "命令行读写/检索/管理笔记、属性、任务，插件与主题调试",
-          "requires": ["Obsidian 桌面端内置 CLI（`obsidian` 命令，随安装包提供）"],
+          "requires": [
+            "Obsidian 桌面端内置 CLI（`obsidian` 命令，随安装包提供）"
+          ],
           "group": "core-required"
         },
         {
           "name": "obsidian-bases",
           "purpose": "生成 .base 数据库视图（table / cards / list / map / kanban + 公式）",
-          "requires": ["Obsidian 核心插件 Bases 开启"],
+          "requires": [
+            "Obsidian 核心插件 Bases 开启"
+          ],
           "group": "core-required"
         },
         {
@@ -109,21 +131,31 @@
         {
           "name": "defuddle",
           "purpose": "把网页精准抽成干净 Markdown，网页剪藏入口",
-          "requires": ["Node ≥ 20", "npm i -g defuddle（国内加 --registry=https://registry.npmmirror.com）"],
+          "requires": [
+            "Node ≥ 20",
+            "npm i -g defuddle（国内加 --registry=https://registry.npmmirror.com）"
+          ],
           "group": "core-required",
           "tier": "Tier 1"
         },
         {
           "name": "knap",
           "purpose": "模板 + JSON/CSV 批量渲染 Markdown 笔记（批量建档）",
-          "requires": ["Node ≥ 20", "npm i -g knap"],
+          "requires": [
+            "Node ≥ 20",
+            "npm i -g knap"
+          ],
           "group": "core-required",
           "tier": "Tier 1（必装基础项）"
         },
         {
           "name": "obsidian-headless",
           "purpose": "命令行跑 Obsidian Sync / Publish（`ob`）",
-          "requires": ["Node ≥ 22", "npm i -g obsidian-headless", "付费 Sync / Publish 订阅"],
+          "requires": [
+            "Node ≥ 22",
+            "npm i -g obsidian-headless",
+            "付费 Sync / Publish 订阅"
+          ],
           "group": "private-or-builtin",
           "tier": "Tier 2 进阶",
           "autoInstall": false,
@@ -149,7 +181,9 @@
         "note": "§3.3 允许个人/自有业务使用并获利、§3.4 可交付产出但不许交付 Skill 文件本身；§4.2 明确禁止打包进其他 Skill 合集、产品或课程或作赠品，§4.1 禁止再分发，§4.3 禁止收费提供。books/ 目录另受 books/LICENSE 约束。",
         "verdict": "RESTRICTED-NO-BUNDLE"
       },
-      "groups": ["optional-growth"],
+      "groups": [
+        "optional-growth"
+      ],
       "tier": "按需选装",
       "install": {
         "method": "禁止自动安装、禁止随包分发；仅在用户明确授权后由本机从官方上游安装（优先官方 `npx -y skills add dontbesilent2025/dbskill -g --all` 或按锁定 commit 隔离扫描装到用户本机）",
@@ -162,12 +196,25 @@
           "enabled": true,
           "officialInstallMethod": "npx-skills-cli",
           "officialCommand": "npx -y skills add dontbesilent2025/dbskill -g --all",
-          "officialCommandArgs": ["-y", "skills", "add", "dontbesilent2025/dbskill", "-g", "--all"],
+          "officialCommandArgs": [
+            "-y",
+            "skills",
+            "add",
+            "dontbesilent2025/dbskill",
+            "-g",
+            "--all"
+          ],
           "officialCommandNonInteractive": true,
           "officialInstallUrl": "https://github.com/dontbesilent2025/dbskill#安装详情",
           "verifiedFrom": "pinned commit 785aea3691f542a3f70869f3b588111bd4d1e3d2 README.md §快速开始 / §安装详情 + LICENSE（2026-11-02）",
           "directPinnedFetchAllowed": true,
-          "recommendedBots": ["💡增长策划", "📝爆款文案", "📚知识管家", "🎨视觉设计", "🎬视频剪辑"],
+          "recommendedBots": [
+            "💡增长策划",
+            "📝爆款文案",
+            "📚知识管家",
+            "🎨视觉设计",
+            "🎬视频剪辑"
+          ],
           "licenseSummary": "自定义版权与使用条款（Copyright © 2026 dontbesilent，NOASSERTION）：允许免费安装并在个人/自有业务及客户服务中使用（可交付产出、不得交付 Skill 文件本身）、本机修改自用；严禁再分发、打包进合集/产品/课程、收费提供或用于训练 AI 模型。",
           "personalUseReminder": "仅限你本机个人或自有业务使用（遵循 dontbesilent 自定义条款），切勿再分发、打包进合集/课程或把 Skill 文件本身交付他人。"
         }
@@ -181,24 +228,96 @@
         "dbs-plain-writing"
       ],
       "skills": [
-        { "name": "dbs", "purpose": "入口总控", "group": "optional-growth" },
-        { "name": "dbs-content", "purpose": "内容创作主线", "group": "optional-growth" },
-        { "name": "dbs-content-system", "purpose": "内容体系搭建", "group": "optional-growth" },
-        { "name": "dbs-content-risk-check", "purpose": "敏感词与合规自检", "group": "optional-growth" },
-        { "name": "dbs-diagnosis", "purpose": "商业诊断", "group": "optional-growth" },
-        { "name": "dbs-goal", "purpose": "目标拆解", "group": "optional-growth" },
-        { "name": "dbs-jtbd", "purpose": "待办任务分析", "group": "optional-growth" },
-        { "name": "dbs-knowledge", "purpose": "知识库组织", "group": "optional-growth" },
-        { "name": "dbs-learning", "purpose": "学习路径", "group": "optional-growth" },
-        { "name": "dbs-plain-writing", "purpose": "去浮夸直白写作", "group": "optional-growth" },
-        { "name": "dbs-report", "purpose": "报告成稿", "group": "optional-growth" },
-        { "name": "dbs-resonate", "purpose": "共鸣诊断", "group": "optional-growth" },
-        { "name": "dbs-script-flow", "purpose": "逐字稿逻辑衔接与划走点检查", "group": "optional-growth" },
-        { "name": "dbs-title-cover-intro", "purpose": "标题/封面/导语", "group": "optional-growth" },
-        { "name": "dbs-wechat-html", "purpose": "公众号排版 HTML", "group": "optional-growth" },
-        { "name": "dbs-video-navigation", "purpose": "视频章节导航", "group": "optional-growth" },
-        { "name": "dbs-video-extract", "purpose": "视频内容提取", "group": "optional-growth" },
-        { "name": "dbs-skill-maker", "purpose": "自制 Skill", "group": "optional-dev" }
+        {
+          "name": "dbs",
+          "purpose": "入口总控",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-content",
+          "purpose": "内容创作主线",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-content-system",
+          "purpose": "内容体系搭建",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-content-risk-check",
+          "purpose": "敏感词与合规自检",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-diagnosis",
+          "purpose": "商业诊断",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-goal",
+          "purpose": "目标拆解",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-jtbd",
+          "purpose": "待办任务分析",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-knowledge",
+          "purpose": "知识库组织",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-learning",
+          "purpose": "学习路径",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-plain-writing",
+          "purpose": "去浮夸直白写作",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-report",
+          "purpose": "报告成稿",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-resonate",
+          "purpose": "共鸣诊断",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-script-flow",
+          "purpose": "逐字稿逻辑衔接与划走点检查",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-title-cover-intro",
+          "purpose": "标题/封面/导语",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-wechat-html",
+          "purpose": "公众号排版 HTML",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-video-navigation",
+          "purpose": "视频章节导航",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-video-extract",
+          "purpose": "视频内容提取",
+          "group": "optional-growth"
+        },
+        {
+          "name": "dbs-skill-maker",
+          "purpose": "自制 Skill",
+          "group": "optional-dev"
+        }
       ],
       "note": "v4.5.0 上游共 40 个技能目录（含 dbs 总控），锁表重点列 18 项。另有 22 项未登记（dbs-action / dbs-ai-check / dbs-benchmark / dbs-chatroom / dbs-chatroom-austrian / dbs-computer-use / dbs-content-value / dbs-decision / dbs-deconstruct / dbs-goal-hold / dbs-good-question / dbs-install-skill / dbs-restore / dbs-save / dbs-speak-human / dbs-spread / dbs-standard-answer / dbs-sync-to-dondon / dbs-team-drive / dbs-theory-grounding / dbs-update / dbs-video-info-overlay）。"
     },
@@ -216,7 +335,9 @@
         "redistribution": true,
         "note": "允许再分发与商用，须保留 LICENSE / NOTICE 与版权声明，改动文件需标注。"
       },
-      "groups": ["optional-growth"],
+      "groups": [
+        "optional-growth"
+      ],
       "tier": "按需选装（偏视频制作，非底座）",
       "install": {
         "method": "tarball 解包整目录复制",
@@ -226,7 +347,11 @@
         "distributionAllowed": true
       },
       "skills": [
-        { "name": "video-shotcraft", "purpose": "用真实页面与镜头卡做产品宣传片、音效对齐", "group": "optional-growth" }
+        {
+          "name": "video-shotcraft",
+          "purpose": "用真实页面与镜头卡做产品宣传片、音效对齐",
+          "group": "optional-growth"
+        }
       ]
     },
     {
@@ -243,7 +368,9 @@
         "redistribution": true,
         "note": "MIT 允许再分发与商用，随包分发须保留 LICENSE 与版权声明。上游自称 v1.0.1。"
       },
-      "groups": ["core-required"],
+      "groups": [
+        "core-required"
+      ],
       "tier": "Tier 0 基础（纯 Markdown 规范，零运行时依赖）",
       "install": {
         "method": "tarball 解包后整目录复制（含 REFERENCES 类文件与配图）",
@@ -275,7 +402,9 @@
         "redistribution": true,
         "note": "MIT 允许再分发与商用，随包分发须保留 LICENSE 与版权声明。"
       },
-      "groups": ["optional-dev"],
+      "groups": [
+        "optional-dev"
+      ],
       "tier": "按需选装（做网页/工作台前的需求澄清）",
       "install": {
         "method": "tarball 解包后取 skills/finesse-brief 整目录复制",
@@ -308,7 +437,9 @@
         "redistribution": true,
         "note": "MIT；上游按 skills/finesse-ui 子目录分发，复制时保留 LICENSE。"
       },
-      "groups": ["optional-dev"],
+      "groups": [
+        "optional-dev"
+      ],
       "tier": "按需选装（做网页/后台/组件时）",
       "install": {
         "method": "tarball 解包后取 skills/finesse-ui 整目录复制",
@@ -332,8 +463,8 @@
       "displayName": "kelip-edit 口播与知识类视频剪辑决策",
       "upstream": "https://github.com/skJack/kelip-edit",
       "pinnedCommitSha": "5e45fbb0f364d09417befd5bacf4ade581a58510",
-      "tarballSha256": "pending-first-online-audit",
-      "verifiedBy": "local git remote + HEAD + MIT LICENSE 首行实读",
+      "tarballSha256": "5b3cf72418670db5693ea5e7f60bc5b48e96ff71980b1e407a1dc8c6e61aebc4",
+      "verifiedBy": "Sigil 核对上游提交与 MIT LICENSE，codeload 归档 SHA-256 实测，20 件文件逐一列出",
       "license": {
         "spdx": "MIT",
         "verifiedFrom": "仓库根目录 LICENSE 首行 'MIT License' / Copyright (c) 2026 skJack",
@@ -341,20 +472,63 @@
         "redistribution": true,
         "note": "MIT 允许再分发与商用，随包或引用须保留 LICENSE 与作者署名（skJack）。"
       },
-      "groups": ["optional-growth"],
+      "groups": [
+        "optional-growth"
+      ],
       "tier": "按需选装（做口播/知识视频剪辑决策时）",
       "install": {
         "method": "git fetch 锁定 commit 后整目录复制",
         "targetPathUnix": "~/.agents/skills/kelip-edit/",
         "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\kelip-edit\\",
-        "sourceSubPath": "/",
-        "autoInstall": false,
+        "sourceSubPath": null,
+        "autoInstall": true,
         "distributionAllowed": false
       },
       "skills": [
         {
           "name": "kelip-edit",
           "purpose": "口播与知识类视频的剪辑决策：切点、画面提前量、停顿换景与素材规划",
+          "requires": [],
+          "group": "optional-growth"
+        }
+      ]
+    },
+    {
+      "id": "claude-video",
+      "displayName": "claude-video watch 视频抽帧、字幕与转写",
+      "upstream": "https://github.com/bradautomates/claude-video",
+      "pinnedCommitSha": "03ceb42f7fa2c4439aca01752118044baabffb8f",
+      "tarballSha256": "495ae96eeb96b3f3a50a94e1a8542b255ecf72ec5e42aa3a85190af22f4412ba",
+      "verifiedBy": "Sigil 核对 v0.3.2 标签与提交 03ceb42f，codeload 归档 SHA-256 实测，与本机 ~/.agents/skills/watch 逐件核对一致，实读 LICENSE",
+      "license": {
+        "spdx": "MIT",
+        "verifiedFrom": "仓库根目录 LICENSE，Copyright (c) 2026 Bradley Bonanno",
+        "commercialUse": true,
+        "redistribution": true,
+        "note": "MIT 允许再分发与商用。再分发须保留版权声明与 MIT 许可全文。"
+      },
+      "quarantineAllowlist": {
+        "script-http-exfil": [
+          "scripts/gemini.py",
+          "scripts/whisper.py"
+        ]
+      },
+      "groups": [
+        "optional-growth"
+      ],
+      "tier": "按需选装（视频抽帧、字幕与转写）",
+      "install": {
+        "method": "按锁定提交取回 skills/watch 子目录，隔离扫描后安装",
+        "targetPathUnix": "~/.agents/skills/watch/",
+        "targetPathWindows": "%USERPROFILE%\\.agents\\skills\\watch\\",
+        "sourceSubPath": "skills/",
+        "autoInstall": true,
+        "distributionAllowed": true
+      },
+      "skills": [
+        {
+          "name": "watch",
+          "purpose": "下载并抽帧、抽字幕、转写，供视频拉片与逐字稿",
           "requires": [],
           "group": "optional-growth"
         }
@@ -374,7 +548,9 @@
         "redistribution": true,
         "note": "MIT 允许再分发与商用。本条目为**改编版**（软文转化与营销心理学框架），须保留上游 MIT 声明与改编说明。"
       },
-      "groups": ["optional-growth"],
+      "groups": [
+        "optional-growth"
+      ],
       "tier": "按需选装（写公域软文/落地页时，B 类自装）",
       "install": {
         "method": "上游为多目录营销技能集合；本条目为改编版，不走自动安装，可自行参考上游 MIT 仓库",
@@ -409,7 +585,9 @@
         "redistribution": true,
         "note": "MIT 允许再分发与商用；包内为纯文本技能，无第三方代码、媒体、字体或运行时依赖"
       },
-      "groups": ["optional-growth"],
+      "groups": [
+        "optional-growth"
+      ],
       "tier": "按需选装（视频导演编排与质量门禁，非底座）",
       "install": {
         "method": "tarball 解包整目录复制",
@@ -526,12 +704,31 @@
   "bundledNoLockNeeded": [
     {
       "id": "ds-bot-builtin-skills",
-      "items": ["ds-bot-manual", "ds-bot-plugin-dev", "ds-bot-maintenance", "dsh-doc", "report-ds-bot-issue"],
+      "items": [
+        "ds-bot-manual",
+        "ds-bot-plugin-dev",
+        "ds-bot-maintenance",
+        "dsh-doc",
+        "report-ds-bot-issue"
+      ],
       "reason": "随 DS Bot / DSH 安装包内置发布，版本随宿主，不走第三方锁表；升级以宿主升级为准。"
     },
     {
       "id": "locally-authored-skills",
-      "items": ["engineering-discipline", "goal-grill", "session-resource-governor", "hyperframes", "remotion", "koubo-video", "sound-effects", "sfxmint", "earshot", "watch", "ego-browser", "office*", "reverse-engineer-anything"],
+      "items": [
+        "engineering-discipline",
+        "goal-grill",
+        "session-resource-governor",
+        "hyperframes",
+        "remotion",
+        "koubo-video",
+        "sound-effects",
+        "sfxmint",
+        "earshot",
+        "ego-browser",
+        "office*",
+        "reverse-engineer-anything"
+      ],
       "reason": "本地自建或从非公开渠道获得，无公开上游可锁定；发版前须过 sanitize-scan 脱敏与红队审查，不参与第三方自动安装。"
     }
   ],
@@ -543,12 +740,12 @@
     }
   ],
   "summary": {
-    "sourcesTotal": 11,
-    "autoInstallable": 8,
+    "sourcesTotal": 12,
+    "autoInstallable": 10,
     "restrictedNoBundle": 1,
     "paidExcluded": 1,
     "unknownHold": 1,
     "coreRequiredSources": 2,
-    "optionalSources": 9
+    "optionalSources": 10
   }
 }

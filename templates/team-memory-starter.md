@@ -91,6 +91,7 @@
 defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — 来源已锁，空机待装。以下四项不可用，禁止安装或挂载。
 
 - watch — 不可用，禁止安装或挂载。第三方 MIT，缺完整提交和原始归档摘要
-- yt-dlp-watch — 不可用，禁止安装或挂载。自研原稿、版本、许可及逐件摘要待核
-- kelip-edit — 不可用，禁止安装或挂载。第三方 MIT，原始归档摘要待核
+- watch — 上游锁表自动安装（MIT，v0.3.2 提交 03ceb42f）
+- yt-dlp-watch — 随包自研（MIT），可离线安装
+- kelip-edit — 上游锁表自动安装（MIT，提交 5e45fbb0，归档摘要已核）
 - reverse-engineer-anything — 不可用，禁止安装或挂载。无再分发许可

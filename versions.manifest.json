@@ -1,5 +1,5 @@
 {
-  "skillVersion": "2.10.1",
+  "skillVersion": "2.10.2",
   "updatedAt": "2026-12-22",
   "workbenchSchema": {
     "current": 2,
@@ -104,7 +104,7 @@
     "P5-new-modules-and-onboarding"
   ],
   "opsTooling": {
-    "localBaseline": {"script":"scripts/hive.py","dependencies":["scripts/hive-check.mjs","scripts/hive-handoff.py","scripts/hive.sh","scripts/portable.py","scripts/release/attempt.mjs","scripts/release/business.mjs","scripts/release/first-dir.c","scripts/release/first.mjs","scripts/release/first_host.py","scripts/release/host.mjs","scripts/release/installed.mjs","scripts/release/local.mjs","scripts/release/managed-app.mjs","scripts/unix_native.py","scripts/win_native.py","scripts/本地.mjs","scripts/本地.py"],"optional":false,"purpose":"官方版本清单预演、查回和受管依赖","platform":"darwin-arm64","node":"26.13.0","python":"3.11","compiler":"cc"},
+    "localBaseline": {"script":"scripts/hive.py","dependencies":["scripts/hive-check.mjs","scripts/hive-handoff.py","scripts/hive.ps1","scripts/hive.sh","scripts/hive_upgrade.py","scripts/portable.py","scripts/release/attempt.mjs","scripts/release/business.mjs","scripts/release/first-dir.c","scripts/release/first.mjs","scripts/release/first_host.py","scripts/release/host.mjs","scripts/release/installed.mjs","scripts/release/local.mjs","scripts/release/managed-app.mjs","scripts/unix_native.py","scripts/win_native.py","scripts/本地.mjs","scripts/本地.py"],"optional":false,"purpose":"官方版本清单预演、查回和受管依赖","platform":"darwin-arm64","node":"26.13.0","python":"3.11","compiler":"cc"},
     "vaultBackup": {
       "script": "scripts/vault-backup.mjs",
       "purpose": "按明确选择的范围备份与独立还原核对",

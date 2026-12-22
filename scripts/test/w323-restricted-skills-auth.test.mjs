@@ -116,7 +116,7 @@ test('W323-1: --list 清晰列出受限清单、许可与实查官方命令；--
   assert.ok(textList.includes(NOT_BUNDLED_NOTICE));
 
   const cliJson = JSON.parse(execFileSync(process.execPath, [INSTALL_SCRIPT, '--list', '--json'], { encoding: 'utf8' }));
-  assert.equal(cliJson.autoInstallable.length, 16);
+  assert.equal(cliJson.autoInstallable.length, 18);
   assert.deepEqual(cliJson.restrictedAuthorizable.map(s => s.sourceId), ['dbskill']);
   assert.ok(cliJson.excludedManual.some((e) => e.skill === 'obsidian-headless'));
   assert.equal(cliJson.notBundledNotice, NOT_BUNDLED_NOTICE);
@@ -594,7 +594,7 @@ test('W331-3 (P1-2 / P2-4 / P2-5 / P2-6): win32 官方 CLI 形态与注入白名
   const textList = formatList(buildCatalog(lock));
   assert.match(textList, /锁表列 18 项 \/ 上游 40 套/);
   assert.match(textList, /官方命令 -g --all 会全装/);
-  assert.match(textList, /可自动安装 A 类 16，受限可授权安装 18，付费排除\/不可代装 3/);
+  assert.match(textList, /可自动安装 A 类 18，受限可授权安装 18，付费排除\/不可代装 2/);
   assert.ok(textList.includes(NOT_BUNDLED_NOTICE));
   const summary = buildRestrictedSummary(lock);
   const dbs = summary.find((s) => s.sourceId === 'dbskill');

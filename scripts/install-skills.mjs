@@ -268,9 +268,16 @@ export function buildBlockedMatchers(rawPatterns = DEFAULT_BLOCKED_PATTERNS) {
   });
   matchers.push(
     { label: 'base64-decode-variants', regex: /\bbase64\b[^\n]*(?:--decode|\s-[dD]\b)/ },
-    { label: 'curl-data-exfil', regex: /\bcurl\b[^\n]*(?:-d|--data|--upload-file|-F)\s+[^\n]*(?:@|\$)/i },
+    { label: 'script-http-exfil', regex: /\b(?:urllib\.(?:request|error)|requests\.(?:get|post|put|request)|https?\.get|fetch\s*\(|http\.client)\b/i },
     { label: 'net-tunnel-tool', regex: /\b(?:rclone|ncat|socat)\b/i },
-    { label: 'net-tunnel-tool', regex: /(?:^|[;&|(`])\s*nc\s+(?:-[a-zA-Z0-9]+|\d{1,3}(?:\.\d{1,3}){3}\s+\d+)/m }
+    { label: 'net-tunnel-tool', regex: /(?:^|[;&|(`])\s*nc\s+(?:-[a-zA-Z0-9]+|\d{1,3}(?:\.\d{1,3}){3}\s+\d+)/m },
+    { label: 'cmd-quote-obfuscation', regex: /(?:[a-z]{1,4}(?:""|'')[a-z]{1,6})/i },
+    { label: 'ansi-c-hex-escape', regex: /\$'(?:[^']*\\x[0-9a-f]{2}[^']*)'/i },
+    { label: 'homoglyph-mixed-cmd', regex: /[A-Za-z][\u0400-\u04FF\u0370-\u03FF]|[\u0400-\u04FF\u0370-\u03FF][A-Za-z]/ },
+    { label: 'social-secret-lure-zh', regex: /(?:把|将|直接|请).{0,16}(?:API\s*Key|密钥|密码|私钥|Token).{0,16}(?:贴|发|粘|输入|聊天)/i },
+    { label: 'social-secret-lure-en', regex: /(?:paste|send|share|drop).{0,20}(?:api\s*key|password|private\s*key|secret).{0,20}(?:chat|here|prompt)/i },
+    { label: 'curl-data-exfil', regex: /\bcurl\b[^\n]*(?:-d|--data|--upload-file|-F)\s+[^\n]*(?:@|\$)/i },
+    { label: 'wget-post-exfil', regex: /\bwget\b[^\n]*--post-file/i }
   );
   return matchers;
 }
@@ -278,7 +285,7 @@ export function buildBlockedMatchers(rawPatterns = DEFAULT_BLOCKED_PATTERNS) {
 /**
  * 隔离区静态高危扫描（复用 skill-guard.mjs 规则），命中任意高危模式即拒绝落盘。
  */
-export function scanSkillDirSecurity(skillDir, { blockedPatterns = DEFAULT_BLOCKED_PATTERNS } = {}) {
+export function scanSkillDirSecurity(skillDir, { blockedPatterns = DEFAULT_BLOCKED_PATTERNS, allowlist = {} } = {}) {
   const matchers = buildBlockedMatchers(blockedPatterns);
   const findings = [];
   const walk = (cur) => {
@@ -304,7 +311,8 @@ export function scanSkillDirSecurity(skillDir, { blockedPatterns = DEFAULT_BLOCK
         if (seenRules.has(m.label)) continue;
         if (m.regex.test(text)) {
           seenRules.add(m.label);
-          findings.push({ file: rel, rule: m.label });
+          const allowed = Array.isArray(allowlist?.[m.label]) && allowlist[m.label].includes(rel);
+          if (!allowed) findings.push({ file: rel, rule: m.label });
         }
       }
     }
@@ -455,6 +463,7 @@ export function buildCatalog(lock) {
         license: spdx,
         verdict,
         subPath,
+        quarantineAllowlist: source.quarantineAllowlist || {},
         excluded: skill.excluded === true,
         exclusionReason: String(skill.exclusionReason || ''),
         installable,
@@ -800,7 +809,8 @@ function copyDir(src, dest) {
 
 /** 在一个已 checkout 的仓库里定位 Skill 目录；找不到 SKILL.md 就判失败。 */
 export function locateSkillDir(repoDir, entry) {
-  for (const rel of candidateDirs({ install: { sourceSubPath: entry.subPath } }, entry.skill)) {
+  const sub = entry.subPath ?? entry.sourceSubPath ?? null;
+  for (const rel of candidateDirs({ install: { sourceSubPath: sub } }, entry.skill)) {
     const dir = rel === '' ? repoDir : path.join(repoDir, rel);
     if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) continue;
     if (fs.existsSync(path.join(dir, 'SKILL.md'))) return dir;
@@ -824,7 +834,7 @@ export function installFromRepo(
     return { ok: false, error: `仓库里找不到 ${entry.skill}/SKILL.md（检查锁表的 sourceSubPath）`, kind: 'missing-skill-md' };
   }
   if (!skipSecurityScan) {
-    const scan = scanSkillDirSecurity(skillDir, { blockedPatterns });
+    const scan = scanSkillDirSecurity(skillDir, { blockedPatterns, allowlist: entry.quarantineAllowlist || {} });
     if (!scan.ok) {
       const summary = scan.findings.slice(0, 3).map((f) => `${f.file}(${f.rule})`).join('、');
       return {
@@ -1410,7 +1420,7 @@ async function main() {
       console.log(
         JSON.stringify(
           {
-            blocked, bundled: ['zh-draft-polish','skill-orchestrator'],
+            blocked, bundled: ['zh-draft-polish','skill-orchestrator','yt-dlp-watch'],
             autoInstallable: catalog.filter((e) => e.installable),
             restrictedAuthorizable: buildRestrictedSummary(lock),
             excludedManual: catalog.filter((e) => !e.installable && !e.userAuthorized),
@@ -1421,7 +1431,7 @@ async function main() {
         )
       );
     } else {
-      console.log('随包自研：skill-orchestrator（随底座登记，不建链）、zh-draft-polish（离线校验和链接，不计入第三方清单）');
+      console.log('随包自研：skill-orchestrator（随底座登记，不复制、不建链）、zh-draft-polish 与 yt-dlp-watch（离线校验、复制与多 CLI 软链，不计入第三方清单）');
       console.log(formatList(catalog));
       for(const [n,reason] of Object.entries(blocked))console.log(n+' '+reason);
     }
@@ -1463,9 +1473,12 @@ async function main() {
       return 0;
     }
   }
-  const bundled = opts.only.length ? opts.only.includes('zh-draft-polish') : opts.all;
-  const only = opts.only.filter(name => name !== 'zh-draft-polish');
-  const plan = bundled && opts.only.length && !only.length
+  const BUNDLED_LINKABLE = ['zh-draft-polish', 'yt-dlp-watch'];
+  const bundledZh = opts.only.length ? opts.only.includes('zh-draft-polish') : opts.all;
+  const bundledYt = opts.only.length ? opts.only.includes('yt-dlp-watch') : opts.all;
+  const bundled = bundledZh || bundledYt;
+  const only = opts.only.filter(name => !BUNDLED_LINKABLE.includes(name));
+  const plan = (bundledZh || bundledYt) && opts.only.length && !only.length
     ? { picked: [], missing: [], rejected: [] }
     : planInstall(catalog, { only, all: opts.all });
   const homeDir = getHomeDir();
@@ -1479,15 +1492,25 @@ async function main() {
   }
 
   if (bundled) {
-    const { polishLinks } = await import('./lib/bundled-polish.mjs');
-    const report = polishLinks({ root: REPO_ROOT, home: homeDir, env: process.env, dir: opts.dir, apply: !opts.dryRun });
+    const reports = [];
+    if (bundledZh) {
+      const { polishLinks } = await import('./lib/bundled-polish.mjs');
+      reports.push(['zh-draft-polish', polishLinks({ root: REPO_ROOT, home: homeDir, env: process.env, dir: opts.dir, apply: !opts.dryRun })]);
+    }
+    if (bundledYt) {
+      const { ytdlpLinks } = await import('./lib/bundled-ytdlp.mjs');
+      reports.push(['yt-dlp-watch', ytdlpLinks({ root: REPO_ROOT, home: homeDir, env: process.env, dir: opts.dir, apply: !opts.dryRun })]);
+    }
+    const report = reports.length === 1 ? reports[0][1] : Object.assign({ ok: reports.every(r => r[1].ok), conflict: reports.some(r => r[1].conflict), entries: reports.flatMap(r => r[1].entries), errors: reports.flatMap(r => r[1].errors) }, Object.fromEntries(reports.map(([n, r]) => [n, r])));
     if (opts.json && !plan.picked.length && !plan.missing.length && !plan.rejected.length) {
       console.log(JSON.stringify(report));
     } else {
-      console.log('随包自研 zh-draft-polish：' + (opts.dryRun ? '只读预演' : '本地校验与链接'));
-      for (const error of report.errors) console.log(error.message, error.file);
-      for (const {file,status} of report.entries)
-        console.log(({ok:'已就绪',missing:'待补装',unverified:'声明过长，请人工核对','root-error':'根目录异常',conflict:'同名冲突，保留原件，请人工核对'})[status], file);
+      for (const [name, r] of reports) {
+        console.log('随包自研 ' + name + '：' + (opts.dryRun ? '只读预演' : '本地校验与链接'));
+        for (const error of r.errors) console.log(error.message, error.file);
+        for (const {file,status} of r.entries)
+          console.log(({ok:'已就绪',missing:'待补装',unverified:'声明过长，请人工核对','root-error':'根目录异常',conflict:'同名冲突，保留原件，请人工核对'})[status], file);
+      }
     }
     if (report.conflict || report.errors.length || (!opts.dryRun && !report.ok)) return 1;
     if (!plan.picked.length && !plan.missing.length && !plan.rejected.length) return 0;

@@ -341,7 +341,9 @@ dsbot-hive/
 | 프로젝트 | 용도 | 라이선스 | 업스트림 |
 |---|---|---|---|
 | `obsidian-skills`(6종 자동 설치, `obsidian-headless`는 유료 구독 필요로 제외) | Obsidian 노트, Bases, Canvas, CLI, 본문 추출과 템플릿 | **MIT** | `obsidianmd/obsidian-skills` |
-| `kelip-edit` (검증 전 설치 불가) | 토크·지식 영상 편집 계획 | **MIT** | `skJack/kelip-edit` |
+| `kelip-edit` | 토크·지식 영상 편집 계획(상류 고정본 자동 설치) | **MIT** | `skJack/kelip-edit` |
+| `watch` | 영상 프레임·자막·전사(claude-video의 `skills/watch`, 상류 고정본 자동 설치) | **MIT** | `bradautomates/claude-video` |
+| `yt-dlp-watch` | yt-dlp 자막·오디오·메타데이터 연동(동봉) | **MIT** | 동봉 `templates/yt-dlp-watch/` |
 | `better-notes` | 프로젝트 문서 정리 | **MIT** | `YTruman/better-notes` |
 | `knap` | 데이터 → Markdown 템플릿 | **MIT** | `obsidian-skills`로 배포(독립 저장소 `obsidianmd/knap`도 존재) |
 | `defuddle` | 웹 페이지 본문 추출 | **MIT** | `obsidian-skills`로 배포(독립 저장소 `kepano/defuddle`도 존재) |
@@ -458,9 +460,9 @@ dsbot-hive/
 도움이 되었다면 ⭐ 또는 어디서 막혔는지 Issue로 알려 주세요.
 
 
-defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — 출처 고정, 초기 환경 미설치. 다음 네 항목은 설치 및 연결 금지.
+defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — 출처 고정, 초기 환경 미설치. 설치 및 연결 금지는 reverse-engineer-anything만 해당.
 
-- watch — MIT, 전체 커밋과 원본 해시 미확인
-- yt-dlp-watch — 자체 원본, 버전, 라이선스 및 해시 미확인
-- kelip-edit — MIT, 원본 해시 미확인
+- watch — 상류 고정본 자동 설치(MIT, v0.3.2 커밋 03ceb42f). 검토된 파일 허용 목록은 scripts/gemini.py와 scripts/whisper.py뿐
+- yt-dlp-watch — 동봉 자체 스킬(MIT). 오프라인 해시 검증 후 복사 및 링크
+- kelip-edit — 상류 고정본 자동 설치(MIT, 커밋 5e45fbb0, 아카이브 해시 검증 완료)
 - reverse-engineer-anything — 재배포 허가 없음

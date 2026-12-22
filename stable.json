@@ -1,1 +1,88 @@
-{"artifacts":{"4fcd3b7ecfa3edc8ad189041d714a5220582580ace34c8a8d92820a62b887499":["26.13.0","public","1212c35c4bf2e96e3928c08aa30e6030e5c61f865b648039530e250512055d4e","8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85","65f56777f051a7aef1dc08bc5882256bcc0c92dadef263255ffa4a066955a0ca"],"7ab86ca2f2fd30b78fdfd523ec2c79ad7fd01865788cb584c5a6c29763f62dd7":["26.13.0","plugin","9439e23487ac06f378fa73dcbf1441ee0b4b28bc38431b90fb158e3234edbe61","8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85","3fdaf10d067da4feef01d3d3952b978dad0d026d2bc337eb670698f5af97cef6"]},"channel":"stable","dispatch":"local-inventory-v1","entry":"scripts/hive.py","legacy":"2.9.1","requires":["darwin","arm64",[3,11]],"schema":1,"sha256":"706d7d99b2cd576874c27a0cff42e021c87749af1f7e4bfb5dc92cac2eb59e27","source":"https://github.com/OldBulls/dsbot-hive","tools":{"hive-check.mjs":"16cf2f19ffc65586202d98767494d9b2490061c175aba42c7c1c8c37e34df533","hive-handoff.py":"6ceecd5e03abd66bcaf1ca0ab56cb2d42cb3ccf1edb8c3efd5c13161a6181947","hive.sh":"6493f25ca2c8f9eec2c7f13070eee38818a51f4655dc4c176b8bca7e1d3dc636","portable.py":"30ac6c178eda945922f7391aa3696647ed6e0754d084352d22995ec2b0afcd3b","unix_native.py":"772bc26e9a2b2cf0ad1ef40d208dc03b12768af4cd8ec09ebe753a73cb4d8841","win_native.py":"a506bd8bdc7945f7f58d0edc96a8219d12877f46523e1b8f1e2f28d21fb09b49"},"upgrade_from":[],"version":"2.10.1"}
+{
+  "artifacts": {
+    "eab61f28f66b22b94238e3f9d889303b3d071b4e752f3409c744aa563fa49d09": [
+      "26.13.0",
+      "public",
+      "f015087c7205017e8ec497af62af1c8199b22ba7bf366a298bd1a0e6350ac3a4",
+      "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85",
+      "9f94871ebac097824ba7a67d1631275c84c28b454e34df37e08ddea13a22b269"
+    ],
+    "1e8ad82c23af1015ef676d6be9171dc7202ebd136d74940b7a8295ef2325cc8c": [
+      "26.13.0",
+      "plugin",
+      "2981e0db4c0c55c2327572159f90a6286effa3cc7f33ffb5cdbfccee793bfbd2",
+      "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85",
+      "329f5566d6267f1709df31eadb225caf960cf45c4048cc85213dc8ca5e5cfd1b"
+    ]
+  },
+  "baselines": {
+    "2.10.0": {
+      "plugin": [
+        "objects/baselines/2.10.0-plugin.json",
+        "fcf67fc440fe80ae74679a10d6538961589c1ed82a71154ea3f2c95560d158cb"
+      ],
+      "public": [
+        "objects/baselines/2.10.0-public.json",
+        "5aa662cf18664fc70458777b2ae5e2006cc1649c4aa1ec27b44deb800b4636fb"
+      ]
+    },
+    "2.10.1": {
+      "plugin": [
+        "objects/baselines/2.10.1-plugin.json",
+        "83e9c4d482d8c82306c214246afc3933faf3b3eee5fb7efbe99fce8d4874b719"
+      ],
+      "public": [
+        "objects/baselines/2.10.1-public.json",
+        "11dd319cd3ac0b1e72f2c71a26a9fdf92fe9a5ec3a227b572e5b4fc9b7a9aeb5"
+      ]
+    },
+    "2.9.1": {
+      "plugin": [
+        "objects/baselines/2.9.1-plugin.json",
+        "4915ec6309cc6ab2893635727bf3e309cd07678fe6b49c117e67960af956a577"
+      ],
+      "public": [
+        "objects/baselines/2.9.1-public.json",
+        "25df307848a323dd2a4c9d09f6ca8a61277443ebb12de4e4a7dce794da267340"
+      ]
+    }
+  },
+  "channel": "stable",
+  "dispatch": "local-inventory-v2",
+  "entry": "scripts/hive.py",
+  "floor": "2.9.1",
+  "legacy": "2.9.1",
+  "requires": {
+    "node": "22.19.0",
+    "platforms": {
+      "darwin-arm64": "真机已验",
+      "darwin-x86_64": "尚未真机验收",
+      "linux-aarch64": "尚未真机验收",
+      "linux-x86_64": "尚未真机验收",
+      "win32-amd64": "尚未真机验收"
+    },
+    "python": [
+      3,
+      10
+    ]
+  },
+  "schema": 2,
+  "sha256": "23f8f7a238ad7be0fe9d24f0eff46b479af376db17596976428310efbb7584dc",
+  "source": "https://github.com/OldBulls/dsbot-hive",
+  "tools": {
+    "hive-check.mjs": "79625043c43d235320abf170e3fff3fd1043a8365554ebe4e701f55a7c20d5bf",
+    "hive-handoff.py": "6ceecd5e03abd66bcaf1ca0ab56cb2d42cb3ccf1edb8c3efd5c13161a6181947",
+    "hive.ps1": "ce2b5fbd71feb1b37bbca3d2a2c8b79bca9f39c470e9764a2a37fc610c98feaf",
+    "hive.sh": "d4f6113255cecac9d796172e50fe741d002bc50458ba32f9866ea0972a287c22",
+    "hive_upgrade.py": "f0bc4b764b9c3a7cc0b3de58a78e90dfd11949e3de01f8aae7633cfa089a337a",
+    "portable.py": "510166bbfa08ba75a59e52ff1e02b59aca0899bd8611c73e18b5325e67b9cb2b",
+    "unix_native.py": "8cecf2e744686f82c97a1898211d6c1bad900153a92ae6042f05123080493ad7",
+    "win_native.py": "5a907913fd82941b83aaab3127ab13740072df62457ae3b84c67fbed49932cdb"
+  },
+  "upgrade_from": [
+    "2.9.1",
+    "2.10.0",
+    "2.10.1"
+  ],
+  "version": "2.10.2"
+}

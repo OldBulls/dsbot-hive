@@ -348,7 +348,9 @@ dsbot-hive/
 | 项目 | 用途 | 许可 | 上游 |
 |---|---|---|---|
 | `obsidian-skills`（6 套自动装，`obsidian-headless` 因付费订阅已排除） | Obsidian 笔记、Bases、Canvas、CLI、正文提取与模板 | **MIT** | `obsidianmd/obsidian-skills` |
-| `kelip-edit` (归档待核，不安装) | 口播 / 知识视频剪辑决策 | **MIT** | `skJack/kelip-edit` |
+| `kelip-edit` | 口播 / 知识视频剪辑决策（上游锁表自动安装） | **MIT** | `skJack/kelip-edit` |
+| `watch` | 视频抽帧、字幕与转写（claude-video 的 `skills/watch`，上游锁表自动安装） | **MIT** | `bradautomates/claude-video` |
+| `yt-dlp-watch` | 联动 yt-dlp 提取字幕、音频与元数据（随包自研） | **MIT** | 随包 `templates/yt-dlp-watch/` |
 | `better-notes` | 项目文档分册治理 | **MIT** | `YTruman/better-notes` |
 | `knap` | 数据转 Markdown 模板 | **MIT** | 随 `obsidian-skills` 分发（同名独立仓库 `obsidianmd/knap` 亦存在） |
 | `defuddle` | 网页正文提取 | **MIT** | 随 `obsidian-skills` 分发（同名独立仓库 `kepano/defuddle` 亦存在） |
@@ -465,9 +467,9 @@ dsbot-hive/
 如果它对你有用，欢迎点个 ⭐ 或提 Issue 说说你卡在哪。
 
 
-defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — 来源已锁，空机待装。以下四项不可用，禁止安装或挂载。
+defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — 来源已锁，空机待装。以下仅 reverse-engineer-anything 不可用，禁止安装或挂载。
 
-- watch — 不可用，禁止安装或挂载。第三方 MIT，缺完整提交和原始归档摘要
-- yt-dlp-watch — 不可用，禁止安装或挂载。自研原稿、版本、许可及逐件摘要待核
-- kelip-edit — 不可用，禁止安装或挂载。第三方 MIT，原始归档摘要待核
+- watch — 上游锁表自动安装（MIT，锁定 v0.3.2 提交 03ceb42f）；已审文件级白名单仅放行 scripts/gemini.py 与 scripts/whisper.py
+- yt-dlp-watch — 随包自研（MIT），离线校验摘要后复制并建链
+- kelip-edit — 上游锁表自动安装（MIT，锁定提交 5e45fbb0，归档摘要已核）
 - reverse-engineer-anything — 不可用，禁止安装或挂载。无再分发许可

@@ -1,9 +1,34 @@
-import {verifyRouter} from './bundled-router.mjs';
+import { verifyRouter } from './bundled-router.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { NAME, verifyPolish } from './bundled-polish.mjs';
 import { loadManifest } from '../upgrade-workbench.mjs';
+
+const YTDLP_NAME = 'yt-dlp-watch';
+const YTDLP_SHA = '19df4fe3fb9eb298fa369d7595537f3b8445e9399af47d453d1fbad897ac9a8e';
+export function verifyYtDlpWatch(root) {
+  const dir = path.join(root, 'templates', YTDLP_NAME);
+  const lock = JSON.parse(fs.readFileSync(path.join(root, 'SKILL.lock'), 'utf8')).bundledSkills?.[YTDLP_NAME];
+  const statOf = p => fs.lstatSync(p, { throwIfNoEntry: false });
+  if (lock?.sha256 !== YTDLP_SHA || lock.files !== 2 || !statOf(dir)?.isDirectory() ||
+      !statOf(path.dirname(dir))?.isDirectory()) throw Error('随包 yt-dlp-watch 或锁表不完整');
+  const files = [];
+  function walk(base, prefix) {
+    for (const name of fs.readdirSync(base)) {
+      const file = path.join(base, name);
+      const info = fs.lstatSync(file);
+      if (info.isDirectory()) walk(file, prefix + name + '/');
+      else if (info.isFile()) files.push(prefix + name);
+      else throw Error('随包 yt-dlp-watch 含非常规文件');
+    }
+  }
+  walk(dir, '');
+  if (files.length !== 2) throw Error('随包 yt-dlp-watch 指纹不匹配');
+  const lines = files.sort().map(rel => sha(fs.readFileSync(path.join(dir, rel))) + '  ' + rel + '\n');
+  if (sha(lines.join('')) !== YTDLP_SHA) throw Error('随包 yt-dlp-watch 指纹不匹配');
+  return { dir: fs.realpathSync(dir), sha256: YTDLP_SHA, files };
+}
 
 export const sha = data => createHash('sha256').update(data).digest('hex');
 export const canonical = data => JSON.stringify(data, (_, v) =>
@@ -53,9 +78,9 @@ export function catalog(root) {
   const lock = read(path.join(root,'SKILL.lock'));
   const roster = read(path.join(root,'templates/bot-roster.json'));
   // 随包技能需要内容指纹与独立体检，不能套用第三方的安装回执。
-  ensure(Object.keys(lock.bundledSkills || {}).length===2 && Object.hasOwn(lock.bundledSkills,NAME),
+  ensure(Object.keys(lock.bundledSkills || {}).length===3 && Object.hasOwn(lock.bundledSkills,NAME) && Object.hasOwn(lock.bundledSkills,'yt-dlp-watch'),
     '随包技能未登记或缺失');
-  verifyPolish(root); verifyRouter(root);
+  verifyPolish(root); verifyRouter(root); verifyYtDlpWatch(root);
   const rows = [];
   function add(id, method, optional=false, action='按分册核实并补齐后再检查') {
     rows.push({id,method,optional,action});

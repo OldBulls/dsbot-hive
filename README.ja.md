@@ -343,7 +343,9 @@ dsbot-hive/
 | プロジェクト | 用途 | ライセンス | 上流 |
 |---|---|---|---|
 | `obsidian-skills`（6 種自動導入、`obsidian-headless` は有料購読のため除外） | Obsidian ノート、Bases、Canvas、CLI、本文抽出とテンプレート | **MIT** | `obsidianmd/obsidian-skills` |
-| `kelip-edit` (未検証のため導入不可) | トーク・知識系動画の編集計画 | **MIT** | `skJack/kelip-edit` |
+| `kelip-edit` | トーク・知識系動画の編集計画（上流固定から自動導入） | **MIT** | `skJack/kelip-edit` |
+| `watch` | 動画フレーム・字幕・文字起こし（claude-video の `skills/watch`、上流固定から自動導入） | **MIT** | `bradautomates/claude-video` |
+| `yt-dlp-watch` | yt-dlp 字幕・音声・メタデータ連携（同梱） | **MIT** | 同梱 `templates/yt-dlp-watch/` |
 | `better-notes` | プロジェクト文書の整理 | **MIT** | `YTruman/better-notes` |
 | `knap` | データから Markdown を生成 | **MIT** | `obsidian-skills` 経由（単独リポジトリ `obsidianmd/knap` も存在） |
 | `defuddle` | Web ページから本文抽出 | **MIT** | `obsidian-skills` 経由（単独リポジトリ `kepano/defuddle` も存在） |
@@ -460,9 +462,9 @@ dsbot-hive/
 役に立ったら ⭐ か、どこで詰まったかの Issue をいただけると嬉しいです。
 
 
-defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — 固定済み、初期環境では未導入。以下4件は導入・接続禁止。
+defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — 固定済み、初期環境では未導入。導入・接続禁止は reverse-engineer-anything のみ。
 
-- watch — MIT、完全なコミットとアーカイブのハッシュ未確認
-- yt-dlp-watch — 自社原稿・版・許諾・ハッシュ未確認
-- kelip-edit — MIT、アーカイブのハッシュ未確認
+- watch — 上流固定から自動導入（MIT、v0.3.2 コミット 03ceb42f）。審査済みファイル許可リストは scripts/gemini.py と scripts/whisper.py のみ
+- yt-dlp-watch — 同梱自社スキル（MIT）。オフラインでハッシュ検証後にコピーしてリンク
+- kelip-edit — 上流固定から自動導入（MIT、コミット 5e45fbb0、アーカイブハッシュ検証済み）
 - reverse-engineer-anything — 再配布許諾なし

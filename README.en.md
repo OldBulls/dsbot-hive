@@ -343,7 +343,9 @@ This repository **does not include** the code of the projects below. You install
 | Project | Purpose | License | Upstream |
 |---|---|---|---|
 | `obsidian-skills` (6 auto-installed; `obsidian-headless` excluded due to paid subscription) | Obsidian notes, Bases, Canvas, CLI, web extract & templates | **MIT** | `obsidianmd/obsidian-skills` |
-| `kelip-edit` (Archive unverified, installation blocked) | Talking-head & knowledge video edit planning | **MIT** | `skJack/kelip-edit` |
+| `kelip-edit` | Talking-head & knowledge video edit planning (auto-install from pinned upstream) | **MIT** | `skJack/kelip-edit` |
+| `watch` | Video frames, captions and transcript (`skills/watch` of claude-video; auto-install from pinned upstream) | **MIT** | `bradautomates/claude-video` |
+| `yt-dlp-watch` | yt-dlp captions, audio and metadata helper (bundled) | **MIT** | bundled `templates/yt-dlp-watch/` |
 | `better-notes` | Project document grooming | **MIT** | `YTruman/better-notes` |
 | `knap` | Data → Markdown templating | **MIT** | ships via `obsidian-skills` (standalone `obsidianmd/knap` also exists) |
 | `defuddle` | Web page to clean Markdown | **MIT** | ships via `obsidian-skills` (standalone `kepano/defuddle` also exists) |
@@ -460,9 +462,9 @@ This grew out of real scars: conflicting Node versions, mismatched local-CLI mod
 If it helps, a ⭐ or an issue telling us where you got stuck is welcome.
 
 
-defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — Locked, absent on a clean system. The following four are blocked for installation and mounting.
+defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — Locked, absent on a clean system. Only reverse-engineer-anything remains blocked for installation and mounting.
 
-- watch — MIT, full commit and archive digest missing
-- yt-dlp-watch — In-house original, version, license and hashes pending
-- kelip-edit — MIT, archive digest pending
+- watch — Auto-install from pinned upstream (MIT, v0.3.2 commit 03ceb42f); reviewed file allowlist covers only scripts/gemini.py and scripts/whisper.py
+- yt-dlp-watch — Bundled in-house skill (MIT); verified offline then copied and linked
+- kelip-edit — Auto-install from pinned upstream (MIT, commit 5e45fbb0, archive digest verified)
 - reverse-engineer-anything — No redistribution license

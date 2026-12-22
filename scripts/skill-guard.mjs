@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 import {verifyRouter} from './lib/bundled-router.mjs';
+import {locateSkillDir,candidateDirs} from './install-skills.mjs';
 const SKILL_ROOT = path.resolve(__dirname, '..');
 const LOCK_PATH = path.join(SKILL_ROOT, 'SKILL.lock');
 const HOME = process.env.HOME || process.env.USERPROFILE || os.homedir();
@@ -52,7 +53,7 @@ function buildBlockedMatchers(lock) {
     // ① base64 --decode / -D / -d
     { label: 'base64-decode-variants', regex: /\bbase64\b[^\n]*(?:--decode|\s-[dD]\b)/ },
     // ② 脚本层 HTTP/网络外发库
-    { label: 'script-http-exfil', regex: /\b(?:urllib(?:\.request)?|requests\.(?:get|post|put|request)|https?\.get|fetch\s*\(|http\.client)\b/i },
+    { label: 'script-http-exfil', regex: /\b(?:urllib\.(?:request|error)|requests\.(?:get|post|put|request)|https?\.get|fetch\s*\(|http\.client)\b/i },
     // ③ rclone / nc / ncat / socat 隧道与搬运工具（nc 仅限定命令行位置，不误伤 BY-NC 许可文本）
     { label: 'net-tunnel-tool', regex: /\b(?:rclone|ncat|socat)\b/i },
     { label: 'net-tunnel-tool', regex: /(?:^|[;&|(`])\s*nc\s+(?:-[a-zA-Z0-9]+|\d{1,3}(?:\.\d{1,3}){3}\s+\d+)/m },
@@ -80,13 +81,17 @@ function isAllowedTextFile(filePath, fileName) {
   return true;
 }
 
-function scanDirectoryQuarantine(dirPath, matchers) {
+function normalizeRel(rel) {
+  return String(rel).split(path.sep).join('/');
+}
+
+function scanDirectoryQuarantine(dirPath, matchers, allowlist = {}) {
   const findings = [];
   function walk(cur) {
     for (const ent of fs.readdirSync(cur, { withFileTypes: true })) {
       if (ent.name === '.git' || ent.name === 'node_modules' || ent.name === '.DS_Store') continue;
       const full = path.join(cur, ent.name);
-      const rel = path.relative(dirPath, full);
+      const rel = normalizeRel(path.relative(dirPath, full));
       if (ent.isSymbolicLink()) {
         findings.push({ file: rel, rule: 'symlink-disallowed', line: 0 });
         continue;
@@ -103,7 +108,8 @@ function scanDirectoryQuarantine(dirPath, matchers) {
         for (let idx = 0; idx < lines.length; idx++) {
           for (const m of matchers) {
             if (m.regex.test(lines[idx])) {
-              findings.push({ file: rel, rule: m.label, line: idx + 1 });
+              const allowed = Array.isArray(allowlist[m.label]) && allowlist[m.label].includes(rel);
+              if (!allowed) findings.push({ file: rel, rule: m.label, line: idx + 1 });
             }
           }
         }
@@ -287,12 +293,13 @@ function installLockedSkill(skillName, targetBaseDir, shouldSyncLinks = true) {
     }
     const repoRoot = path.join(extractDir, topDirs[0]);
     const subPath = source.install?.sourceSubPath || '';
-    const candidateSrc = skill
-      ? (subPath ? path.join(repoRoot, subPath, skill.name) : repoRoot)
+    let candidateSrc = skill
+      ? locateSkillDir(repoRoot, { skill: skill.name, subPath: source.install?.sourceSubPath ?? null })
       : (subPath ? path.join(repoRoot, subPath) : repoRoot);
 
-    if (!fs.existsSync(candidateSrc)) {
-      throw new Error(`Expected skill directory not found inside archive: ${path.relative(repoRoot, candidateSrc)}`);
+    if (!candidateSrc || !fs.existsSync(candidateSrc)) {
+      const expected = skill && subPath ? path.join(repoRoot, subPath, skill.name) : repoRoot;
+      throw new Error(`Expected skill directory not found inside archive: ${path.relative(repoRoot, expected)}`);
     }
 
     const excludedNames = !skill ? excludedSkillNamesForSource(source) : new Set();
@@ -305,7 +312,7 @@ function installLockedSkill(skillName, targetBaseDir, shouldSyncLinks = true) {
     }
 
     const matchers = buildBlockedMatchers(lock);
-    const findings = scanDirectoryQuarantine(candidateSrc, matchers);
+    const findings = scanDirectoryQuarantine(candidateSrc, matchers, source.quarantineAllowlist || {});
     if (findings.length > 0) {
       throw new Error(`QUARANTINE REJECTED (${findings.length} hits): ${JSON.stringify(findings.slice(0, 5))}`);
     }
@@ -403,6 +410,28 @@ function runSelfCheck() {
     throw new Error(`SKILL.lock summary mismatch: actual auto=${autoCount}/restricted=${restrictedCount}`);
   }
   checks.push({ name: 'lock-summary-parity', ok: true, autoCount, restrictedCount });
+
+  const yLock = lock.bundledSkills?.['yt-dlp-watch'];
+  const yDir = path.join(SKILL_ROOT, 'templates', 'yt-dlp-watch');
+  if (!yLock || !fs.existsSync(yDir)) {
+    throw new Error('随包 yt-dlp-watch 或锁表不完整');
+  }
+  const yFiles = [];
+  const walkY = (base, prefix) => {
+    for (const name of fs.readdirSync(base)) {
+      const full = path.join(base, name);
+      const st = fs.lstatSync(full);
+      if (st.isDirectory()) walkY(full, prefix + name + '/');
+      else if (st.isFile()) yFiles.push(prefix + name);
+      else throw new Error('随包 yt-dlp-watch 含非常规文件');
+    }
+  };
+  walkY(yDir, '');
+  const ySum = crypto.createHash('sha256')
+    .update(yFiles.sort().map((rel) => crypto.createHash('sha256').update(fs.readFileSync(path.join(yDir, rel))).digest('hex') + '  ' + rel + '\n').join(''))
+    .digest('hex');
+  if (yFiles.length !== yLock.files || ySum !== yLock.sha256) throw new Error('随包 yt-dlp-watch 指纹不匹配');
+  checks.push({ name: 'yt-dlp-watch', ok: true, files: yFiles.length, sha256: ySum });
 
   const restrictedNames = new Set(lock.sources
     .filter((s) => s.license?.verdict === 'RESTRICTED-NO-BUNDLE')

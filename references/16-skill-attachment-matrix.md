@@ -25,7 +25,9 @@
 | 封面、正文插图、信息图、小红书套图 | `baoyu-cover-image` / `baoyu-article-illustrator` / `baoyu-infographic` / `baoyu-xhs-images`（生图先按分册 13 选路） | **A** | 🎨视觉设计 |
 | 高质感界面 / 工作台 / H5 | `finesse-brief` + `finesse-ui` | **A + A** | 🎨视觉设计、💻全栈研发 |
 | 产品宣传片、镜头卡与音效对齐 | `video-shotcraft` | **A** | 🎨视觉设计 |
-| 口播剪辑决策 | kelip-edit（第三方 MIT） | 归档待核，禁止安装 | 不挂载 |
+| 口播剪辑决策 | kelip-edit（第三方 MIT） | **A** | 🎬视频剪辑 |
+| 视频抽帧、字幕与转写 | watch（claude-video v0.3.2，第三方 MIT） | **A** | 🎬视频剪辑（协同 📚知识管家） |
+| yt-dlp 字幕、音频与元数据提取 | yt-dlp-watch（自研 MIT，随包） | **随包** | 📚知识管家、🎬视频剪辑 |
 | 视频导演编排与质量门禁（参考片拆解、导演板、组件许可选型与真实关键帧验真） | `director-cut-studio`（独立公开仓 MIT，见 `references/25`） | **A** | 🎬视频剪辑（协同 🎨视觉设计、📝爆款文案、💡增长策划、📚知识管家） |
 | 视频出片音频与安全区硬门禁（可选 SOP；采纳后须全量执行：声线基线不改参、无偏盲转、100% 逐句监听表、20:9 安全区与单行字幕） | `video-render-audio-qa` SOP（本项目自研，内置于 `references/27`，无随包校验脚本由 Bot 按契约临时生成实跑；默认走 `ffmpeg ebur128` + 本人耳机听审兜底，不依赖可选 `earshot`；配套 `templates/video-components/` 合规组件库） | **内置** | 🎬视频剪辑（协同 📝爆款文案、🎨视觉设计、📡社媒运营） |
 | 网页剪藏进知识库 | `obsidian-clipper`（浏览器扩展） | **B** | 📚知识管家（浏览器侧） |
@@ -72,11 +74,11 @@ DS Bot 不允许任何 Bot 修改权限，新建 Bot 也不会继承主 Bot 权�
 - [ ] 新建 Bot 已由用户按真实路径按职责确认权限
 
 
-defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — 来源已锁，空机待装。以下四项不可用，禁止安装或挂载。
+defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — 来源已锁，空机待装。以下仅 reverse-engineer-anything 不可用，禁止安装或挂载。
 
-- watch — 不可用，禁止安装或挂载。第三方 MIT，缺完整提交和原始归档摘要
-- yt-dlp-watch — 不可用，禁止安装或挂载。自研原稿、版本、许可及逐件摘要待核
-- kelip-edit — 不可用，禁止安装或挂载。第三方 MIT，原始归档摘要待核
+- watch — 上游锁表自动安装（MIT，v0.3.2 提交 03ceb42f）；已审白名单仅放行 scripts/gemini.py 与 scripts/whisper.py
+- yt-dlp-watch — 随包自研（MIT），离线校验摘要后复制并建链
+- kelip-edit — 上游锁表自动安装（MIT，提交 5e45fbb0，归档摘要已核）
 - reverse-engineer-anything — 不可用，禁止安装或挂载。无再分发许可
 
 watch 上游 bradautomates/claude-video 的 skills/watch，0.3.2，Bradley Bonanno 版权所有。外部工具与模型许可另核。

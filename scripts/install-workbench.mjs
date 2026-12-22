@@ -1557,7 +1557,115 @@ async function bindKbVault(
   };
 }
 
+// ---- 2.10.2 阶段二 --complete 放行与文件白名单（缺口3，设计 3.2）----
+// 执行前核对 ~/.dsbot-hive/orders/ 与 proofs/ 中该 <工作台原号> 已「已提交」且目标目录实体身份一致；
+// 放行后仅允许新建白名单路径，严禁创建、覆盖或修改任何 templates/workbench-shell/ 模板件。
+const COMPLETE_WHITELIST_EXACT = new Set([
+  'config.json', 'state.json', 'workbench.sqlite', 'workbench.sqlite-wal', 'workbench.sqlite-shm',
+]);
+export function isCompleteWhitelist(rel) {
+  const p = String(rel).split(path.sep).join('/').replace(/^\.\//, '');
+  if (COMPLETE_WHITELIST_EXACT.has(p)) return true;
+  if (p.startsWith('user/') || p.startsWith('node_modules/') || p.startsWith('launchd/')) return true;
+  if (/(^|\/)(start-workbench\.(vbs|cmd|sh|plist|desktop|service)|[^/]+\.(plist|desktop|service))$/.test(p)) return true;
+  return false;
+}
+export function workbenchTemplateManifest() {
+  const root = path.join(SKILL_ROOT, 'templates', 'workbench-shell');
+  const out = new Map();
+  (function walk(d) {
+    for (const ent of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, ent.name);
+      if (ent.isDirectory()) walk(p);
+      else if (ent.isFile()) out.set(path.relative(root, p).split(path.sep).join('/'), sha256Hex(fs.readFileSync(p)));
+    }
+  })(root);
+  return out;
+}
+export function verifyCompleteOrder(order, target, homeDir = getHomeDir()) {
+  if (!/^[0-9a-f]{64}$/.test(String(order || ''))) return { ok: false, reason: '工作台原号格式不符' };
+  const hive = path.join(homeDir, '.dsbot-hive');
+  let row = null;
+  try {
+    for (const name of fs.readdirSync(path.join(hive, 'orders'))) {
+      if (!name.endsWith('.json')) continue;
+      const obj = JSON.parse(fs.readFileSync(path.join(hive, 'orders', name), 'utf8'));
+      for (const r of (Array.isArray(obj) ? obj : [obj])) if (r && r['原号'] === order) row = r;
+    }
+  } catch { return { ok: false, reason: '订单登记不可读' }; }
+  if (!row) return { ok: false, reason: '未找到工作台登记' };
+  if (row['类型'] !== '工作台') return { ok: false, reason: '登记类型不是工作台' };
+  if (!['已提交', '完成'].includes(row['子状态'])) return { ok: false, reason: '工作台登记未提交' };
+  if (path.resolve(String(row['目标'] || '')) !== path.resolve(String(target || ''))) return { ok: false, reason: '目标与登记不符' };
+  let proof;
+  try { proof = JSON.parse(fs.readFileSync(path.join(hive, 'proofs', order + '-workbench.json'), 'utf8')); }
+  catch { return { ok: false, reason: '提交证明缺失或不可读' }; }
+  if (proof['工作台原号'] !== order) return { ok: false, reason: '证明原号不符' };
+  if (path.resolve(String(proof['目标'] || '')) !== path.resolve(String(target || ''))) return { ok: false, reason: '证明目标不符' };
+  let st;
+  try { st = fs.statSync(target); } catch { return { ok: false, reason: '目标不存在' }; }
+  const ent = Array.isArray(proof['实体']) ? proof['实体'] : [];
+  if (!st.isDirectory() || Number(ent[0]) !== Number(st.dev) || Number(ent[1]) !== Number(st.ino)) return { ok: false, reason: '目标目录实体身份不符' };
+  return { ok: true, row, proof };
+}
+export function verifyCompleteTemplates(target) {
+  const manifest = workbenchTemplateManifest();
+  for (const [rel, sha] of manifest) {
+    const p = path.join(target, rel);
+    if (!fs.existsSync(p) || !fs.statSync(p).isFile()) return { ok: false, reason: '模板件缺失：' + rel };
+    if (sha256Hex(fs.readFileSync(p)) !== sha) return { ok: false, reason: '模板件被改：' + rel };
+  }
+  return { ok: true, count: manifest.size };
+}
+export function writeCompleteFile(target, rel, data) {
+  const norm = String(rel).split(path.sep).join('/').replace(/^\.\//, '');
+  if (workbenchTemplateManifest().has(norm)) throw new Error('严禁创建、覆盖或修改模板件：' + norm);
+  if (!isCompleteWhitelist(norm)) throw new Error('不在 --complete 白名单：' + norm);
+  const p = path.join(target, norm);
+  fs.mkdirSync(path.dirname(p), { recursive: true });
+  fs.writeFileSync(p, data, { flag: 'wx', mode: 0o600 });
+  return p;
+}
+function completeWorkbench(target, order, { name = '我的工作台', platforms = [], port = null, homeDir = getHomeDir() } = {}) {
+  const v = verifyCompleteOrder(order, target, homeDir);
+  if (!v.ok) throw new Error('工作台补全未获放行：' + v.reason);
+  const t = verifyCompleteTemplates(target);
+  if (!t.ok) throw new Error('目标与模板清单不符：' + t.reason);
+  const created = [];
+  const userCfgPath = path.join(target, 'user', 'workbench.json');
+  if (!fs.existsSync(userCfgPath)) {
+    writeCompleteFile(target, 'user/workbench.json', JSON.stringify({
+      schema: 2, homeDir: path.resolve(target), brand: { name: String(name || '我的工作台'), subtitle: '个人与团队协作工作台' },
+      listen: { host: '127.0.0.1', port: Number.isInteger(port) ? port : 8788 },
+      platforms: { use: platforms, overrides: {} },
+    }, null, 2) + '\n');
+    created.push('user/workbench.json');
+  }
+  for (const [rel, body] of [['config.json', '{}\n'], ['state.json', '{}\n']]) {
+    if (!fs.existsSync(path.join(target, rel))) { writeCompleteFile(target, rel, body); created.push(rel); }
+  }
+  return { ok: true, action: 'complete', target: path.resolve(target), order, created, templateCount: t.count };
+}
+function completeCli(argv) {
+  let target = '', order = '', name = '我的工作台', platforms = '', port = null, asJson = false;
+  for (let i = 0; i < argv.length; i += 1) {
+    const f = argv[i];
+    if (f === '--complete') target = argv[++i] || '';
+    else if (f === '--order') order = argv[++i] || '';
+    else if (f === '--name') name = argv[++i] || name;
+    else if (f === '--platforms') platforms = argv[++i] || '';
+    else if (f === '--port') port = Number(argv[++i]);
+    else if (f === '--json') asJson = true;
+    else rejectWrite();
+  }
+  if (!target || !order) rejectWrite();
+  const res = completeWorkbench(target, order, {
+    name, platforms: String(platforms).split(',').map((x) => x.trim()).filter(Boolean), port,
+  });
+  return asJson ? JSON.stringify(res) : `已完成工作台补全（${res.target}）`;
+}
 function query(argv) {
+  if (argv.includes('--complete')) return completeCli(argv);
   let target, dest, autostartDir, status = false, json = false;
   if (argv.length === 1 && ['--help', '-h'].includes(argv[0])) {
     return 'node scripts/install-workbench.mjs --status --target <工作台目录> [--json]\n' + stopped;

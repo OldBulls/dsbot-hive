@@ -652,6 +652,25 @@ export function verifyStepObjective(step, state, opts = {}) {
       if (!opts.target && !opts['workbench-dir'] && !state.workbenchDir) {
         return { ok: false, detail: 's2-workbench 必须提供 --target <工作台目录> 或 state.workbenchDir' };
       }
+      // 2.10.2 工作台登记（orders + proofs）：工作台原号已「已提交」即推进阶段（不再依赖 .workbench/installed.json）
+      try {
+        const hiveDir = path.join(HOME, '.dsbot-hive');
+        const ordersDir = path.join(hiveDir, 'orders');
+        let wbRow = null;
+        if (fs.existsSync(ordersDir)) {
+          for (const name of fs.readdirSync(ordersDir)) {
+            if (!name.endsWith('.json')) continue;
+            const obj = JSON.parse(fs.readFileSync(path.join(ordersDir, name), 'utf8'));
+            for (const r of (Array.isArray(obj) ? obj : [obj])) {
+              if (r && r['类型'] === '工作台' && ['已提交', '完成'].includes(r['子状态']) &&
+                  path.resolve(String(r['目标'] || '')) === path.resolve(targetDir)) wbRow = r;
+            }
+          }
+        }
+        if (wbRow && fs.existsSync(path.join(hiveDir, 'proofs', wbRow['原号'] + '-workbench.json'))) {
+          return { ok: true, detail: `工作台已提交（工作台原号 ${wbRow['原号']}）`, patchState: { workbenchDir: targetDir } };
+        }
+      } catch { /* fall through to legacy checks */ }
       const inst = readJsonSafe(path.join(targetDir, '.workbench', 'installed.json'));
       if (!inst || inst.schema !== 2) {
         return { ok: false, detail: `${targetDir}/.workbench/installed.json 缺失或 schema 非 2` };

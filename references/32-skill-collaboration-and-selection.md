@@ -11,7 +11,7 @@
 | 角色 | 负责什么 | 常见例子 |
 |---|---|---|
 | 诊断型 | 只找问题不改稿。标出位置、原因和影响，交给主技能处理 | `dbs-resonate` 检查读者能否产生共鸣，`dbs-script-flow` 找口播跳跃处，`director-cut-studio` 的拆解环节分析参考片 |
-| 改写或生成型 | 按目标和问题清单产出一份修订稿、图片或剪辑计划 | `zh-draft-polish` 主改中文成稿，按图种选一个 `baoyu-*`，`kelip-edit` 归档待核，暂停此步 |
+| 改写或生成型 | 按目标和问题清单产出一份修订稿、图片或剪辑计划 | `zh-draft-polish` 主改中文成稿，按图种选一个 `baoyu-*`，口播剪辑用 `kelip-edit` |
 | 适配或交付型 | 让已确认的内容适合目标平台和文件格式，不擅自改结论 | `dbs-title-cover-intro` 对齐标题、封面和导语，`dbs-wechat-html` 排版，`remotion`、`hyperframes` 或 `video-shotcraft` 完成视频制作 |
 | 闸门或验收型 | 按明确标准判断能否交付。有否决权，未通过就列出问题并退回 | `dbs-content-risk-check` 查内容风险，`social-poster-render-qa` 验图，`skill-audit` 检查技能配置 |
 

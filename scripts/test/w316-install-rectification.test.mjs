@@ -80,11 +80,17 @@ test('W316-1: 真实 SKILL.lock 白名单与 16 分册 A 类对齐 + 安全扫�
   assert.ok(mkt, 'SKILL.lock 应含 marketing-copy-psychology');
   assert.equal(mkt.installable, false, 'marketing-copy-psychology 应保持 autoInstall:false');
 
-  // kelip-edit 只有提交锁定，缺归档摘要
+  // kelip-edit 与 watch 已锁定提交与归档摘要并解锁自动安装
   const kelip = byName.get('kelip-edit');
   assert.ok(kelip, 'SKILL.lock 必须正式录入 kelip-edit');
-  assert.equal(kelip.installable, false, 'kelip-edit 归档未核禁止安装');
+  assert.equal(kelip.installable, true, 'kelip-edit 归档核验后应可自动安装');
   assert.equal(kelip.license, 'MIT');
+  assert.equal(kelip.subPath, null, 'kelip-edit 根级技能 sourceSubPath 为 null');
+  const watchEntry = byName.get('watch');
+  assert.ok(watchEntry, 'SKILL.lock 必须录入 claude-video 的 watch');
+  assert.equal(watchEntry.installable, true, 'watch 归档核验后应可自动安装');
+  assert.equal(watchEntry.subPath, 'skills/');
+  assert.deepEqual(watchEntry.quarantineAllowlist, {'script-http-exfil':['scripts/gemini.py','scripts/whisper.py']});
 
   // 16 分册全部 A 类技能均在真实 SKILL.lock 中可装（2.7.0 增加四项配图与一项文案审校，当前可装 16 项）
   const expectedTierA = [
@@ -104,6 +110,8 @@ test('W316-1: 真实 SKILL.lock 白名单与 16 分册 A 类对齐 + 安全扫�
     'baoyu-infographic',
     'baoyu-xhs-images',
     'copy-editing',
+    'kelip-edit',
+    'watch',
   ];
   assert.deepEqual([...byName.values()].filter((entry) => entry.installable).map((entry) => entry.skill).sort(), [...expectedTierA].sort());
   for (const name of expectedTierA) {
