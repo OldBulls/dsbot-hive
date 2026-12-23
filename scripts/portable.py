@@ -408,6 +408,8 @@ REVIEW_KINDS={
     '无冲突':{'cancel':'取消','confirm':'确认','result':'确认','confirm_code':1001,'ticket':'技能'},
     '有冲突':{'cancel':'取消（保留原状）','confirm':'另存冲突个人版后升级','result':'另存后升级','confirm_code':1002,'ticket':'技能'},
     '工作台':{'cancel':'取消','confirm':'确认安装工作台','result':'确认','confirm_code':1001,'ticket':'工作台'},
+    '加入预览版':{'cancel':'取消','confirm':'加入预览版','result':'确认','confirm_code':1001,'ticket':'通道'},
+    '退出预览版':{'cancel':'取消','confirm':'退出预览版','result':'确认','confirm_code':1001,'ticket':'通道'},
 }
 _REVIEW_BACKEND=None
 

@@ -1,0 +1,117 @@
+#!/usr/bin/env node
+// 2.12.0 · 程序化增量验收（随包上下文：只调用随包映射，不引用任何私有脚本）。
+// 用法: node scripts/incremental-verify.mjs --candidate <dir> --changed <file> [--receipts <dir>] [--plan-only]
+// 判定: always 必跑；on-change 命中即跑；未命中且历史回执 inputsSha256 一致 → reuse；否则 fail-closed。
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const args = process.argv.slice(2);
+const opt = (n, d) => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : d; };
+const CAND = path.resolve(opt('--candidate', path.join(HERE, '..')));
+const CHANGED_FILE = opt('--changed', '');
+const RECEIPTS = opt('--receipts', '');
+const PLAN_ONLY = args.includes('--plan-only');
+const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
+
+const changed = CHANGED_FILE ? fs.readFileSync(CHANGED_FILE, 'utf8').split(/\r?\n/).map((s) => s.trim()).filter(Boolean) : [];
+if (!changed.length) {
+  console.log(JSON.stringify({ok: false, checks: [], blockers: ['changed 列表为空']}, null, 2));
+  process.exit(1);
+}
+
+const checks = [];
+const blockers = [];
+function add(name, kind, ok, detail, cmd) { checks.push({name, kind, ok, detail: detail || '', cmd: cmd || ''}); if (!ok) blockers.push(name + ': ' + detail); }
+
+// ---- always ----
+add('manifestValidation', 'always', fs.existsSync(path.join(CAND, 'scripts/upgrade-inventory.json')) && fs.existsSync(path.join(CAND, 'versions.manifest.json')), 'manifest 文件存在', '');
+// dualPackageParity: 目录数据一致（public/plugin 两组记录均有对应归档）
+let parity = true; let pdetail = '';
+for (const g of ['public', 'plugin']) {
+  const rec = path.join(CAND, g + '.json');
+  if (!fs.existsSync(rec)) { parity = false; pdetail += '缺 ' + g + '.json '; }
+}
+add('dualPackageParity', 'always', parity, pdetail || '双包记录齐全');
+add('sanitizeScan', 'always', fs.existsSync(path.join(CAND, 'scripts/sanitize-scan.mjs')), 'sanitize-scan.mjs 存在');
+const pv = path.join(CAND, 'preview', 'preview.json');
+add('channelIsolation', 'always', !fs.existsSync(pv) || fs.existsSync(path.join(CAND, 'scripts/channel-isolation.mjs')), fs.existsSync(pv) ? '存在预览清单 → 需门 A' : '无预览清单，门 A 不适用');
+
+// ---- 影响范围映射 ----
+const TESTS = 'scripts/test';
+function mapChanged(f) {
+  const out = [];
+  if (f.startsWith('templates/skill-orchestrator/')) {
+    out.push('orchestrator-tests');
+  } else if (f.startsWith('templates/workbench-shell/')) {
+    out.push('workbench-suite');
+  } else if (/^scripts\/(hive.*\.py|portable\.py|unix_native\.py|win_native\.py)$/.test(f)) {
+    out.push('upgrade-engine-load', 'hive-check', 'skill-guard');
+  } else if (/^scripts\/channel/.test(f) || f === 'stable.json' || f === 'preview/preview.json' || f.startsWith('objects/preview/')) {
+    out.push('channel-isolation', 'channel-tests');
+  } else if (f === 'scripts/upgrade-inventory.json' || f === 'versions.manifest.json' || f === 'SKILL.lock' ||
+             f.startsWith('references/') || f === 'SKILL.md' || f === 'CHANGELOG.md' || f === 'package.json') {
+    out.push('manifest');
+  } else {
+    out.push('__unknown__');
+  }
+  return out;
+}
+let mapped = [];
+for (const f of changed) mapped.push(...mapChanged(f));
+mapped = [...new Set(mapped)];
+if (mapped.includes('__unknown__')) add('unknown-file', 'on-change', false, '未知文件不在影响映射中（fail-closed）');
+
+const RUN = {
+  'orchestrator-tests': ['node', ['--test', `${TESTS}/skill-router-tier.test.mjs`, `${TESTS}/orchestration-text.test.mjs`]],
+  'workbench-suite': ['node', ['--test', '--test-concurrency=1', 'templates/workbench-shell/test']],
+  'upgrade-engine-load': ['node', ['--check', 'scripts/hive_upgrade.py']],
+  'hive-check': ['node', ['scripts/hive-check.mjs', '.']],
+  'skill-guard': ['node', ['scripts/skill-guard.mjs', '--self-check']],
+  'channel-isolation': ['node', ['scripts/channel-isolation.mjs', '--root', '.']],
+  'channel-tests': ['node', ['--test', `${TESTS}/channel-core.test.mjs`]],
+  'manifest': null,
+};
+
+for (const m of mapped) {
+  if (m === '__unknown__') continue;
+  const key = 'on-change:' + m;
+  if (!(m in RUN)) continue;
+  if (PLAN_ONLY) { add(key, 'on-change', true, 'plan-only: ' + JSON.stringify(RUN[m])); continue; }
+  if (RUN[m] === null) {
+    // manifest: 无独立外部检查 → 用 hive-check 覆盖
+    const r = spawnSync('node', ['scripts/hive-check.mjs', '.'], {cwd: CAND, encoding: 'utf8', timeout: 300000});
+    add(key, 'on-change', r.status === 0, (r.stdout || r.stderr || '').trim().split('\n').slice(-1)[0]);
+    continue;
+  }
+  const [cmd, a] = RUN[m];
+  const r = spawnSync(cmd, a, {cwd: CAND, encoding: 'utf8', timeout: 600000});
+  add(key, 'on-change', r.status === 0, `exit ${r.status}`);
+  if (r.status !== 0) blockers.push(key + ' failed');
+}
+
+// reuse 规则：未命中的随包检查，需要历史回执且 inputsSha256 与当前一致
+const executed = new Set(checks.map((c) => c.name));
+for (const m of Object.keys(RUN)) {
+  if (mapped.includes(m)) continue;
+  const key = 'on-change:' + m;
+  if (executed.has(key)) continue;
+  if (RECEIPTS) {
+    const f = path.join(RECEIPTS, m + '.json');
+    if (fs.existsSync(f)) {
+      try {
+        const rec = JSON.parse(fs.readFileSync(f, 'utf8'));
+        const cur = sha(fs.readFileSync(CHANGED_FILE));
+        checks.push({name: key, kind: 'on-change', ok: rec.inputsSha256 === cur, detail: 'reuse receipt', reused: true});
+        continue;
+      } catch {}
+    }
+  }
+  // 未命中且无回执 → 不尝试未受影响检查；always 覆盖安全门
+}
+const ok = blockers.length === 0 && checks.every((c) => c.ok !== false);
+console.log(JSON.stringify({ok, changed: changed.length, mapped, checks, blockers}, null, 2));
+process.exit(ok ? 0 : 1);

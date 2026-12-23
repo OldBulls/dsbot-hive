@@ -62,7 +62,7 @@ IDENTIFY_BASE = ('package.json', 'index.mjs', 'cordis.patch.yml', 'versions.mani
 def identify_files(version):
     """识别集合：基础四件 + 版本专属件。"""
     extra = []
-    if version.startswith('2.10'): extra.append('scripts/upgrade-inventory.json')
+    if version != '2.9.1': extra.append('scripts/upgrade-inventory.json')
     if version == '2.9.1': extra.append('scripts/update.mjs')
     return list(IDENTIFY_BASE) + extra
 
@@ -246,7 +246,12 @@ def legacy_pending():
             found.append(p.name)
     return found
 
-def load_orders():
+def row_channel(row):
+    """订单通道（旧行没有 通道 字段，按版本推断：含 -preview. 视为 preview，否则 stable）。"""
+    return row.get('通道') or ('preview' if '-preview.' in str(row.get('版本', '')) else 'stable')
+
+
+def load_orders(channel=None):
     """返回 {原号: 操作记录}。orders/<版本>.json 是操作列表（list）。"""
     if not ORDERS.exists(): return {}
     out = {}
@@ -259,6 +264,7 @@ def load_orders():
         check(isinstance(rows, list), '登记结构异常：' + p.name)
         for row in rows:
             if isinstance(row, dict) and '原号' in row:
+                if channel is not None and row_channel(row) != channel: continue
                 out[row['原号']] = row
     return out
 
@@ -312,7 +318,7 @@ def legacy_compatible(old, expected_version=None, expected_manifest=None):
         return False
     return True
 
-def new_order(version, kind, plan_digest, entity_id, decisions_digest, note=None):
+def new_order(version, kind, plan_digest, entity_id, decisions_digest, note=None, channel='stable', manifest_sha=None):
     """在全局锁内新建操作登记。返回 (原号, 记录)。序号全局递增。"""
     ensure_orders()
     pending = scan_pending()
@@ -322,7 +328,9 @@ def new_order(version, kind, plan_digest, entity_id, decisions_digest, note=None
     oid = order_id(version, kind, seq, plan_digest, entity_id)
     check(oid not in rows, '同号操作已存在，禁止重发')
     row = dict(原号=oid, 版本=version, 类型=kind, 序号=seq, 计划摘要=plan_digest,
-               决定表摘要=decisions_digest, 子状态='确认', 实体身份=entity_id)
+               决定表摘要=decisions_digest, 子状态='确认', 实体身份=entity_id,
+               通道=channel)
+    if manifest_sha: row['清单摘要'] = manifest_sha
     if note: row['备注'] = note
     path = ORDERS / (version + '.json')
     # 同一目标版本的 orders 文件可容纳多条操作，按序号追加；这里用 list 结构。
@@ -364,16 +372,18 @@ def _write_tmp(name, data):
     return tmp.name
 
 # ---- 查回与状态转移 ----
-def readback(order=None):
-    """无参返回全局序号最大的终态操作；给定原号返回该操作。结论四态。"""
-    rows = load_orders()
+def readback(order=None, channel=None):
+    """无参返回全局序号最大的终态操作；给定原号返回该操作。结论四态。
+    给定 channel 时只在该通道的订单里找（跨通道原号拒绝）。"""
+    rows = load_orders(channel)
     if order is None:
         terminal = [r for r in rows.values() if r.get('子状态') in TERMINAL]
         if not terminal: return dict(状态='无终态操作', 操作=[])
         row = max(terminal, key=lambda r: r.get('序号', 0))
     else:
         row = rows.get(order)
-        if row is None: return dict(状态='原号不存在', 原号=order)
+        if row is None:
+            return dict(状态='原号不存在（跨通道或不存在）' if channel is not None else '原号不存在', 原号=order)
     st = row.get('子状态')
     if st == '完成': status = '已提交'
     elif st == '终局拒绝': status = '终局拒绝'
@@ -553,8 +563,8 @@ def _unpack_bundle(braw, group):
     check({k: sha(v) for k, v in files.items()} == meta['public'], '制品清单不符')
     return files
 
-def load_new_release(root, stable, group):
-    """从 objects 展开新版 N：bundle tar -> <group>.json -> archive -> zip 补丁 -> 校验。"""
+def load_new_release(root, stable, group, objects_prefix='objects/'):
+    """从 objects（或 objects/preview/）展开新版 N：bundle tar -> <group>.json -> archive -> zip 补丁 -> 校验。"""
     import zipfile
     root = P(root)
     want = None
@@ -563,12 +573,13 @@ def load_new_release(root, stable, group):
     check(want is not None, '新版无对应组制品')
     h, row = want
     node_record, grp, tar_sha, zip_sha, arc_sha = row
-    bundle = root / 'objects' / (tar_sha + '.tar')
+    bundle = root / objects_prefix / (tar_sha + '.tar')
     check(bundle.is_file(), '新版 tar 缺失')
     braw = read_regular(bundle)
     check(sha(braw) == tar_sha, '新版 tar 摘要不符')
     files = _unpack_bundle(braw, group)
-    zp = root / 'objects' / (zip_sha + '.zip')
+    zp = root / objects_prefix / (zip_sha + '.zip')
+    if not zp.is_file(): zp = root / 'objects' / (zip_sha + '.zip')
     if zp.is_file():
         zraw = read_regular(zp)
         check(sha(zraw) == zip_sha, '新版 zip 摘要不符')
@@ -619,36 +630,45 @@ def local_files(skill_dir):
             out[k] = read_regular(p)
     return out
 
-def plan_upgrade(skill_dir, root, stable, node, workbench_dir=None):
+def plan_upgrade(skill_dir, root, stable, node, workbench_dir=None, channel='stable', manifest=None):
     """完整升级预演：识别 O、加载 N、三方判定、门禁、返回固定结论（只读）。"""
+    man = manifest or stable
     baselines = load_baselines(root, stable)
-    ident = identify_source(skill_dir, stable, baselines)
+    if man is not stable:
+        for _v, _g in load_baselines(root, man).items():
+            baselines.setdefault(_v, {}).update(_g)
+    ident = identify_source(skill_dir, man, baselines)
     check(ident is not None, '源版本无法唯一确认，保留原状')
     version, group, o_files = ident
-    n_files = load_new_release(root, stable, group)
+    n_files = load_new_release(root, man, group, _prefix_of(man))
     l_files = local_files(skill_dir)
-    o = load_old_release(root, stable, version, group)   # 真实旧官方版 O 字节（不得用 L 冒充）
+    _bl = dict(stable.get('baselines') or {})
+    if man is not stable:
+        for _vv, _gg in (man.get('baselines') or {}).items():
+            _bl.setdefault(_vv, {}).update(_gg)
+    o = load_old_release(root, {'baselines': _bl}, version, group)   # 真实旧官方版 O 字节（不得用 L 冒充）
     n = n_files
     prot = protected_paths(set(o_files) | set(n_files))
     decisions, hard = classify_all(o, l_files, n, prot)
-    _clean = _stage_new(root, stable, group)
+    _clean = _stage_new(root, man, group, _prefix_of(man))
     try: verify_clean_new(_clean, root, node)
     finally: shutil.rmtree(_clean, ignore_errors=True)
     busy = runtime_busy(skill_dir, workbench_dir)
     conflicts = [k for k, d in decisions.items() if d['结论'] in CONFLICT_VERDICTS]
-    return dict(源版本=version, 组=group, 目标版本=stable['version'],
+    return dict(源版本=version, 组=group, 目标版本=man['version'],
                 冲突=conflicts, 硬冲突=hard, 受保护件=sorted(prot),
                 运行态占用=busy, 决定表=decisions,
-                计划摘要=digest([version, group, stable['version'], _decisions_digest(decisions)]))
+                计划摘要=digest([version, group, man['version'], _decisions_digest(decisions)]))
 
-def apply_upgrade(skill_dir, root, stable, node, confirmed, order=None):
+def apply_upgrade(skill_dir, root, stable, node, confirmed, order=None, channel='stable', manifest=None, manifest_sha=None):
     """受控执行：确认后按决定表落位。默认冲突整体保留；未获确认不提交。"""
     check(confirmed is True, '未获本人确认，未提交')
     with portable.lock_home():
-        return _apply_upgrade_locked(skill_dir, root, stable, node, order)
+        return _apply_upgrade_locked(skill_dir, root, stable, node, order, channel=channel, manifest=manifest, manifest_sha=manifest_sha)
 
-def _apply_upgrade_locked(skill_dir, root, stable, node, order=None):
-    plan = plan_upgrade(skill_dir, root, stable, node)
+def _apply_upgrade_locked(skill_dir, root, stable, node, order=None, channel='stable', manifest=None, manifest_sha=None):
+    man = manifest or stable
+    plan = plan_upgrade(skill_dir, root, stable, node, channel=channel, manifest=man)
     check(not plan['运行态占用'], '请先停止占用程序：' + str(plan['运行态占用']))
     if plan['冲突'] or plan['硬冲突']:
         return dict(状态='冲突保留原状', 冲突=plan['冲突'])
@@ -661,12 +681,13 @@ def _apply_upgrade_locked(skill_dir, root, stable, node, order=None):
         p.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         p.write_bytes(d['取值'])
         os.chmod(p, 0o600)
-    clean = _stage_new(root, stable, plan['组'])
+    clean = _stage_new(root, man, plan['组'])
     verify_clean_new(clean, root, node)   # 第一级：纯净新版跑原版 hive-check 96 行 + skill-guard 自检
     verify_merged(clean, stage, decisions, prot)
     if order is None:
-        oid, row = new_order(stable['version'], '升级', plan['计划摘要'],
-                             portable.entity(skill_dir), _decisions_digest(decisions))
+        oid, row = new_order(man['version'], '升级', plan['计划摘要'],
+                             portable.entity(skill_dir), _decisions_digest(decisions), channel=channel,
+                             manifest_sha=manifest_sha)
         row = load_orders().get(oid); row['决定表清单'] = _decision_list(decisions); row['组'] = plan['组']; save_order(row)
     else: oid = order
     advance(oid, '准备')
@@ -690,10 +711,14 @@ def _backup_previous(oid, skill_dir):
                 check((r / k).is_file() and (r / k).read_bytes() == p.read_bytes(), '备份还原不一致')
     return dest
 
-def _stage_new(root, stable, group):
+def _prefix_of(manifest):
+    return 'objects/preview/' if (manifest or {}).get('channel') == 'preview' else 'objects/'
+
+
+def _stage_new(root, stable, group, objects_prefix=None):
     """把 N 展开到临时纯净目录，供第一级校验。返回目录路径。"""
     d = P(tempfile.mkdtemp(prefix='.hive-clean-'))
-    for k, b in load_new_release(root, stable, group).items():
+    for k, b in load_new_release(root, stable, group, objects_prefix or _prefix_of(stable)).items():
         p = d / k; p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(b)
     return d
 
@@ -708,27 +733,28 @@ def _write_stage(skill_dir, decisions):
     return stage
 
 # ---- 另存冲突个人版后升级（设计 1.4）----
-def apply_upgrade_conflict(skill_dir, root, stable, node, confirmed, order=None):
+def apply_upgrade_conflict(skill_dir, root, stable, node, confirmed, order=None, channel='stable', manifest=None, manifest_sha=None):
     """有冲突时选「另存冲突个人版后升级」：每个冲突文件 L -> backups/<原号>/冲突个人版/ 逐件核对 → 以 N 落位。"""
     check(confirmed is True, '未获本人确认，未提交')
     with portable.lock_home():
-        plan = plan_upgrade(skill_dir, root, stable, node)
+        man = manifest or stable
+        plan = plan_upgrade(skill_dir, root, stable, node, channel=channel, manifest=man)
         check(not plan['运行态占用'], '请先停止占用程序：' + str(plan['运行态占用']))
         conflicts = list(plan['冲突'])
         check(conflicts or plan['硬冲突'], '无冲突，不走另存冲突个人版后升级')
-        n = load_new_release(root, stable, plan['组'])
+        n = load_new_release(root, man, plan['组'], _prefix_of(man))
         l_files = local_files(skill_dir)
         decisions = {k: dict(v) for k, v in plan['决定表'].items()}
         for k in conflicts:
             decisions[k] = {'结论': '官方更新', '取值': n.get(k)}
         prot = set(plan['受保护件'])
         stage = _write_stage(skill_dir, decisions)
-        clean = _stage_new(root, stable, plan['组'])
+        clean = _stage_new(root, man, plan['组'], _prefix_of(man))
         verify_clean_new(clean, root, node)
         verify_merged(clean, stage, decisions, prot)
         if order is None:
-            oid, row = new_order(stable['version'], '升级', plan['计划摘要'],
-                                 portable.entity(skill_dir), _decisions_digest(decisions))
+            oid, row = new_order(man['version'], '升级', plan['计划摘要'],
+                                 portable.entity(skill_dir), _decisions_digest(decisions), channel=channel, manifest_sha=manifest_sha)
             row = load_orders().get(oid); row['决定表清单'] = _decision_list(decisions)
             row['组'] = plan['组']; row['冲突另存'] = True; save_order(row)
         else: oid = order
@@ -756,32 +782,42 @@ def _rollback_decisions(o, l, n, prot):
     decisions, hard = classify_all(o, l, n, prot)
     return decisions, hard
 
-def plan_rollback(skill_dir, root, stable, node, order):
-    """回退预演：以「上一版」为 N、当前官方版为 O，跑同一套三方分类。"""
-    row = load_orders().get(order)
+def plan_rollback(skill_dir, root, stable, node, order, channel='stable', manifest=None):
+    """回退预演：以「上一版」为 N、当前官方版为 O，跑同一套三方分类。O/N 同源于所选清单。"""
+    man = manifest or stable
+    row = load_orders(channel).get(order)
     check(row is not None and row.get('类型') == '升级' and row.get('子状态') == '完成', '回退只接受已完成的升级原号')
     prev = BACKUPS / order / '上一版'
     check(prev.is_dir(), '上一版缺失，不能回退')
     lv = local_files(skill_dir).get('scripts/upgrade-inventory.json')
-    sel = [h for h, r in stable['artifacts'].items() if r[4] == sha(lv or b'')]
+    sel = [h for h, r in man['artifacts'].items() if r[4] == sha(lv or b'')]
     check(len(sel) == 1, '当前版本组别待核')
-    group = stable['artifacts'][sel[0]][1]
-    check(identify_source(prev, stable, load_baselines(root, stable)) is not None, '上一版备份摘要待核')
-    o = load_new_release(root, stable, group)
+    group = man['artifacts'][sel[0]][1]
+    _bl = dict(stable.get('baselines') or {})
+    if man is not stable:
+        for _vv, _gg in (man.get('baselines') or {}).items():
+            _bl.setdefault(_vv, {}).update(_gg)
+    _blall = load_baselines(root, stable)
+    if man is not stable:
+        for _vv, _gg in load_baselines(root, man).items():
+            _blall.setdefault(_vv, {}).update(_gg)
+    check(identify_source(prev, man, _blall) is not None, '上一版备份摘要待核')
+    o = load_new_release(root, man, group, _prefix_of(man))
     n = local_files(prev); l = local_files(skill_dir)
     prot = protected_paths(set(o) | set(n))
     dec, hard = _rollback_decisions(o, l, n, prot)
     conflicts = [k for k, d in dec.items() if d['结论'] in CONFLICT_VERDICTS]
-    return dict(类型='回退', 原升级原号=order, 组=group, 目标版本=stable['version'],
+    return dict(类型='回退', 原升级原号=order, 组=group, 目标版本=man['version'],
                 冲突=conflicts, 硬冲突=hard,
                 受保护件=sorted(prot), 决定表=dec,
-                计划摘要=digest(['回退', order, stable['version'], _decisions_digest(dec)]))
+                计划摘要=digest(['回退', order, man['version'], _decisions_digest(dec)]))
 
-def apply_rollback(skill_dir, root, stable, node, confirmed, order):
+def apply_rollback(skill_dir, root, stable, node, confirmed, order, channel='stable', manifest=None, manifest_sha=None):
     """回退：确认窗后以「上一版」为 N 落位，升级后的个人修改和新增保留。"""
     check(confirmed is True, '未获本人确认，未提交')
     with portable.lock_home():
-        plan = plan_rollback(skill_dir, root, stable, node, order)
+        man = manifest or stable
+        plan = plan_rollback(skill_dir, root, stable, node, order, channel=channel, manifest=man)
         if plan['冲突'] or plan['硬冲突']:
             return dict(状态='冲突保留原状', 冲突=plan['冲突'])
         prev = BACKUPS / order / '上一版'
@@ -789,16 +825,20 @@ def apply_rollback(skill_dir, root, stable, node, confirmed, order):
         pv = json.loads(read_regular(prev / 'package.json')).get('version')
         check(pv in stable['upgrade_from'], '上一版版本待核')
         off = P(tempfile.mkdtemp(prefix='.hive-rbclean-'))
+        _ob = dict(stable.get('baselines') or {})
+        if man is not stable:
+            for _vv, _gg in (man.get('baselines') or {}).items():
+                _ob.setdefault(_vv, {}).update(_gg)
         try:
-            old_clean = load_old_release(root, stable, pv, plan['组'])
+            old_clean = load_old_release(root, {'baselines': _ob}, pv, plan['组'])
             for k, b in old_clean.items():
                 q = off / k; q.parent.mkdir(parents=True, exist_ok=True); q.write_bytes(b)
             verify_clean_new(off, root, node, legacy=('scripts/hive-check.mjs' not in old_clean))
         finally: shutil.rmtree(off, ignore_errors=True)
         stage = _write_stage(skill_dir, plan['决定表'])
         verify_merged(prev, stage, plan['决定表'], set(plan['受保护件']))
-        oid, row = new_order(stable['version'], '回退', plan['计划摘要'],
-                             portable.entity(skill_dir), _decisions_digest(plan['决定表']))
+        oid, row = new_order(man['version'], '回退', plan['计划摘要'],
+                             portable.entity(skill_dir), _decisions_digest(plan['决定表']), channel=channel, manifest_sha=manifest_sha)
         row = load_orders().get(oid); row['决定表清单'] = _decision_list(plan['决定表'])
         row['组'] = plan['组']; row['回退自'] = order; save_order(row)
         advance(oid, '准备'); _backup_previous(oid, skill_dir); advance(oid, '已备份'); advance(oid, '已暂存')
@@ -806,28 +846,29 @@ def apply_rollback(skill_dir, root, stable, node, confirmed, order):
         return dict(状态=result, 原号=oid, 回退自=order)
 
 # ---- 同版补漏（设计 1.5）----
-def _last_completed_upgrade():
-    rows = load_orders()
+def _last_completed_upgrade(channel='stable'):
+    rows = load_orders(channel)
     c = [r for r in rows.values() if r.get('类型') == '升级' and r.get('子状态') == '完成' and '决定表清单' in r]
     return max(c, key=lambda r: r.get('序号', 0)) if c else None
 
-def _repair_same_version(skill_dir, stable):
+def _repair_same_version(skill_dir, stable, channel='stable'):
     """同版判定：package.json version == 目标；候选树 package.json 未 bump 时，看最近终态操作
     （已完成的升级/补漏且之后无回退）视为处于目标版。"""
     try: v = json.loads(read_regular(P(skill_dir) / 'package.json')).get('version')
     except Exception: v = None
     if v == stable.get('version'): return True
-    rows = [r for r in load_orders().values() if r.get('子状态') in TERMINAL and r.get('版本') == stable.get('version')]
+    rows = [r for r in load_orders(channel).values() if r.get('子状态') in TERMINAL and r.get('版本') == stable.get('version')]
     if not rows: return False
     last = max(rows, key=lambda r: r.get('序号', 0))
     return last.get('子状态') == '完成' and last.get('类型') in ('升级', '补漏')
 
-def plan_repair(skill_dir, root, stable, node):
+def plan_repair(skill_dir, root, stable, node, channel='stable', manifest=None):
     """同版补漏预演：读最近一次已完成升级的决定表，只列「要求落盘而当前缺失」的官方路径。"""
     try: cur = json.loads(read_regular(P(skill_dir) / 'package.json')).get('version')
     except Exception: cur = None
-    check(_repair_same_version(skill_dir, stable), '本机版本 %s != 目标版本 %s，非同版不能补漏' % (cur, stable['version']))
-    row = _last_completed_upgrade()
+    man = manifest or stable
+    check(_repair_same_version(skill_dir, man, channel), '本机版本 %s != 目标版本 %s，非同版不能补漏' % (cur, man['version']))
+    row = _last_completed_upgrade(channel)
     check(row is not None, '无已完成升级登记，不能补漏')
     out = []
     for k, v in row['决定表清单'].items():
@@ -836,14 +877,16 @@ def plan_repair(skill_dir, root, stable, node):
         if not (P(skill_dir) / k).is_file():
             out.append(dict(路径=k, 原结论=v.get('结论'), 原个人修改已丢失=(v.get('结论') == '个人修改')))
     return dict(类型='补漏', 原升级原号=row['原号'], 组=row.get('组'), 候选=out, 候选数=len(out),
+                目标版本=man['version'],
                 提示='缺件默认不补；确认后只补列出的项。原个人修改已丢失、登记仅存摘要，将按官方版补回。',
                 计划摘要=digest(['补漏', row['原号'], out]))
 
-def apply_repair(skill_dir, root, stable, node, confirmed, only=None):
+def apply_repair(skill_dir, root, stable, node, confirmed, only=None, channel='stable', manifest=None, manifest_sha=None):
     """同版补漏：确认后只补列出的项，内容统一取官方 N。"""
     check(confirmed is True, '未获本人确认，未提交')
     with portable.lock_home():
-        plan = plan_repair(skill_dir, root, stable, node)
+        man = manifest or stable
+        plan = plan_repair(skill_dir, root, stable, node, channel=channel, manifest=man)
         c = plan['候选']
         if only is not None:
             wanted = set(only); c = [x for x in c if x['路径'] in wanted]
@@ -851,11 +894,11 @@ def apply_repair(skill_dir, root, stable, node, confirmed, only=None):
         group = plan['组']
         if not group:
             lv = local_files(skill_dir).get('scripts/upgrade-inventory.json')
-            sel = [h for h, r in stable['artifacts'].items() if r[4] == sha(lv or b'')]
-            group = stable['artifacts'][sel[0]][1]
-        n = load_new_release(root, stable, group)
+            sel = [h for h, r in man['artifacts'].items() if r[4] == sha(lv or b'')]
+            group = man['artifacts'][sel[0]][1]
+        n = load_new_release(root, man, group, _prefix_of(man))
         for x in c: check(x['路径'] in n, '候选不在官方清单：' + x['路径'])
-        clean = _stage_new(root, stable, group)
+        clean = _stage_new(root, man, group, _prefix_of(man))
         try: verify_clean_new(clean, root, node)
         finally: shutil.rmtree(clean, ignore_errors=True)
         stage = P(tempfile.mkdtemp(dir=P(skill_dir).parent, prefix='.hive-repair-'))
@@ -867,11 +910,11 @@ def apply_repair(skill_dir, root, stable, node, confirmed, only=None):
             decisions[x['路径']] = {'结论': '官方更新', '取值': n[x['路径']]}
         prot = protected_paths(set(lf) | set(n))
         # verify_merged 的 n_dir 用纯净新版（已在上一步校验）——重新取一份（上一份已删）
-        clean2 = _stage_new(root, stable, group)
+        clean2 = _stage_new(root, man, group, _prefix_of(man))
         try: verify_merged(clean2, stage, decisions, prot)
         finally: shutil.rmtree(clean2, ignore_errors=True); shutil.rmtree(stage, ignore_errors=True)
-        oid, row = new_order(stable['version'], '补漏', plan['计划摘要'], portable.entity(skill_dir),
-                             digest([x['路径'] for x in c]))
+        oid, row = new_order(man['version'], '补漏', plan['计划摘要'], portable.entity(skill_dir),
+                             digest([x['路径'] for x in c]), channel=channel, manifest_sha=manifest_sha)
         row = load_orders().get(oid); row['组'] = group; row['补漏项'] = [x['路径'] for x in c]; save_order(row)
         advance(oid, '准备'); _backup_previous(oid, skill_dir); advance(oid, '已备份'); advance(oid, '已暂存')
         for x in c:
@@ -906,3 +949,64 @@ if __name__ == '__main__':
     try: cli(sys.argv[1:])
     except Exception as e:
         sys.exit(json.dumps({'状态': '拒绝', '原因': str(e)}, ensure_ascii=False))
+
+
+def _vkey(v):
+    import re as _re
+    m = _re.fullmatch(r'(\d+)\.(\d+)\.(\d+)(?:-preview\.(\d+))?', str(v) or '')
+    if not m: return None
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3)), (1,) if not m.group(4) else (0, int(m.group(4))))
+
+
+# ---- 通道退出（2.12.0）：预览 -> 兼容正式版（三向分类，同一套 classify_all）----
+def plan_channel_exit(skill_dir, root, stable, node, preview_manifest=None):
+    """channel leave 的计划：O=预览官方字节，L=本机，N=正式官方字节。只读。"""
+    prev = preview_manifest or {}
+    try: v = json.loads(read_regular(P(skill_dir) / 'package.json')).get('version')
+    except Exception: v = None
+    if v is None or v not in (stable.get('previewFrom') or []):
+        return dict(可退=False, 状态='无兼容正式版，保留原状',
+                    原因='previewFrom 未列入本机版本：%s' % v)
+    sb = prev.get('stableBase')
+    kv, kb = _vkey(v), _vkey(sb)
+    if kv is None or kb is None or kv < kb:
+        return dict(可退=False, 状态='无兼容正式版，保留原状', 原因='stableBase 不兼容：%s' % sb)
+    l = local_files(skill_dir)
+    group = None
+    for h, r in (prev.get('artifacts') or {}).items():
+        if r[4] == sha(l.get('scripts/upgrade-inventory.json') or b''):
+            group = r[1]; break
+    if group is None:
+        return dict(可退=False, 状态='当前版本组别待核')
+    o = load_new_release(root, prev, group, 'objects/preview/')
+    n = load_new_release(root, stable, group)
+    prot = protected_paths(set(o) | set(n))
+    dec, hard = classify_all(o, l, n, prot)
+    conflicts = [k for k, d in dec.items() if d['结论'] in CONFLICT_VERDICTS]
+    return dict(可退=True, 类型='退出预览版', 组=group, 目标版本=stable['version'],
+                冲突=conflicts, 硬冲突=hard, 受保护件=sorted(prot), 决定表=dec,
+                计划摘要=digest(['退出预览版', v, stable['version'], _decisions_digest(dec)]))
+
+
+def apply_channel_exit(skill_dir, root, stable, node, confirmed, preview_manifest=None, manifest_sha=None):
+    """退出预览：确认后按决定表把正式官方字节落位，成功后登记终态。"""
+    check(confirmed is True, '未获本人确认，未提交')
+    with portable.lock_home():
+        plan = plan_channel_exit(skill_dir, root, stable, node, preview_manifest)
+        if not plan.get('可退'):
+            return dict(状态=plan.get('状态', '无兼容正式版，保留原状'), 原因=plan.get('原因'))
+        if plan['冲突'] or plan['硬冲突']:
+            return dict(状态='冲突保留原状', 冲突=plan['冲突'])
+        stage = _write_stage(skill_dir, plan['决定表'])
+        clean = _stage_new(root, stable, plan['组'])
+        try:
+            verify_clean_new(clean, root, node)
+            verify_merged(clean, stage, plan['决定表'], set(plan['受保护件']))
+        finally:
+            shutil.rmtree(clean, ignore_errors=True)
+        oid, row = new_order(stable['version'], '退出预览', plan['计划摘要'],
+                             portable.entity(skill_dir), _decisions_digest(plan['决定表']), channel='stable', manifest_sha=manifest_sha)
+        row = load_orders().get(oid); row['决定表清单'] = _decision_list(plan['决定表']); row['组'] = plan['组']; save_order(row)
+        advance(oid, '准备'); _backup_previous(oid, skill_dir); advance(oid, '已备份'); advance(oid, '已暂存')
+        result = swap_with_rollback(oid, stage, skill_dir, BACKUPS / (oid + '-旧位'))
+        return dict(状态=result, 原号=oid)

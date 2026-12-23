@@ -9,6 +9,8 @@ sys.path.insert(0,str(scripts))
 import portable
 try:import hive_upgrade
 except ImportError:hive_upgrade=None
+try:import channel as channelmod
+except ImportError:channelmod=None
 home=P.home().resolve()
 skill=home/'.agents/skills/dsbot-hive'
 exists=os.path.lexists
@@ -365,11 +367,14 @@ def install(found,stable,bridge=None):
         return receipt,files
 
 OFFICIAL='https://github.com/OldBulls/dsbot-hive'
-def require(x):
-    if not x:raise ValueError('无官方稳定版清单，保持原状')
+def require(x,msg='无官方稳定版清单，保持原状'):
+    if not x:raise ValueError(msg)
 def version(s):
-    require(isinstance(s,str) and re.fullmatch(r'(?:0|[1-9][0-9]{0,8})(?:\.(?:0|[1-9][0-9]{0,8})){2}',s))
-    return tuple(map(int,s.split('.')))
+    # 版本全序键（2.12.0）：稳定 (1,) > 预览 (0,n)；返回可直接比较的 4 元组。
+    require(isinstance(s,str) and re.fullmatch(r'[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}(?:-preview\.[1-9][0-9]{0,4})?',s))
+    m=re.fullmatch(r'([0-9]{1,9})\.([0-9]{1,9})\.([0-9]{1,9})(?:-preview\.([1-9][0-9]{0,4}))?',s)
+    a,b,c,n=int(m.group(1)),int(m.group(2)),int(m.group(3)),m.group(4)
+    return (a,b,c,(1,)) if n is None else (a,b,c,(0,int(n)))
 def verified(root,name,pin):
     p=root/name
     require(p.resolve(strict=True)==p and p.is_relative_to(root) and '..' not in p.parts)
@@ -378,11 +383,12 @@ def verified(root,name,pin):
     require(hashlib.sha256(raw).hexdigest()==pin)
     return raw
 # requires 契约（schema 2）：python=[3,10] 为下限、node='22.19.0' 为下限、platforms 为 dict（键=平台ID，值=验收状态）。
-def resolve(prompt,root,trust,local=None):
+def resolve(prompt,root,trust,local=None,*,manifest_path='stable.json',manifest_sha=None):
     require(re.findall(r'https?://[A-Za-z0-9./_-]+',prompt)==[OFFICIAL])
     require(root.resolve()==root and trust['source']==OFFICIAL)
-    data=json.loads(verified(root,'stable.json',trust['sha256']))
-    require(data['source']==OFFICIAL and data['channel']=='stable' and data['schema']==2)
+    data=json.loads(verified(root,manifest_path,manifest_sha or trust['sha256']))
+    want=trust.get('channel','stable')
+    require(data['source']==OFFICIAL and data['channel']==want and data['schema']==2)
     target=version(data['version'])
     require(target==version(trust['version']) and target>=version(trust['floor']))
     require(tuple(data['requires']['python'])<=sys.version_info[:2] and portable.platform_id() in data['requires']['platforms'])
@@ -571,22 +577,25 @@ def parse_order(raw,version):
     check(row['版本']==version and all(isinstance(row[k],str) and re.fullmatch('[0-9a-f]{64}',row[k]) for k in ('原号','计划摘要')))
     return row
 
-def inspect_local(prompt,order=None):
+def inspect_local(prompt,order=None,*,manifest_path='stable.json',manifest_sha=None):
     global TARGET,LEGACY,CATALOG,TOOLS
     root=scripts.parent
     require(re.findall(r'https?://[A-Za-z0-9./_-]+',prompt)==[OFFICIAL])
-    check(exists(root/'stable.json'),'官方稳定清单缺失，保持原状，不装旧版')
-    raw=read(root/'stable.json')
+    check(exists(root/manifest_path),'官方稳定清单缺失，保持原状，不装旧版')
+    raw=read(root/manifest_path)
+    if manifest_sha is not None: require(sha(raw)==manifest_sha,'清单摘要不符')
     release=json.loads(raw)
-    require(release['source']==OFFICIAL and release['schema']==2 and release['channel']=='stable')
+    _want='preview' if manifest_path!='stable.json' else 'stable'
+    require(release['source']==OFFICIAL and release['schema']==2 and release['channel']==_want)
     require(release['dispatch']=='local-inventory-v2' and set(release['tools'])==REQUIRED)
     require(release['entry']=='scripts/hive.py' and isinstance(release['requires']['platforms'],dict) and len(release['requires']['platforms'])>=1)
     require(tuple(release['requires']['python'])<=sys.version_info[:2] and portable.platform_id() in release['requires']['platforms'])
     require(sys.flags.isolated and sys.dont_write_bytecode)
     verified(root,release['entry'],release['sha256'])
-    TARGET,LEGACY=release['version'],release['legacy']
+    TARGET=release['version']; LEGACY=release.get('legacy',release.get('stableBase','0.0.0'))
     CATALOG,TOOLS=release['artifacts'],release['tools']
-    require(version(LEGACY)<version(TARGET) and json.loads(read(root/'package.json'))['version']==TARGET)
+    require(version(LEGACY)<version(TARGET))
+    if _want=='stable': require(json.loads(read(root/'package.json'))['version']==TARGET)
     for name,pin in TOOLS.items():verified(root,'scripts/'+name,pin)
     receipt=safe(home/'.dsbot-hive/hive-order.json')
     identity(receipt.parent)
@@ -741,21 +750,122 @@ def readback(plan,complete,receipt,order=None,*,files=None):
     else:result['状态']='未决或现场变化，只查原号，禁止重发'
     return result
 
-# 官方 GitHub 仓库的稳定版清单：由发布流程生成，助手读取后自行核对。
-def official_release():
+# 官方 GitHub 仓库的清单：由发布流程生成，助手读取后自行核对。
+def release_of(want='stable', manifest_path='stable.json', manifest_sha=None):
+    """按指定通道清单（stable.json 或 preview/preview.json）核验并产出 trust。"""
     root=scripts.parent
-    check(exists(root/'stable.json'),'官方稳定版清单缺失，拒绝写入')
-    raw=read(root/'stable.json')
+    check(exists(root/manifest_path),'官方稳定版清单缺失，拒绝写入')
+    raw=read(root/manifest_path)
+    if manifest_sha is None: manifest_sha=sha(raw)
+    require(sha(raw)==manifest_sha,'清单摘要与权威锚不符')
     data=json.loads(raw)
-    require(data['source']==OFFICIAL and data['schema']==2 and data['channel']=='stable')
+    require(data['source']==OFFICIAL and data['schema']==2 and data['channel']==want)
     require(data['dispatch']=='local-inventory-v2' and set(data['tools'])==REQUIRED)
     require(data['entry']=='scripts/hive.py' and isinstance(data['requires']['platforms'],dict) and len(data['requires']['platforms'])>=1)
     require(tuple(data['requires']['python'])<=sys.version_info[:2] and portable.platform_id() in data['requires']['platforms'])
-    require(version(data['legacy'])<version(data['version']) and json.loads(read(root/'package.json'))['version']==data['version'])
+    if want=='stable':
+        require(version(data['version'])[3]==(1,))
+        require(version(data['legacy'])<version(data['version']) and json.loads(read(root/'package.json'))['version']==data['version'])
+    else:
+        require(version(data['version'])[3][0]==0)
     verified(root,data['entry'],data['sha256'])
     for name,pin in data['tools'].items():verified(root,'scripts/'+name,pin)
+    for key,row in data['artifacts'].items():
+        require(len(row)==5 and row[1] in ('public','plugin'))
+        verified(root,'objects/preview/'+row[2]+'.tar' if want=='preview' else 'objects/'+row[2]+'.tar',row[2])
     public=next(h for h,row in data['artifacts'].items() if row[1]=='public')
-    return dict(source=OFFICIAL,sha256=sha(raw),version=data['version'],floor=data['legacy'],expires=2**62,python=sha(P(sys.executable).resolve().read_bytes()),node=data['artifacts'][public][0],nodeSha256=None)
+    out=dict(source=OFFICIAL,sha256=manifest_sha,version=data['version'],
+             floor=data.get('legacy',data.get('stableBase','2.9.1')),
+             expires=2**62,python=sha(P(sys.executable).resolve().read_bytes()),
+             node=data['artifacts'][public][0],nodeSha256=None,channel=want,manifest=manifest_path)
+    if want=='preview':
+        out['previewSha256']=manifest_sha
+    return out
+
+def official_release(channel='stable'):
+    root=scripts.parent
+    if channel=='stable':
+        return release_of('stable','stable.json',sha(read(root/'stable.json')))
+    stable=json.loads(read(root/'stable.json'))
+    cp=(stable.get('channels') or {}).get('preview') or {}
+    path=cp.get('manifest') or 'preview/preview.json'
+    check(exists(root/path),'预览清单尚未发布')
+    trust=release_of('preview',path,cp.get('manifestSha256'))
+    local=channelmod.load(_local_version())
+    require(local.get('channel')=='preview' and local.get('explicit') is True,'未显式加入预览通道')
+    require(local.get('previewSha256')==trust['sha256'],'预览清单锚与本地记录不符')
+    return trust
+
+def _local_version():
+    try: return json.loads(read(skill/'package.json')).get('version','')
+    except Exception: return ''
+
+def channel_dispatch(prompt,args):
+    """channel status|join|leave [--recover]（2.12.0 双通道）。"""
+    root=scripts.parent
+    if channelmod is None: check(False,'通道模块缺失，保留原状')
+    stable=json.loads(read(root/'stable.json'))
+    cp=(stable.get('channels') or {}).get('preview') or {}
+    path=cp.get('manifest') or 'preview/preview.json'
+    pinned=cp.get('manifestSha256')
+    cur=channelmod.load(_local_version())
+    if args==['channel','status']:
+        if not exists(root/path) or not pinned:
+            print(json.dumps({'通道':'stable','预览':'尚未开放','说明':'正式通道不受影响'},ensure_ascii=False)); return True
+        out={'通道':cur.get('channel','stable'),'显式':bool(cur.get('explicit')),'本机版本':_local_version(),
+             '预览':{'版本':None,'清单':path,'摘要':pinned,'退出方式':'hive.py channel leave'}}
+        if exists(root/path):
+            try: out['预览']['版本']=json.loads(read(root/path)).get('version')
+            except Exception: pass
+        if cur.get('needsRecovery'): out['需恢复']='预览通道选择缺失，请运行 hive.py channel leave --recover'
+        print(json.dumps(out,ensure_ascii=False)); return True
+    if args==['channel','join']:
+        if not exists(root/path) or not pinned:
+            print(json.dumps({'通道':'stable','预览':'尚未开放','说明':'正式通道不受影响'},ensure_ascii=False)); return True
+        raw=read(root/path)
+        require(sha(raw)==pinned,'预览清单摘要与权威锚不符')
+        data=json.loads(raw)
+        channelmod.validate_manifest(data,'preview',OFFICIAL)
+        require(data.get('isolationReceipt')==cp.get('isolationReceipt'),'隔离回执与正式清单不一致')
+        require(data.get('version') in (stable.get('previewFrom') or []),'预览版本不在正式清单 previewFrom 白名单')
+        require(version(data.get('version'))>=version(data.get('stableBase','0.0.0')),'预览版本低于 stableBase')
+        details=json.dumps({'版本':data.get('version'),'变更':data.get('changes'),
+                            '退出方式':data.get('exit','hive.py channel leave'),
+                            '隔离门禁回执':data.get('isolationReceipt'),
+                            'M3 实证回执':data.get('m3BaselineReceipt','见门 B 回执')},ensure_ascii=False,indent=2)
+        got=portable.review('加入预览版',details,seconds=300)
+        if got!='确认':
+            print(json.dumps({'状态':'已取消，未加入预览版'},ensure_ascii=False)); return True
+        channelmod.select('preview',path,pinned,data['isolationReceipt'])
+        print(json.dumps({'状态':'已加入预览版','版本':data.get('version'),'清单':path,'摘要':pinned},ensure_ascii=False)); return True
+    if args[:2]==['channel','leave']:
+        recover='--recover' in args
+        if not cur.get('explicit') and not cur.get('needsRecovery'):
+            print(json.dumps({'状态':'当前已是正式版'},ensure_ascii=False)); return True
+        if cur.get('needsRecovery') and not recover:
+            print(json.dumps({'状态':'预览通道选择缺失，需本人确认回退正式版','下一步':'channel leave --recover'},ensure_ascii=False)); return True
+        if hive_upgrade is None: check(False,'升级引擎缺失')
+        if not pinned or not exists(root/path):
+            print(json.dumps({'状态':'无预览清单或锚点，保留原状'},ensure_ascii=False)); return True
+        prev=json.loads(read(root/path))
+        plan=hive_upgrade.plan_channel_exit(skill,root,stable,_node_for(),prev)
+        if not plan.get('可退'):
+            print(json.dumps(plan,ensure_ascii=False)); return True
+        if plan.get('冲突') or plan.get('硬冲突'):
+            print(json.dumps({'状态':'冲突保留原状','冲突':plan['冲突']},ensure_ascii=False)); return True
+        details=json.dumps({'类型':'退出预览版','目标版本':plan['目标版本'],'决定项数':len(plan['决定表']),'计划摘要':plan['计划摘要']},ensure_ascii=False,indent=2)
+        got=portable.review('退出预览版',details,seconds=300)
+        if got!='确认':
+            print(json.dumps({'状态':'已取消，保留原状'},ensure_ascii=False)); return True
+        out=hive_upgrade.apply_channel_exit(skill,root,stable,_node_for(),True,prev,manifest_sha=(json.loads(read(root/'stable.json')).get('channels',{}).get('preview',{}) or {}).get('manifestSha256'))
+        if out.get('状态')=='完成': channelmod.select('stable')
+        print(json.dumps(out,ensure_ascii=False)); return True
+    return True
+
+def _node_for():
+    node=next((P(d)/'node' for d in os.get_exec_path() if (P(d)/'node').is_file()),None)
+    check(node is not None,'缺运行时 Node')
+    return node
 
 def bound_first(plan,trust):
     t=plan['目标']
@@ -765,10 +875,36 @@ def bound_first(plan,trust):
     check('DSBOT_HIVE_STATE_FILE' not in os.environ and not exists(home/'.dsbot-hive/state.json'))
 
 def authority(prompt):
-    trust=official_release()
-    _,entry=resolve(prompt,scripts.parent,trust)
+    trust=official_release(_active_channel())
+    _,entry=resolve(prompt,scripts.parent,trust,manifest_path=trust.get('manifest','stable.json'),manifest_sha=trust['sha256'])
     check(entry==scripts/'hive.py' and trust['python']==sha(P(sys.executable).resolve().read_bytes()))
     return trust
+
+def _active_channel():
+    """当前本机通道（预览需显式且清单已发布，否则按 stable）。"""
+    if channelmod is None: return 'stable'
+    sel=channelmod.load(_local_version())
+    if sel.get('channel')=='preview' and sel.get('explicit'):
+        try:
+            stable=json.loads(read(scripts.parent/'stable.json'))
+            cp=(stable.get('channels') or {}).get('preview') or {}
+            if cp.get('manifestSha256') and exists(scripts.parent/(cp.get('manifest') or 'preview/preview.json')):
+                return 'preview'
+        except Exception:
+            return 'stable'
+    return 'stable'
+
+def _active_manifest(local, stable):
+    """返回 (want, manifest_path, manifest_sha, manifest)。默认 stable 行为逐字节不变。"""
+    want='stable'; path='stable.json'; msha=sha(read(scripts.parent/'stable.json')); man=stable
+    if channelmod is not None:
+        sel=channelmod.load(local)
+        if sel.get('channel')=='preview' and sel.get('explicit'):
+            cp=(stable.get('channels') or {}).get('preview') or {}
+            pp=cp.get('manifest') or 'preview/preview.json'; ps=cp.get('manifestSha256')
+            if ps and exists(scripts.parent/pp):
+                want='preview'; path=pp; msha=ps; man=json.loads(read(scripts.parent/pp))
+    return want,path,msha,man
 
 def presentation(plan,key):
     t=plan['目标']
@@ -1982,20 +2118,22 @@ def rollback_dispatch(prompt,args):
     check(len(args)==2 and re.fullmatch('[0-9a-f]{64}',args[1]),'回退原号格式不符')
     authority(prompt)
     if hive_upgrade is None:return False
-    row=hive_upgrade.load_orders().get(args[1])
+    ch=_active_channel()
+    row=hive_upgrade.load_orders(ch).get(args[1])
     check(row is not None and row.get('类型')=='升级' and row.get('子状态')=='完成','回退只接受已完成的升级原号')
     root=scripts.parent
     stable=json.loads(read(root/'stable.json'))
     node=next((P(d)/'node' for d in os.get_exec_path() if (P(d)/'node').is_file()),None)
     check(node is not None,'缺运行时 Node')
-    plan=hive_upgrade.plan_rollback(skill,root,stable,node,args[1])
+    _msha=_active_manifest(_local_version(),stable)[2]
+    plan=hive_upgrade.plan_rollback(skill,root,stable,node,args[1],channel=ch,manifest=json.loads(read(scripts.parent/(_active_manifest(_local_version(),stable)[1]))) if ch=='preview' else None)
     if plan.get('冲突') or plan.get('硬冲突'):
         print(json.dumps({'状态':'冲突保留原状','冲突':plan['冲突']},ensure_ascii=False));return True
     details=json.dumps({'类型':'回退','原升级原号':args[1],'目标版本':plan['目标版本'],'决定项数':len(plan['决定表']),'计划摘要':plan['计划摘要']},ensure_ascii=False,indent=2)
     got=portable.review('无冲突',details,seconds=300)
     if got!='确认':
         print(json.dumps({'状态':'已取消，保留原状'},ensure_ascii=False));return True
-    out=hive_upgrade.apply_rollback(skill,root,stable,node,True,args[1])
+    out=hive_upgrade.apply_rollback(skill,root,stable,node,True,args[1],channel=ch,manifest=(json.loads(read(scripts.parent/(_active_manifest(_local_version(),stable)[1]))) if ch=='preview' else None),manifest_sha=_msha)
     print(json.dumps(out,ensure_ascii=False));return True
 
 def repair_dispatch(prompt,args):
@@ -2007,14 +2145,18 @@ def repair_dispatch(prompt,args):
     stable=json.loads(read(root/'stable.json'))
     node=next((P(d)/'node' for d in os.get_exec_path() if (P(d)/'node').is_file()),None)
     check(node is not None,'缺运行时 Node')
-    plan=hive_upgrade.plan_repair(skill,root,stable,node)
+    ch=_active_channel()
+    _msha=_active_manifest(_local_version(),stable)[2]
+    _manp=_active_manifest(_local_version(),stable)[1]
+    _man=json.loads(read(scripts.parent/_manp)) if ch=='preview' else None
+    plan=hive_upgrade.plan_repair(skill,root,stable,node,channel=ch,manifest=_man)
     if args==['repair']:
         print(json.dumps(plan,ensure_ascii=False));return True
     details=json.dumps(plan,ensure_ascii=False,indent=2)
     got=portable.review('无冲突',details,seconds=300)
     if got!='确认':
         print(json.dumps({'状态':'已取消，保留原状'},ensure_ascii=False));return True
-    out=hive_upgrade.apply_repair(skill,root,stable,node,True)
+    out=hive_upgrade.apply_repair(skill,root,stable,node,True,channel=ch,manifest=_man,manifest_sha=_msha)
     print(json.dumps(out,ensure_ascii=False));return True
 
 def upgrade_dispatch(prompt,args,trust=None):
@@ -2028,13 +2170,18 @@ def upgrade_dispatch(prompt,args,trust=None):
     if local is None:return False
     try:stable=json.loads(read(scripts.parent/'stable.json'))
     except Exception:return False
-    if local==stable.get('version'):
+    want,mpath,msha,man=_active_manifest(local,stable)
+    try: _pv=version(local)[3]
+    except Exception: _pv=(1,)
+    if _pv[0]==0 and channelmod is not None and channelmod.load(local).get('needsRecovery'):
+        print(json.dumps({'状态':'预览通道选择缺失，需本人确认回退正式版','下一步':'channel leave --recover'},ensure_ascii=False)); return True
+    if local==man.get('version'):
         # 同版：不进入旧首装/预演分支（那里会判「来源、身份或状态待核」）。
         # 有新引擎 orders 登记时：readback 走订单终态；plan/apply 只报已是目标版本、不写盘。
-        orders=hive_upgrade.load_orders()
+        orders=hive_upgrade.load_orders(want)
         if orders:
             if args[:1]==['readback']:
-                print(json.dumps(hive_upgrade.readback(args[1] if len(args)==2 else None),ensure_ascii=False));return True
+                print(json.dumps(hive_upgrade.readback(args[1] if len(args)==2 else None,channel=want),ensure_ascii=False));return True
             if args in (['plan'],['apply']):
                 pending=[k for k,r in orders.items() if r.get('子状态') not in hive_upgrade.TERMINAL]
                 if pending:
@@ -2043,15 +2190,15 @@ def upgrade_dispatch(prompt,args,trust=None):
                                   '提示':'无需升级；同版补漏用 hive.py repair，回退用 hive.py rollback <已完成升级原号>'},
                                  ensure_ascii=False));return True
         return False
-    if local not in stable.get('upgrade_from',[]):return False
+    if local not in man.get('upgrade_from',[]):return False
     root=scripts.parent
     node=P(trust.get('nodePath','')) if trust and trust.get('nodePath') else None
     if node is None or not node.is_file():
         node=next((P(d)/'node' for d in os.get_exec_path() if (P(d)/'node').is_file()),None)
     if node is None:return False
     if args[:1]==['readback']:
-        print(json.dumps(hive_upgrade.readback(args[1] if len(args)==2 else None),ensure_ascii=False));return True
-    plan=hive_upgrade.plan_upgrade(skill,root,stable,node)
+        print(json.dumps(hive_upgrade.readback(args[1] if len(args)==2 else None,channel=want),ensure_ascii=False));return True
+    plan=hive_upgrade.plan_upgrade(skill,root,stable,node,channel=want,manifest=man)
     if args==['apply']:
         if trust is None:return False
         conflict=bool(plan['冲突'] or plan['硬冲突'])
@@ -2059,24 +2206,25 @@ def upgrade_dispatch(prompt,args,trust=None):
         if conflict:
             got=portable.review('有冲突',details,seconds=300)
             if got=='另存后升级':
-                again=hive_upgrade.plan_upgrade(skill,root,stable,node)
+                again=hive_upgrade.plan_upgrade(skill,root,stable,node,channel=want,manifest=man)
                 check(again['计划摘要']==plan['计划摘要'],'计划已变化，禁止写入')
-                out=hive_upgrade.apply_upgrade_conflict(skill,root,stable,node,True)
+                out=hive_upgrade.apply_upgrade_conflict(skill,root,stable,node,True,channel=want,manifest=man,manifest_sha=msha)
                 print(json.dumps(out,ensure_ascii=False));return True
             print(json.dumps({'状态':'冲突保留原状','冲突':plan['冲突']},ensure_ascii=False))
             return True
         got=portable.review('无冲突',details,seconds=300)
         if got!='确认':
             print(json.dumps({'状态':'已取消，保留原状'},ensure_ascii=False));return True
-        again=hive_upgrade.plan_upgrade(skill,root,stable,node)
+        again=hive_upgrade.plan_upgrade(skill,root,stable,node,channel=want,manifest=man)
         check(again['计划摘要']==plan['计划摘要'],'计划已变化，禁止写入')
-        out=hive_upgrade.apply_upgrade(skill,root,stable,node,True)
+        out=hive_upgrade.apply_upgrade(skill,root,stable,node,True,channel=want,manifest=man,manifest_sha=msha)
         print(json.dumps(out,ensure_ascii=False));return True
     print(json.dumps(hive_upgrade.plan_summary(plan),ensure_ascii=False));return True
 
 def main(prompt):
     args=sys.argv[1:]
-    check(not args or args==['plan'] or args==['apply'] or (args[0]=='readback' and len(args)<=2) or (args[0]=='apply-workbench' and len(args)==2) or (args[0]=='rollback' and len(args)==2) or args==['repair'] or args==['repair','apply'],'仅支持预演、受控执行、原号查回、工作台阶段二、回退或补漏')
+    check(not args or args==['plan'] or args==['apply'] or (args[0]=='readback' and len(args)<=2) or (args[0]=='apply-workbench' and len(args)==2) or (args[0]=='rollback' and len(args)==2) or args==['repair'] or args==['repair','apply'] or args==['channel','status'] or args==['channel','join'] or args==['channel','leave'] or args==['channel','leave','--recover'],'仅支持预演、受控执行、原号查回、工作台阶段二、回退、补漏或通道')
+    if args[:1]==['channel']:return channel_dispatch(prompt,args)
     if args[:1]==['apply-workbench']:return workbench_dispatch(prompt,args)
     if args[:1]==['rollback']:return rollback_dispatch(prompt,args)
     if args[:1]==['repair']:return repair_dispatch(prompt,args)

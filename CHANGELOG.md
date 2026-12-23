@@ -2,6 +2,12 @@
 
 本文件记录 `dsbot-hive` 的版本演进。版本号遵循 SemVer；每条必须写明「课次 ↔ 版本」兼容性，避免升级打断在读学员。
 
+## 2.12.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
+
+正式版 / 预览版双通道：stable.json 增可选 channels.preview 与 previewFrom 白名单；独立 preview/preview.json 与 objects/preview/；本地 ~/.dsbot-hive/channel.json（缺失一律 stable）；新增 hive.py channel status/join/leave（含 --recover）。
+版本全序（预览 2.13.0-preview.1 < 2.13.0）；清单路径与 pin 参数化；订单按通道作用域；退出预览按兼容正式版三向落位。
+隔离实证前置门禁 channel-isolation.mjs（门 A 前段/后段）、程序化增量验收 incremental-verify.mjs、数据库结构水位门禁 channel-db-check.mjs。
+
 ## 2.11.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
 
 技能编排瘦身提速：skill-router 14 条链 144 个 strong 词、长词优先三档改判（strong 唯一最长链 → A 并按现行 switch 取首技能；同长并列 → B 候选 ≤3；无 strong 才 weak 关键词命中 → B 候选；无链命中 → discoverSkills 兜底），候选 5→3，删 DOMAIN_SIGNAL 兜底，B 档 hook 列可选技能链。

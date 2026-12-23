@@ -10,6 +10,14 @@
 
 版本与校验信息由发布流程自动生成。不得把本地预演当作正式安装或实际加载。
 
+## 通道选择
+
+默认正式版通道。原句、升级、补漏与续跑都遵守 `~/.dsbot-hive/channel.json` 的本地选择；未主动加入、记录缺失或损坏时按正式版，不自动选用预览版。
+
+- `hive.py channel status`：只读查看当前通道、预览版本与退出方式。
+- `hive.py channel join`：仅在本人明确说「加入预览版」并核对隔离回执后执行；本人确认才写入本地选择。
+- `hive.py channel leave`：本人在兼容正式版存在时明确说「退出预览版」后执行；无兼容正式版时保留原状。选择记录缺失但本机版本带 `-preview.N` 时，用 `hive.py channel leave --recover`，本人确认后按正式官方字节三向落位。
+
 ## 核对后的补充检查
 
 旧版 `node scripts/update.mjs flow --json` 仅作只读诊断，不得转交写操作。
