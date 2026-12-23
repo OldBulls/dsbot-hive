@@ -110,8 +110,14 @@
   "channels": {
     "preview": {
       "path": "preview/",
-      "manifest": "preview/preview.json"
+      "manifest": "preview/preview.json",
+      "manifestSha256": "26ed4f176a1e0461476d9ffdbd06296de8b2ab3e33abea373ac5238ee917e765",
+      "isolationReceipt": "02cfa0d4694a9785cfc884434e6a0fc7e7ffbf0e55224868dfcd061b26b72d95",
+      "a3Receipt": "c24a9f4395d0afe1941826b978d24f5316cf66ead170dcf4fa56bc573ad18361",
+      "m3BaselineReceipt": "8498c814fe8469f429753fe1a60733b2fde72123ee2e9326c06af7af8e5b6841"
     }
   },
-  "previewFrom": []
+  "previewFrom": [
+    "2.13.0-preview.1"
+  ]
 }

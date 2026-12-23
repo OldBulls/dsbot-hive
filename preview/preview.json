@@ -1,0 +1,88 @@
+{
+  "source": "https://github.com/OldBulls/dsbot-hive",
+  "schema": 2,
+  "channel": "preview",
+  "version": "2.13.0-preview.1",
+  "stableBase": "2.12.0",
+  "dispatch": "local-inventory-v2",
+  "entry": "scripts/hive.py",
+  "sha256": "f422f9c347dbca390ed0d2df243cde1cc51e54cc99c7b34dcec80fa878cd9671",
+  "tools": {
+    "hive-check.mjs": "79625043c43d235320abf170e3fff3fd1043a8365554ebe4e701f55a7c20d5bf",
+    "hive-handoff.py": "6ceecd5e03abd66bcaf1ca0ab56cb2d42cb3ccf1edb8c3efd5c13161a6181947",
+    "hive.ps1": "ce2b5fbd71feb1b37bbca3d2a2c8b79bca9f39c470e9764a2a37fc610c98feaf",
+    "hive.sh": "d4f6113255cecac9d796172e50fe741d002bc50458ba32f9866ea0972a287c22",
+    "hive_upgrade.py": "62c45bcba3743da8b43d354ff37db3b1add642afa287809f6dcd511d1019da69",
+    "portable.py": "e1180f47b9412bcfa0ce58d00e9c00c7f4bf58764215f6008312f6109f8775bb",
+    "unix_native.py": "8cecf2e744686f82c97a1898211d6c1bad900153a92ae6042f05123080493ad7",
+    "win_native.py": "5a907913fd82941b83aaab3127ab13740072df62457ae3b84c67fbed49932cdb"
+  },
+  "requires": {
+    "node": "22.19.0",
+    "platforms": {
+      "darwin-arm64": "真机已验",
+      "darwin-x86_64": "尚未真机验收",
+      "linux-aarch64": "尚未真机验收",
+      "linux-x86_64": "尚未真机验收",
+      "win32-amd64": "尚未真机验收"
+    },
+    "python": [
+      3,
+      10
+    ]
+  },
+  "upgrade_from": [
+    "2.9.1",
+    "2.10.0",
+    "2.10.1",
+    "2.10.2",
+    "2.11.0",
+    "2.12.0"
+  ],
+  "artifacts": {
+    "f6802c07d2dad74be1ac3195291e18bba2557249ecc8e992fa19013bff8ded56": [
+      "26.13.0",
+      "public",
+      "667fb5323694f9c051b4e6f0c53279a0cec02e19edafdfb5ae9ef46db5de0d63",
+      "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85",
+      "0babce2eaad732bb01906910a85bd7e915e515c9aa626e4c3d65d9bbd573b841"
+    ],
+    "0c7646709d391e6a29f29f6abdeccef5ab8340da860a65423f9562bfc31e8053": [
+      "26.13.0",
+      "plugin",
+      "55eaedb88589b57bf0f98cff7ee5e71212d50980545532a19e3e974c96325829",
+      "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85",
+      "b862a82fd27252a6d1898a0b9aafac583d9e555f7b31d088c8d13cd936452572"
+    ]
+  },
+  "baselines": {
+    "2.13.0-preview.1": {
+      "public": [
+        "objects/preview/1909529b0a39406347890e3c1dbdae89b4eb003641e1e8e7efa12351248b36be.json",
+        "1909529b0a39406347890e3c1dbdae89b4eb003641e1e8e7efa12351248b36be"
+      ],
+      "plugin": [
+        "objects/preview/7a91e4d860d53cb3b89770e5cc45c3636b3abf3662309b94f5b713d9bd8ad513.json",
+        "7a91e4d860d53cb3b89770e5cc45c3636b3abf3662309b94f5b713d9bd8ad513"
+      ]
+    },
+    "2.12.0": {
+      "public": [
+        "objects/preview/ea7a4a97f48a69067e187f92c2a361ba47d8e5e61a3d151b5bdcecf1e61be3d2.json",
+        "ea7a4a97f48a69067e187f92c2a361ba47d8e5e61a3d151b5bdcecf1e61be3d2"
+      ],
+      "plugin": [
+        "objects/preview/79ad96c02d1354e3d5a1532e64b05e62c3a5c2f0fcd2e732ee9dc43a8af473c1.json",
+        "79ad96c02d1354e3d5a1532e64b05e62c3a5c2f0fcd2e732ee9dc43a8af473c1"
+      ]
+    }
+  },
+  "changes": "2.13.0-preview.1：知识库引擎 Tier 2 最小闭环——SQLite FTS5 全文索引、kb-engine CLI（status/index/search/digest-candidates/serve/verify）、本机回环只读 HTTP、每日消化卡候选（只写 10_Wiki/_Proposed/）。退出方式：hive.py channel leave。",
+  "exit": "hive.py channel leave",
+  "candidateDigests": {
+    "public": "667fb5323694f9c051b4e6f0c53279a0cec02e19edafdfb5ae9ef46db5de0d63",
+    "plugin": "55eaedb88589b57bf0f98cff7ee5e71212d50980545532a19e3e974c96325829"
+  },
+  "bodySha": "a8aecb0fc322b392cce300b68a10068071116254e2689adc8f75c31b6ac8fd90",
+  "isolationReceipt": "02cfa0d4694a9785cfc884434e6a0fc7e7ffbf0e55224868dfcd061b26b72d95"
+}
