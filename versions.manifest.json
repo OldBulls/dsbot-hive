@@ -1,5 +1,5 @@
 {
-  "skillVersion": "2.12.0",
+  "skillVersion": "2.13.0",
   "updatedAt": "2026-12-23",
   "workbenchSchema": {
     "current": 2,
@@ -176,6 +176,13 @@
       "script": "scripts/probe-image-gen.mjs",
       "purpose": "生图能力探测：来源×档位、qualityCeiling、三条引导",
       "priority": "P2"
+    },
+    "kbEngine": {
+      "script": "scripts/kb-engine.mjs",
+      "dependencies": ["scripts/lib/kb-index.mjs", "scripts/lib/kb-http.mjs", "scripts/lib/kb-frontmatter.mjs", "scripts/lib/kb-path.mjs"],
+      "purpose": "本地知识库引擎（FTS5 全文检索/消化卡候选）",
+      "priority": "P2",
+      "optional": true
     }
   }
 }

@@ -1,52 +1,24 @@
-# 知识库引擎设计示例（预留，不能直接复制为运行配置，需按所用引擎的实际配置规范逐项核实）
-# 安全红线：严禁在本文件写入任何明文 API Key、Token 或备份口令；凭据统一走系统钥匙串或环境变量。
+# dsbot-hive 2.13.0 · 本地知识库引擎（kb-engine）真实配置契约（可照抄）
+# 安全红线：本文件不写任何明文 API Key / Token；token 由 serve 首次启动时随机生成到 tokenFile（0600）。
 
 server:
-  host: "127.0.0.1"
+  host: "127.0.0.1"          # 只允许回环；非回环参数会被拒绝
   port: 8790
-  # 只读知识库接口默认仅本机回环访问，禁止绑定 0.0.0.0
+  token_file: "~/.dsbot-hive/kb/token"
 
-paths:
-  # 热层 Markdown 主知识库（存放结构化笔记、消化卡与项目索引）
+vault:
+  # 默认取 ~/.dsbot-hive/state.json 的 vaultPath；--vault 可覆盖
   vault_root: "~/MyAIKB"
-  # 物理隔离私密库（严禁云同步、严禁暴露给公域编译或外部 MCP）
-  private_vault_root: "~/MyAIKB_Private"
-  # 引擎本地索引与运行状态目录（与 Obsidian 热层物理分离）
-  state_dir: "~/.local/share/my-ai-kb"
-  # 大体积音视频冷层目录（可选：外接硬盘或局域网 NAS 挂载路径）
-  cold_media_root: "~/MyAIKB_ColdMedia"
+  private_vault_root: "~/MyAIKB_Private"   # 与主库双向隔离：重叠即拒
+  include_inbox: false                     # 默认不索引 00_Inbox
 
-ingest:
-  # 每日深度解析/看片条目上限（0 = 不限；建议默认 10 防止突发消费过多额度）
-  daily_cap: 10
-  # 单条长内容/长视频编译超时时间（秒）
-  timeout_sec: 180
-  # 死信/失败任务自动自愈最大重试次数（达到上限后转人工待审，防死循环）
-  max_heals: 2
-  # 夜间低频增量同步窗口（本地时区）
-  quiet_window: "02:00-06:00"
+state:
+  state_dir: "~/.dsbot-hive/kb"            # 0700；index.sqlite 及 -wal/-shm 0600
 
-privacy:
-  # 私密库音视频与敏感语音转写策略（三选一）：
-  #   - local_offline : （默认推荐）强制仅使用本机离线模型转写与摘要，绝不出网
-  #   - metadata_only : 不做正文与音频转写，仅记录时间/标题/本地路径元数据
-  #   - cloud_opt_in  : 仅在本人逐条显式授权后，允许调用指定云端模型处理
-  private_video_policy: local_offline
-  # 禁止自动读取私密库的默认角色集合
-  block_private_vault_in_mcp: true
+index:
+  fts: auto                                # auto = 有 FTS5 trigram 用 fts，否则 LIKE scan
+  exclude: [".obsidian", ".git", "assets", "95_Deprecated", "90_System", "10_Wiki/_Proposed"]
 
-compile:
-  # 推理网关地址（优先指向本机统一网关或低成本快模型）
-  gateway_base_url: "http://127.0.0.1:3425/v1"
-  # 环境变量名（不填明文密钥）
-  api_key_env: "KB_COMPILE_API_KEY"
-  # 单篇提案写作超时（秒）
-  timeout_sec: 180
-  # AI 输出一律落入提案区，绝不直接覆写 10_Wiki 定稿正文
-  proposed_dir: "10_Wiki/_Proposed"
-
-backup:
-  # 端到端加密冷备份（如 restic），口令通过系统钥匙串或环境变量读取
-  enabled: false
-  repo_path: "~/MyAIKB_EncryptedBackup"
-  password_env: "RESTIC_PASSWORD"
+digest:
+  limit: 3                                 # digest-candidates --write-proposals 默认条数
+  proposed_dir: "10_Wiki/_Proposed"        # 只写这里，绝不写 10_Wiki/Digests

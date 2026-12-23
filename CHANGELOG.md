@@ -2,6 +2,10 @@
 
 本文件记录 `dsbot-hive` 的版本演进。版本号遵循 SemVer；每条必须写明「课次 ↔ 版本」兼容性，避免升级打断在读学员。
 
+## 2.13.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
+
+知识库引擎 Tier 2 最小闭环：SQLite FTS5 全文索引（node:sqlite）+ kb-engine CLI（status/index/search/digest-candidates/serve/verify）+ 本机回环只读 HTTP（/health /search /docs/:id /inspirations）+ 每日消化卡候选（只写 10_Wiki/_Proposed/）。降级：无 FTS5 → LIKE scan；无模型仍可用。默认只索引主库，private 双向隔离，WAL 伴随文件 0600。
+
 ## 2.12.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
 
 正式版 / 预览版双通道：stable.json 增可选 channels.preview 与 previewFrom 白名单；独立 preview/preview.json 与 objects/preview/；本地 ~/.dsbot-hive/channel.json（缺失一律 stable）；新增 hive.py channel status/join/leave（含 --recover）。
