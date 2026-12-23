@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { nowMs } from './time.mjs';
 import { createSupervisorAdapter } from '../adapters/index.mjs';
 
@@ -36,9 +37,41 @@ export class KbRecovery {
     this._busy = false;
     this._warmupMs = warmupMs;
     this._startedAt = nowMs();
+    this._runId = randomUUID();
     this._state = this._load();
+    this._bootReset();
     // 进程启动后观察期内只观察不判定，避免刚起来就去重启知识库
     this._state.warmup_until = this._startedAt + this._warmupMs;
+  }
+
+  // 2.11.0 · R1 重启复位：只有上一进程已判 failed 且 attempts≥max 的「failed 重启」才复位并消耗额度；
+  // 健康/在途/首次初始化只换 run_id，不动 attempts/status、不 push boot_resets。
+  _bootReset() {
+    const now = nowMs();
+    const st = this._state;
+    const failed = st.status === 'failed' && Number(st.attempts || 0) >= this._maxAttempts;
+    const resets = Array.isArray(st.boot_resets) ? st.boot_resets.map(Number).filter(Number.isFinite) : [];
+    if (failed) {
+      const cutoff = now - 24 * 60 * 60 * 1000;
+      const recent = resets.filter((t) => t > cutoff);
+      if (recent.length < 3) {
+        st.attempts = 0;
+        st.failures = 0;
+        st.status = st.tripped ? 'recovering' : 'ok';
+        st.next_retry_at = null;
+        recent.push(now);
+        st.boot_resets = recent;
+        st.last_error = null;
+      } else {
+        st.boot_resets = recent;
+        st.last_error = '重启复位达上限';
+      }
+    } else {
+      st.boot_resets = resets;
+    }
+    st.run_id = this._runId;
+    this._state = st;
+    this._save();
   }
 
   _load() {
@@ -142,6 +175,7 @@ export class KbRecovery {
           last_recovered_by: recoveredBy || this._state.last_recovered_by,
           pending_by: null,
           tripped: false,
+          boot_resets: [],
         };
         this._save();
         return this.getStatus();
@@ -156,7 +190,7 @@ export class KbRecovery {
         this._save();
         return this.getStatus();
       }
-      if (this._state.status === 'failed' && Number(this._state.attempts || 0) >= this._maxAttempts) {
+      if (this._state.status === 'failed' && Number(this._state.attempts || 0) >= this._maxAttempts && this._state.run_id === this._runId) {
         this._save();
         return this.getStatus();
       }
@@ -200,7 +234,7 @@ export class KbRecovery {
           : kick.skipped
             ? `跳过自动重启（${kick.skipped}）`
             : kick.error || 'restart failed';
-      this._state.status = skipped ? 'failed' : this._backoff();
+      this._state.status = kick.skipped === 'no_service_name' ? this._backoff() : skipped ? 'failed' : this._backoff();
       this._save();
       return;
     }
@@ -219,6 +253,7 @@ export class KbRecovery {
           pending_by: null,
           next_retry_at: null,
           last_error: null,
+          boot_resets: [],
         };
         this._save();
         this._ctx.audit?.record?.({

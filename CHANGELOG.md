@@ -2,6 +2,12 @@
 
 本文件记录 `dsbot-hive` 的版本演进。版本号遵循 SemVer；每条必须写明「课次 ↔ 版本」兼容性，避免升级打断在读学员。
 
+## 2.11.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
+
+技能编排瘦身提速：skill-router 14 条链 144 个 strong 词、长词优先三档改判（strong 唯一最长链 → A 并按现行 switch 取首技能；同长并列 → B 候选 ≤3；无 strong 才 weak 关键词命中 → B 候选；无链命中 → discoverSkills 兜底），候选 5→3，删 DOMAIN_SIGNAL 兜底，B 档 hook 列可选技能链。
+编排提示词单一事实源：一条链必调、最多 1 个复核、诊断不代改只写在 templates/skill-orchestrator/SKILL.md（≤2000 字节），根 SKILL.md 与 references/30、32 改链接；小额直做只进 SKILL.md，dispatch 的 O-2 四段式与 needs 未改。
+知识库自动恢复重启复位：上一进程 failed 且 attempts≥max 重启后复位（24h 最多 3 次、健康重启不消耗额度、恢复 ok 清空 boot_resets），run_id 落库；缺 serviceName 不再一步到 failed。
+
 ## 2.10.1 学员候选 · 兼容原课次
 
 安装确认窗在窗口失焦或应用失活后不再取消：可先处理别的窗口，再回来点「仅确认本次安装」；仍保留取消按钮、300 秒超时、窗口关闭与锁屏/休眠的取消，点击时的 isActive/isKeyWindow 校验保留。

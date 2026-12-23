@@ -56,9 +56,7 @@ node scripts/install-skills.mjs --install-restricted dbs-resonate,dbs-title-cove
 
 `dbs-resonate` → `zh-draft-polish` → `dbs-content-risk-check` → `dbs-wechat-html`
 
-`copy-editing` 仅作可选前级编辑参考，不再改写一遍。纯排版不改稿，点改只动指定处。先诊断读者需求，再由一个主技能改稿。风险检查通过后，公众号稿件才进入排版。按[分册 32](32-skill-collaboration-and-selection.md)取舍，成稿无需重复改写。受限项未装时可人工完成对应步骤。
-
-个人稿和商用稿都只设一个主改。复核只标注问题，主改据此修订，再做保真复测。具体流程见[分册 34](34-copy-atomic-blocks.md)。
+`copy-editing` 仅作可选前级编辑参考，不再改写一遍。纯排版不改稿，点改只动指定处。风险检查通过后，公众号稿件才进入排版。分工与取舍见[分册 32](32-skill-collaboration-and-selection.md)，协作流程见[分册 34](34-copy-atomic-blocks.md)。受限项未装时可人工完成对应步骤。
 
 从 `copy-editing` 2.2.5 起，具体数字必须有可核实来源。比如只知道“节省时间”，不能自行写成“每周省四小时”。可在草稿中标记 `[NEED: verified hours saved per week]`，发布前补齐可核查的依据或删去数字。
 

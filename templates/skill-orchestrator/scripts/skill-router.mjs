@@ -22,6 +22,7 @@ const DEFAULT_CHAINS = [
     id: 'web-ui-workbench',
     label: '网页 / 工作台 / H5 布局与视觉美化',
     skills: ['finesse-brief', 'finesse-ui'],
+    strong: ['网页', '页面', '工作台', '管理后台', '控制台', '看板', '仪表盘', '落地页', '官网', '界面设计', '排版', '后台'],
     keywords: [
       '网页', '页面', '工作台', '后台', '管理后台', '控制台', '看板', '仪表盘', '驾驶舱', '落地页', '官网',
       'h5', 'ui', 'ux', 'css', '前端界面', '界面设计', '视觉设计', '页面美化', '布局优化', '不好看', '太丑', '重设计',
@@ -32,6 +33,7 @@ const DEFAULT_CHAINS = [
     id: 'software-engineering',
     label: '软件工程改造 / 排障 / 架构重构',
     skills: ['engineering-discipline'],
+    strong: ['改错', '修正错字', '同版补漏', '发版复验', '重构', '排障', '修bug', '接口联调', '架构设计', '施工图', '开发文档'],
     keywords: [
       '改错', '修正错字', '同版补漏', '发版复验', '重构', '排障', '修bug', '修复', '跨文件', '接口联调', '全栈', '架构设计', '开发文档', '施工图',
       'refactor', 'debug', 'bug', 'spec', 'architecture',
@@ -41,6 +43,7 @@ const DEFAULT_CHAINS = [
     id: 'project-docs-notes',
     label: '项目文档整理 / 长文分册治理',
     skills: ['better-notes'],
+    strong: ['整理文档', '文档治理', '项目文档', '文档分册', '拆分长文', '项目总览', '交接文档', 'better-notes', '整理开发文档'],
     keywords: [
       '整理文档', '整理开发文档', '文档治理', '项目文档', '建目录', '文档分册', '笔记怎么放', '拆分长文', '项目总览', '交接文档', 'better-notes',
     ],
@@ -49,6 +52,7 @@ const DEFAULT_CHAINS = [
     id: 'obsidian-kb',
     label: 'Obsidian 知识库与网页剪藏',
     skills: ['defuddle', 'knap', 'obsidian-cli', 'obsidian-markdown', 'obsidian-bases', 'json-canvas'],
+    strong: ['obsidian', 'vault', '知识库', '剪藏', '双链', 'callout', 'canvas', '思维导图', 'defuddle', 'knap', '网页提取'],
     keywords: [
       'obsidian', 'vault', '知识库', '剪藏', '网页提取', '双链', 'callout', 'canvas', '思维导图', '.base',
       'defuddle', 'knap', 'wikilink',
@@ -58,6 +62,7 @@ const DEFAULT_CHAINS = [
     id: 'copy-polish-risk',
     label: '中文成稿打磨 / 去 AI 味 / 发布前排雷',
     skills: ['zh-draft-polish'],
+    strong: ['去ai味', 'ai味', '改稿', '润色', '敏感词', '排雷', '违规', '限流', '公众号排版', '软文'],
     keywords: [
       '去ai味', 'ai味', '改稿', '润色', '敏感词', '排雷', '违规', '限流', '公众号排版', '公众号html',
       '小红书文案', '软文', '卖课文案', '标题开头',
@@ -67,6 +72,7 @@ const DEFAULT_CHAINS = [
     id: 'visual-posters',
     label: '封面 / 文章配图 / 小红书套图 / 信息图',
     skills: ['dbs-title-cover-intro', 'baoyu-cover-image', 'baoyu-article-illustrator', 'baoyu-xhs-images', 'baoyu-infographic'],
+    strong: ['封面', '配图', '文章插图', '正文插图', '海报', '小红书图', '小红书轮播图', '套图', '信息图', '卡片图'],
     keywords: [
       '封面', '配图', '文章插图', '正文插图', '海报', '小红书图', '小红书轮播图', '套图', '信息图', '卡片图', '视觉图', '生图', 'cover', 'infographic',
     ],
@@ -75,6 +81,7 @@ const DEFAULT_CHAINS = [
     id: 'video-director-studio',
     label: '视频导演编排 / 参考片拆解复刻 / 导演板与关键帧门禁 / 视频模板沉淀',
     skills: ['director-cut-studio', 'kelip-edit', 'dbs-script-flow', 'video-shotcraft', 'remotion', 'hyperframes', 'sound-effects', 'earshot'],
+    strong: ['导演板', '关键帧', '组件选型', '视频模板', '镜头模板', '视频编排', '参考片拆解', '参考视频复刻', '视频门禁', '音画门禁'],
     keywords: [
       '导演板', '关键帧', '组件选型', '视频模板', '镜头模板', '视频编排', '视听审美', '视频审美',
       '模板提纯', '参考片拆解', '参考视频复刻', '复刻视频', '视频门禁', '音画门禁', '抽帧审看', 'director-cut-studio', 'manim', '数学动画',
@@ -84,34 +91,41 @@ const DEFAULT_CHAINS = [
     id: 'video-talking-head-kelip',
     label: '真人口播 / 有旁白讲解与产品演示（kelip-edit 导演卡词链）',
     skills: ['director-cut-studio', 'kelip-edit', 'dbs-script-flow', 'remotion', 'hyperframes', 'video-shotcraft', 'sound-effects', 'earshot', 'watch'],
+    strong: ['真人口播', '口播剪辑', '剪辑计划', '分镜', '小lin说', '何同学', '影视飓风', '卡词', '节奏太平', 'kelip-edit', '口播', '剪辑', '配音'],
     keywords: [
       '真人口播', '口播剪辑', '剪辑计划', '分镜', '小lin说', '何同学', '影视飓风', '卡词', '什么时候剪',
       '节奏太平', 'kelip-edit', 'kelip', '录播', '带旁白', '配画面', 'ai配音视频', '口播动效',
+      '口播', '剪辑', '配音',
     ],
   },
   {
     id: 'video-bgm-promo',
     label: '纯 BGM 无旁白产品宣传片（鼓点快剪镜头卡）',
     skills: ['director-cut-studio', 'video-shotcraft', 'remotion', 'hyperframes', 'sound-effects', 'sfxmint', 'earshot'],
+    strong: ['无旁白', '纯音乐宣传片', '纯bgm', '产品宣传片', '镜头卡', 'ink press', '鼓点同步', 'video-shotcraft', 'bgm'],
     keywords: [
       '无旁白', '纯音乐宣传片', '纯bgm', '产品宣传片', '镜头卡', 'ink press', '鼓点同步', 'video-shotcraft',
+      'bgm',
     ],
   },
   {
     id: 'video-link-extract',
     label: '外部视频链接提取 / 字幕音频抽取 / 竞品视频拉片',
     skills: ['dsbot-hive', 'yt-dlp-watch', 'watch', 'knap', 'obsidian-markdown'],
+    strong: ['yt-dlp', 'ytdlp', '下载视频', '抽字幕', '提取字幕', '视频字幕', '抽音频', '视频转文字', '逐字稿', '拉片', '字幕', '视频号链接'],
     keywords: [
       'yt-dlp', 'ytdlp', '下载视频', '抽字幕', '提取字幕', '视频字幕', '抽音频', '视频转文字', '逐字稿',
       '拉片', '拆解视频', '看这个视频', '竞品视频', 'youtube', '油管', 'b站链接', '视频链接', '播客提取', 'watch',
       '抖音链接', '小红书链接', '快手链接', '微博视频', '视频号链接', '公众号视频', '分享链接', '提取音频',
       '本地转写', '视频转写', '音频转文字', 'large-v3', 'fetch-ego-media', 'local-transcribe',
+      '字幕', '视频号',
     ],
   },
   {
     id: 'video-audio-pipeline',
     label: '通用短视频 / 编程视频与音画验真',
     skills: ['director-cut-studio', 'kelip-edit', 'dbs-script-flow', 'remotion', 'hyperframes', 'video-shotcraft', 'sound-effects', 'earshot', 'watch'],
+    strong: ['短视频', '视频成片', '音效', '响度', 'lufs', 'remotion', 'hyperframes', 'earshot', '抖音视频', 'b站视频'],
     keywords: [
       '短视频', '口播', '剪辑', '视频成片', '字幕', '配音', '音效', 'bgm', '响度', 'lufs', 'remotion',
       'hyperframes', 'earshot', '视频号', '抖音视频', 'b站视频',
@@ -121,6 +135,7 @@ const DEFAULT_CHAINS = [
     id: 'browser-gui-automation',
     label: '网页自动化 / 后台草稿预填 / 桌面 GUI',
     skills: ['ego-browser', 'cua-driver'],
+    strong: ['预填草稿', '草稿箱', '创作者后台', '浏览器操作', '扫码登录', '桌面应用', '点按钮', 'ego-browser', 'cua-driver', '打开网页'],
     keywords: [
       '预填草稿', '草稿箱', '创作者后台', '打开网页', '浏览器操作', '扫码登录', '桌面应用', '点按钮',
       'ego-browser', 'cua-driver',
@@ -130,6 +145,7 @@ const DEFAULT_CHAINS = [
     id: 'build-resource-governor',
     label: '多会话重构建资源治理',
     skills: ['session-resource-governor'],
+    strong: ['构建锁', '构建槽位', '并发度', '负载太高', '内存不足', '机器扛不住', 'mvn-slot', 'build-slot'],
     keywords: [
       '构建锁', '构建槽位', '并发度', '负载太高', '内存不足', '机器扛不住', 'mvn-slot', 'build-slot',
     ],
@@ -138,20 +154,12 @@ const DEFAULT_CHAINS = [
     id: 'reverse-engineering',
     label: '软件逆向 / 安装包与二进制分析',
     skills: ['reverse-engineer-anything'],
+    strong: ['逆向', '反编译', '解包', '固件', '安装包分析', '二进制分析', 'electron解包', 'decompile', 'reverse engineer'],
     keywords: [
       '逆向', '反编译', '解包', '固件', '安装包分析', '二进制分析', 'electron解包', 'decompile', 'reverse engineer',
     ],
   },
 ];
-
-// 宽口径领域意图信号（B 档保底触发）
-const DOMAIN_SIGNAL = new RegExp(
-  '(网页|页面|界面|前端|后端|工作台|后台|看板|设计|布局|美化|样式|配色|排版|组件|脚本|代码|接口|数据库|部署|测试|' +
-  'bug|报错|异常|修复|排查|重构|优化|架构|文档|笔记|知识库|obsidian|剪藏|' +
-  '文案|文章|标题|封面|配图|海报|小红书|抖音|b站|公众号|视频号|短视频|口播|剪辑|音效|排雷|限流|yt-dlp|youtube|油管|抽字幕|逐字稿|拉片|视频链接|' +
-  '浏览器|草稿|定时|自动化|skill|技能|bot|mcp|git|github|ui|h5|css|html|api|sql)',
-  'i',
-);
 
 const RECOVERY_PATTERNS = [
   'continued from a previous conversation',
@@ -469,15 +477,20 @@ function routePrompt(query,cwd){
     if(item||blocked(BASE,m[1]))return direct(m[1],null,item)
     if(/^(?:\$|调用|指定|加载)/.test(m[0]))return reply('A',[],[],[m[1]])
   }
-  const matches=DEFAULT_CHAINS.filter(c=>c.keywords.some(k=>matchKeyword(q,k)))
+  // W1797 回归修复：恢复 2.10.2 的「整理…文档」专项路由，优先于长词优先，
+  // 覆盖插字自然说法（整理一下文档 / 目录治理 / 分册整理），避免 A→C 漏路由。
   if(/整理.{0,8}文档|目录治理|文档分册|分册整理|拆分长文|新建项目文档/.test(q))return direct('better-notes',DEFAULT_CHAINS[2])
-  const match=id=>matches.find(c=>c.id===id)
-  const chain=match('video-link-extract')||match('browser-gui-automation')||
-    (/剪藏|网页提取/.test(q)&&match('obsidian-kb'))||
-    (match('visual-posters')&&!/网页|界面|工作台/.test(q)&&match('visual-posters'))||
-    (/错字|改错|修复|发版复验/.test(q)&&match('software-engineering'))||
-    matches.find(c=>c.id!=='project-docs-notes')
-  if(chain){
+  const strongHits=[]
+  for(const c of DEFAULT_CHAINS){
+    let best=0
+    for(const k of c.strong||[]) if(matchKeyword(q,k)&&k.length>best)best=k.length
+    if(best)strongHits.push({chain:c,len:best})
+  }
+  if(strongHits.length){
+    const longest=Math.max(...strongHits.map(x=>x.len))
+    const top=strongHits.filter(x=>x.len===longest)
+    if(top.length>1)return reply('B',[],top.slice(0,3).map(x=>({id:x.chain.id,label:x.chain.label,skills:[x.chain.skills[0]]})))
+    const chain=top[0].chain
     let name=chain.skills[0]
     switch(chain.id){
       case 'web-ui-workbench':if(!/新建|从零|先.*结构/.test(q)&&/视觉阶段|视觉设计|视觉升级|配色|美化|结构已定/.test(q))name='finesse-ui';break
@@ -497,18 +510,25 @@ function routePrompt(query,cwd){
     }
     return direct(name,chain)
   }
+  const matches=DEFAULT_CHAINS.filter(c=>c.keywords.some(k=>matchKeyword(q,k)))
+  if(matches.length)return reply('B',[],matches.slice(0,3).map(c=>({id:c.id,label:c.label,skills:[c.skills[0]]})))
   const tokens=tokenizeQuery(q)
   const candidates=discoverSkills(cwd,undefined,headers,5).filter(s=>s.name!=='better-notes').map(s=>{
     const hay=(s.name+' '+s.description).toLowerCase()
     return {...s,score:tokens.filter(t=>matchKeyword(hay,t)).length}
-  }).filter(s=>s.score>=2).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name)).slice(0,5)
-  return reply(candidates.length||DOMAIN_SIGNAL.test(q)?'B':'C',candidates)
+  }).filter(s=>s.score>=2).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name)).slice(0,3)
+  return reply(candidates.length?'B':'C',candidates)
 }
 function formatHookText(r){
   if(r.tier==='C')return ''
   if(r.missing.length)return r.issues.map(x=>x.name+' '+x.reason).join('、')
-  if(!r.recommended.length)return '没有匹配的技能。'
-  return [r.matched_chains[0]?.label||'当前候选',...r.recommended.map(s=>s.name+' '+s.loadId+' '+s.path),
+  if(r.tier==='B'&&r.matched_chains.length)
+    return ['可选的技能链（选一条后按 --load <首技能> 加载）：',
+      ...r.matched_chains.map(c=>`${c.id} ${c.label} → ${c.skills[0]}`),
+      '只加载当前选定项及必要依赖。'].join('\n')
+  if(!r.recommended.length)return ''
+  return [r.matched_chains[0]?.label||'当前候选',
+    ...r.recommended.map(s=>s.name+' '+s.loadId+' '+s.path),
     '只加载当前选定项及必要依赖。'].join('\n')
 }
 

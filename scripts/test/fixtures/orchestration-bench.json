@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "version": "2.11.0",
+  "note": "10 项真实任务效率基线（固定 fixture，不含私密数据）。first_skill 一律取现行 switch 后的 name（不是 chain.skills[0]）。B2 是 B 档，first_skill 仅为链入口参照，不参与 A 断言。",
+  "tasks": [
+    {"id": "B1", "prompt": "帮我改错：这份文档里有两个错别字", "expected_tier": "A", "expected_chain": "software-engineering", "first_skill": "engineering-discipline"},
+    {"id": "B2", "prompt": "这个 Node 单测失败了，帮我修复一下", "expected_tier": "B", "expected_chain": "software-engineering", "first_skill": "engineering-discipline", "first_skill_reference_only": true},
+    {"id": "B3", "prompt": "帮我抽字幕：这个 b站链接 https://www.bilibili.com/video/BV1xx", "expected_tier": "A", "expected_chain": "video-link-extract", "first_skill": "yt-dlp-watch"},
+    {"id": "B4", "prompt": "写一条小红书文案，并做敏感词排雷", "expected_tier": "A", "expected_chain": "copy-polish-risk", "first_skill": "dbs-content-risk-check"},
+    {"id": "B5", "prompt": "做一张 9:16 的封面", "expected_tier": "A", "expected_chain": "visual-posters", "first_skill": "dbs-title-cover-intro"},
+    {"id": "B6", "prompt": "把这段口播稿做成剪辑计划", "expected_tier": "A", "expected_chain": "video-talking-head-kelip", "first_skill": "kelip-edit"},
+    {"id": "B7", "prompt": "帮我整理文档：项目文档分册怎么排", "expected_tier": "A", "expected_chain": "project-docs-notes", "first_skill": "better-notes"},
+    {"id": "B8", "prompt": "这个网页界面不好看，帮我重新设计", "expected_tier": "A", "expected_chain": "web-ui-workbench", "first_skill": "finesse-brief"},
+    {"id": "B9", "prompt": "帮我做一次升级后的发版复验", "expected_tier": "A", "expected_chain": "software-engineering", "first_skill": "engineering-discipline"},
+    {"id": "B10", "prompt": "把这篇剪藏进 Obsidian 知识库", "expected_tier": "A", "expected_chain": "obsidian-kb", "first_skill": "defuddle"}
+  ]
+}

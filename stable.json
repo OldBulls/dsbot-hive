@@ -1,18 +1,18 @@
 {
   "artifacts": {
-    "eab61f28f66b22b94238e3f9d889303b3d071b4e752f3409c744aa563fa49d09": [
+    "aba2ca8b596888207d7ee5c96813e72309fde191d4fd9a9f601859b4d69dce3e": [
       "26.13.0",
       "public",
-      "f015087c7205017e8ec497af62af1c8199b22ba7bf366a298bd1a0e6350ac3a4",
+      "89c5e1f2d535a8650251da6d4fb476928d8a3d96ea64f759713ea6dae1e75fef",
       "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85",
-      "9f94871ebac097824ba7a67d1631275c84c28b454e34df37e08ddea13a22b269"
+      "93feea41abb521346f64065da1a2294061631f8495cbc7d9117ab5082b61cd81"
     ],
-    "1e8ad82c23af1015ef676d6be9171dc7202ebd136d74940b7a8295ef2325cc8c": [
+    "2133478f181b4dd745cd56f52355837aa02b4e8545775bf29cb40c75e2d26f0a": [
       "26.13.0",
       "plugin",
-      "2981e0db4c0c55c2327572159f90a6286effa3cc7f33ffb5cdbfccee793bfbd2",
+      "bd63206a2437844c465365f6e5a0566424bda2f25fe0f5169883932c4b9e4c33",
       "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85",
-      "329f5566d6267f1709df31eadb225caf960cf45c4048cc85213dc8ca5e5cfd1b"
+      "32ca3aff5cf3a52f1f5438b19cb09110c82d7c395bf2603cd17270ef1e034e03"
     ]
   },
   "baselines": {
@@ -44,6 +44,16 @@
       "public": [
         "objects/baselines/2.9.1-public.json",
         "25df307848a323dd2a4c9d09f6ca8a61277443ebb12de4e4a7dce794da267340"
+      ]
+    },
+    "2.10.2": {
+      "public": [
+        "objects/baselines/2.10.2-public.json",
+        "b0394d0e2e257b61462f961a984dd5827f6b0187cc56deaa0948791d6fa184f1"
+      ],
+      "plugin": [
+        "objects/baselines/2.10.2-plugin.json",
+        "5000efce56c2d85f325db208734e986055f56ab905da6de71ea69d6958ba57a1"
       ]
     }
   },
@@ -82,7 +92,8 @@
   "upgrade_from": [
     "2.9.1",
     "2.10.0",
-    "2.10.1"
+    "2.10.1",
+    "2.10.2"
   ],
-  "version": "2.10.2"
+  "version": "2.11.0"
 }

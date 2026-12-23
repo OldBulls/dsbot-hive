@@ -2,9 +2,9 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "2.0.0",
-  "generatedAt": "2026-12-21T07:21:24.000Z",
-  "fileCount": 266,
-  "totalBytes": 3587633,
+  "generatedAt": "2026-12-23T02:50:00.000Z",
+  "fileCount": 267,
+  "totalBytes": 3595181,
   "files": [
     {
       "path": "bin/wb.mjs",
@@ -603,8 +603,8 @@
     },
     {
       "path": "src/lib/kb-recovery.mjs",
-      "sha256": "e8e14011095ce52a3638ad07b75f8c7fdf58b333758cc6df6d9da02cb7a93199",
-      "bytes": 8423
+      "sha256": "f731c8f3bd62ca48495f1fb7d1746a63b3abb9b703d6bf7fd3e444ad9d64c4a8",
+      "bytes": 9777
     },
     {
       "path": "src/lib/log.mjs",
@@ -770,6 +770,11 @@
       "path": "test/import-export-bot.test.mjs",
       "sha256": "1c029a87187c41b4c535ed3ed0aae18b879691f02241bd6ed310051fb661e3ed",
       "bytes": 6727
+    },
+    {
+      "path": "test/kb-recovery-restart.test.mjs",
+      "sha256": "986a0ddcef3835263b8fa2003e1d5cbd89dbbfd71e02593411bd3df4291f00e4",
+      "bytes": 6194
     },
     {
       "path": "test/local-notes.test.mjs",

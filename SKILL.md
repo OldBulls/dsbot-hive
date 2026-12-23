@@ -62,7 +62,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 | 本地转写、视频依赖体检（低频按需） | `references/29-local-transcription.md`、`references/38-video-extraction-deps.md` | 默认 large-v3，下载先授权，不自动降级。OCR 可选 |
 | 中文成稿、配图与口播 | `references/30-content-visual-skill-pack.md` | zh-draft-polish 单独主改，纯排版不改稿。生图先读分册 13 |
 | 六平台草稿预填与刷新验真 | `references/31-draft-prefill-and-verify.md` | 按分册 04j 备图，只存草稿。刷新后逐张验图，核对全文与位置。本人发布后再回填正式链接 |
-| 同类技能协作与取舍 | `references/32-skill-collaboration-and-selection.md` | 按交付物选一个主技能，一条链必调 1–4 个技能，最多 1 个复核。诊断不代改，改写不自审，闸门有否决权 |
+| 同类技能协作与取舍 | `references/32-skill-collaboration-and-selection.md` | 见分册 32：分工角色、协作方法与按交付物互斥 |
 | 参考片拆解后的豆包 CLI 第二意见 | `references/33-doubao-cli-second-opinion.md` | 首次进入拆解先查偏好，未设置先询问。默认关闭，材料获准外发后才使用。只核对补充和分歧，不进入门禁 |
 | 原子积木文案引擎 | `references/34-copy-atomic-blocks.md` | 自动修稿复测，默认在适配前暂停一次 |
 | 抖音拆解、原文还原与展厅选镜 | `references/35-douyin-video-deconstruct.md` | 先还原口播和画面，再分离事实与推演。选镜见分册 28 |
