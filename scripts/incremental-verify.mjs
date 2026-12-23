@@ -52,9 +52,14 @@ function mapChanged(f) {
     out.push('upgrade-engine-load', 'hive-check', 'skill-guard');
   } else if (/^scripts\/channel/.test(f) || f === 'stable.json' || f === 'preview/preview.json' || f.startsWith('objects/preview/')) {
     out.push('channel-isolation', 'channel-tests');
-  } else if (f === 'scripts/upgrade-inventory.json' || f === 'versions.manifest.json' || f === 'SKILL.lock' ||
+  } else if (f === 'scripts/upgrade-inventory.json' || f === 'versions.manifest.json' || f === 'SKILL.lock' || f === 'scripts/incremental-verify.mjs' ||
              f.startsWith('references/') || f === 'SKILL.md' || f === 'CHANGELOG.md' || f === 'package.json') {
     out.push('manifest');
+  } else if (f.startsWith('scripts/lib/kb-') || /^scripts\/kb-.*\.mjs$/.test(f) || f.startsWith('assets/sqlite-vec/') || f.startsWith('assets/kb-embed/') ||
+             f.startsWith('scripts/test/fixtures/kb-2130/') || f === 'scripts/test/kb-2140-vector.test.mjs' || f === 'scripts/test/win-native-flags.test.mjs' ||
+             f.startsWith('scripts/test/win-a15/') || f === 'scripts/hive-check.mjs' || f === 'scripts/hive.ps1' ||
+             f === 'templates/kb-engine-config.example.yaml' || f.startsWith('.github/workflows/')) {
+    out.push('kb-2140-suite');
   } else {
     out.push('__unknown__');
   }
@@ -68,12 +73,13 @@ if (mapped.includes('__unknown__')) add('unknown-file', 'on-change', false, '未
 const RUN = {
   'orchestrator-tests': ['node', ['--test', `${TESTS}/skill-router-tier.test.mjs`, `${TESTS}/orchestration-text.test.mjs`]],
   'workbench-suite': ['node', ['--test', '--test-concurrency=1', 'templates/workbench-shell/test']],
-  'upgrade-engine-load': ['node', ['--check', 'scripts/hive_upgrade.py']],
+  'upgrade-engine-load': [process.env.PYTHON || 'python3', ['-m', 'py_compile', 'scripts/hive_upgrade.py']],
   'hive-check': ['node', ['scripts/hive-check.mjs', '.']],
   'skill-guard': ['node', ['scripts/skill-guard.mjs', '--self-check']],
   'channel-isolation': ['node', ['scripts/channel-isolation.mjs', '--root', '.']],
   'channel-tests': ['node', ['--test', `${TESTS}/channel-core.test.mjs`]],
   'manifest': null,
+  'kb-2140-suite': ['node', ['--test', `${TESTS}/kb-engine.test.mjs`, `${TESTS}/kb-engine-http.test.mjs`, `${TESTS}/kb-2140-vector.test.mjs`, `${TESTS}/win-native-flags.test.mjs`]],
 };
 
 for (const m of mapped) {

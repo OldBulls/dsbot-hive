@@ -1,13 +1,14 @@
-// 2.13.0 · 本机回环只读 HTTP（接 workbench HttpKbAdapter）：/health /search /docs/:id /inspirations
+// 2.14.0 · 本机回环只读 HTTP（接 workbench HttpKbAdapter）：/health /search /docs/:id /inspirations
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import {searchIndex, getDoc, listInspirations, statusIndex} from './kb-index.mjs';
 import {KbPathError, assertVault} from './kb-path.mjs';
+import {assertPrivateVault} from './kb-private.mjs';
 
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
-const VERSION = '2.13.0';
+const VERSION = '2.14.0';
 
 export function ensureToken(stateDir, tokenFile = null) {
   const file = tokenFile || path.join(path.resolve(stateDir), 'token');
@@ -38,12 +39,14 @@ function send(res, status, obj, extraHeaders = {}) {
   res.end(body);
 }
 
-export function createKbServer({stateDir, vault, state = null, tokenFile = null, host = '127.0.0.1', port = 8790}) {
+export function createKbServer({stateDir, vault, state = null, tokenFile = null, host = '127.0.0.1', port = 8790, mode = 'public'}) {
   if (!LOOPBACK.has(String(host))) throw new Error('KB_HTTP_BAD_HOST: 只允许绑定 127.0.0.1（回环）');
   // §4.1 全局不变量：与 CLI 同一入口校验（含 privateVaultPath 双向隔离），不能只靠调用方。
-  const vaultReal = assertVault(vault, state);
+  // 2.14.0：private serve 走 assertPrivateVault（精确 realpath），不经过 assertVault。
+  const vaultReal = mode === 'private' ? assertPrivateVault(vault, state) : assertVault(vault, state);
   const tf = ensureToken(stateDir, tokenFile);
   const token = fs.readFileSync(tf, 'utf8').trim();
+  let embedder = null;
   const server = http.createServer((req, res) => {
     try {
       const url = new URL(req.url, 'http://127.0.0.1');
@@ -51,16 +54,32 @@ export function createKbServer({stateDir, vault, state = null, tokenFile = null,
       // /health 也要 Bearer（HttpKbAdapter 带 token 调用）；无 token 一律 401
       if (!authOk(req, token)) return send(res, 401, {error: {code: 'KB_UNAUTHORIZED', message: '需要 Bearer token'}});
       if (req.method === 'GET' && p === '/health') {
-        const st = statusIndex({stateDir, vault: vaultReal});
-        return send(res, 200, {status: st.ok ? 'ok' : 'degraded', version: VERSION, queue: {pending: 0}, open_alerts: 0, sync: null, nas: null});
+        const st = statusIndex({stateDir, vault: vaultReal, state});
+        return send(res, 200, {status: st.ok ? 'ok' : 'degraded', version: VERSION, queue: st.queue || {pending: 0},
+          vector: st.vector || null, open_alerts: 0, sync: null, nas: null});
       }
       if (req.method === 'POST' && p === '/search') {
         let buf = '';
         req.on('data', (c) => { buf += c; if (buf.length > 1e6) req.destroy(); });
-        req.on('end', () => {
+        req.on('end', async () => {
           try {
             const b = JSON.parse(buf || '{}');
-            const out = searchIndex({stateDir, query: b.query ?? b.q ?? '', limit: b.limit ?? 10});
+            const q = b.query ?? b.q ?? '';
+            let qvec = null;
+            const vectorMode = b.vector ?? 'auto';
+            if (vectorMode !== 'off') {
+              try {
+                const stt = statusIndex({stateDir, vault: vaultReal});
+                if (stt.vector && stt.vector.mode === 'hybrid') {
+                  const emb = await import('./kb-embed.mjs');
+                  if (emb.embedAvailable()) {
+                    if (!embedder) embedder = new emb.QueryEmbedder({stateDir});
+                    qvec = await embedder.query(q);
+                  }
+                }
+              } catch { qvec = null; }
+            }
+            const out = searchIndex({stateDir, query: q, limit: b.limit ?? 10, vector: vectorMode, qvec, mode});
             return send(res, 200, {items: out.hits, total: out.total, mode: out.mode});
           } catch (e) { return send(res, 400, {error: {code: 'KB_BAD_REQUEST', message: String(e.message || e)}}); }
         });
@@ -70,14 +89,14 @@ export function createKbServer({stateDir, vault, state = null, tokenFile = null,
         let id;
         try { id = decodeURIComponent(p.slice('/docs/'.length)); } catch { return send(res, 400, {error: {code: 'KB_BAD_REQUEST', message: 'id 解码失败'}}); }
         try {
-          const d = getDoc(stateDir, id, {vault: vaultReal, state});
+          const d = getDoc(stateDir, id, {vault: vaultReal, state, mode});
           return send(res, 200, d, {ETag: '"' + d.content_sha256 + '"'});
         } catch (e) {
           if (e instanceof KbPathError) return send(res, e.code === 'KB_NOT_FOUND' ? 404 : 400, {error: {code: e.code, message: e.message}});
           return send(res, 500, {error: {code: 'KB_INTERNAL', message: String(e.message || e)}});
         }
       }
-      if (req.method === 'GET' && p === '/inspirations') {
+      if (req.method === 'GET' && p === '/inspirations' && mode !== 'private') {
         const limit = Number(url.searchParams.get('limit') || 50);
         const out = listInspirations({vault: vaultReal, limit, state});
         return send(res, 200, out);

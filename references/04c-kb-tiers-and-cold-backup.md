@@ -37,7 +37,7 @@ defuddle --version && knap --version
 - `knap`：模板 + JSON/CSV 批量生成 Markdown（批量建档用）。
 - 两者都是**可选增强**，装不上不影响 Tier 0 使用。
 
-## 四、Tier 2：本地知识库引擎（2.13.0 可用）
+## 四、Tier 2：本地知识库引擎（2.14.0 可用）
 
 - 本地知识库引擎已可用（2.13.0，可选、默认不启用）：`node scripts/kb-engine.mjs index|search|status|verify|digest-candidates|serve`。SQLite FTS5 全文索引（node:sqlite）；无 FTS5 自动降级 LIKE scan。只索引主库，私密库双向隔离，`sensitivity: private` 不入索引；索引在 `~/.dsbot-hive/kb/`（0700，文件含 WAL 0600）。
 - 本机回环只读 HTTP（`serve`，127.0.0.1:8790，Bearer token）：`/health` `/search` `/docs/:id` `/inspirations`；在 workbench `adapters.kb.mode=http` 指向它即可，适配器不改。向量检索、队列/编译、私密库检索、MCP 顺延 2.14.0+。
@@ -114,3 +114,10 @@ defuddle --version && knap --version
 - [ ] Tier 1（如有）：`defuddle --version` 与 `knap --version` 均有输出
 - [ ] 逐项记录宿主、主库、私密库、进度与工作台的实际覆盖，未启用项单列。按 5A 还原至新目录，核对文件并试读，使用加密快照还要确认口令可取。
 - [ ] 全文零具体存储/网盘品牌词，且未将外置存储设为前提
+
+## 五、2.14.0 Tier 2 增量能力（可选，缺件 fail-open 回 FTS5）
+- 索引 schema v1→v2（只加表/meta：`vec_chunks` / `vec0_chunks`、`vector_mode` / `vector_needs_rebuild` / `vector_built_chunks` 等）；schema 2 与 2.13.0 只读/回退兼容；2.13.0 写回会重置版本并复用 chunk_id → 2.14.0 打开自动降 `vector_mode='fts'`、`needsRebuild=true`，`compile` 以 sha 判 stale 全量重建，hybrid join 三重校验 `chunk_id+path+sha256`。
+- 向量检索：`assets/sqlite-vec/<平台>/vec0.*`（MIT，5 平台随包，SHA 见 manifest）；`ext install [--mirror github|cn] [--file <path>]` 显式安装（github=GitHub release，cn=gh-proxy 镜像；按 manifest SHA 核对）；`search --vector auto|off` 默认 hybrid（RRF：`0.6/(60+rank_f)+0.4/(60+rank_v)`），缺扩展/模型/查询嵌入超时一律回 FTS5。
+- 嵌入：`onnx-community/bge-small-zh-v1.5-ONNX`（512d ONNX ~95MB，Apache-2.0）**不随基础包**；`model install [--mirror hf-mirror|modelscope] [--file <dir>]` 逐文件按 manifest SHA-256 校验后原子落盘到 `~/.dsbot-hive/kb-embed/models/bge-small-zh-v1.5/`，并建专用 venv（`~/.dsbot-hive/kb-embed/venv` + `.hive-managed`，pip install onnxruntime tokenizers numpy；`model venv` 可单装）；`compile` 拉起独立子进程（分批事务 + `compile.lock` 崩溃回收）；查询嵌入走常驻 worker（stdin 协议、3s 超时、LRU 64、并发≤2），不阻塞 HTTP。
+- 私密库：`private <status|index|search|verify|compile|serve>` 独立 `assertPrivateVault`（只认 `privateVaultPath` 精确 realpath）、独立 `~/.dsbot-hive/kb-private/`（0700/0600）与独立 Bearer token、默认端口 8791；MCP 与工作台默认只暴露 public，不读私密库。
+- 知识库 MCP：`kb-engine.mjs mcp` stdio JSON-RPC 2.0，仅 `kb_search`/`kb_get_doc`，由用户自行配置，不自动挂载。

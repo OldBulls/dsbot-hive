@@ -205,6 +205,16 @@ def lock_home():
         require(base.is_dir() and not base.is_symlink(),'锁目录待核')
         owner_ok_existing(base)
         lp=base/'.lock'
+        if sys.platform=='win32':
+            # 2.14.0：win32 用私有 DACL 的 create_lock_file（CREATE_NEW→EEXIST 开既有并 checked_existing）；
+            # 跳过 POSIX st_mode 位检查（Windows st_mode=0o666 恒触发）。
+            fd,_created=native.create_lock_file(str(lp))
+            try:
+                native.lock_fd(fd)
+                sync_dir(base)
+                yield fd
+            finally:os.close(fd)
+            return
         flags=os.O_RDWR|os.O_CREAT|getattr(os,'O_NOFOLLOW',0)|getattr(os,'O_CLOEXEC',0)
         fd=os.open(lp,flags,0o600)
         try:

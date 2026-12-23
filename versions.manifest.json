@@ -1,5 +1,5 @@
 {
-  "skillVersion": "2.13.0",
+  "skillVersion": "2.14.0",
   "updatedAt": "2026-12-23",
   "workbenchSchema": {
     "current": 2,
@@ -104,7 +104,36 @@
     "P5-new-modules-and-onboarding"
   ],
   "opsTooling": {
-    "localBaseline": {"script":"scripts/hive.py","dependencies":["scripts/hive-check.mjs","scripts/hive-handoff.py","scripts/hive.ps1","scripts/hive.sh","scripts/hive_upgrade.py","scripts/portable.py","scripts/release/attempt.mjs","scripts/release/business.mjs","scripts/release/first-dir.c","scripts/release/first.mjs","scripts/release/first_host.py","scripts/release/host.mjs","scripts/release/installed.mjs","scripts/release/local.mjs","scripts/release/managed-app.mjs","scripts/unix_native.py","scripts/win_native.py","scripts/本地.mjs","scripts/本地.py"],"optional":false,"purpose":"官方版本清单预演、查回和受管依赖","platform":"darwin-arm64","node":"26.13.0","python":"3.11","compiler":"cc"},
+    "localBaseline": {
+      "script": "scripts/hive.py",
+      "dependencies": [
+        "scripts/hive-check.mjs",
+        "scripts/hive-handoff.py",
+        "scripts/hive.ps1",
+        "scripts/hive.sh",
+        "scripts/hive_upgrade.py",
+        "scripts/portable.py",
+        "scripts/release/attempt.mjs",
+        "scripts/release/business.mjs",
+        "scripts/release/first-dir.c",
+        "scripts/release/first.mjs",
+        "scripts/release/first_host.py",
+        "scripts/release/host.mjs",
+        "scripts/release/installed.mjs",
+        "scripts/release/local.mjs",
+        "scripts/release/managed-app.mjs",
+        "scripts/unix_native.py",
+        "scripts/win_native.py",
+        "scripts/本地.mjs",
+        "scripts/本地.py"
+      ],
+      "optional": false,
+      "purpose": "官方版本清单预演、查回和受管依赖",
+      "platform": "darwin-arm64",
+      "node": "26.13.0",
+      "python": "3.11",
+      "compiler": "cc"
+    },
     "vaultBackup": {
       "script": "scripts/vault-backup.mjs",
       "purpose": "按明确选择的范围备份与独立还原核对",
@@ -113,7 +142,12 @@
     },
     "videoDeps": {
       "script": "scripts/video-deps.mjs",
-      "dependencies": ["scripts/lib/video-deps.mjs", "scripts/lib/video-ocr.py", "scripts/lib/local-asr.mjs", "scripts/lib/local-cli-paths.mjs"],
+      "dependencies": [
+        "scripts/lib/video-deps.mjs",
+        "scripts/lib/video-ocr.py",
+        "scripts/lib/local-asr.mjs",
+        "scripts/lib/local-cli-paths.mjs"
+      ],
       "purpose": "按需离线复检视频提取依赖，经授权安装可选画面文字识别环境",
       "priority": "P3",
       "optional": true
@@ -126,14 +160,18 @@
     },
     "doubaoPreference": {
       "script": "scripts/doubao-preference.mjs",
-      "dependencies": ["scripts/lib/local-cli-paths.mjs"],
+      "dependencies": [
+        "scripts/lib/local-cli-paths.mjs"
+      ],
       "purpose": "管理参考片第二意见偏好，默认关闭",
       "priority": "P3",
       "optional": true
     },
     "localCliSandbox": {
       "script": "scripts/local-cli-sandbox.mjs",
-      "dependencies": ["scripts/lib/local-cli-paths.mjs"],
+      "dependencies": [
+        "scripts/lib/local-cli-paths.mjs"
+      ],
       "purpose": "探测本地助手，经确认后仅追加目录只读规则",
       "priority": "P3",
       "optional": true
@@ -146,14 +184,20 @@
     },
     "localTranscription": {
       "script": "scripts/local-transcribe.mjs",
-      "dependencies": ["scripts/lib/local-asr.mjs", "scripts/lib/local-asr.py"],
+      "dependencies": [
+        "scripts/lib/local-asr.mjs",
+        "scripts/lib/local-asr.py"
+      ],
       "purpose": "本地音视频转写默认 large-v3，复用已有环境，按配置和授权安装",
       "priority": "P3",
       "optional": true
     },
     "socialMedia": {
       "script": "scripts/fetch-ego-media.mjs",
-      "dependencies": ["scripts/lib/ego-media-page.mjs", "scripts/lib/public-media.mjs"],
+      "dependencies": [
+        "scripts/lib/ego-media-page.mjs",
+        "scripts/lib/public-media.mjs"
+      ],
       "purpose": "按平台取得授权作品的字幕或音频并校验，支持本地导入",
       "priority": "P2"
     },
@@ -179,8 +223,37 @@
     },
     "kbEngine": {
       "script": "scripts/kb-engine.mjs",
-      "dependencies": ["scripts/lib/kb-index.mjs", "scripts/lib/kb-http.mjs", "scripts/lib/kb-frontmatter.mjs", "scripts/lib/kb-path.mjs"],
+      "dependencies": [
+        "scripts/lib/kb-index.mjs",
+        "scripts/lib/kb-http.mjs",
+        "scripts/lib/kb-frontmatter.mjs",
+        "scripts/lib/kb-path.mjs",
+        "scripts/lib/kb-vector.mjs",
+        "scripts/lib/kb-embed.mjs",
+        "scripts/lib/kb-private.mjs"
+      ],
       "purpose": "本地知识库引擎（FTS5 全文检索/消化卡候选）",
+      "priority": "P2",
+      "optional": true
+    },
+    "kbCompile": {
+      "script": "scripts/kb-compile.mjs",
+      "dependencies": [
+        "scripts/lib/kb-embed.mjs",
+        "scripts/lib/kb-index.mjs",
+        "scripts/lib/kb-vector.mjs"
+      ],
+      "purpose": "知识库向量编译子进程（pending→vec0 分批事务、compile.lock）",
+      "priority": "P2",
+      "optional": true
+    },
+    "kbMcp": {
+      "script": "scripts/kb-mcp.mjs",
+      "dependencies": [
+        "scripts/lib/kb-index.mjs",
+        "scripts/lib/kb-path.mjs"
+      ],
+      "purpose": "知识库 MCP（stdio；kb_search/kb_get_doc）",
       "priority": "P2",
       "optional": true
     }

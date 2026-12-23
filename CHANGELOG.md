@@ -2,6 +2,12 @@
 
 本文件记录 `dsbot-hive` 的版本演进。版本号遵循 SemVer；每条必须写明「课次 ↔ 版本」兼容性，避免升级打断在读学员。
 
+## 2.14.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
+
+Windows 五缺陷必修（win_native.handle 4 处 flags 错位、hive.ps1 py -0p 正则、hive.py -I 管道中文、lock_home ACL/POSIX 位、_sid_allowed 认 OWNER RIGHTS）+ 静态守卫与 Windows CI。
+知识库 Tier 2 扩展：sqlite-vec 0.1.9 精确向量检索（512d，随包平台资产，缺件 fail-open 回 FTS5）+ bge-small-zh-v1.5 ONNX 本地嵌入（model install 按需）+ 编译子进程与 compile.lock 崩溃回收 + 私密库检索（独立 stateDir/token/assertPrivateVault 三层隔离）+ stdio 知识库 MCP（kb_search/kb_get_doc）+ 查询嵌入 worker + RRF hybrid 排序 + 2.13.0 写回自愈（v1→v2 只加表、三重校验、needsRebuild 降级重编）。
+schema 2 不升 3；index.sqlite user_version 1→2（只加表加 meta）；缺扩展/缺模型一律 fail-open。
+
 ## 2.13.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
 
 知识库引擎 Tier 2 最小闭环：SQLite FTS5 全文索引（node:sqlite）+ kb-engine CLI（status/index/search/digest-candidates/serve/verify）+ 本机回环只读 HTTP（/health /search /docs/:id /inspirations）+ 每日消化卡候选（只写 10_Wiki/_Proposed/）。降级：无 FTS5 → LIKE scan；无模型仍可用。默认只索引主库，private 双向隔离，WAL 伴随文件 0600。

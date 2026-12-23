@@ -1,18 +1,18 @@
 {
   "artifacts": {
-    "849848b7f8444c47bfb829186bb8ca1c579f7dacfa377d67dc15e5aa9dcc51b2": [
+    "f7bd1847e3264b0d6522d347fa18786923488c18334b94a2141e349ab1afb54a": [
       "26.13.0",
       "public",
-      "8f77de7672e9a30420ca761b8b21f1731b19073ef27b0d4e1b92219de2504288",
+      "2e28250e57ef735c7190b891fd44adf2deffa22a6acfd783640e51bf704f8f29",
       "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85",
-      "acccc1c32300d3309998e1cdecf6e22459ca3911c6c197882cb34bbfc8832c12"
+      "bad1410cc394ec294bcb523f35d0725e148f9d6b790e393d5d8cd8cbdfbee94b"
     ],
-    "f5d360c845aed4dc138cf05f00129fb6b6c1970f5bf46c58ed5aa6d7823dab84": [
+    "54208e5824ad80496442cba7effa4e7c0d3c7b9fe9b8afdcb1bebb2ca9e0fed9": [
       "26.13.0",
       "plugin",
-      "48bae5aae5ba87374cde18428ec4517b69ac0c724634f280f9e43834a5bacb60",
+      "11ac478839bd42736cfca2a5f31e58d6c6305d0f793c0b97feb949d111d627ee",
       "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85",
-      "088225ff480c1ae1f031b32fa6d75a7001c54a725fa52833a898c36f76cf5d6e"
+      "b6c451d625f0c4c4566e3062ab0cad1bd7e54adbdee6c0bb53f8829628dc97b8"
     ]
   },
   "baselines": {
@@ -75,6 +75,16 @@
         "objects/baselines/2.12.0-plugin.json",
         "79ad96c02d1354e3d5a1532e64b05e62c3a5c2f0fcd2e732ee9dc43a8af473c1"
       ]
+    },
+    "2.13.0": {
+      "public": [
+        "objects/baselines/2.13.0-public.json",
+        "6f68a9e7d0ffd3ebd4d2881c6e5eb9bb25d59a769e37cccdcde391e3de2d82f6"
+      ],
+      "plugin": [
+        "objects/baselines/2.13.0-plugin.json",
+        "82f371ac73c4da641690e107c572c86a47e68cce402cd19601135aae95535d4a"
+      ]
     }
   },
   "channel": "stable",
@@ -100,14 +110,14 @@
   "sha256": "f422f9c347dbca390ed0d2df243cde1cc51e54cc99c7b34dcec80fa878cd9671",
   "source": "https://github.com/OldBulls/dsbot-hive",
   "tools": {
-    "hive-check.mjs": "5e65a5ba9b2bf09a6894b08e345305d6fe4993ed63ae25de3f5f6da8b1d73452",
+    "hive-check.mjs": "b153baa16507e6d79b8d2aa4c3a35373ac21e2bad6b2c7751c81311e32392d9c",
     "hive-handoff.py": "6ceecd5e03abd66bcaf1ca0ab56cb2d42cb3ccf1edb8c3efd5c13161a6181947",
-    "hive.ps1": "ce2b5fbd71feb1b37bbca3d2a2c8b79bca9f39c470e9764a2a37fc610c98feaf",
+    "hive.ps1": "518850d581d551510d5d8ea9a10a4f3e6e0153d88f83ede7d5bee6392f265cc7",
     "hive.sh": "d4f6113255cecac9d796172e50fe741d002bc50458ba32f9866ea0972a287c22",
     "hive_upgrade.py": "62c45bcba3743da8b43d354ff37db3b1add642afa287809f6dcd511d1019da69",
-    "portable.py": "e1180f47b9412bcfa0ce58d00e9c00c7f4bf58764215f6008312f6109f8775bb",
+    "portable.py": "d17014598d9389a9456fca54e52f83fba0759cfea4e8506c89c5d294d180d940",
     "unix_native.py": "8cecf2e744686f82c97a1898211d6c1bad900153a92ae6042f05123080493ad7",
-    "win_native.py": "5a907913fd82941b83aaab3127ab13740072df62457ae3b84c67fbed49932cdb"
+    "win_native.py": "81afabb3dca30f60901633d87b66fd0abeeed43a9df4dcbb3c05e050c0d6d517"
   },
   "upgrade_from": [
     "2.9.1",
@@ -115,9 +125,10 @@
     "2.10.1",
     "2.10.2",
     "2.11.0",
-    "2.12.0"
+    "2.12.0",
+    "2.13.0"
   ],
-  "version": "2.13.0",
+  "version": "2.14.0",
   "channels": {
     "preview": {
       "path": "preview/",

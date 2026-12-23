@@ -15,7 +15,8 @@ function Get-PythonCandidates {
   try {
     $py0 = & py -0p 2>$null
     foreach ($line in $py0) {
-      if ($line -match '\s(.*python.*\.exe)\s') { $list += $Matches[1] }
+      $tok = ($line -split '\s+' | Where-Object { $_ } | Select-Object -Last 1)
+      if ($tok -and $tok -match '^[A-Za-z]:\\' -and $tok -match '\.exe$') { $list += $tok }
     }
   } catch {}
   try {
@@ -37,6 +38,6 @@ foreach ($cand in (Get-PythonCandidates)) {
   } catch { continue }
 }
 if (-not $chosen) { Write-Output '缺 Python 3.10 及以上解释器（已排除应用商店空壳），保持原状'; exit 1 }
-$passArgs = @('-IBu', (Join-Path $base 'hive.py')) + @($args)
+$passArgs = @('-X','utf8','-IBu', (Join-Path $base 'hive.py')) + @($args)
 $prompt | & $chosen @passArgs
 exit $LASTEXITCODE

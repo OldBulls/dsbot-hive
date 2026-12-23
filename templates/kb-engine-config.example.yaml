@@ -1,4 +1,4 @@
-# dsbot-hive 2.13.0 · 本地知识库引擎（kb-engine）真实配置契约（可照抄）
+# dsbot-hive 2.14.0 · 本地知识库引擎（kb-engine）真实配置契约（可照抄）
 # 安全红线：本文件不写任何明文 API Key / Token；token 由 serve 首次启动时随机生成到 tokenFile（0600）。
 
 server:
@@ -22,3 +22,21 @@ index:
 digest:
   limit: 3                                 # digest-candidates --write-proposals 默认条数
   proposed_dir: "10_Wiki/_Proposed"        # 只写这里，绝不写 10_Wiki/Digests
+
+# 2.14.0 可选增量（缺扩展/模型一律 fail-open 回 FTS5）
+vector:
+  extension_asset: "assets/sqlite-vec/<platform>/vec0.<ext>"   # MIT，SHA 见 manifest.json
+  ext_install: "node scripts/kb-engine.mjs ext install --mirror github|cn --file <path>"
+  dim: 512
+  model: "BAAI/bge-small-zh-v1.5"                             # 不随基础包；model install 按需
+  model_install: "node scripts/kb-engine.mjs model install --mirror hf-mirror|modelscope --file <dir>  # 同时建 venv（model venv 可单装）"
+  compile: "node scripts/kb-engine.mjs compile --batch 64"     # 子进程 + compile.lock（崩溃 stale 接管）
+  rrf: "0.6/(60+rank_f) + 0.4/(60+rank_v)"
+  query_embed_timeout_ms: 3000
+private:
+  state_dir: "~/.dsbot-hive/kb-private"                        # 0700/0600，独立 token，与 public 不重叠
+  cli: "node scripts/kb-engine.mjs private <status|index|search|verify|compile|serve>"
+  serve_port: 8791
+  mcp_exposes_private: false
+mcp:
+  command: "node scripts/kb-engine.mjs mcp"                    # stdio JSON-RPC 2.0，仅 kb_search/kb_get_doc

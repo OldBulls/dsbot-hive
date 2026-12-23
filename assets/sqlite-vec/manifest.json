@@ -1,0 +1,33 @@
+{
+ "name": "sqlite-vec",
+ "version": "0.1.9",
+ "license": "MIT",
+ "source": "https://github.com/asg017/sqlite-vec",
+ "platforms": {
+  "darwin-arm64": {
+   "file": "darwin-arm64/vec0.dylib",
+   "sha256": "193e480c50b59a55977d166f4aaf0e1bc8832d6963516e5950f39e4d2ce0b793",
+   "size": 161896
+  },
+  "darwin-x86_64": {
+   "file": "darwin-x86_64/vec0.dylib",
+   "sha256": "d39d33d16d302d57440d9a9cdbe3cc095e8324aa96b979b5171f545a6346996d",
+   "size": 127632
+  },
+  "linux-x86_64": {
+   "file": "linux-x86_64/vec0.so",
+   "sha256": "5923730861b86c707cca5602b5f91092f9e52a46706dbc6e269fd4bb9c4498e8",
+   "size": 159816
+  },
+  "linux-aarch64": {
+   "file": "linux-aarch64/vec0.so",
+   "sha256": "0b84cbd06418ca3040827deddd650539be05be0f657952426b926c8606217437",
+   "size": 156520
+  },
+  "win32-amd64": {
+   "file": "win32-amd64/vec0.dll",
+   "sha256": "fcf98662a7ad9dce394b96a88f91032047823831b951c76636787c312a6476e6",
+   "size": 289280
+  }
+ }
+}

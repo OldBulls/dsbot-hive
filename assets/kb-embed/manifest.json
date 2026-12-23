@@ -1,0 +1,39 @@
+{
+ "name": "bge-small-zh-v1.5",
+ "dim": 512,
+ "license": "Apache-2.0",
+ "source": "https://huggingface.co/onnx-community/bge-small-zh-v1.5-ONNX",
+ "revision": "9507db33464b5da99a532ac26b2a251767cbc62b",
+ "note": "2.14.0 施工期实测：hf-mirror 与 ModelScope 两镜像各下载一次、5 个文件逐文件 sha256 完全一致（证据 证据/kb-embed-下载/download-evidence.json）。ONNX 为 onnx-community/bge-small-zh-v1.5-ONNX（BAAI/bge-small-zh-v1.5 的 ONNX 转换，Apache-2.0）。",
+ "mirrors": {
+  "hf-mirror": "https://hf-mirror.com/onnx-community/bge-small-zh-v1.5-ONNX/resolve/main",
+  "modelscope": "https://www.modelscope.cn/models/onnx-community/bge-small-zh-v1.5-ONNX/resolve/master"
+ },
+ "files": {
+  "model.onnx": {
+   "sha256": "69b353bb2aa2d09ab606ddbbc35437b03c843615a6bff28216a37fee7309c2aa",
+   "size": 41689,
+   "path": "onnx/model.onnx"
+  },
+  "model.onnx_data": {
+   "sha256": "e72da961b03613124aa11317470c995ca197651a9d7f6be2b0e90aad92f71df0",
+   "size": 94765056,
+   "path": "onnx/model.onnx_data"
+  },
+  "tokenizer.json": {
+   "sha256": "3d09c84ebd10306706a79a8276b3ab736a40d8ec03251c7639f4e52c3a1a4f8e",
+   "size": 362603,
+   "path": "tokenizer.json"
+  },
+  "tokenizer_config.json": {
+   "sha256": "7e3bd6113f18c20975eaa8e8cc03c95b727fd83d6357f8e171e22b3736bf706d",
+   "size": 414,
+   "path": "tokenizer_config.json"
+  },
+  "config.json": {
+   "sha256": "34fa1ea6278c257de3cc8ce7e9bdc48647b802145a9da0fc32e95db620efd04f",
+   "size": 904,
+   "path": "config.json"
+  }
+ }
+}

@@ -70,7 +70,7 @@ def _sid_is(subject,sid):
 
 def _sid_allowed(subject):
     if _sid_is(subject,user): return True
-    for name in ('S-1-5-18','S-1-5-32-544','S-1-3-0'):
+    for name in ('S-1-5-18','S-1-5-32-544','S-1-3-0','S-1-3-4'):  # S-1-3-4=OWNER RIGHTS（语义为对象所有者）
         sid=V()
         if not api(A,'ConvertStringSidToSidW',B,W,V)(name,R(sid)): continue
         try:
@@ -187,7 +187,7 @@ def _raw_handle(h):
     return [h] if isinstance(h,int) else h
 
 def identity(p):
-    with handle(p,0x20080,7,0x02100000) as h:
+    with handle(p,0x20080,7,flags=0x02100000) as h:
         if not checked_existing(h): raise ValueError('实体身份待核')
         return _file_info(h)[0]
 
@@ -226,7 +226,7 @@ def owner_ok_existing(obj):
         h=V(msvcrt.get_osfhandle(obj))
         checked_existing(h)
         return True
-    with handle(obj,0x20080,7,0x02100000) as h:
+    with handle(obj,0x20080,7,flags=0x02100000) as h:
         checked_existing(h)
     return True
 
@@ -257,18 +257,41 @@ def lock_fd(fd):
     import msvcrt
     h=V(msvcrt.get_osfhandle(fd))
     ov=c.create_string_buffer(32)
-    if not api(K,'LockFileEx',B,V,D,D,D,V)(h,3,0,1,0,ov):
+    if not api(K,'LockFileEx',B,V,D,D,D,D,V)(h,3,0,1,0,ov):  # 6 参：h,flags,reserved,low,high,overlapped
         e=c.get_last_error()
         if e in (33,158): raise BlockingIOError('已有占用')
         raise c.WinError(e)
 
+def create_lock_file(path):
+    """win32 私有 DACL 的 .lock：CREATE_NEW(private) 新建；已存在则打开既有并 checked_existing 验私有 DACL。
+    返回 (fd, created)。供 portable.lock_home 的 win32 分支使用。"""
+    import msvcrt
+    with private() as attr:
+        h=openfile(str(path),0x40020080,0,attr,1,0x02200000,None)
+    if h==V(-1).value:
+        e=c.get_last_error()
+        if e in (80,183):
+            h=openfile(str(path),0x40020080,0,None,3,0x02200000,None)
+            if h==V(-1).value:
+                e2=c.get_last_error()
+                if e2==32: raise BlockingIOError('已有占用')
+                raise c.WinError(e2)
+            try: checked_existing(h)
+            except BaseException: close(h); raise
+            return msvcrt.open_osfhandle(h,0), False
+        if e==32: raise BlockingIOError('已有占用')
+        raise c.WinError(e)
+    try: checked(h)
+    except BaseException: close(h); raise
+    return msvcrt.open_osfhandle(h,0), True
+
 def sync_dir(p):
-    with handle(p,0x40000000,7,3,0x02200000) as h:
+    with handle(p,0x40000000,7,flags=0x02200000) as h:
         api(K,'FlushFileBuffers',B,V)(h)
 
 def node_owner_ok(p):
     """Node 可执行文件：当前用户或 Administrators 属主；组和其他人不可写。"""
-    with handle(p,0x20080,7,0x02100000) as h:
+    with handle(p,0x20080,7,flags=0x02100000) as h:
         owner,acl,sd=_security(h)
         try:
             if not (owner and _node_subject_allowed(owner)):

@@ -1,0 +1,76 @@
+name: w1830-a15-windows
+
+on:
+  push:
+    branches: [ w1830-a15-windows ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  portable:
+    name: portable-win-py${{ matrix.python }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.11', '3.12', '3.13', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - name: Show environment
+        shell: pwsh
+        run: |
+          python --version
+          node --version
+          $PSVersionTable.PSVersion.ToString()
+      - name: Run portable Windows tests
+        shell: pwsh
+        run: python scripts/test/win-a15/test-portable-win.py
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a15-portable-py${{ matrix.python }}
+          path: a15-result-portable-*.json
+          if-no-files-found: ignore
+
+  acl-pwsh:
+    name: acl-and-pwsh
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - name: ACL inheritance
+        shell: pwsh
+        continue-on-error: true
+        run: python scripts/test/win-a15/test-acl-inherit.py
+      - name: hive.ps1 via pwsh
+        shell: pwsh
+        continue-on-error: true
+        run: pwsh -NoProfile -File scripts/test/win-a15/test-hive-ps1.ps1
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: a15-acl-pwsh
+          path: |
+            a15-result-acl.json
+            a15-result-ps1.json
+          if-no-files-found: ignore

@@ -5,6 +5,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {parseFrontmatter, fmString, fmScore} from './kb-frontmatter.mjs';
 import {assertVault, isInside, safeRelPath, safeSlug, openExclusiveNoFollow, listVaultFiles, obsDocId, KbPathError} from './kb-path.mjs';
+import {loadVec, validVecCount, vec0RowCount, hasVecTable, vecDeleteByPath} from './kb-vector.mjs';
+import {assertPrivateVault} from './kb-private.mjs';
 
 let DatabaseSync = null;
 let sqliteErr = null;
@@ -48,13 +50,12 @@ export function openIndex(stateDir, {readOnly = false} = {}) {
   const oldUmask = process.umask(0o077);
   let db;
   try {
-    db = new DatabaseSync(file, {readOnly});
+    db = new DatabaseSync(file, {readOnly, allowExtension: true});
   } finally { process.umask(oldUmask); }
   if (!readOnly) {
     db.exec('PRAGMA journal_mode=WAL');
     db.exec('PRAGMA synchronous=NORMAL');
     db.exec('PRAGMA busy_timeout=3000');
-    db.exec('PRAGMA user_version=1');
     db.exec(`CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS files(
         path TEXT PRIMARY KEY, sha256 TEXT NOT NULL, size INTEGER NOT NULL, mtime_ms INTEGER NOT NULL,
@@ -64,9 +65,33 @@ export function openIndex(stateDir, {readOnly = false} = {}) {
         chunk_id INTEGER PRIMARY KEY, path TEXT NOT NULL, ord INTEGER NOT NULL,
         heading TEXT NOT NULL DEFAULT '', text TEXT NOT NULL, char_start INTEGER NOT NULL, char_end INTEGER NOT NULL);
       CREATE INDEX IF NOT EXISTS chunks_path ON chunks(path);`);
+    // 2.14.0 v1→v2：只加表与 meta 键（vec_chunks 元数据表；vec0_chunks 仅扩展加载成功时建）
+    db.exec(`CREATE TABLE IF NOT EXISTS vec_chunks(
+      chunk_id INTEGER PRIMARY KEY, path TEXT NOT NULL, dim INTEGER NOT NULL, model TEXT NOT NULL,
+      sha256 TEXT NOT NULL, created_at INTEGER NOT NULL);`);
     if (probeFts5()) {
       try { db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(heading, text, tokenize='trigram')"); } catch {}
     }
+    // 2.14.0 §5.1 rule3：读旧状态（可能被 2.13.0 写回 user_version=1/schema=1/engine=2.13.0）→ 降级 fts + needsRebuild
+    let prevUv = 1; try { prevUv = Number(db.prepare('PRAGMA user_version').get().user_version) || 0; } catch {}
+    const prevEngine = getMeta(db, 'engine_version');
+    const prevSchema = Number(getMeta(db, 'schema_version') || 0);
+    const downgraded = prevUv < 2 || (prevEngine && prevEngine !== '2.14.0') || (prevSchema && prevSchema < 2);
+    let vec = {ok: false};
+    try { vec = loadVec(db); } catch {}
+    if (vec.ok) {
+      try { db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS vec0_chunks USING vec0(chunk_id INTEGER PRIMARY KEY, embedding float[512] distance_metric=cosine)"); }
+      catch { vec = {ok: false}; }
+    }
+    setMeta(db, 'vector_extension', vec.ok ? String(vec.version || 'sqlite-vec') : 'none');
+    if (downgraded) { setMeta(db, 'vector_mode', 'fts'); setMeta(db, 'vector_needs_rebuild', '1'); }
+    else if (!getMeta(db, 'vector_mode')) setMeta(db, 'vector_mode', 'fts');
+    if (!getMeta(db, 'vector_model')) setMeta(db, 'vector_model', 'none');
+    if (!getMeta(db, 'vector_dim')) setMeta(db, 'vector_dim', '0');
+    if (!getMeta(db, 'vector_built_chunks')) setMeta(db, 'vector_built_chunks', '0');
+    db.exec('PRAGMA user_version=2');
+  } else {
+    try { loadVec(db); } catch {}   // readOnly 也要加载扩展才能读 vec0_chunks（hybrid/verify）
   }
   chmodDb(file);
   return {db, file, dir};
@@ -77,6 +102,34 @@ export function setMeta(db, k, v) {
 }
 export function getMeta(db, k) {
   try { const r = db.prepare('SELECT value FROM meta WHERE key=?').get(k); return r ? r.value : null; } catch { return null; }
+}
+
+export function getUserVersion(db) { try { return Number(db.prepare('PRAGMA user_version').get().user_version) || 0; } catch { return 0; } }
+
+export function pendingCount(db) {
+  if (!hasVecTable(db)) return 0;
+  try {
+    return db.prepare(`SELECT COUNT(*) c FROM chunks c JOIN files f ON f.path=c.path
+      LEFT JOIN vec_chunks v ON v.chunk_id=c.chunk_id AND v.path=c.path AND v.sha256=f.sha256
+      WHERE v.chunk_id IS NULL`).get().c;
+  } catch { return 0; }
+}
+
+// 2.14.0 §5.1 生效向量状态：三条全成立且 pending=0 才 hybrid，否则一律 fts
+export function effectiveVectorState(db) {
+  const uv = getUserVersion(db);
+  const engine = getMeta(db, 'engine_version') || '';
+  const schema = Number(getMeta(db, 'schema_version') || 0) || 0;
+  const stored = getMeta(db, 'vector_mode') || 'fts';
+  const built = Number(getMeta(db, 'vector_built_chunks') || 0) || 0;
+  const flag = getMeta(db, 'vector_needs_rebuild') === '1';
+  const valid = validVecCount(db); const v0 = vec0RowCount(db); const pending = pendingCount(db);
+  const needsRebuild = flag || uv < 2 || (engine && engine !== '2.14.0') || (schema && schema < 2);
+  let mode = 'fts';
+  if (!needsRebuild && stored === 'hybrid' && built === valid && valid > 0 && v0 === valid && pending === 0) mode = 'hybrid';
+  return {mode, storedMode: stored, needsRebuild, extension: getMeta(db, 'vector_extension') || 'none',
+    model: getMeta(db, 'vector_model') || 'none', dim: Number(getMeta(db, 'vector_dim') || 0) || 0,
+    builtChunks: built, validChunks: valid, vec0Rows: v0, pending};
 }
 
 // ---- 切片：按 Markdown 标题切块；>1200 字符按空行再分 ----
@@ -119,8 +172,8 @@ export function chunkMarkdown(body) {
 }
 
 // ---- 索引 ----
-export function indexVault({vault, stateDir, includeInbox = false, state = null}) {
-  const vaultReal = assertVault(vault, state);
+export function indexVault({vault, stateDir, includeInbox = false, state = null, mode = 'public'}) {
+  const vaultReal = mode === 'private' ? assertPrivateVault(vault, state) : assertVault(vault, state);
   const o = openIndex(stateDir);
   const {db, file} = o;
   const t0 = Date.now();
@@ -133,7 +186,7 @@ export function indexVault({vault, stateDir, includeInbox = false, state = null}
     let raw; let st;
     try { st = fs.statSync(path.join(vaultReal, rel)); raw = fs.readFileSync(path.join(vaultReal, rel)); } catch { continue; }
     const {data, body} = parseFrontmatter(raw.toString('utf8'));
-    if (String(data.sensitivity || '').toLowerCase() === 'private') { skipped++; continue; }
+    if (mode !== 'private' && String(data.sensitivity || '').toLowerCase() === 'private') { skipped++; continue; }
     seen.set(rel, {sha: sha(raw), size: st.size, mtime: Math.round(st.mtimeMs), data, body});
   }
   const prev = new Map(db.prepare('SELECT path,sha256,size,mtime_ms FROM files').all().map((r) => [r.path, r]));
@@ -141,6 +194,7 @@ export function indexVault({vault, stateDir, includeInbox = false, state = null}
   const delChunks = (rel) => {
     if (fts) db.prepare('DELETE FROM chunks_fts WHERE rowid IN (SELECT chunk_id FROM chunks WHERE path=?)').run(rel);
     db.prepare('DELETE FROM chunks WHERE path=?').run(rel);
+    try { vecDeleteByPath(db, rel); } catch {}   // 2.14.0 §5.1 rule2：改/删 chunk 同步清 vec 行
   };
   const insFile = db.prepare('INSERT INTO files(path,sha256,size,mtime_ms,title,doc_type,value_score,sensitivity) VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(path) DO UPDATE SET sha256=excluded.sha256,size=excluded.size,mtime_ms=excluded.mtime_ms,title=excluded.title,doc_type=excluded.doc_type,value_score=excluded.value_score,sensitivity=excluded.sensitivity');
   const insChunk = db.prepare('INSERT INTO chunks(path,ord,heading,text,char_start,char_end) VALUES (?,?,?,?,?,?)');
@@ -164,7 +218,8 @@ export function indexVault({vault, stateDir, includeInbox = false, state = null}
       }
     }
     for (const rel of prev.keys()) if (!seen.has(rel)) { delChunks(rel); db.prepare('DELETE FROM files WHERE path=?').run(rel); removed++; }
-    setMeta(db, 'schema_version', '1'); setMeta(db, 'engine_version', '2.13.0');
+    setMeta(db, 'schema_version', '2'); setMeta(db, 'engine_version', '2.14.0');
+    if (mode === 'private') setMeta(db, 'private', '1'); else if (getMeta(db, 'private') === null) setMeta(db, 'private', '0');
     setMeta(db, 'vault_path', vaultReal); setMeta(db, 'built_at', String(Date.now()));
     setMeta(db, 'fts5', fts ? '1' : '0'); setMeta(db, 'last_index_ms', String(Date.now() - t0));
     db.exec('COMMIT');
@@ -181,7 +236,45 @@ export function indexVault({vault, stateDir, includeInbox = false, state = null}
 // ---- 检索 ----
 function likeEscape(s) { return String(s).replace(/\\/g, '\\\\').replace(/%/g, '\\%').replace(/_/g, '\\_'); }
 
-export function searchIndex({stateDir, query, limit = 10}) {
+function mapHit(h) {
+  return {doc_id: obsDocId(h.path), path: h.path, title: h.title || '', heading: h.heading || '',
+    snippet: h.snip || '', score: Number(h.score) || 0, sha256: h.sha256 || '', doc_type: h.doc_type || ''};
+}
+
+// §6.7 hybrid 排序（写死）：K=max(40,limit*4)；score = 0.6/(60+rank_f) + 0.4/(60+rank_v)；三重校验后才计分
+function hybridMerge(db, ftsRows, qvec, K, lim) {
+  const vr = loadVec(db);
+  if (!vr.ok) return null;
+  const bytes = Buffer.from(qvec.buffer, qvec.byteOffset, qvec.byteLength);
+  const vrows = db.prepare('SELECT chunk_id, distance FROM vec0_chunks WHERE embedding MATCH ? AND k = ?').all(bytes, Math.max(K * 2, 100));
+  const q = db.prepare(`SELECT c.chunk_id, c.path, c.heading, c.text, f.sha256, f.doc_type, f.title
+      FROM chunks c JOIN files f ON f.path = c.path
+      JOIN vec_chunks v ON v.chunk_id = c.chunk_id AND v.path = c.path AND v.sha256 = f.sha256
+     WHERE c.chunk_id = ?`);
+  const vtop = [];
+  for (const r of vrows) { const x = q.get(r.chunk_id); if (x) vtop.push(x); if (vtop.length >= K) break; }
+  if (!vtop.length) return null;
+  const fRank = new Map(); ftsRows.forEach((r, i) => { if (!fRank.has(r.chunk_id)) fRank.set(r.chunk_id, i + 1); });
+  const vRank = new Map(); vtop.forEach((r, i) => vRank.set(r.chunk_id, i + 1));
+  const byId = new Map(); for (const r of ftsRows) byId.set(r.chunk_id, r);
+  for (const r of vtop) if (!byId.has(r.chunk_id)) byId.set(r.chunk_id, r);
+  const merged = [];
+  for (const id of new Set([...fRank.keys(), ...vRank.keys()])) {
+    const fr = fRank.has(id) ? fRank.get(id) : Infinity;
+    const vrr = vRank.has(id) ? vRank.get(id) : Infinity;
+    const score = (fr < Infinity ? 0.6 / (60 + fr) : 0) + (vrr < Infinity ? 0.4 / (60 + vrr) : 0);
+    merged.push({id, fr, vrr, score, min: Math.min(fr, vrr), path: byId.get(id).path});
+  }
+  merged.sort((a, b) => (b.score - a.score) || (a.min - b.min) || String(a.path).localeCompare(String(b.path)));
+  return merged.slice(0, lim).map((m) => {
+    const h = byId.get(m.id);
+    return {...mapHit(h), score: Number(m.score.toFixed(6)), hybrid_score: Number(m.score.toFixed(6)),
+      fts_rank: m.fr === Infinity ? null : m.fr, vec_rank: m.vrr === Infinity ? null : m.vrr};
+  });
+}
+
+export function searchIndex({stateDir, query, limit = 10, vector = 'auto', qvec = null, mode: accessMode = 'public', vault = null, state = null}) {
+  if (accessMode === 'private' && vault) assertPrivateVault(vault, state);
   const lim = Math.max(1, Math.min(50, Number(limit) || 10));
   const q = String(query || '').trim();
   if (!q) return {query: q, mode: 'scan', total: 0, hits: []};
@@ -189,40 +282,48 @@ export function searchIndex({stateDir, query, limit = 10}) {
   if (!o) return {query: q, mode: 'scan', total: 0, hits: []};
   const {db} = o;
   const fts5 = getMeta(db, 'fts5') === '1';
-  let hits = []; let mode = 'scan';
+  let mode = 'scan';
+  let rows = [];
+  let vs = null; try { vs = effectiveVectorState(db); } catch {}
+  const hybridWanted = vector !== 'off' && vs && vs.mode === 'hybrid' && qvec && fts5 && q.length >= 3;
+  const K = hybridWanted ? Math.max(40, lim * 4) : lim;
   if (fts5 && q.length >= 3) {
     try {
       const phrase = '"' + q.replace(/"/g, '""') + '"';
-      const rows = db.prepare(`SELECT c.chunk_id, c.path, c.heading, c.text, f.sha256, f.doc_type, f.title,
+      rows = db.prepare(`SELECT c.chunk_id, c.path, c.heading, c.text, f.sha256, f.doc_type, f.title,
         bm25(chunks_fts, 1.5, 1.0) AS score, snippet(chunks_fts, -1, '「', '」', '…', 24) AS snip
         FROM chunks_fts JOIN chunks c ON c.chunk_id = chunks_fts.rowid LEFT JOIN files f ON f.path = c.path
-        WHERE chunks_fts MATCH ? ORDER BY score LIMIT ?`).all(phrase, lim);
-      if (rows.length) { hits = rows; mode = 'fts'; }
+        WHERE chunks_fts MATCH ? ORDER BY score LIMIT ?`).all(phrase, K);
+      if (rows.length) mode = 'fts';
     } catch { /* fall through to LIKE */ }
   }
   if (mode === 'scan') {
     const pat = '%' + likeEscape(q) + '%';
-    const rows = db.prepare(`SELECT c.chunk_id, c.path, c.heading, c.text, f.sha256, f.doc_type, f.title
+    const rows2 = db.prepare(`SELECT c.chunk_id, c.path, c.heading, c.text, f.sha256, f.doc_type, f.title
       FROM chunks c LEFT JOIN files f ON f.path = c.path
       WHERE (c.heading || char(10) || c.text) LIKE ? ESCAPE '\\' ORDER BY c.path, c.ord LIMIT ?`).all(pat, lim);
-    hits = rows.map((r) => {
+    rows = rows2.map((r) => {
       const text = r.text || '';
       const i = text.toLowerCase().indexOf(q.toLowerCase());
       const snip = i >= 0 ? (i > 12 ? '…' : '') + text.slice(Math.max(0, i - 12), i + 24) + '…' : text.slice(0, 60) + '…';
       return {...r, score: 0, snip};
     });
   }
+  let out = null; const warnings = [];
+  if (mode === 'fts' && hybridWanted) {
+    try { const hy = hybridMerge(db, rows, qvec, K, lim); if (hy) { out = hy; mode = 'hybrid'; } }
+    catch (e) { warnings.push('KB_HYBRID_FALLBACK: ' + String(e.message || e).slice(0, 120)); }
+  }
+  if (!out) out = rows.slice(0, lim).map(mapHit);
   db.close();
-  const out = hits.map((h) => ({
-    doc_id: obsDocId(h.path), path: h.path, title: h.title || '', heading: h.heading || '',
-    snippet: h.snip || '', score: Number(h.score) || 0, sha256: h.sha256 || '', doc_type: h.doc_type || '',
-  }));
-  return {query: q, mode, total: out.length, hits: out};
+  const res = {query: q, mode, total: out.length, hits: out};
+  if (warnings.length) res.warnings = warnings;
+  return res;
 }
 
 export function verifyIndex(stateDir) {
   const o = openIndex(stateDir, {readOnly: true});
-  if (!o) return {ok: false, integrity: 'missing', files: 0, chunks: 0, ftsRows: 0, fts5: false};
+  if (!o) return {ok: false, integrity: 'missing', files: 0, chunks: 0, ftsRows: 0, fts5: false, userVersion: 0, vector: null};
   const {db} = o;
   let integrity = 'ok';
   try { integrity = db.prepare('PRAGMA integrity_check').get().integrity_check; } catch (e) { integrity = String(e.message || e); }
@@ -231,16 +332,24 @@ export function verifyIndex(stateDir) {
   const fts5 = getMeta(db, 'fts5') === '1';
   let ftsRows = 0; let ftsOk = true;
   try { if (fts5) ftsRows = db.prepare('SELECT COUNT(*) c FROM chunks_fts').get().c; } catch { ftsOk = false; }
+  let vs = null; try { vs = effectiveVectorState(db); } catch {}
+  const uv = getUserVersion(db);
   db.close();
-  const ok = integrity === 'ok' && (!fts5 || (ftsOk && ftsRows === chunks));
-  return {ok, integrity, files, chunks, ftsRows, fts5};
+  const baseOk = integrity === 'ok' && (!fts5 || (ftsOk && ftsRows === chunks));
+  let vectorOk = true;
+  if (vs && vs.storedMode === 'hybrid') vectorOk = vs.builtChunks === vs.validChunks && vs.vec0Rows === vs.builtChunks && vs.pending === 0;
+  return {ok: baseOk && vectorOk, integrity, files, chunks, ftsRows, fts5, userVersion: uv,
+    vector: vs ? {mode: vs.mode, storedMode: vs.storedMode, builtChunks: vs.builtChunks, validChunks: vs.validChunks, vec0Rows: vs.vec0Rows, needsRebuild: vs.needsRebuild} : null};
 }
 
-export function statusIndex({stateDir, vault = null}) {
+
+export function statusIndex({stateDir, vault = null, state = null}) {
   const file = path.join(path.resolve(stateDir), 'index.sqlite');
   const exists = fs.existsSync(file);
   let info = {path: file, exists, bytes: exists ? fs.statSync(file).size : 0, files: 0, chunks: 0, builtAt: null, integrity: 'missing'};
   let fts5 = false; let warnings = []; let ok = false;
+  let vector = {mode: 'fts', extension: 'none', model: 'none', dim: 0, builtChunks: 0, needsRebuild: false};
+  let queue = {pending: 0};
   if (exists) {
     try {
       const o = openIndex(stateDir, {readOnly: true}); const {db} = o;
@@ -252,19 +361,22 @@ export function statusIndex({stateDir, vault = null}) {
       let ftsOk = true;
       if (fts5) { try { ftsOk = db.prepare('SELECT COUNT(*) c FROM chunks_fts').get().c === info.chunks; } catch { ftsOk = false; } }
       ok = info.integrity === 'ok' && ftsOk;
+      try { const vs = effectiveVectorState(db); vector = {mode: vs.mode, extension: vs.extension, model: vs.model, dim: vs.dim, builtChunks: vs.builtChunks, needsRebuild: vs.needsRebuild}; queue = {pending: vs.pending}; } catch {}
       db.close();
     } catch (e) { warnings.push(String(e.message || e)); }
   }
   const perms = exists ? ['', '-wal', '-shm'].filter((s) => fs.existsSync(file + s)).map((s) => {
     try { return (fs.statSync(file + s).mode & 0o777).toString(8); } catch { return '?'; }
   }) : [];
-  return {ok, version: '2.13.0', vault, index: info, fts5, mode: fts5 ? 'fts' : 'scan', permsOk: perms.every((p) => p === '600'), warnings};
+  return {ok, version: '2.14.0', vault, index: info, fts5, mode: fts5 ? 'fts' : 'scan', vector, queue,
+    private: {configured: !!(state && (state.privateVaultPath || state.private_vault_path))},
+    permsOk: perms.every((p) => p === '600'), warnings};
 }
 
 // ---- 文档 ----
-export function getDoc(stateDir, id, {vault = null, state = null} = {}) {
+export function getDoc(stateDir, id, {vault = null, state = null, mode = 'public'} = {}) {
   if (!vault) throw new KbPathError('KB_VAULT_MISSING', '缺 vault 路径');
-  const vaultReal = assertVault(vault, state);
+  const vaultReal = mode === 'private' ? assertPrivateVault(vault, state) : assertVault(vault, state);
   const o = openIndex(stateDir, {readOnly: true});
   if (!o) throw new KbPathError('KB_NOT_FOUND', '索引不存在');
   const {db} = o;
