@@ -15,9 +15,20 @@ const EGO_TIMEOUT_MS = 120000;
 
 function resolveBin(name) {
   const bin = String(name || process.env.FLOW_EGO_BIN || 'ego-browser').trim() || 'ego-browser';
-  if (process.platform !== 'win32') return { cmd: bin, shell: false };
-  if (/\.exe$/i.test(bin)) return { cmd: bin, shell: false };
-  return { cmd: bin, shell: true };
+  const hasSep = /[\\/]/.test(bin) || path.isAbsolute(bin);
+  if (hasSep) {
+    if (!fs.existsSync(bin)) {
+      throw new FlowError('FLOW_UNAVAILABLE', `本机没有 ego-browser（路径不存在：${bin}）`);
+    }
+    if (process.platform !== 'win32' || /\.exe$/i.test(bin)) return { cmd: bin, shell: false };
+    return { cmd: bin, shell: true };
+  }
+  const resolved = commandExists(bin);
+  if (!resolved) {
+    throw new FlowError('FLOW_UNAVAILABLE', '本机没有 ego-browser（ego-lite）');
+  }
+  if (process.platform !== 'win32' || /\.exe$/i.test(resolved)) return { cmd: resolved, shell: false };
+  return { cmd: resolved, shell: true };
 }
 
 function commandExists(name) {
@@ -76,7 +87,10 @@ export function runEgoScript(script, { timeoutMs = EGO_TIMEOUT_MS, egoBin = null
   const r = shell
     ? spawnSync(`${/\s/.test(cmd) && !/^".*"$/.test(cmd) ? `"${cmd}"` : cmd} nodejs`, [], opts)
     : spawnSync(cmd, ['nodejs'], opts);
-  if ((r.error && r.error.code === 'ENOENT') || (process.platform === 'win32' && r.status === 9009)) {
+  if (
+    (r.error && r.error.code === 'ENOENT') ||
+    (process.platform === 'win32' && (r.status === 9009 || /is not recognized as an internal or external command|不是内部或外部命令/.test(String(r.stderr || ''))))
+  ) {
     throw new FlowError('FLOW_UNAVAILABLE', '本机没有 ego-browser（ego-lite）');
   }
   return r;

@@ -113,9 +113,13 @@ process.stdout.write(JSON.stringify({
     assert.equal(parsed.hasDoubleQuote, true);
     assert.equal(parsed.hasSingleQuote, true);
 
-    // 缺失二进制 → FLOW_UNAVAILABLE
+    // 缺失二进制（显式路径 + 裸命令名）→ 均抛 FLOW_UNAVAILABLE
     assert.throws(
       () => runEgoScript('console.log(1)', { egoBin: path.join(tmp, 'no-such-ego-bin-99999') }),
+      (err) => err && err.code === 'FLOW_UNAVAILABLE',
+    );
+    assert.throws(
+      () => runEgoScript('console.log(1)', { egoBin: 'no-such-ego-browser-cmd-99999' }),
       (err) => err && err.code === 'FLOW_UNAVAILABLE',
     );
   } finally {
