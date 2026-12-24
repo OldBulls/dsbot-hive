@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "platforms": {
+    "darwin-arm64": { "onnxruntime": "1.23.2", "tokenizers": "0.21.4", "numpy": "2.4.6" },
+    "darwin-x64": { "onnxruntime": "1.23.2", "tokenizers": "0.21.4", "numpy": "2.4.6" },
+    "linux-x64": { "onnxruntime": "1.32.0", "tokenizers": "0.21.4", "numpy": "2.4.6" },
+    "linux-arm64": { "onnxruntime": "1.23.2", "tokenizers": "0.21.4", "numpy": "2.4.6" },
+    "win32-x64": { "onnxruntime": "1.23.2", "tokenizers": "0.21.4", "numpy": "2.4.6" }
+  }
+}

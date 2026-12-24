@@ -12,7 +12,7 @@ const TOOLS = [
 
 export function mcpHandle(req, ctx) {
   const {id, method, params} = req || {};
-  if (method === 'initialize') return {jsonrpc: '2.0', id, result: {protocolVersion: '2024-11-05', capabilities: {tools: {}}, serverInfo: {name: 'dsbot-hive-kb', version: '2.14.0'}}};
+  if (method === 'initialize') return {jsonrpc: '2.0', id, result: {protocolVersion: '2024-11-05', capabilities: {tools: {}}, serverInfo: {name: 'dsbot-hive-kb', version: '2.15.0'}}};
   if (method === 'notifications/initialized' || id === undefined) return null;
   if (method === 'tools/list') return {jsonrpc: '2.0', id, result: {tools: TOOLS}};
   if (method === 'tools/call') {

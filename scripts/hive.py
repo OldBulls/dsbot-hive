@@ -17,8 +17,18 @@ exists=os.path.lexists
 def sha(b):return hashlib.sha256(b).hexdigest()
 def check(ok,msg='来源、身份或状态待核，停止并保留现场'):
     if not ok:raise SystemExit(msg)
+WIN_RESERVED={'CON','PRN','AUX','NUL',*(f'COM{i}' for i in range(1,10)),*(f'LPT{i}' for i in range(1,10))}
 def safe(p):
-    check(p.is_absolute() and p.resolve()==p and '..' not in p.parts)
+    check(p.is_absolute() and '..' not in p.parts)
+    if sys.platform=='win32':
+        s=str(p)
+        check(not s.startswith('\\\\'),'仅限本机盘符路径')
+        parts=p.parts[1:]
+        check(all(part and ':' not in part for part in parts),'不接受数据流写法')
+        check(all(part==part.rstrip(' .') for part in parts),'路径段不得以点或空格结尾')
+        check(all(part.split('.')[0].upper() not in WIN_RESERVED for part in parts),'不接受设备名')
+        return p
+    check(p.resolve()==p,'来源、身份或状态待核，停止并保留现场')
     return p
 def read(p):
     safe(p)

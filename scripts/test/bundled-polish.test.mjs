@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {verifyPolish, NAME, polishLinks} from '../lib/bundled-polish.mjs';
+import {copyTree} from '../lib/copy-tree.mjs';
 import {runUpgradeAudit} from '../upgrade-audit.mjs';
 import {createDsbotHiveSkillProvider} from '../../index.mjs';
 import {pathToFileURL} from 'node:url';
@@ -109,7 +110,8 @@ test('显式目录只写一处，包缺文件或被改动时阻止安装并保�
   assert.ok(links.every(f=>!fs.existsSync(f)));
   const copy = path.join(home,'副本');
   const nested = path.join(copy,'templates',NAME);
-  fs.cpSync(verifyPolish(root).dir,nested,{recursive:true});
+  const copied = copyTree(verifyPolish(root).dir,nested,{links:'error'});
+  assert.equal(copied.files,9);
   for (const file of ['SKILL.lock','SKILL.md']) fs.copyFileSync(path.join(root,file),path.join(copy,file));
   const provider = createDsbotHiveSkillProvider({packageRootUrl:pathToFileURL(copy + path.sep),
     skillMdUrl:pathToFileURL(path.join(copy,'SKILL.md'))});

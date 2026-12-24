@@ -204,7 +204,7 @@ test('A7 MCP：initialize/tools/list 仅 2 个 public 工具；tools/call 通', 
   K.indexVault({vault: v, stateDir: st});
   const ini = mcpHandle({id: 1, method: 'initialize', params: {}}, {stateDir: st, vault: v});
   assert.equal(ini.result.serverInfo.name, 'dsbot-hive-kb');
-  assert.equal(ini.result.serverInfo.version, '2.14.0');
+  assert.equal(ini.result.serverInfo.version, '2.15.0');
   const tl = mcpHandle({id: 2, method: 'tools/list'}, {stateDir: st, vault: v});
   assert.deepEqual(tl.result.tools.map((t) => t.name), ['kb_search', 'kb_get_doc']);
   const c1 = mcpHandle({id: 3, method: 'tools/call', params: {name: 'kb_search', arguments: {query: '知识库', limit: 3}}}, {stateDir: st, vault: v});

@@ -172,7 +172,7 @@ export async function extInstallFromMirror({mirror = 'github'} = {}) {
   const h = sha256(bin);
   const man = readManifest();
   const want = man && man.platforms && man.platforms[pk] && man.platforms[pk].sha256;
-  if (!want || h !== want) return {ok: false, reason: 'KB_EXT_SHA_MISMATCH', expected: want || null, got: h};
+  if (!want || h !== want) return {ok: false, reason: 'KB_EXT_SHA_MISMATCH', expected: want || null, got: h, mirror, platform: pk};
   const dst = path.join(EXT_HOME, pk, fn);
   fs.mkdirSync(path.dirname(dst), {recursive: true, mode: 0o700});
   fs.writeFileSync(dst + '.tmp', bin, {mode: 0o600}); fs.renameSync(dst + '.tmp', dst);

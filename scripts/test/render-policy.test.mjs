@@ -44,6 +44,18 @@ test('空环境和其他浏览器变量不启用真实渲染，显式错误配�
   assert.throws(()=>shellPath({WB_CHROME_PATH:file}));
 });
 
+test('D-5: win32 testEnv 回填 SystemRoot 且子 node 可启动；POSIX 保持空',t=>{
+  const home=fixture(t);
+  const env=testEnv(home,{});
+  if(process.platform==='win32'){
+    assert.ok(env.SystemRoot && env.SystemRoot.length>0,'win32 SystemRoot 非空');
+    const r=spawnSync(process.execPath,['-e','0'],{env,timeout:20000});
+    assert.equal(r.status,0,String(r.stderr||''));
+  }else{
+    assert.equal(env.SystemRoot,'');
+  }
+});
+
 test('旧母版在加载任何工作台用例之前被拒绝',async t=>{
   const dir=fixture(t),testDir=path.join(dir,'test');
   fs.mkdirSync(testDir);

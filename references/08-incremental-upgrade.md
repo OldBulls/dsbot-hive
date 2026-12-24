@@ -107,6 +107,14 @@ bot-roster.json(version)  vs  list_bots 实际在用的 Bot 阵型
 4. 核实际配置端口与服务版本；缺迁移时请本人停服备份并按工作台官方流程迁移、启动，复查迁移台账和健康。自测与实际端口健康分开验收。运行中服务、账号配置、自定义端口和业务代码不得擅动。
 5. 分目标报告差异和备份路径，重跑入口复核。补齐全局必需项前不写完成版本。
 
+### 八点六、升级备份完整性（2.15.0）
+
+- 工作台升级/回滚与 `update.mjs` 的全目录备份改用自研 `scripts/lib/copy-tree.mjs` 的 `copyTree`（不再用 `fs.cpSync`）：先出复制计划（`planDigest`），复制完逐项后置校验（`verified:'exact'|'subset'`），失败抛 `COPY_INCOMPLETE`，不会再「悄悄少复制」。
+- 每份备份根目录写 `.hive-backup-tree.json`：`{schema:1, createdAt, planDigest, files, dirs, bytes, links, dereferenced}`。`verifyBackup(backupDir)` 会重扫并对照 `planDigest/files/bytes`（清单自身不进摘要），不符即 `rollbackOk:false`，不再静默成功。**不要手工改这份清单**；源树自带同名文件会被 `BACKUP_MANIFEST_COLLISION` 拒绝。
+- 回滚（`rollback`）先 `verifyBackup`，再 `copyTree(..., {exclude:['.hive-backup-tree.json']})` 把备份恢复回 target（不把清单写回 target 根），随后照旧把 `addedFiles` 移进 `.upgrade/rollback-<stamp>/` 归档。备份缺件 → 明确失败且不改动目标。
+- 旧版（2.13/2.14 生成、没有 `.hive-backup-tree.json`）备份仍可回滚，只给 `BACKUP_TREE_MISSING` 警告（不宣称完整性已核对，也不拒绝兼容回滚）。
+- 链接（`links:'verbatim'`）在无建链接权限的机器上会降级为 dereference，计 `dereferenced` 并打 `COPY_LINK_DEREFERENCED` 警告；`install-skills` 的技能包用 `links:'error'`，遇链接直接 `COPY_LINK_REJECTED`。
+
 ## 九、收尾：经验整合与老版本升级体检（必须做）
 
 1. **官方与个人经验整合**：先 --dry-run，再经授权运行 `node <技能目录>/scripts/playbook-merge.mjs --json`（先备份，官方写受管 `_official/` 与整合索引，绝不覆盖 `~/.dsbot-hive/playbook-local/` 个人经验；详见 `references/20-update-prompt.md` 第 5 步）。

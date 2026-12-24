@@ -59,6 +59,10 @@ export function testEnv(home,env=process.env,root=bundledRoot) {
     PATH:path.dirname(process.execPath),SystemRoot:env.SystemRoot||'',
     TMPDIR:home,TEMP:home,TMP:home,APPDATA:home,LOCALAPPDATA:home,
     XDG_CONFIG_HOME:home,XDG_CACHE_HOME:home,CI:'1'};
+  if(process.platform==='win32'){
+    base.SystemRoot=env.SystemRoot||process.env.SystemRoot||'';
+    for(const k of ['windir','SystemDrive','ComSpec','PATHEXT']) if(process.env[k]!==undefined) base[k]=process.env[k];
+  }
   if (env.WB_CHROME_PATH?.trim()) base.WB_CHROME_PATH=shellPath(env,root);
   return base;
 }

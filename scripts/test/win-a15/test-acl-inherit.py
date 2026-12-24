@@ -115,6 +115,98 @@ def main():
                 and win_native.existing_ace_allowed(0, 0x00020000, False) is True)
     rec('acl-rule-units', ok_rules, 'existing_ace_allowed: trusted write→True / untrusted write→False / read-only→True')
 
+    # 7) D18 新增五例（A1/A4/A12 的 Windows 证据）---------------------------------
+    # 7.1 private-dir-child-inherit：OICI 私有目录 → 子文件继承用户 FA ACE
+    cd = td / 'child-inherit'
+    try:
+        portable.ensure_private_dir(cd)
+        ch = cd / 'child.txt'
+        ch.write_text('c', encoding='utf-8')
+        rec('private-dir-child-inherit', portable.private_ok_existing(ch) is True,
+            'ensure_private_dir → 子文件 private_ok_existing=True')
+    except Exception as e:
+        rec('private-dir-child-inherit', False, repr(e)[:200])
+
+    # 7.2 null-dacl-rejected：NULL DACL（所有人可访问）必须被 checked_existing 拒
+    nd = td / 'null-dacl.txt'
+    try:
+        nd.write_text('n', encoding='utf-8')
+        import ctypes
+        adv = ctypes.WinDLL('advapi32', use_last_error=True)
+        rc = adv.SetNamedSecurityInfoW(str(nd), 1, 4, None, None, None, None)
+        if rc != 0:
+            raise OSError('SetNamedSecurityInfoW rc=%d' % rc)
+        try:
+            win_native.owner_ok_existing(nd)
+            rec('null-dacl-rejected', False, 'NULL DACL 未被拒绝')
+        except ValueError:
+            rec('null-dacl-rejected', True, 'NULL DACL → ValueError（无 DACL）')
+    except Exception as e:
+        rec('null-dacl-rejected', False, repr(e)[:200])
+
+    # 7.3 read-ace-rejected：其他主体只读 ACE → private_ok_existing 也必须拒
+    ra = td / 'read-ace.txt'
+    try:
+        ra.write_text('r', encoding='utf-8')
+        subprocess.run(['icacls', str(ra), '/grant', '*S-1-1-0:(R)'], capture_output=True, text=True)
+        try:
+            portable.private_ok_existing(ra)
+            rec('read-ace-rejected', False, 'Everyone:(R) 未被拒绝')
+        except ValueError:
+            rec('read-ace-rejected', True, 'Everyone:(R) → ValueError（存在其他主体访问授权）')
+    except Exception as e:
+        rec('read-ace-rejected', False, repr(e)[:200])
+
+    # 7.4 ensure-private-dir-repair：2.14.0 无 OICI 私有目录 → ensure_private_dir 硬修
+    legacy = td / 'legacy-no-oici'
+    try:
+        with win_native.private(False) as attr:
+            win_native.ok(win_native.api(win_native.K, 'CreateDirectoryW', win_native.B, win_native.W, win_native.V)(
+                str(legacy), attr))
+        before_ok = True
+        try:
+            portable.private_dir_ok(legacy)
+        except Exception:
+            before_ok = False
+        portable.ensure_private_dir(legacy)
+        rec('ensure-private-dir-repair', (not before_ok) and portable.private_dir_ok(legacy) is True,
+            '2.14.0 无 OICI（before_ok=%s）→ ensure_private_dir 硬修 → private_dir_ok=True' % before_ok)
+    except Exception as e:
+        rec('ensure-private-dir-repair', False, repr(e)[:200])
+
+    # 7.5 channel-roundtrip：select('stable') → load 两次 → 私有 ACL；存量 flags==0 仍被 checked 接受
+    try:
+        env = dict(os.environ)
+        env['HOME'] = str(td)
+        env['USERPROFILE'] = str(td)
+        code = ("import sys,json;sys.path.insert(0,%r);import channel;"
+                "channel.select('stable');a=channel.load();b=channel.load();"
+                "print(json.dumps([a.get('channel'),bool(a.get('explicit')),b.get('channel'),bool(b.get('explicit'))]))"
+                % str(ROOT / 'scripts'))
+        r = subprocess.run([sys.executable, '-IBu', '-c', code], capture_output=True, text=True,
+                           env=env, timeout=180)
+        ok_rt = False
+        if r.returncode == 0 and r.stdout.strip():
+            try:
+                vals = json.loads(r.stdout.strip().splitlines()[-1])
+                cf = td / '.dsbot-hive' / 'channel.json'
+                ok_rt = (vals == ['stable', True, 'stable', True] and cf.is_file()
+                         and portable.private_ok_existing(cf) is True
+                         and portable.private_dir_ok(cf.parent) is True)
+            except Exception:
+                ok_rt = False
+        # 存量 2.14.0 无 OICI 目录仍被 checked 接受 → 升级链不中断
+        legacy2 = td / 'legacy-flags0'
+        with win_native.private(False) as attr:
+            win_native.ok(win_native.api(win_native.K, 'CreateDirectoryW', win_native.B, win_native.W, win_native.V)(
+                str(legacy2), attr))
+        ok_flags = portable.owner_ok_new(legacy2) is True
+        rec('channel-roundtrip', ok_rt and ok_flags,
+            'select/load×2 往返 %s；flags==0 目录 owner_ok_new=%s；%s' % (
+                'ok' if ok_rt else 'fail', ok_flags, (r.stderr or '')[-120:]))
+    except Exception as e:
+        rec('channel-roundtrip', False, repr(e)[:200])
+
     out = {'task': 'W1830', 'item': 'A15', 'kind': 'acl-inherit', 'python': sys.version.split()[0],
            'results': RESULTS, 'ok': all(x['ok'] for x in RESULTS)}
     (ROOT / 'a15-result-acl.json').write_text(json.dumps(out, ensure_ascii=False, indent=1) + '\n', encoding='utf-8')

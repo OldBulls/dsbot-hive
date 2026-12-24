@@ -1,6 +1,6 @@
 {
-  "skillVersion": "2.14.0",
-  "updatedAt": "2026-12-23",
+  "skillVersion": "2.15.0",
+  "updatedAt": "2026-12-24",
   "workbenchSchema": {
     "current": 2,
     "readable": [
@@ -230,7 +230,9 @@
         "scripts/lib/kb-path.mjs",
         "scripts/lib/kb-vector.mjs",
         "scripts/lib/kb-embed.mjs",
-        "scripts/lib/kb-private.mjs"
+        "scripts/lib/kb-private.mjs",
+        "scripts/lib/private-fs.mjs",
+        "scripts/lib/pyexec.mjs"
       ],
       "purpose": "本地知识库引擎（FTS5 全文检索/消化卡候选）",
       "priority": "P2",

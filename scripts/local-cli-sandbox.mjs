@@ -8,8 +8,11 @@ import { localBins } from './lib/local-cli-paths.mjs';
 
 const usage = '用法：node scripts/local-cli-sandbox.mjs [--probe | --dry-run | --apply] [--cli agy|claude] [--kb <绝对路径>] [--workspace <绝对路径>] [--projects <绝对路径>] [--json]。默认只探测。仅确认范围后才使用 --apply。';
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const WIN = process.platform === 'win32';
+const realPath = (p) => (WIN ? fs.realpathSync.native(p) : fs.realpathSync(p));
+const fold = (p) => (WIN ? p.toLowerCase() : p);
 const inside = (base,dir) => {
-  const rel = path.relative(base,dir);
+  const rel = path.relative(fold(base),fold(dir));
   return rel !== '..' && !rel.startsWith('..'+path.sep) && !path.isAbsolute(rel);
 };
 
@@ -25,15 +28,15 @@ function targets(home, env, args) {
   const roots = [kb,work,projects,...['.agents','.claude','.codex','.dsh'].map(d=>path.join(home,d,'skills'))];
   const dirs = new Set();
   const excluded = [];
-  const realHome = fs.realpathSync(home);
+  const realHome = realPath(home);
   for (const name of roots) {
     if (!name || typeof name !== 'string') continue;
     try {
       if (!path.isAbsolute(name) || /^[\\/]{2}/.test(name)) throw Error();
-      const real = fs.realpathSync(name);
+      const real = realPath(name);
       // 拒绝盘根、整个家目录及其上级、凭据目录和权限语法中的特殊字符。
       if (!fs.statSync(real).isDirectory() || real === path.parse(real).root || inside(real,realHome) ||
-          /[\x00-\x1f\x7f*?(){}[\]$!#,|`<>~%]/u.test(real) || real !== real.trim() ||
+          (WIN ? /[\x00-\x1f\x7f*?(){}[\]$!#,|`<>%]/u : /[\x00-\x1f\x7f*?(){}[\]$!#,|`<>~%]/u).test(real) || real !== real.trim() ||
           /(^|[\\/])(?:\.ssh|\.gnupg|\.aws|\.dsbot-hive|\.kube|\.config|\.git)([\\/]|$)/i.test(real) ||
           (process.platform !== 'win32' && /[\\:]/.test(real))) throw Error();
       if (inside(home,name) && !inside(realHome,real)) throw Error();

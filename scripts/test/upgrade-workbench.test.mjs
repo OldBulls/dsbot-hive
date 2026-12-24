@@ -11,7 +11,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { computePlan, loadManifest, upgrade } from '../upgrade-workbench.mjs';
+import { computePlan, loadManifest, upgrade, rollback } from '../upgrade-workbench.mjs';
+import { copyTree, writeBackupManifest } from '../lib/copy-tree.mjs';
 
 // 这里的最小项目不含渲染器，显式路径透传由完整母版及升级入口用例验证。
 test.beforeEach(t => {
@@ -144,7 +145,57 @@ test('上一版有、这版没了的文件移到 .upgrade/removed 而不是删�
   assert.equal(fs.readFileSync(path.join(target, '.upgrade/removed/src/legacy.mjs'), 'utf8'), 'legacy content');
 });
 
-test('自检失败自动回滚到备份，并返回失败', async () => {
+test('5a: rollback 备份完整时恢复旧文件、移走新增件且不写回备份清单', () => {
+  const target = tmpdir('target-5a');
+  const old = tmpdir('old-5a');
+  const backup = tmpdir('bk-5a');
+  write(target, 'src/server.mjs', 'v2 server');
+  write(target, 'src/new-file.mjs', 'new');
+  write(old, 'src/server.mjs', 'v1 server');
+  writeBackupManifest(backup, copyTree(old, backup));
+
+  const r = rollback({ target, backupDir: backup, addedFiles: ['src/new-file.mjs'] });
+
+  assert.equal(r.ok, true);
+  assert.equal(fs.readFileSync(path.join(target, 'src/server.mjs'), 'utf8'), 'v1 server');
+  assert.equal(fs.existsSync(path.join(target, 'src/new-file.mjs')), false);
+  assert.equal(fs.readFileSync(path.join(r.aside, 'src/new-file.mjs'), 'utf8'), 'new');
+  assert.equal(fs.existsSync(path.join(target, '.hive-backup-tree.json')), false);
+});
+
+test('5a: rollback 备份缺件时明确失败，且不改动目标', () => {
+  const target = tmpdir('target-5a-bad');
+  const old = tmpdir('old-5a-bad');
+  const backup = tmpdir('bk-5a-bad');
+  write(target, 'src/server.mjs', 'v2 server');
+  write(old, 'src/server.mjs', 'v1 server');
+  writeBackupManifest(backup, copyTree(old, backup));
+  fs.writeFileSync(path.join(backup, 'src/server.mjs'), 'tampered', 'utf8');
+  const before = snapshot(target);
+
+  const r = rollback({ target, backupDir: backup, addedFiles: [] });
+
+  assert.equal(r.ok, false);
+  assert.match(String(r.reason), /BACKUP_INTEGRITY/);
+  assert.deepEqual([...snapshot(target).entries()], [...before.entries()]);
+});
+
+test('5a: 旧备份无清单仍可回滚，但只给 BACKUP_TREE_MISSING 警告', () => {
+  const target = tmpdir('target-5a-legacy');
+  const old = tmpdir('old-5a-legacy');
+  const backup = tmpdir('bk-5a-legacy');
+  write(target, 'src/server.mjs', 'v2 server');
+  write(old, 'src/server.mjs', 'v1 server');
+  copyTree(old, backup);
+
+  const r = rollback({ target, backupDir: backup, addedFiles: [] });
+
+  assert.equal(r.ok, true);
+  assert.equal(r.warning, 'BACKUP_TREE_MISSING');
+  assert.equal(fs.readFileSync(path.join(target, 'src/server.mjs'), 'utf8'), 'v1 server');
+});
+
+test('5b: 自检失败后整体 upgrade 自动回滚到备份，并返回失败', async () => {
   const pkg = tmpdir('pkg');
   const target = tmpdir('target');
   makeManifest(pkg, '2.0.0', { 'src/server.mjs': 'v2 server', 'src/new-file.mjs': 'new' });

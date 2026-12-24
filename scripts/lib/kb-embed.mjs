@@ -7,6 +7,7 @@ import http from 'node:http';
 import https from 'node:https';
 import {spawn, spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {platformKey} from './kb-vector.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(HERE, '..', '..');
@@ -18,10 +19,59 @@ export const EMBED_PY = path.join(ROOT, 'scripts', 'lib', 'kb-embed.py');
 export const MANIFEST = path.join(ROOT, 'assets', 'kb-embed', 'manifest.json');
 export const DIM = 512;
 export const VENV_MARKER = path.join(VENV_DIR, '.hive-managed');
+export const VENV_LOCK = path.join(ROOT, 'assets', 'kb-embed', 'venv-lock.json');
 
 const sha256 = (b) => crypto.createHash('sha256').update(b).digest('hex');
 
 export const venvPython = () => (process.platform === 'win32' ? path.join(VENV_DIR, 'Scripts', 'python.exe') : path.join(VENV_DIR, 'bin', 'python'));
+
+// venv-lock 按设计用 win32-x64；kb-vector.platformKey() 对 Windows 返回 win32-amd64，这里做唯一映射。
+export function venvLockKey(platform = process.platform, arch = process.arch) {
+  const k = platformKey(platform, arch);
+  if (k === 'win32-amd64') return 'win32-x64';
+  // kb-vector.platformKey() 对 x64 用 x86_64，而 venv-lock 设计键名用 x64。
+  return k.endsWith('-x86_64') ? k.slice(0, -'-x86_64'.length) + '-x64' : k;
+}
+export function readVenvLock() {
+  try {
+    const data = JSON.parse(fs.readFileSync(VENV_LOCK, 'utf8'));
+    return data && data.schema === 1 && data.platforms && typeof data.platforms === 'object' ? data : null;
+  } catch { return null; }
+}
+export function venvSpec(platform = process.platform, arch = process.arch) {
+  const key = venvLockKey(platform, arch);
+  const lock = readVenvLock();
+  const hit = lock && lock.platforms[key];
+  if (hit && ['onnxruntime', 'tokenizers', 'numpy'].every((k) => typeof hit[k] === 'string' && hit[k])) {
+    return {key, pinned: true, versions: hit,
+      pipSpecs: ['onnxruntime', 'tokenizers', 'numpy'].map((k) => `${k}==${hit[k]}`)};
+  }
+  return {key, pinned: false, venvUnpinned: true, warning: 'KB_EMBED_PIP_UNPINNED',
+    versions: {onnxruntime: '>=1.23,<1.33', tokenizers: '>=0.20,<0.22', numpy: '>=2,<3'},
+    pipSpecs: ['onnxruntime>=1.23,<1.33', 'tokenizers>=0.20,<0.22', 'numpy>=2,<3']};
+}
+
+function readVenvMarker() {
+  try {
+    const raw = fs.readFileSync(VENV_MARKER, 'utf8');
+    try { const j = JSON.parse(raw); return j && typeof j === 'object' ? j : {}; } catch { return {legacy: raw.trim() === '1'}; }
+  } catch { return null; }
+}
+function writeVenvMarker(meta) {
+  try { fs.writeFileSync(VENV_MARKER, JSON.stringify(meta), { mode: 0o600 }); } catch {}
+}
+export function probeVenv(py = venvPython()) {
+  if (!fs.existsSync(py)) return {ok: false, present: false, reason: 'VENV_MISSING'};
+  const code = [
+    "import json, onnxruntime, tokenizers, numpy",
+    "from importlib.metadata import version",
+    "print(json.dumps({'onnxruntime': version('onnxruntime'), 'tokenizers': version('tokenizers'), 'numpy': version('numpy')}))",
+  ].join('; ');
+  const r = spawnSync(py, ['-I', '-X', 'utf8', '-c', code], {encoding: 'utf8', timeout: 15000, windowsHide: true});
+  if (r.status !== 0) return {ok: false, present: true, reason: 'VENV_IMPORT_FAILED', detail: String(r.stderr || r.error || '').slice(-300)};
+  try { return {ok: true, present: true, versions: JSON.parse(String(r.stdout || '').trim().split('\n').pop())}; }
+  catch { return {ok: false, present: true, reason: 'VENV_IMPORT_FAILED', detail: '模块版本文本无法解析'}; }
+}
 
 // 最小 child_env（照 local-asr.childEnv 范式）：白名单变量、不继承任何凭据、运行期 HF_HUB_OFFLINE=1
 export function embedChildEnv(extra = {}) {
@@ -47,13 +97,16 @@ export function embedStatus() {
   const need = ['model.onnx', 'tokenizer.json'];
   const modelInstalled = need.every((f) => fs.existsSync(path.join(MODEL_DIR, f)));
   const py = venvPython();
-  const venvReady = fs.existsSync(py);
-  let onnxVersion = null;
-  if (venvReady) {
-    try { const r = spawnSync(py, ['-c', 'import onnxruntime as o;print(o.__version__)'], {encoding: 'utf8', timeout: 15000, windowsHide: true}); if (r.status === 0) onnxVersion = (r.stdout || '').trim(); } catch {}
-  }
+  const probe = probeVenv(py);
+  const venvReady = probe.ok;
+  const onnxVersion = probe.versions?.onnxruntime || null;
+  const marker = readVenvMarker() || {};
+  const spec = venvSpec();
   const manifestOk = manifestHasFiles(man);
   return {ok: true, model: MODEL_NAME, modelInstalled, venvReady, onnxVersion, dim: DIM, manifest: manifestOk,
+    versions: probe.versions || null, pipSource: marker.pipSource || null,
+    venvUnpinned: marker.venvUnpinned === true || marker.venvUnpinned === 1 || spec.venvUnpinned === true,
+    venvReason: probe.present && !probe.ok ? (probe.reason || 'VENV_IMPORT_FAILED') : null,
     manifestFiles: manifestOk ? Object.keys(man.files).length : 0,
     vectorMode: modelInstalled && venvReady ? 'ready' : 'fts'};
 }
@@ -72,25 +125,67 @@ export function pickBasePython() {
   return null;
 }
 
-export function ensureVenv({pipIndex = process.env.KB_EMBED_PIP_INDEX || null, timeoutMs = 900000} = {}) {
+function buildVenv({pipIndex, timeoutMs, sourceTimeoutMs}) {
   const py = venvPython();
-  if (fs.existsSync(py)) return {ok: true, created: false, python: py};
   const base = pickBasePython();
   if (!base) return {ok: false, reason: 'KB_EMBED_PYTHON_MISSING', hint: '需系统 python3 创建专用 venv（可设 KB_EMBED_PYTHON）'};
   fs.mkdirSync(path.dirname(VENV_DIR), {recursive: true, mode: 0o700});
-  let r = spawnSync(base, ['-I', '-m', 'venv', VENV_DIR], {encoding: 'utf8', timeout: timeoutMs, windowsHide: true});
+  let r = spawnSync(base, ['-I', '-m', 'venv', VENV_DIR], {encoding: 'utf8', timeout: Math.min(timeoutMs, 120000), windowsHide: true});
   if (r.status !== 0) return {ok: false, reason: 'KB_EMBED_VENV_CREATE_FAILED', stderr: String(r.stderr || r.error || '').slice(-200)};
-  try { fs.writeFileSync(VENV_MARKER, '1', {mode: 0o600}); } catch {}
-  // pip 源：显式 KB_EMBED_PIP_INDEX 优先；否则 pypi.org → 国内备用源逐个试（设计：国内镜像可配）
-  const indexes = pipIndex ? [pipIndex] : ['https://pypi.org/simple', 'https://mirrors.aliyun.com/pypi/simple'];
+  const spec = venvSpec();
+  const provisional = {schema: 1, status: 'installing', platform: spec.key, versions: spec.versions, venvUnpinned: !spec.pinned};
+  writeVenvMarker(provisional);
+  // 源顺序：显式 KB_EMBED_PIP_INDEX → 阿里云 → pypi；每源独立总预算，超时/失败就换下一个。
+  const indexes = [];
+  for (const idx of [pipIndex, 'https://mirrors.aliyun.com/pypi/simple', 'https://pypi.org/simple']) if (idx && !indexes.includes(idx)) indexes.push(idx);
   let lastErr = '';
   for (const idx of indexes) {
-    const args = ['-I', '-m', 'pip', '--isolated', 'install', '--no-input', '--no-cache-dir', '--only-binary=:all:', '--index-url', idx, 'onnxruntime', 'tokenizers>=0.20,<0.22', 'numpy'];
-    r = spawnSync(py, args, {encoding: 'utf8', timeout: timeoutMs, windowsHide: true, maxBuffer: 16 * 1024 * 1024});
-    if (r.status === 0) return {ok: true, created: true, python: py, pipIndex: idx};
+    const args = ['-I', '-m', 'pip', '--isolated', 'install', '--no-input', '--no-cache-dir', '--only-binary=:all:',
+      '--timeout', '30', '--retries', '2', '--index-url', idx, ...spec.pipSpecs];
+    r = spawnSync(py, args, {encoding: 'utf8', timeout: sourceTimeoutMs, windowsHide: true, maxBuffer: 16 * 1024 * 1024});
+    if (r.status === 0) {
+      writeVenvMarker({...provisional, status: 'installed', pipSource: idx});
+      return {ok: true, python: py, pipSource: idx, pipIndex: idx, versions: spec.versions,
+        pipSpecs: spec.pipSpecs, venvUnpinned: !spec.pinned};
+    }
     lastErr = String(r.stderr || r.error || '').slice(-300);
   }
-  return {ok: false, reason: 'KB_EMBED_PIP_FAILED', stderr: lastErr};
+  return {ok: false, reason: 'KB_EMBED_PIP_FAILED', stderr: lastErr, pipSource: null, venvUnpinned: !spec.pinned};
+}
+
+export function ensureVenv({pipIndex = process.env.KB_EMBED_PIP_INDEX || null, timeoutMs = 900000,
+  sourceTimeoutMs = Math.min(180000, timeoutMs)} = {}) {
+  const py = venvPython();
+  const first = probeVenv(py);
+  const spec = venvSpec();
+  if (first.ok) {
+    const marker = readVenvMarker() || {};
+    return {ok: true, created: false, python: py, versions: first.versions,
+      pipSource: marker.pipSource || null, pipIndex: marker.pipSource || null,
+      pipSpecs: spec.pipSpecs, venvUnpinned: spec.venvUnpinned === true || marker.venvUnpinned === true,
+      ...(spec.venvUnpinned ? {warning: spec.warning} : {})};
+  }
+  if (first.present) {
+    if (!readVenvMarker()) {
+      return {ok: false, reason: 'VENV_IMPORT_FAILED', detail: first.detail || first.reason,
+        vendored: false, hint: 'venv 缺 import 自检且不是 .hive-managed 自建目录，拒绝删除重建'};
+    }
+    // created:false 时也必须做 import 自检；半成品只在 .hive-managed 标记下允许删掉重建一次。
+    try { fs.rmSync(VENV_DIR, {recursive: true, force: true}); } catch (e) {
+      return {ok: false, reason: 'VENV_IMPORT_FAILED', detail: String(e.message || e)};
+    }
+  }
+  const built = buildVenv({pipIndex, timeoutMs, sourceTimeoutMs});
+  if (!built.ok) return built;
+  const after = probeVenv(py);
+  if (!after.ok) return {ok: false, reason: 'VENV_IMPORT_FAILED', detail: after.detail || after.reason,
+    created: true, pipSource: built.pipSource, versions: built.versions};
+  const marker = readVenvMarker() || {};
+  writeVenvMarker({...marker, status: 'ready', versions: after.versions, pipSource: built.pipSource,
+    platform: spec.key, venvUnpinned: built.venvUnpinned === true});
+  return {ok: true, created: true, python: py, pipSource: built.pipSource, pipIndex: built.pipSource,
+    versions: after.versions, pipSpecs: spec.pipSpecs, venvUnpinned: built.venvUnpinned === true,
+    ...(built.venvUnpinned ? {warning: spec.warning} : {})};
 }
 
 // ---- 真下载：https.get 流式 → .part → 逐文件 SHA-256 校验 → 原子改名。socket 空闲超时 30s、重试 2 次 ----
@@ -157,8 +252,17 @@ export async function modelInstall({mirror = 'hf-mirror', file = null, force = f
       if (!meta.sha256 || h === meta.sha256) { bytes += fs.statSync(dst).size; reused++; continue; }
     }
     if (file) {
-      const src = path.join(file, name);
-      if (!fs.existsSync(src)) return {ok: false, reason: 'KB_EMBED_FILE_MISSING', file: name};
+      const expected = String(meta.path || name);
+      const relCandidates = [...new Set([expected, path.basename(expected), name])].filter(Boolean);
+      if (path.isAbsolute(expected) || relCandidates.some((r) => r.split(/[\\/]/).includes('..'))) {
+        return {ok: false, reason: 'KB_EMBED_FILE_BAD_PATH', file: name, expected};
+      }
+      const src = relCandidates.map((r) => path.join(file, r)).find((p) => fs.existsSync(p) && fs.statSync(p).isFile());
+      if (!src) {
+        return {ok: false, reason: 'KB_EMBED_FILE_MISSING', file: name, expected,
+          expectedPaths: [expected, path.basename(expected)],
+          message: `缺少 ${name}：期望路径 ${expected} 或 ${path.basename(expected)}`};
+      }
       const buf = fs.readFileSync(src);
       const h = sha256(buf);
       if (meta.sha256 && h !== meta.sha256) return {ok: false, reason: 'KB_EMBED_SHA_MISMATCH', file: name, expected: meta.sha256, got: h};

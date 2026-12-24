@@ -75,8 +75,12 @@ function front() {
   const prevShas = listPreviewObjects(ROOT);
   // 1a-① 边分离：stable 引用集合与 objects/preview 对象摘要零交集
   const refs = stableRefs(stable);
+  // 2.12.0 基线与 objects/preview 里的同名文件同摘要（2.14.0 门 C 已按「共享基线对象」剔除）；
+  // 它们不是预览对象，不计入 1a-① 的「stable 引用预览对象」。
+  const baselineShas = new Set();
+  for (const groups of Object.values(stable.baselines || {})) for (const pair of Object.values(groups)) baselineShas.add(pair[1]);
   let hit = [];
-  for (const s of prevShas) if (refs.has(s)) hit.push(s);
+  for (const s of prevShas) if (refs.has(s) && !baselineShas.has(s)) hit.push(s);
   for (const k of Object.keys(stable.artifacts || {})) {
     const row = stable.artifacts[k];
     if (String(row[2]).includes('preview') || String(row[4]).includes('preview')) hit.push(k);

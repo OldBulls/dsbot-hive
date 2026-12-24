@@ -17,6 +17,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { copyTree } from './lib/copy-tree.mjs';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -492,7 +493,7 @@ export function mergePlaybooks({
   let backupPath = null;
   if (fs.existsSync(absLocal) && fs.readdirSync(absLocal).filter((n) => n !== '.DS_Store').length > 0) {
     fs.mkdirSync(plannedBackupPath, { recursive: true });
-    fs.cpSync(absLocal, plannedBackupPath, { recursive: true, verbatimSymlinks: true });
+    copyTree(absLocal, plannedBackupPath, { links: 'verbatim' });
     backupPath = plannedBackupPath;
   }
 

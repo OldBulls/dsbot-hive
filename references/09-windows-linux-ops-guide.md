@@ -106,6 +106,14 @@ where.exe dsh
 - [ ] Linux 用 `.deb` 或 AppImage，未用 Flatpak；无桌面机已声明降级
 - [ ] 备份口令存储方式已定（keyring 或 600 口令文件）并离线备份
 
+### 4. Windows 私有目录 ACL 与知识库状态目录（2.15.0）
+
+- `~/.dsbot-hive`、`~/.dsbot-hive/kb` 及 `kb-private` 这类受管目录在 Windows 上用**受保护 DACL**：`SE_DACL_PROTECTED` + 恰一条当前用户完全控制 ACE（目录带 `OICI` 继承位，文件不带），不继承 `Users`/`Authenticated Users` 的 ACE。这是 `win_native.py` 的 `private_dir_ok` / `checked` 判据；不要手工 `icacls` 改成继承式 ACL。
+- 2.14.0 存量目录若缺 `OICI`（旧 `native.mkdir` 建的「私有但无继承位」目录），首次 `channel select`、`kb index` 或 `kb serve` 会自动 `harden_dir` 硬修，无需手工迁移；修完 `node scripts/kb-engine.mjs status --json` 的 `permsOk` 应为 `true`、`permsMode` 为 `acl`。
+- 写路径（`kb index` / `kb compile` / `kb serve`）在无法把状态目录变成私有 ACL 时 **fail-closed**（`KB_STATE_DIR_UNSAFE` / `KB_TOKEN_UNSAFE`）：常见原因是状态目录在 FAT32/exFAT、非本机盘（UNC / `\\?\`）或没有 `WRITE_OWNER`。请把 `--state` 指回用户目录内的 NTFS 路径；属主为 Administrators 的旧目录，以管理员运行一次或迁回用户自有目录。读路径（`status` / `search`）仍 fail-open，只报 `permsOk:false|null` 与警告。
+- 状态目录 `index.sqlite` 的严格证据在 `kb index --json` 的 `strict` 字段（`{ok,mode,files}`）：`files` 三项 `name` 依次 `index.sqlite` / `index.sqlite-wal` / `index.sqlite-shm`，均 `present:true, strict:true`。命令返回后 SQLite 会正常删除 `-wal`/`-shm`（缺失按跳过，不算失败），只要求 `index.sqlite` 仍为私有。
+- 默认 `kb-engine status` 不做 ACL 探测（`permsChecked:false`）；`status` 与 `private status` 显式带 `perms:true` 才返回 `permsOk/permsMode/permsFiles`；HTTP `/health` 同样实测，`/search` 零探测。
+
 ## 脚本报错怎么修
 
 三端脚本对应关系与六类报错的三段式处理见 `references/15-script-troubleshooting.md`；修不好时让学员跑 `node scripts/collect-env.mjs` 把输出整段贴回（不含密钥）。

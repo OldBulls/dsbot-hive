@@ -85,17 +85,25 @@ def _node_subject_allowed(subject):
     try:return bool(equal(subject,sid))
     finally:free(sid)
 
-@contextmanager
-def private():
+def _user_sid_string():
     sid=V()
     ok(api(A,'ConvertSidToStringSidW',B,V,V)(user,R(sid)))
-    try: s=c.wstring_at(sid)
+    try: return c.wstring_at(sid)
     finally: free(sid)
+
+@contextmanager
+def private_sd(inherit=False):
+    s=_user_sid_string()
     sd=V()
     ok(api(A,'ConvertStringSecurityDescriptorToSecurityDescriptorW',B,W,D,V,V)(
-        'O:'+s+'D:P(A;;FA;;;'+s+')',1,R(sd),None))
-    try: yield R(Attributes(c.sizeof(Attributes),sd,False))
+        'O:'+s+'D:P(A;'+(('OICI;') if inherit else ';')+'FA;;;'+s+')',1,R(sd),None))
+    try: yield sd
     finally: free(sd)
+
+@contextmanager
+def private(inherit=False):
+    with private_sd(inherit) as sd:
+        yield R(Attributes(c.sizeof(Attributes),sd,False))
 
 def check_component(p):
     if len(p.drive)!=2 or p.drive[1]!=':' or ':' in p.name or p.is_reserved() or p.name.endswith((' ','.')):
@@ -132,10 +140,23 @@ def _file_info(h):
     if not all(result): raise ValueError('实体不明')
     return result,a[0],a[10]
 
-def checked(h):
-    """本程序新建的私有对象：受保护 DACL 仅一条当前用户完全控制。"""
+def _ace0(h):
     owner,acl,sd=_security(h)
     try:
+        if not (owner and equal(owner,user) and acl and c.c_ushort.from_address(acl.value+4).value==1):
+            raise ValueError('所有者或私有访问控制不符')
+        ace=V(); ok(api(A,'GetAce',B,V,D,V)(acl,0,R(ace)))
+        hdr=c.c_ushort.from_address(ace.value).value
+        return hdr&0xff,(hdr>>8)&0xff,D.from_address(ace.value+4).value,ace.value+8
+    finally: free(sd)
+
+def checked(h):
+    """本程序新建/硬化的私有对象：受保护 DACL 仅一条当前用户完全控制。
+    目录接受 ACE flags 0x00(2.14.0 存量) 或 0x03(OICI 新建/硬化)；文件只接受 0x00。"""
+    owner,acl,sd=_security(h)
+    try:
+        result,attrs,nlinks=_file_info(h)
+        isdir=bool(attrs&16)
         flags=c.c_ushort()
         ok(api(A,'GetSecurityDescriptorControl',B,V,V,V)(sd,R(flags),R(D())))
         if not (flags.value&0x1000 and owner and equal(owner,user) and acl and
@@ -143,11 +164,12 @@ def checked(h):
             raise ValueError('所有者或私有访问控制不符')
         ace=V()
         ok(api(A,'GetAce',B,V,D,V)(acl,0,R(ace)))
-        if (c.c_ushort.from_address(ace.value).value or
+        hdr=c.c_ushort.from_address(ace.value).value
+        ace_type,af=hdr&0xff,(hdr>>8)&0xff
+        if (ace_type or (af not in ((0x00,0x03) if isdir else (0x00,))) or
                 D.from_address(ace.value+4).value!=0x1f01ff or not equal(ace.value+8,user)):
             raise ValueError('授权主体或权限异常')
     finally: free(sd)
-    result,attrs,nlinks=_file_info(h)
     if not attrs&16 and nlinks!=1: raise ValueError('多链接')
     return result
 
@@ -158,8 +180,12 @@ def checked_existing(h):
     try:
         if not (owner and _sid_allowed(owner)):
             raise ValueError('所有者不符')
-        if acl:
-            count=c.c_ushort.from_address(acl.value+4).value
+        if not acl:
+            raise ValueError('无 DACL（所有人可访问）')
+        count=c.c_ushort.from_address(acl.value+4).value
+        if count==0:
+            raise ValueError('DACL 为空（对象不可访问）')
+        if True:
             for i in range(count):
                 ace=V()
                 ok(api(A,'GetAce',B,V,D,V)(acl,i,R(ace)))
@@ -210,6 +236,71 @@ def identity_from_fd(fd):
     if not all(result): raise ValueError('实体不明')
     return result
 
+def private_ok_existing(h):
+    """私有文件/一般对象：属主当前用户/SYSTEM/Administrators；DACL 非空、无重解析点；
+    除用户本人/SYSTEM/Administrators/OWNER RIGHTS/CREATOR OWNER 外任何 ACE（含只读）一律拒绝。不要求 OICI。"""
+    owner,acl,sd=_security(h)
+    try:
+        if not (owner and _sid_allowed(owner)):
+            raise ValueError('所有者不符')
+        if not acl: raise ValueError('无 DACL（所有人可访问）')
+        count=c.c_ushort.from_address(acl.value+4).value
+        if count==0: raise ValueError('DACL 为空（对象不可访问）')
+        for i in range(count):
+            ace=V(); ok(api(A,'GetAce',B,V,D,V)(acl,i,R(ace)))
+            ace_type=c.c_ubyte.from_address(ace.value).value
+            if ace_type!=ACCESS_ALLOWED_ACE_TYPE:
+                raise ValueError('存在非完全允许 ACE')
+            if not _sid_allowed(ace.value+8):
+                raise ValueError('存在其他主体的访问授权')
+    finally: free(sd)
+    _file_info(h)
+    return True
+
+def private_dir_ok(h):
+    """受管目录：checked 的全条件 + 强制 ACE flags==0x03(OICI)。"""
+    checked(h)
+    _t,_af,_m,_sub=_ace0(h)
+    if _af!=0x03: raise ValueError('目录缺少 OICI 私有继承')
+    return True
+
+def _sd_fp(sd):
+    import hashlib
+    try: length=api(A,'GetSecurityDescriptorLength',D,V)(sd)
+    except Exception: length=0
+    return hashlib.sha256(c.string_at(sd,length)).hexdigest() if length else ''
+
+def harden(p,*,inherit):
+    with handle(p,0xE0000,7,flags=0x02100000) as h:
+        with private_sd(inherit) as sd:
+            present=D(); pdacl=V(); defaulted=D()
+            ok(api(A,'GetSecurityDescriptorDacl',B,V,V,V,V)(sd,R(present),R(pdacl),R(defaulted)))
+            if not (present.value and pdacl.value):
+                raise ValueError('私有 DACL 构造失败')
+            setsec=api(A,'SetSecurityInfo',D,V,D,D,V,V,V,V)
+            code=setsec(h,1,0x80000005,user,None,pdacl.value,None)
+            if code: raise c.WinError(code)
+        if inherit: private_dir_ok(h)
+        else: checked(h)
+    return True
+
+def harden_dir(p): return harden(p,inherit=True)
+def harden_file(p): return harden(p,inherit=False)
+
+def write_exclusive(p,data):
+    import msvcrt
+    with private(False) as attr:
+        h=openfile(str(p),0x40020080,0,attr,1,0x02200000,None)
+    if h==V(-1).value: raise c.WinError(c.get_last_error())
+    try:
+        checked(h)
+        n=D()
+        ok(api(K,'WriteFile',B,V,V,D,V,V)(h,data,len(data),R(n),None))
+        if n.value!=len(data): raise OSError('短写')
+    except BaseException:
+        close(h); raise
+    return msvcrt.open_osfhandle(h,0)
+
 def owner_ok_new(obj):
     if isinstance(obj,int):
         import msvcrt
@@ -231,7 +322,7 @@ def owner_ok_existing(obj):
     return True
 
 def mkdir(p):
-    with private() as attr:
+    with private(True) as attr:
         ok(api(K,'CreateDirectoryW',B,W,V)(str(p),attr))
     return identity(p)
 
@@ -336,7 +427,7 @@ def open_dir(path):
     return h
 
 def final_path(h):
-    """GetFinalPathNameByHandleW 取规范路径，\\?\ 前缀规整为普通路径。"""
+    r"""GetFinalPathNameByHandleW 取规范路径，\\?\ 前缀规整为普通路径。"""
     f=api(K,'GetFinalPathNameByHandleW',D,V,W,D,D)
     n=f(h,None,0,0)
     if not n: raise c.WinError(c.get_last_error())
@@ -424,3 +515,97 @@ def to_handle(fd):
     """CRT fd -> HANDLE（msvcrt.get_osfhandle）。"""
     import msvcrt
     return msvcrt.get_osfhandle(fd)
+
+
+def _status_for(path, *, dir_required=None, strict=False, ensure=False, allow_missing=False):
+    import os
+    name=os.path.basename(path)
+    present=os.path.lexists(path)
+    isdir=os.path.isdir(path) if present else (dir_required is True)
+    out={'name':name,'path':str(path),'present':present,'skipped':False,'ok':False,
+         'strict':strict,'protected':False,'aceFlags':None,'aclFingerprint':''}
+    if not present and not dir_required and allow_missing:
+        out.update(skipped=True,ok=True)
+        return out
+    if not present:
+        out['reason']='missing-dir' if dir_required else 'missing'; return out
+    try:
+        if isdir:
+            if ensure:
+                try:
+                    with handle(path) as h: private_dir_ok(h)
+                except Exception:
+                    harden_dir(path)
+            with handle(path) as h:
+                private_dir_ok(h)
+                owner,acl,sd=_security(h)
+                try:
+                    flags=c.c_ushort(); api(A,'GetSecurityDescriptorControl',B,V,V,V)(sd,R(flags),R(D()))
+                    out['protected']=bool(flags.value&0x1000)
+                    out['aceFlags']=_ace0(h)[1]
+                    out['aclFingerprint']=_sd_fp(sd)
+                finally: free(sd)
+            out['ok']=True
+        else:
+            try:
+                with handle(path) as h: private_ok_existing(h)
+            except Exception:
+                if strict or ensure:
+                    harden_file(path)
+                else:
+                    raise
+            if strict and ensure:
+                harden_file(path)
+            with handle(path) as h:
+                if strict: checked(h)
+                else: private_ok_existing(h)
+                owner,acl,sd=_security(h)
+                try:
+                    flags=c.c_ushort(); api(A,'GetSecurityDescriptorControl',B,V,V,V)(sd,R(flags),R(D()))
+                    out['protected']=bool(flags.value&0x1000)
+                    try: out['aceFlags']=_ace0(h)[1]
+                    except Exception: out['aceFlags']=None
+                    out['aclFingerprint']=_sd_fp(sd)
+                finally: free(sd)
+            out['ok']=True
+    except Exception as e:
+        out['reason']=str(e)
+    return out
+
+if __name__=='__main__':
+    import argparse,json,os
+    ap=argparse.ArgumentParser()
+    ap.add_argument('--ensure-private-dir')
+    ap.add_argument('--strict-files',action='store_true')
+    ap.add_argument('--harden-private')
+    ap.add_argument('--check-private',nargs='+')
+    ap.add_argument('files',nargs='*')
+    ns=ap.parse_args()
+    if sys.platform!='win32':
+        print(json.dumps({'ok':False,'reason':'not_windows'},ensure_ascii=False)); sys.exit(3)
+    if os.environ.get('KB_PRIVATE_FS_PROBE')=='0':
+        print(json.dumps({'ok':None,'mode':'acl','paths':[],'reason':'KB_PERMS_UNVERIFIED'},ensure_ascii=False)); sys.exit(0)
+    if ns.ensure_private_dir:
+        d=ns.ensure_private_dir
+        out={'ok':True,'mode':'acl','paths':[],'reason':None}
+        ds=_status_for(d,dir_required=True,ensure=True,strict=False)
+        out['paths'].append(ds); out['ok']&=ds['ok']
+        for f in ns.files:
+            p=os.path.join(d,f) if not os.path.isabs(f) else f
+            st=_status_for(p,strict=ns.strict_files,ensure=True,allow_missing=True)
+            out['paths'].append(st); out['ok']&=st['ok']
+        print(json.dumps(out,ensure_ascii=False)); sys.exit(0 if out['ok'] else 1)
+    if ns.harden_private:
+        p=ns.harden_private
+        try:
+            if os.path.isdir(p): harden_dir(p)
+            else: harden_file(p)
+            print(json.dumps({'ok':True,'path':p},ensure_ascii=False)); sys.exit(0)
+        except Exception as e:
+            print(json.dumps({'ok':False,'path':p,'reason':str(e)},ensure_ascii=False)); sys.exit(1)
+    if ns.check_private:
+        out={'ok':True,'mode':'acl','paths':[]}
+        for p in ns.check_private:
+            st=_status_for(p,strict=False,ensure=False); out['paths'].append(st); out['ok']&=st['ok']
+        print(json.dumps(out,ensure_ascii=False)); sys.exit(0 if out['ok'] else 1)
+    ap.print_help(); sys.exit(2)

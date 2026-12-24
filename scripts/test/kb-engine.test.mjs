@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {indexVault, searchIndex, statusIndex, verifyIndex, digestCandidates, writeProposals, getDoc, listInspirations} from '../lib/kb-index.mjs';
 import {safeRelPath, safeSlug, assertVault} from '../lib/kb-path.mjs';
+import {privateStatus} from '../lib/private-fs.mjs';
 
 function mk() { return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'kb-'))); }
 function w(root, rel, text) { const p = path.join(root, rel); fs.mkdirSync(path.dirname(p), {recursive: true}); fs.writeFileSync(p, text); }
@@ -28,13 +29,23 @@ test('A1: index 只索引默认范围（排 private/排除区），权限 0600/0
   const v = makeVault(); const st = mk();
   const r = indexVault({vault: v, stateDir: st});
   assert.equal(r.ok, true); assert.equal(r.fts5, true); assert.equal(r.mode, 'fts');
-  const stt = statusIndex({stateDir: st, vault: v});
+  if (process.platform === 'win32') assert.ok(r.strict && typeof r.strict.ok === 'boolean' && r.strict.mode === 'acl');
+  else assert.deepEqual(r.strict, {ok: null, mode: 'n/a', files: []});
+  const stt = statusIndex({stateDir: st, vault: v, perms: true});
   assert.equal(stt.index.files, 3, '应只有 concept-a/proj/source-a 三件');
-  assert.equal(stt.permsOk, true);
-  for (const f of ['index.sqlite', 'index.sqlite-wal', 'index.sqlite-shm']) {
-    const p = path.join(st, f); if (fs.existsSync(p)) assert.equal(fs.statSync(p).mode & 0o777, 0o600, f);
+  assert.equal(stt.permsOk, true, JSON.stringify(stt.permsFiles) + ' ' + JSON.stringify(stt.warnings));
+  assert.equal(stt.permsMode, process.platform === 'win32' ? 'acl' : 'posix');
+  const dstt = statusIndex({stateDir: st, vault: v});
+  assert.equal(dstt.permsChecked, false); assert.equal(dstt.permsOk, null); assert.equal(dstt.permsMode, 'n/a');
+  if (process.platform === 'win32') {
+    const ps = privateStatus([path.join(st, 'index.sqlite'), st]);
+    assert.equal(ps.ok, true, JSON.stringify(ps.files));
+  } else {
+    for (const f of ['index.sqlite', 'index.sqlite-wal', 'index.sqlite-shm']) {
+      const p = path.join(st, f); if (fs.existsSync(p)) assert.equal(fs.statSync(p).mode & 0o777, 0o600, f);
+    }
+    assert.equal(fs.statSync(st).mode & 0o777, 0o700);
   }
-  assert.equal(fs.statSync(st).mode & 0o777, 0o700);
   const s = searchIndex({stateDir: st, query: '私密'});
   assert.equal(s.hits.length, 0, 'private 文件不入索引');
   fs.rmSync(v, {recursive: true, force: true}); fs.rmSync(st, {recursive: true, force: true});

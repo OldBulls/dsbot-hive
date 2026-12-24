@@ -6,9 +6,11 @@ import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {indexVault} from '../lib/kb-index.mjs';
+import {indexVault, statusIndex} from '../lib/kb-index.mjs';
 import {startKbServer, createKbServer} from '../lib/kb-http.mjs';
 import {HttpKbAdapter} from '../../templates/workbench-shell/src/adapters/kb/http.mjs';
+import {privateStatus} from '../lib/private-fs.mjs';
+import {runCompile} from '../kb-compile.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 function mk() { return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'kbh-'))); }
@@ -22,11 +24,23 @@ function setup() {
   return {v, st};
 }
 
+function fakeVec(text, dim = 512) {
+  const a = new Float32Array(dim); let h = 2166136261 >>> 0;
+  for (let i = 0; i < text.length; i++) { h ^= text.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  let x = h || 1;
+  for (let i = 0; i < dim; i++) { x = (Math.imul(x, 1664525) + 1013904223) >>> 0; a[i] = (x / 4294967296) * 2 - 1; }
+  let n = 0; for (const t of a) n += t * t; n = Math.sqrt(n) || 1;
+  for (let i = 0; i < dim; i++) a[i] /= n;
+  return a;
+}
+
 test('A7/A8: HttpKbAdapter health/search/getDoc/inspirations 全通；ETag 与 content_sha256 一致', async () => {
   const {v, st} = setup();
   const srv = await startKbServer({stateDir: st, vault: v, port: 0, host: '127.0.0.1'});
   try {
-    assert.equal(fs.statSync(srv.tokenFile).mode & 0o777, 0o600);
+    const ps = privateStatus([srv.tokenFile]);
+    assert.equal(ps.ok, true);
+    if (process.platform !== 'win32') assert.equal(fs.statSync(srv.tokenFile).mode & 0o777, 0o600);
     const cfg = {adapters: {kb: {http: {baseUrl: `http://127.0.0.1:${srv.port}`, tokenFile: srv.tokenFile, timeoutMs: 5000}}}};
     const ad = new HttpKbAdapter(cfg);
     const h = await ad.health({force: true});
@@ -109,4 +123,31 @@ test('A7: 无索引 → /health degraded；建索引后 ok', async () => {
     j = await r.json();
     assert.equal(j.status, 'ok');
   } finally { srv.server.close(); fs.rmSync(v, {recursive: true, force: true}); fs.rmSync(st, {recursive: true, force: true}); }
+});
+
+test('D-P2: HTTP /search 可注入假 embedder；512d 得 hybrid，返回 null 回 fts', async () => {
+  const {v, st} = setup();
+  assert.equal((await runCompile({stateDir: st, embedBatch: async (texts) => texts.map((t) => fakeVec(t))})).ok, true);
+  assert.equal(statusIndex({stateDir: st}).vector.mode, 'hybrid');
+  const srv = await startKbServer({stateDir: st, vault: v, port: 0, host: '127.0.0.1',
+    embedder: {query: async () => fakeVec('知识库检索')}});
+  const token = fs.readFileSync(srv.tokenFile, 'utf8').trim();
+  try {
+    let r = await fetch(`http://127.0.0.1:${srv.port}/search`, {method: 'POST',
+      headers: {Authorization: 'Bearer ' + token, 'Content-Type': 'application/json'}, body: JSON.stringify({query: '知识库检索', limit: 5})});
+    let j = await r.json();
+    assert.equal(r.status, 200); assert.equal(j.mode, 'hybrid'); assert.ok(j.items.length >= 1);
+    assert.ok(j.items.every((x) => 'fts_rank' in x && 'vec_rank' in x && 'hybrid_score' in x));
+  } finally { srv.server.close(); }
+  const srv2 = await startKbServer({stateDir: st, vault: v, port: 0, host: '127.0.0.1', embedder: {query: async () => null}});
+  const token2 = fs.readFileSync(srv2.tokenFile, 'utf8').trim();
+  try {
+    const r = await fetch(`http://127.0.0.1:${srv2.port}/search`, {method: 'POST',
+      headers: {Authorization: 'Bearer ' + token2, 'Content-Type': 'application/json'}, body: JSON.stringify({query: '知识库检索', limit: 5})});
+    const j = await r.json();
+    assert.equal(r.status, 200); assert.equal(j.mode, 'fts'); assert.ok(j.items.length >= 1);
+  } finally {
+    srv2.server.close();
+    fs.rmSync(v, {recursive: true, force: true}); fs.rmSync(st, {recursive: true, force: true});
+  }
 });

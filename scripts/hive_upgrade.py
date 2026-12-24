@@ -230,6 +230,9 @@ NONTERMINAL_ORDERS = ('预演', '确认', '准备', '已备份', '已暂存', '�
                       '已提交', '冻结', '待核')
 
 def ensure_orders():
+    if sys.platform=='win32':
+        portable.ensure_private_dir(HIVE); portable.ensure_private_dir(ORDERS)
+        return ORDERS
     if not ORDERS.exists():
         HIVE.mkdir(mode=0o700, parents=True, exist_ok=True)
         ORDERS.mkdir(mode=0o700)
@@ -347,8 +350,9 @@ def new_order(version, kind, plan_digest, entity_id, decisions_digest, note=None
         cur = [row]
     data = json.dumps(cur, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()
     tmp = _write_tmp(path.name, data)
-    if path.exists():
-        # 追加：orders 文件已存在时不能用排他发布（会 FileExists），原子替换。
+    if sys.platform=='win32':
+        os.replace(ORDERS / tmp, path); portable.sync_dir(ORDERS)
+    elif path.exists():
         os.replace(ORDERS / tmp, path)
         fd = os.open(ORDERS, os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
         try: os.fsync(fd)
@@ -358,12 +362,21 @@ def new_order(version, kind, plan_digest, entity_id, decisions_digest, note=None
     return oid, row
 
 def _orders_fd():
+    if sys.platform=='win32': return None
     return os.open(ORDERS, os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0) | getattr(os, 'O_NOFOLLOW', 0))
 
 def _write_tmp(name, data):
     tmp = ORDERS / ('.tmp-' + name)
     try: os.unlink(tmp)
     except FileNotFoundError: pass
+    if sys.platform=='win32':
+        # write_exclusive 已 WriteFile(完整 data) 并把文件指针放到 EOF —— 不能再 os.write 否则写两份。
+        fd = portable.native.write_exclusive(str(tmp), data)
+        try:
+            os.fsync(fd); portable.owner_ok_new(fd)
+        finally:
+            os.close(fd)
+        return tmp.name
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), 0o600)
     try:
         os.write(fd, data); os.fsync(fd)
@@ -423,9 +436,12 @@ def save_order(row):
     data = json.dumps(grouped, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode()
     tmp = _write_tmp(path.name, data)
     os.replace(ORDERS / tmp, path)
-    fd = os.open(ORDERS, os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
-    try: os.fsync(fd)
-    finally: os.close(fd)
+    if sys.platform=='win32':
+        portable.sync_dir(ORDERS)
+    else:
+        fd = os.open(ORDERS, os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
+        try: os.fsync(fd)
+        finally: os.close(fd)
 
 def resolve(order, skill_dir):
     """冻结重新判定：现场与提交前一致记已回滚；与提交后一致记完成；否则保持冻结。"""

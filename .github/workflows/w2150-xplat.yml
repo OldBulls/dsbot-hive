@@ -1,0 +1,165 @@
+name: w2150-xplat
+
+on:
+  push:
+    branches: [ w2150-xplat ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  xplat-core:
+    name: xplat-core-${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ['ubuntu-latest', 'macos-15-intel', 'windows-latest']
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Platform info
+        run: |
+          node -v
+          python --version
+          node -e "console.log(JSON.stringify({platform:process.platform,arch:process.arch,node:process.version}))"
+          uname -a || true
+      - name: Core tests (27-file baseline)
+        run: node scripts/test/xplat/run-core-tests.mjs
+      - name: sqlite-vec asset load
+        if: always()
+        run: node scripts/test/xplat/sqlite-vec-load.mjs
+      - name: hive-check
+        if: always()
+        run: node scripts/hive-check.mjs .
+      - name: skill-guard self-check
+        if: always()
+        run: node scripts/skill-guard.mjs --self-check
+      - name: Upload xplat-result.json
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xplat-result-${{ matrix.os }}
+          path: xplat-result.json
+          if-no-files-found: ignore
+
+  win-a15:
+    uses: ./.github/workflows/w1830-a15-windows.yml
+
+  win-perms:
+    name: win-perms
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: private-acl + channel-core + kb-engine-http + kb-engine (Windows)
+        shell: pwsh
+        run: node --test --test-concurrency=1 scripts/test/private-acl.test.mjs scripts/test/channel-core.test.mjs scripts/test/kb-engine-http.test.mjs scripts/test/kb-engine.test.mjs
+
+  win-upgrade:
+    name: win-upgrade
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env:
+      NODE_OPTIONS: --report-on-fatalerror --report-directory=${{ github.workspace }}\fatal-reports
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: D-10 upgrade-workbench tests (fatal report on)
+        id: d10
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path fatal-reports | Out-Null
+          node --test --test-concurrency=1 scripts/test/upgrade-workbench.test.mjs
+          $rc = $LASTEXITCODE
+          Write-Host "upgrade_test_rc=$rc"
+          if ($rc -ne 0) { Write-Host "D10_FAILED upgrade_test_rc=$rc"; exit 1 }
+      - name: Gate D-10 result
+        if: always()
+        shell: pwsh
+        run: |
+          $o = '${{ steps.d10.outcome }}'
+          Write-Host "d10_outcome=$o"
+          if ($o -ne 'success') { Write-Host 'GATE FAILED: D-10 upgrade-workbench.test.mjs did not succeed'; exit 1 }
+          $n = @(Get-ChildItem -Path fatal-reports -Filter 'report.*.json' -ErrorAction SilentlyContinue).Count
+          Write-Host "fatal_reports_count=$n (0 = 无 fatal report → 本轮 upgrade-workbench.test.mjs 正常通过，非 Node 运行时缺陷)"
+      - name: D-10 product path selftest (upgrade/backup/rollback/migration)
+        if: always()
+        shell: pwsh
+        run: node scripts/test/xplat/upgrade-selftest-win.mjs
+      - name: A12 real creation chain + A13 timing
+        if: always()
+        shell: pwsh
+        run: node scripts/test/xplat/upgrade-create-win.mjs
+      - name: Upload upgrade evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: win-upgrade-evidence
+          path: |
+            fatal-reports/**
+            xplat-upgrade-selftest.json
+            xplat-upgrade-create.json
+          if-no-files-found: ignore
+
+  venv-lock:
+    name: venv-lock-${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ['ubuntu-latest', 'macos-15-intel', 'windows-latest']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: pip download by venv-lock (dry run)
+        shell: bash
+        run: |
+          node -e "const l=JSON.parse(require('fs').readFileSync('assets/kb-embed/venv-lock.json','utf8'));const k=process.platform+'-'+process.arch;const v=l.platforms[k];if(!v){console.error('no lock for '+k);process.exit(2)}console.log(Object.entries(v).map(([a,b])=>a+'=='+b).join('\n'))" > reqs.txt
+          cat reqs.txt
+          python -m pip download --only-binary=:all: --dest dl -r reqs.txt
+
+  gate:
+    name: gate
+    if: always()
+    needs: [xplat-core, win-a15, win-perms, win-upgrade, venv-lock]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job success
+        run: |
+          echo "xplat-core=${{ needs.xplat-core.result }}"
+          echo "win-a15=${{ needs.win-a15.result }}"
+          echo "win-perms=${{ needs.win-perms.result }}"
+          echo "win-upgrade=${{ needs.win-upgrade.result }}"
+          echo "venv-lock=${{ needs.venv-lock.result }}"
+          for r in "${{ needs.xplat-core.result }}" "${{ needs.win-a15.result }}" "${{ needs.win-perms.result }}" "${{ needs.win-upgrade.result }}" "${{ needs.venv-lock.result }}"; do
+            if [ "$r" != "success" ]; then echo "GATE FAILED: $r"; exit 1; fi
+          done
+          echo "GATE OK"

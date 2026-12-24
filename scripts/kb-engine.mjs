@@ -35,7 +35,7 @@ function resolveVault() {
 }
 function out(o) { console.log(JSON.stringify(o, null, 2)); }
 
-const USAGE = 'node scripts/kb-engine.mjs <status|index|search|digest-candidates|serve|verify|model install|model status|model venv|compile|mcp|private <status|index|search|verify|compile|serve>|ext install> [--vault <dir>] [--state <dir>] [--limit N] [--date YYYY-MM-DD] [--vector auto|off] [--batch N] [--mirror ...] [--file <path>]';
+const USAGE = 'node scripts/kb-engine.mjs <status|index|search|digest-candidates|serve|verify|model install|model status|model venv|compile|mcp|private <status|index|search|verify|compile|serve>|ext install> [--vault <dir>] [--state <dir>] [--limit N] [--date YYYY-MM-DD] [--vector auto|off] [--batch N] [--mirror ...] [--file <path>]。ext install 的 --mirror github 为 GitHub 直连（优先）；--mirror cn 走第三方 gh-proxy.com，共 3 次重试，偶发 TLS 断连，失败时可重试或改用 github 直连；JSON 会带 mirror 字段。';
 
 async function main() {
   const stateDir = opt('--state', DEFAULT_STATE);
@@ -44,7 +44,7 @@ async function main() {
   if (cmd === 'status') {
     let vault = null; let warnings = [];
     try { vault = resolveVault(); } catch (e) { warnings.push(String(e.message || e)); }
-    const st = statusIndex({stateDir, vault, state: readState()});
+    const st = statusIndex({stateDir, vault, state: readState(), perms: true});
     let pending = null;
     try {
       if (vault) {
@@ -103,7 +103,7 @@ async function main() {
     const port = Number(opt('--port', '8790'));
     const tokenFile = opt('--token-file', null);
     const r = await startKbServer({stateDir, vault, state: st, tokenFile, host, port});
-    out({ok: true, service: 'kb-engine', host: r.host, port: r.port, tokenFile: r.tokenFile, version: '2.14.0'});
+    out({ok: true, service: 'kb-engine', host: r.host, port: r.port, tokenFile: r.tokenFile, version: '2.15.0'});
     const stop = () => { try { r.server.close(); } catch {} process.exit(0); };
     process.on('SIGINT', stop); process.on('SIGTERM', stop);
     return;
@@ -151,7 +151,7 @@ async function main() {
       const dst = path.join(kv.EXT_HOME, pk, fn);
       fs.mkdirSync(path.dirname(dst), {recursive: true, mode: 0o700});
       fs.writeFileSync(dst, buf); fs.chmodSync(dst, 0o600);
-      out({ok: true, platform: pk, sha256: h, path: dst});
+      out({ok: true, platform: pk, sha256: h, path: dst, mirror: 'file'});
       return;
     }
     out({ok: false, error: {code: 'KB_UNKNOWN_CMD', message: '未知 ext 子命令：' + sub}}); process.exitCode = 1; return;
@@ -161,7 +161,7 @@ async function main() {
     const st = readState();
     const pst = opt('--private-state', privateStateDir());
     let pv; try { pv = assertPrivateVault(st && (st.privateVaultPath || st.private_vault_path), st); } catch (e) { out({ok: false, error: {code: e.code || 'KB_PRIVATE', message: String(e.message || e)}}); process.exitCode = 1; return; }
-    if (sub === 'status') { out({...statusIndex({stateDir: pst, vault: pv, state: st}), private: true}); return; }
+    if (sub === 'status') { out({...statusIndex({stateDir: pst, vault: pv, state: st, perms: true}), private: true}); return; }
     if (sub === 'index') { out({...indexVault({vault: pv, stateDir: pst, state: st, mode: 'private', includeInbox: true}), private: true}); return; }
     if (sub === 'verify') { out({...verifyIndex(pst), private: true}); return; }
     if (sub === 'search') {

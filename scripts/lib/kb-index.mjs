@@ -7,10 +7,13 @@ import {parseFrontmatter, fmString, fmScore} from './kb-frontmatter.mjs';
 import {assertVault, isInside, safeRelPath, safeSlug, openExclusiveNoFollow, listVaultFiles, obsDocId, KbPathError} from './kb-path.mjs';
 import {loadVec, validVecCount, vec0RowCount, hasVecTable, vecDeleteByPath} from './kb-vector.mjs';
 import {assertPrivateVault} from './kb-private.mjs';
+import {ensureStateFilesStrict, privateStatus} from './private-fs.mjs';
 
 let DatabaseSync = null;
 let sqliteErr = null;
 try { ({DatabaseSync} = await import('node:sqlite')); } catch (e) { sqliteErr = e; }
+// R9 §4.4：同一进程内首次两段都通过后，后续写不再起 Python；不设 TTL，进程退出即失。
+const ensured = new Map();
 
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 
@@ -41,12 +44,19 @@ function chmodDb(p) {
 export function openIndex(stateDir, {readOnly = false} = {}) {
   assertSqlite();
   const dir = path.resolve(stateDir);
+  const alreadyEnsured = !readOnly && process.platform === 'win32' && ensured.has(dir);
   if (!readOnly) {
     fs.mkdirSync(dir, {recursive: true, mode: 0o700});
     try { fs.chmodSync(dir, 0o700); } catch {}
   }
   const file = path.join(dir, 'index.sqlite');
   if (readOnly && !fs.existsSync(file)) return null;
+  let strictPre = null;
+  if (!readOnly && process.platform === 'win32' && !alreadyEnsured) {
+    strictPre = ensureStateFilesStrict(dir);
+    if (strictPre.ok !== true) throw new KbPathError('KB_STATE_DIR_UNSAFE','知识库索引目录未通过私有 ACL 校验（需 NTFS；或把 --state 指到用户目录内）');
+  }
+  let strictPost = null;
   const oldUmask = process.umask(0o077);
   let db;
   try {
@@ -90,11 +100,22 @@ export function openIndex(stateDir, {readOnly = false} = {}) {
     if (!getMeta(db, 'vector_dim')) setMeta(db, 'vector_dim', '0');
     if (!getMeta(db, 'vector_built_chunks')) setMeta(db, 'vector_built_chunks', '0');
     db.exec('PRAGMA user_version=2');
+    if (process.platform === 'win32') {
+      if (alreadyEnsured) {
+        strictPost = ensured.get(dir);
+      } else {
+        strictPost = ensureStateFilesStrict(dir);
+        if (strictPost.ok !== true) { try { db.close(); } catch {} throw new KbPathError('KB_STATE_DIR_UNSAFE','知识库索引目录未通过私有 ACL 校验（需 NTFS；或把 --state 指到用户目录内）'); }
+        ensured.set(dir, strictPost);
+      }
+    }
   } else {
     try { loadVec(db); } catch {}   // readOnly 也要加载扩展才能读 vec0_chunks（hybrid/verify）
   }
   chmodDb(file);
-  return {db, file, dir};
+  const o = {db, file, dir};
+  if (!readOnly) o.strictEvidence = process.platform === 'win32' ? strictPost : {ok: null, mode: 'n/a', files: []};
+  return o;
 }
 
 export function setMeta(db, k, v) {
@@ -176,6 +197,7 @@ export function indexVault({vault, stateDir, includeInbox = false, state = null,
   const vaultReal = mode === 'private' ? assertPrivateVault(vault, state) : assertVault(vault, state);
   const o = openIndex(stateDir);
   const {db, file} = o;
+  const strictEvidence = o.strictEvidence;
   const t0 = Date.now();
   const fts = probeFts5();
   const scan = listVaultFiles(vaultReal, {includeInbox});
@@ -230,7 +252,7 @@ export function indexVault({vault, stateDir, includeInbox = false, state = null,
   const totalChunks = db.prepare('SELECT COUNT(*) c FROM chunks').get().c;
   db.close();
   chmodDb(file);
-  return {ok: true, added, updated, removed, skipped, chunks: totalChunks, fts5: fts, mode: fts ? 'fts' : 'scan', durationMs: Date.now() - t0, vault: vaultReal, warnings};
+  return {ok: true, added, updated, removed, skipped, chunks: totalChunks, fts5: fts, mode: fts ? 'fts' : 'scan', durationMs: Date.now() - t0, vault: vaultReal, warnings, strict: strictEvidence};
 }
 
 // ---- 检索 ----
@@ -343,7 +365,7 @@ export function verifyIndex(stateDir) {
 }
 
 
-export function statusIndex({stateDir, vault = null, state = null}) {
+export function statusIndex({stateDir, vault = null, state = null, perms = false}) {
   const file = path.join(path.resolve(stateDir), 'index.sqlite');
   const exists = fs.existsSync(file);
   let info = {path: file, exists, bytes: exists ? fs.statSync(file).size : 0, files: 0, chunks: 0, builtAt: null, integrity: 'missing'};
@@ -365,12 +387,23 @@ export function statusIndex({stateDir, vault = null, state = null}) {
       db.close();
     } catch (e) { warnings.push(String(e.message || e)); }
   }
-  const perms = exists ? ['', '-wal', '-shm'].filter((s) => fs.existsSync(file + s)).map((s) => {
+  const isWin = process.platform === 'win32';
+  const permsArr = exists && !isWin ? ['', '-wal', '-shm'].filter((s) => fs.existsSync(file + s)).map((s) => {
     try { return (fs.statSync(file + s).mode & 0o777).toString(8); } catch { return '?'; }
   }) : [];
-  return {ok, version: '2.14.0', vault, index: info, fts5, mode: fts5 ? 'fts' : 'scan', vector, queue,
+  let permsChecked = false, permsOk = null, permsMode = 'n/a', permsSource = null, permsFiles = [], permWarning = null;
+  if (exists && perms) {
+    permsChecked = true;
+    const targets = ['', '-wal', '-shm'].filter((s) => fs.existsSync(file + s)).map((s) => file + s).concat(exists ? [path.dirname(file)] : []);
+    const ps = privateStatus(targets);
+    permsOk = ps.ok; permsMode = ps.mode; permsSource = ps.ok === null ? 'unavailable' : ps.mode;
+    permsFiles = ps.files || []; if (ps.warning) { permWarning = ps.warning; warnings.push(ps.warning); }
+  } else if (exists && !perms) {
+    permsOk = null; permsMode = 'n/a';
+  }
+  return {ok, version: '2.15.0', vault, index: info, fts5, mode: fts5 ? 'fts' : 'scan', vector, queue,
     private: {configured: !!(state && (state.privateVaultPath || state.private_vault_path))},
-    permsOk: perms.every((p) => p === '600'), warnings};
+    perms: permsArr, permsChecked, permsOk, permsMode, permsSource, permsFiles, warnings};
 }
 
 // ---- 文档 ----

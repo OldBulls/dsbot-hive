@@ -22,6 +22,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { copyTree } from './lib/copy-tree.mjs';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -804,7 +805,7 @@ export function checkSkillReceipt(dir,entry){
 }
 function copyDir(src, dest) {
   fs.mkdirSync(dest, { recursive: true });
-  fs.cpSync(src, dest, { recursive: true });
+  copyTree(src, dest, { links: 'error', verify: 'content' });
 }
 
 /** 在一个已 checkout 的仓库里定位 Skill 目录；找不到 SKILL.md 就判失败。 */

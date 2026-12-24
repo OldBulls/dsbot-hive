@@ -2,6 +2,16 @@
 
 本文件记录 `dsbot-hive` 的版本演进。版本号遵循 SemVer；每条必须写明「课次 ↔ 版本」兼容性，避免升级打断在读学员。
 
+## 2.15.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
+
+Windows 私有 ACL 与复制原语加固（A 组）：channel.json / 升级订单 / proofs / kb 状态目录改为受保护 DACL（SE_DACL_PROTECTED + 单条当前用户 ACE，目录 OICI）；`private_dir_ok` / `private_ok_existing` / `harden_dir` / `harden_file` / `write_exclusive` / `--ensure-private-dir [files…] [--strict-files]` / `--harden-private` / `--check-private`；2.14.0 存量无 OICI 目录首次写自动硬修。`hive.py safe()` 的 Windows 口径（短名/盘符/ADS/尾点/设备名），`local-cli-sandbox` 短名与 `~` 平台化。
+新增 `scripts/lib/copy-tree.mjs`：复制计划 + 后置校验（`verified:'exact'|'subset'`，`COPY_INCOMPLETE` / `COPY_LINK_REJECTED` / `COPY_LINK_DEREFERENCED`）；`install-skills` / `upgrade-workbench` 备份回滚 / `update.mjs` / `playbook-merge` 全量替换 `fs.cpSync`；备份写 `.hive-backup-tree.json`，`verifyBackup` 复核，回滚显式排除清单。
+知识库状态目录 ACL 取证：`kb index` JSON 增 `strict`（第二段在建表与 meta 初始化后、连接仍打开时取证；`index.sqlite` / `index.sqlite-wal` / `index.sqlite-shm` 三全名）；`status` / `private status` / HTTP `/health` 传 `perms:true`，`/search` 与默认 `statusIndex` 不探 ACL（`permsChecked:false`）；`createKbServer({embedder})` 注入缝；`VERSION='2.15.0'`。
+测试平台化（B 组）：`render-policy.testEnv` win32 回填 SystemRoot 等；`channel-core` Python 片段 UTF-8 与 PYTHON3 回落；`kb-engine-http` token 断言走 `privateStatus`；`upgrade-workbench` 拆 5a/5b。
+2.14.0 遗留 7 条 P2：`assets/kb-embed/venv-lock.json` 五平台钉版本 + 未知平台回落；`ensureVenv` import 自检并重建一次；pip `--timeout 30 --retries 2` + 每源 180s 换源记 `pipSource`；`model install --file` 按 manifest.path 或 basename；HTTP 假 embedder 两例；`xplat-result.json` 含 `headSha`；`ext install --mirror cn` 的 gh-proxy 说明与 JSON `mirror` 字段。
+新增 `scripts/test/private-acl.test.mjs`、`scripts/test/copy-tree.test.mjs`、`scripts/test/w2150-d-group.test.mjs`、`scripts/test/xplat/`（26 文件基线 + `upgrade-selftest-win.mjs` + `upgrade-create-win.mjs`）与 `.github/workflows/w2150-xplat.yml`（三系统核心 + win-a15 workflow_call + win-perms + win-upgrade + venv-lock + gate）。
+schema 2 不升；index.sqlite user_version 2 不变；`upgrade_from` 增 2.14.0；本版不投放预览。
+
 ## 2.14.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
 
 Windows 五缺陷必修（win_native.handle 4 处 flags 错位、hive.ps1 py -0p 正则、hive.py -I 管道中文、lock_home ACL/POSIX 位、_sid_allowed 认 OWNER RIGHTS）+ 静态守卫与 Windows CI。

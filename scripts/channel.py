@@ -3,7 +3,7 @@
 硬规：缺失/损坏/未知 → stable（零写，不创建文件）；本机版本带 -preview 后缀但选择不是 preview
 时给 needsRecovery=True，由 hive.py channel leave --recover 走本人确认后的安全回退。
 """
-import json, os, re, stat, time, hashlib
+import json, os, re, stat, time, hashlib, sys
 from pathlib import Path as P
 
 import portable
@@ -23,9 +23,16 @@ def _is_preview_version(v):
 
 
 def _valid_file(p):
-    """0700 目录 / 0600 单链接普通文件 / 属主一致。失败抛异常。"""
+    """POSIX: 0700 目录 / 0600 单链接普通文件 / 属主一致。
+    win32: private_ok_existing(file) + private_dir_ok(parent)。失败抛异常。"""
     st = p.lstat()
-    if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
+    if not stat.S_ISREG(st.st_mode) or st.st_nlink < 1:
+        raise ValueError('channel.json 实体异常')
+    if sys.platform == 'win32':
+        portable.private_ok_existing(p)
+        portable.private_dir_ok(p.parent)
+        return True
+    if st.st_nlink != 1:
         raise ValueError('channel.json 实体异常')
     if stat.S_IMODE(st.st_mode) != 0o600:
         raise ValueError('channel.json 权限异常')
@@ -40,14 +47,15 @@ def load(local_version=''):
     缺失/损坏/权限不符/未知值 → {'channel':'stable','explicit':False}（+needsRecovery 标记）。"""
     base = {'channel': 'stable', 'explicit': False}
     cur = None
+    invalid = False
     try:
         if CHANNEL_FILE.exists():
             _valid_file(CHANNEL_FILE)
             cur = json.loads(CHANNEL_FILE.read_bytes().decode('utf-8'))
             if not isinstance(cur, dict) or cur.get('channel') not in CHANNELS or cur.get('schema') != 1:
-                cur = None
+                cur = None; invalid = True
     except Exception:
-        cur = None
+        cur = None; invalid = CHANNEL_FILE.exists()
     if cur is not None:
         out = dict(base)
         out.update({k: cur.get(k) for k in ('schema', 'channel', 'joinedAt', 'previewManifest',
@@ -55,6 +63,7 @@ def load(local_version=''):
         out['explicit'] = True
     else:
         out = dict(base)
+        if invalid: out['invalid'] = True
     if _is_preview_version(local_version) and out.get('channel') != 'preview':
         out['needsRecovery'] = True
         out['detectedPreviewVersion'] = local_version
@@ -151,28 +160,29 @@ def isolation_receipt_of(body_sha, candidate_digests, a3_receipt, m3_baseline_re
 
 
 def _write_channel(obj):
-    """原子写 ~/.dsbot-hive/channel.json（目录 0700，文件 0600，单链接）。"""
+    """原子写 ~/.dsbot-hive/channel.json（目录私有；文件受保护单 ACE/0600）。"""
     d = CHANNEL_FILE.parent
-    if not d.exists():
-        d.mkdir(mode=0o700, parents=True, exist_ok=True)
-    portable.owner_ok_new(d) if d.stat().st_mode & 0o777 != 0o700 else None
+    portable.ensure_private_dir(d)
     data = json.dumps(obj, ensure_ascii=False, sort_keys=True, separators=(',', ':')).encode('utf-8')
     tmp = d / ('.channel.json.tmp-' + str(os.getpid()))
-    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), 0o600)
-    try:
-        os.write(fd, data)
-        os.fsync(fd)
-    finally:
-        os.close(fd)
-    os.replace(tmp, CHANNEL_FILE)
-    try:
-        dfd = os.open(d, os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0))
+    if sys.platform == 'win32':
+        try: fd = portable.native.write_exclusive(str(tmp), data)
+        except OSError as e:
+            if getattr(e, 'winerror', None) in (80, 183): raise FileExistsError(str(tmp))
+            raise
         try:
-            os.fsync(dfd)
+            os.fsync(fd)
+        finally: os.close(fd)
+    else:
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+        try:
+            os.write(fd, data)
+            os.fsync(fd)
         finally:
-            os.close(dfd)
-    except OSError:
-        pass
+            os.close(fd)
+    os.replace(tmp, CHANNEL_FILE)
+    portable.sync_dir(d)
+    _valid_file(CHANNEL_FILE)
     return CHANNEL_FILE
 
 
@@ -186,6 +196,7 @@ def select(channel, preview_manifest_path='', preview_manifest_sha='', isolation
             raise ValueError('preview 通道需要 manifestSha256 与 isolationReceipt')
         if not preview_manifest_path or '..' in preview_manifest_path or preview_manifest_path.startswith('/'):
             raise ValueError('previewManifest 路径非法')
+    portable.ensure_private_dir(CHANNEL_FILE.parent)
     with portable.lock_home():
         if CHANNEL_FILE.exists():
             _valid_file(CHANNEL_FILE)
@@ -207,6 +218,7 @@ def pin_preview(manifest_sha):
     cur = load()
     if cur.get('channel') != 'preview':
         raise ValueError('当前不是预览通道')
+    portable.ensure_private_dir(CHANNEL_FILE.parent)
     with portable.lock_home():
         obj = {
             'schema': 1, 'channel': 'preview', 'joinedAt': cur.get('joinedAt') or int(time.time() * 1000),

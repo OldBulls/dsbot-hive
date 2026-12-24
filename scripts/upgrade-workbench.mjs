@@ -16,6 +16,7 @@
  */
 import crypto from 'node:crypto';
 import {checkRenderChain,testEnv as isolatedTestEnv} from './lib/render-policy.mjs';
+import { copyTree, writeBackupManifest, verifyBackup, BACKUP_MANIFEST } from './lib/copy-tree.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -373,18 +374,31 @@ async function runIsolatedChecks(target, conflictPaths, baseEnv) {
 
 function backupTarget({ target, oldVersion, backupRoot }) {
   mkdirp(backupRoot);
+  if (fs.existsSync(path.join(target, BACKUP_MANIFEST))) {
+    const e = new Error('源树已有 .hive-backup-tree.json，拒绝覆盖'); e.code = 'BACKUP_MANIFEST_COLLISION'; throw e;
+  }
   const dirName = `workbench-${oldVersion || 'unknown'}-${timestamp()}`;
   const dest = path.join(backupRoot, dirName);
-  fs.cpSync(target, dest, { recursive: true, verbatimSymlinks: true });
+  const info = copyTree(target, dest, { links: 'verbatim' });
+  writeBackupManifest(dest, info);
   return dest;
 }
 
-function rollback({ target, backupDir, addedFiles }) {
+export function rollback({ target, backupDir, addedFiles }) {
   const stamp = timestamp();
   const aside = path.join(target, UPGRADE_DIR, `rollback-${stamp}`);
   let ok = true;
+  let warning = null;
   try {
-    fs.cpSync(backupDir, target, { recursive: true, force: true, verbatimSymlinks: true });
+    verifyBackup(backupDir);
+  } catch (e) {
+    // 旧备份没有 .hive-backup-tree.json：只能重扫留证并明确警告，不能拒绝兼容回滚。
+    if (e && e.code === 'BACKUP_TREE_MISSING') warning = 'BACKUP_TREE_MISSING';
+    else return { ok: false, aside, reason: (e && (e.code || e.message)) || 'BACKUP_INTEGRITY' };
+  }
+  try {
+    copyTree(backupDir, target, { links: 'verbatim', exclude: [BACKUP_MANIFEST] });
+    if (fs.existsSync(path.join(target, BACKUP_MANIFEST))) ok = false;
   } catch {
     ok = false;
   }
@@ -399,7 +413,7 @@ function rollback({ target, backupDir, addedFiles }) {
       ok = false;
     }
   }
-  return { ok, aside };
+  return { ok, aside, ...(warning ? { warning } : {}) };
 }
 
 function readVersion(target) {

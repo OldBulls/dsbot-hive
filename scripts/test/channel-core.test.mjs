@@ -10,7 +10,7 @@ import {fileURLToPath} from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
-const PY = process.env.PYTHON3 || 'python3.11';
+const PY = process.env.PYTHON3 || (process.platform==='win32'?'python':'python3');
 const sha = (b) => crypto.createHash('sha256').update(b).digest('hex');
 const OFFICIAL = 'https://github.com/OldBulls/dsbot-hive';
 
@@ -23,7 +23,7 @@ const bodyShaOf = (p) => sha(Buffer.from(canon(Object.fromEntries(Object.entries
 const receiptOf = (bs, cd, a3, m3) => sha(Buffer.from(canon([bs, cd, a3, m3]), 'utf8'));
 
 function py(code, env = {}) {
-  const r = spawnSync(PY, ['-IBu', '-c', code], {cwd: ROOT, encoding: 'utf8', env: {...process.env, ...env}});
+  const r = spawnSync(PY, ['-IBu', '-X', 'utf8', '-c', code], {cwd: ROOT, encoding: 'utf8', env: {...process.env, PYTHONUTF8: '1', ...env}});
   return r;
 }
 
@@ -56,8 +56,13 @@ print(json.dumps(channel.load('')))
 assert channel.load('')['channel']=='stable'
 assert channel.load('2.12.0-preview.1').get('needsRecovery') is True
 channel.select('preview','preview/preview.json','${'a'.repeat(64)}','${'b'.repeat(64)}')
-st=os.stat(channel.CHANNEL_FILE); assert stat.S_IMODE(st.st_mode)==0o600
-assert stat.S_IMODE(os.stat(channel.CHANNEL_FILE.parent).st_mode)==0o700
+if sys.platform=='win32':
+    import portable
+    assert portable.private_ok_existing(channel.CHANNEL_FILE) is True
+    assert portable.private_dir_ok(channel.CHANNEL_FILE.parent) is True
+else:
+    st=os.stat(channel.CHANNEL_FILE); assert stat.S_IMODE(st.st_mode)==0o600
+    assert stat.S_IMODE(os.stat(channel.CHANNEL_FILE.parent).st_mode)==0o700
 d=channel.load('2.13.0-preview.1'); assert d['channel']=='preview' and d['explicit'] is True
 channel.select('stable'); assert channel.load('')['channel']=='stable'
 print('OK')
@@ -150,7 +155,7 @@ test('A3/A9: 五步单向构造（前段→a3→isolationReceipt→manifestSha25
 import sys, json
 sys.path.insert(0, ${JSON.stringify(path.join(ROOT, 'scripts'))})
 import channel
-p=json.load(open(${JSON.stringify(path.join(tmp, 'preview', 'preview.json'))}))
+p=json.load(open(${JSON.stringify(path.join(tmp, 'preview', 'preview.json'))}, encoding='utf-8'))
 channel.validate_manifest(p,'preview',${JSON.stringify(OFFICIAL)})
 bad=0
 for mut in ['bodySha']:
@@ -206,7 +211,7 @@ except SystemExit as e:
 print(b.getvalue().strip())
 `;
   for (const sub of [['channel', 'status'], ['channel', 'join']]) {
-    const r = spawnSync(PY, ['-IBu', '-c', code(sub)], {cwd: ROOT, encoding: 'utf8', env: {...process.env, HOME: home}});
+    const r = spawnSync(PY, ['-IBu', '-X', 'utf8', '-c', code(sub)], {cwd: ROOT, encoding: 'utf8', env: {...process.env, PYTHONUTF8: '1', HOME: home}});
     assert.equal(r.status, 0, r.stderr);
     const out = r.stdout.trim();
     assert.ok(out.includes('预览') && out.includes('尚未开放'), out);

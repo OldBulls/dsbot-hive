@@ -1,8 +1,7 @@
 name: w1830-a15-windows
 
 on:
-  push:
-    branches: [ w1830-a15-windows ]
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -37,6 +36,23 @@ jobs:
       - name: Run portable Windows tests
         shell: pwsh
         run: python scripts/test/win-a15/test-portable-win.py
+      - name: Gate a15 results
+        if: always()
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path . -Filter 'a15-result-portable-*.json' -File -ErrorAction SilentlyContinue
+          if (-not $files) { Write-Host 'no a15-result-portable-*.json'; exit 1 }
+          $bad = 0
+          foreach ($f in $files) {
+            $j = Get-Content -Raw -LiteralPath $f.FullName | ConvertFrom-Json
+            $rows = @($j.results)
+            $fails = @($rows | Where-Object { -not $_.ok -and $_.id -notlike '*env-expected*' })
+            Write-Host "$($f.Name): $($rows.Count) results, $($fails.Count) failed, ok=$($j.ok)"
+            foreach ($r in $fails) { Write-Host "FAIL $($r.id): $($r.detail)" }
+            if ($fails.Count -gt 0) { $bad += $fails.Count }
+            if (-not $j.ok) { $bad += 1 }
+          }
+          if ($bad -gt 0) { exit 1 }
       - name: Upload result
         if: always()
         uses: actions/upload-artifact@v4
@@ -59,12 +75,27 @@ jobs:
           node-version: '22.x'
       - name: ACL inheritance
         shell: pwsh
-        continue-on-error: true
         run: python scripts/test/win-a15/test-acl-inherit.py
       - name: hive.ps1 via pwsh
         shell: pwsh
-        continue-on-error: true
         run: pwsh -NoProfile -File scripts/test/win-a15/test-hive-ps1.ps1
+      - name: Gate a15 results
+        if: always()
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path . -Filter 'a15-result-*.json' -File -ErrorAction SilentlyContinue
+          if (-not $files) { Write-Host 'no a15-result-*.json'; exit 1 }
+          $bad = 0
+          foreach ($f in $files) {
+            $j = Get-Content -Raw -LiteralPath $f.FullName | ConvertFrom-Json
+            $rows = @($j.results)
+            $fails = @($rows | Where-Object { -not $_.ok -and $_.id -notlike '*env-expected*' })
+            Write-Host "$($f.Name): $($rows.Count) results, $($fails.Count) failed, ok=$($j.ok)"
+            foreach ($r in $fails) { Write-Host "FAIL $($r.id): $($r.detail)" }
+            if ($fails.Count -gt 0) { $bad += $fails.Count }
+            if (-not $j.ok) { $bad += 1 }
+          }
+          if ($bad -gt 0) { exit 1 }
       - name: Upload results
         if: always()
         uses: actions/upload-artifact@v4

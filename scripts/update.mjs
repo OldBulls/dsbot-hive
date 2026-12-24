@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// hive-inventory:5893525c47be3565a59e7ec4fd1a38a924fa4e5a7368de4a5a81c315fbde6f12
+// hive-inventory:85ec164c64dc00d84afcb9c2cff93a918ebe40ac3dbfae9ba3a933c5885a5863
 /**
  * 统一版本升级与迁移入口（scripts/update.mjs · §7.1–§7.6）
  *
@@ -17,6 +17,7 @@
  */
 import crypto from 'node:crypto';
 import {core as verifyCore,regular,hashAt} from './lib/upgrade-coverage.mjs';
+import { copyTree, writeBackupManifest } from './lib/copy-tree.mjs';
 import {discoverTargets} from './lib/upgrade-disk.mjs';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -606,7 +607,8 @@ async function executePathA({
 
   // A1：全目录备份 + VACUUM INTO 备份库 + PRAGMA integrity_check
   fs.mkdirSync(backupDest, { recursive: true });
-  fs.cpSync(absTarget, path.join(backupDest, 'workbench-dir'), { recursive: true, verbatimSymlinks: true });
+  const backupInfo = copyTree(absTarget, path.join(backupDest, 'workbench-dir'), { links: 'verbatim' });
+  writeBackupManifest(path.join(backupDest, 'workbench-dir'), backupInfo);
 
   const oldState1x = readJsonSafe(path.join(absTarget, 'state.json'));
   const backupDbPath = path.join(backupDest, 'workbench.db');
@@ -668,7 +670,7 @@ async function executePathA({
       if (!fs.existsSync(s)) return;
       const d = path.join(v2Dir, rel);
       fs.mkdirSync(path.dirname(d), { recursive: true });
-      fs.cpSync(s, d, { recursive: true, force: true });
+      copyTree(s, d, { links: 'verbatim' });
       movedFiles.push(rel);
     };
     copyTreeIfExists('user');

@@ -53,6 +53,59 @@ def owner_ok(obj):
     """通用属主检查：按已有对象口径（当前用户属主，组和其他人不可写）。"""
     return owner_ok_existing(obj)
 
+
+def _win_handle(p):
+    return native.handle(str(p))
+
+def private_ok_existing(p):
+    p=_path(p)
+    if sys.platform=='win32':
+        with _win_handle(p) as h: native.private_ok_existing(h)
+        return True
+    return owner_ok_existing(p)
+
+def private_dir_ok(p):
+    p=_path(p)
+    if sys.platform=='win32':
+        with _win_handle(p) as h: native.private_dir_ok(h)
+        return True
+    s=p.lstat(); require(stat.S_ISDIR(s.st_mode),'目录不符')
+    return owner_ok_new(p)
+
+def ensure_private_dir(p):
+    """受管目录：POSIX 0700；win32 逐段 native.mkdir(private(True)) / private_dir_ok / harden_dir。"""
+    p=_path(p)
+    if sys.platform=='win32':
+        base=P.home()/'.dsbot-hive'
+        try: rel=p.relative_to(base); chain=[base]
+        except ValueError: chain=[]
+        acc=chain[0] if chain else p
+        if chain:
+            for part in rel.parts: acc=acc/part; chain.append(acc)
+        else: chain=[p]
+        for d in chain:
+            if not os.path.lexists(d):
+                native.mkdir(str(d))
+            else:
+                try: private_dir_ok(d)
+                except Exception: native.harden_dir(str(d)); private_dir_ok(d)
+        return p
+    if not os.path.lexists(p):
+        p.mkdir(mode=0o700,parents=True,exist_ok=True)
+    try: os.chmod(p,0o700)
+    except OSError: pass
+    owner_ok_new(p)
+    return p
+
+def harden_private(p):
+    p=_path(p)
+    if sys.platform=='win32':
+        if p.is_dir(): native.harden_dir(str(p))
+        else: native.harden_file(str(p))
+        return True
+    os.chmod(p,0o700 if p.is_dir() else 0o600)
+    return True
+
 def ident(p):
     p=_path(p)
     require(p.is_absolute() and '..' not in p.parts)
@@ -337,6 +390,9 @@ def capabilities(probe_dir=None):
 
 def proof_dir():
     base=P.home()/'.dsbot-hive'
+    if sys.platform=='win32':
+        ensure_private_dir(base); ensure_private_dir(base/'proofs')
+        return base/'proofs'
     if not os.path.lexists(base):
         os.mkdir(base,0o700)
         try:os.chmod(base,0o700)
@@ -365,6 +421,15 @@ def proof_write(order,phase,payload):
     name=_proof_name(order,phase)
     path=d/name
     data=json.dumps(payload,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
+    if sys.platform=='win32':
+        try: fd=native.write_exclusive(str(path),data)
+        except OSError as e:
+            if getattr(e,'winerror',None) in (80,183): raise ValueError('证明已占用或不可用，禁止重发')
+            raise
+        try:
+            os.fsync(fd); owner_ok_new(fd)
+        finally: os.close(fd)
+        sync_dir(d); return path
     try:
         fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL|getattr(os,'O_NOFOLLOW',0),0o600)
     except FileExistsError:
