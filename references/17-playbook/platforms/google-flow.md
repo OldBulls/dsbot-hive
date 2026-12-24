@@ -14,6 +14,7 @@
 | 证据截图或 UI 输出泄露账号名、头像或个人邮箱，甚至脱敏失败静默保留原图 | 仅裁固定宽度无法遮全右上角与侧栏头像；硬编码个人姓名无法保护其他账号；`ffmpeg` 失败若静默吞错会把未脱敏原图留在磁盘 | ① 文本脱敏采用「通用邮箱正则 + 侧栏结构正则 + 运行时 DOM 动态抽取账号标签（落盘前删除）」零硬编码方案；② 截图对左侧账号栏与右上头像区实心涂黑；③ `redactEvidence()` 失败时**立即删除原图并抛出 `FLOW_REDACT_FAILED`**（单测兜底） |
 | `run.finishedAt` / `approval.consumedAt` 早于 `generate_clicked` 与 `charge` | 整次 `runFlowRun()` 复用函数入口的 `now` 对象，跨分钟生成后仍用开跑时间戳收尾 | 开跑取 `startNow`，整 run 结束及 `--abandon` 强制取当前实时时钟 `endNow = new Date()` 落盘并由异步耗时单测守护 |
 | 仅凭 contact 拼图或 8 张全图未做局部放大就判 `pass`，漏看小字与边缘畸变 | `qc.mjs` 原先只拦 `framesChecked < 8`，不校验 `cropsChecked` | `flow-media.mjs qc` 强制要求磁盘存在 ≥1 张 3–4× 局部放大裁剪图（`--crop auto` 或指定帧坐标），`cropsChecked === 0` 时 `pass` 直接抛 `FLOW_QC_INCOMPLETE` |
+| Windows 下长内联脚本超 `cmd.exe` 8,191 字符上限且触发 `%VAR%` 展开 | `spawnSync(..., ['nodejs', '-e', script], { shell: true })` 把 8k–12k 字符脚本塞进命令行参数 | `runEgoScript` 改走 `ego-browser nodejs` 标准输入管道（`input: script`，官方支持至 64 MiB），命令行仅保留 `ego-browser nodejs`（由三系统 CI `flow-media.test.mjs` 实测守护） |
 
 ## 禁止事项（任何情况下不得绕过）
 

@@ -14,8 +14,10 @@ import { ALLOWED_HOSTS_FALLBACK, DANGER_RE_SOURCE } from './guard.mjs';
 const EGO_TIMEOUT_MS = 120000;
 
 function resolveBin(name) {
-  if (process.platform !== 'win32') return { cmd: name, shell: false };
-  return { cmd: name, shell: true };
+  const bin = String(name || process.env.FLOW_EGO_BIN || 'ego-browser').trim() || 'ego-browser';
+  if (process.platform !== 'win32') return { cmd: bin, shell: false };
+  if (/\.exe$/i.test(bin)) return { cmd: bin, shell: false };
+  return { cmd: bin, shell: true };
 }
 
 function commandExists(name) {
@@ -63,10 +65,20 @@ export function probeFlowEnvironment(home) {
   };
 }
 
-function runEgoScript(script, { timeoutMs = EGO_TIMEOUT_MS } = {}) {
-  const { cmd, shell } = resolveBin('ego-browser');
-  const r = spawnSync(cmd, ['nodejs', '-e', script], { encoding: 'utf8', shell, timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024 });
-  if (r.error && r.error.code === 'ENOENT') throw new FlowError('FLOW_UNAVAILABLE', '本机没有 ego-browser（ego-lite）');
+/**
+ * 通过 stdin 向 `ego-browser nodejs` 管道送入脚本（官方支持最高 64 MiB）。
+ * 命令行仅含 `ego-browser nodejs`，彻底规避 Windows cmd.exe 8,191 字符上限与 `%VAR%` 展开风险。
+ */
+export function runEgoScript(script, { timeoutMs = EGO_TIMEOUT_MS, egoBin = null } = {}) {
+  const { cmd, shell } = resolveBin(egoBin || 'ego-browser');
+  const payload = String(script ?? '');
+  const opts = { input: payload, encoding: 'utf8', shell, timeout: timeoutMs, maxBuffer: 32 * 1024 * 1024 };
+  const r = shell
+    ? spawnSync(`${/\s/.test(cmd) && !/^".*"$/.test(cmd) ? `"${cmd}"` : cmd} nodejs`, [], opts)
+    : spawnSync(cmd, ['nodejs'], opts);
+  if ((r.error && r.error.code === 'ENOENT') || (process.platform === 'win32' && r.status === 9009)) {
+    throw new FlowError('FLOW_UNAVAILABLE', '本机没有 ego-browser（ego-lite）');
+  }
   return r;
 }
 
@@ -213,7 +225,7 @@ if (!out.ok) {
 fs.writeFileSync(OUTPUT_PATH, JSON.stringify(out));
 `;
 
-function wrapBody(body) {
+export function wrapBody(body) {
   return [
     'const INPUT_PATH = ' + JSON.stringify('__INPUT__') + ';',
     'const OUTPUT_PATH = ' + JSON.stringify('__OUTPUT__') + ';',
@@ -308,7 +320,7 @@ export function redactEvidence(pngPath, { ffmpegBin = 'ffmpeg' } = {}) {
   fs.renameSync(tmp, pngPath);
 }
 
-function invoke(home, tag, body, input, { timeoutMs = EGO_TIMEOUT_MS } = {}) {
+function invoke(home, tag, body, input, { timeoutMs = EGO_TIMEOUT_MS, egoBin = null } = {}) {
   const dir = paths(home).runs;
   fs.mkdirSync(dir, { recursive: true });
   const stamp = `${Date.now()}_${Math.floor(Math.random() * 1e6)}`;
@@ -319,9 +331,11 @@ function invoke(home, tag, body, input, { timeoutMs = EGO_TIMEOUT_MS } = {}) {
   const fullInput = { ...input, guard: { allowedHosts, dangerRe: DANGER_RE_SOURCE } };
   fs.writeFileSync(inPath, JSON.stringify(fullInput, null, 2));
   let script = wrapBody(body);
-  script = script.replace('"__INPUT__"', JSON.stringify(inPath)).replace('"__OUTPUT__"', JSON.stringify(outPath));
+  script = script
+    .replace('"__INPUT__"', () => JSON.stringify(inPath))
+    .replace('"__OUTPUT__"', () => JSON.stringify(outPath));
   if (process.env.FLOW_UI_DUMP) fs.writeFileSync(path.join(dir, `ui-${tag}-${stamp}.script.js`), script);
-  const r = runEgoScript(script, { timeoutMs });
+  const r = runEgoScript(script, { timeoutMs, egoBin });
   const rawOut = readOut(outPath);
   const dynamicNames = [
     ...(Array.isArray(rawOut?.__accountLabels) ? rawOut.__accountLabels : []),
@@ -460,13 +474,14 @@ export function balanceFromUiReadout(out, now = new Date()) {
 }
 
 /** 真实 UI 驱动工厂 */
-export function createUiDriver({ home, config, log = () => {} }) {
+export function createUiDriver({ home, config, egoBin = null, log = () => {} }) {
   const allowedHosts = new Set(config?.ui?.allowedHosts || []);
+  const callOpts = (timeoutMs) => ({ timeoutMs, egoBin });
   return {
     async doctor() {
-      const b = invoke(home, 'balance', BODY_READ_BALANCE, { space: 'flow-doctor' });
+      const b = invoke(home, 'balance', BODY_READ_BALANCE, { space: 'flow-doctor' }, callOpts(EGO_TIMEOUT_MS));
       const bal = balanceFromUiReadout(b);
-      const m = invoke(home, 'models', BODY_MODELS, { space: 'flow-doctor' });
+      const m = invoke(home, 'models', BODY_MODELS, { space: 'flow-doctor' }, callOpts(EGO_TIMEOUT_MS));
       return {
         capturedAt: bal.capturedAt,
         loggedIn: true,
@@ -486,32 +501,32 @@ export function createUiDriver({ home, config, log = () => {} }) {
     },
 
     async readBalance() {
-      const b = invoke(home, 'balance', BODY_READ_BALANCE, { space: 'flow-doctor' });
+      const b = invoke(home, 'balance', BODY_READ_BALANCE, { space: 'flow-doctor' }, callOpts(EGO_TIMEOUT_MS));
       return balanceFromUiReadout(b);
     },
 
     async preflightQuotes({ plan }) {
       const jobs = plan.jobs.filter((j) => j.decision === 'ok').map((j) => ({ jobId: j.jobId, choice: j.choice, prompt: j.prompt || '' }));
       const input = { space: 'flow-doctor', jobs };
-      const out = invoke(home, 'preflight', BODY_PREFLIGHT, input, { timeoutMs: 300000 });
+      const out = invoke(home, 'preflight', BODY_PREFLIGHT, input, callOpts(300000));
       return { items: out.items || [], models: out.models || [] };
     },
 
-    async prepare(ctx) { return invoke(home, 'prepare', BODY_PREPARE, prepareInput(ctx), { timeoutMs: 240000 }); },
-    async clickGenerate(ctx) { return invoke(home, 'click', BODY_CLICK, { space: ctx.space, evidenceDir: ctx.evidenceDir }, { timeoutMs: 120000 }); },
-    async waitMedia(ctx) { return invoke(home, 'wait', BODY_WAIT, { space: ctx.space, expectedCount: ctx.expectedCount, maxWaitMs: ctx.maxWaitMs || 600000, hardStopMs: ctx.hardStopMs || 240000, evidenceDir: ctx.evidenceDir, projectId: ctx.projectId || null }, { timeoutMs: (ctx.maxWaitMs || 600000) + 120000 }); },
+    async prepare(ctx) { return invoke(home, 'prepare', BODY_PREPARE, prepareInput(ctx), callOpts(240000)); },
+    async clickGenerate(ctx) { return invoke(home, 'click', BODY_CLICK, { space: ctx.space, evidenceDir: ctx.evidenceDir }, callOpts(120000)); },
+    async waitMedia(ctx) { return invoke(home, 'wait', BODY_WAIT, { space: ctx.space, expectedCount: ctx.expectedCount, maxWaitMs: ctx.maxWaitMs || 600000, hardStopMs: ctx.hardStopMs || 240000, evidenceDir: ctx.evidenceDir, projectId: ctx.projectId || null }, callOpts((ctx.maxWaitMs || 600000) + 120000)); },
     async downloadMedia(ctx) {
-      const out = invoke(home, 'download', BODY_DOWNLOAD, { space: ctx.space, expectedCount: ctx.count, destPaths: ctx.destPaths, requireExact: false, evidenceDir: ctx.evidenceDir, projectId: ctx.projectId || null }, { timeoutMs: 600000 });
+      const out = invoke(home, 'download', BODY_DOWNLOAD, { space: ctx.space, expectedCount: ctx.count, destPaths: ctx.destPaths, requireExact: false, evidenceDir: ctx.evidenceDir, projectId: ctx.projectId || null }, callOpts(600000));
       return out.files || [];
     },
     async recoverPending(ctx) {
       const destPaths = ctx.destPaths || [];
-      const out = invoke(home, 'download', BODY_DOWNLOAD, { space: ctx.space, expectedCount: ctx.expectedCount, destPaths, requireExact: true, evidenceDir: ctx.evidenceDir, projectId: ctx.projectId || null }, { timeoutMs: 600000 });
+      const out = invoke(home, 'download', BODY_DOWNLOAD, { space: ctx.space, expectedCount: ctx.expectedCount, destPaths, requireExact: true, evidenceDir: ctx.evidenceDir, projectId: ctx.projectId || null }, callOpts(600000));
       return { count: out.count, items: out.files || [], mismatch: Boolean(out.mismatch) };
     },
     async close({ space } = {}) {
       if (!space) return;
-      try { invoke(home, 'close', BODY_CLOSE, { space }, { timeoutMs: 60000 }); } catch { /* 关不掉不影响结果 */ }
+      try { invoke(home, 'close', BODY_CLOSE, { space }, callOpts(60000)); } catch { /* 关不掉不影响结果 */ }
     },
   };
 }
@@ -953,3 +968,14 @@ if (requireExact && tiles.length !== expected) {
   }
 }
 `;
+
+export const UI_BODIES = Object.freeze({
+  readBalance: BODY_READ_BALANCE,
+  models: BODY_MODELS,
+  preflight: BODY_PREFLIGHT,
+  prepare: BODY_PREPARE,
+  click: BODY_CLICK,
+  wait: BODY_WAIT,
+  close: BODY_CLOSE,
+  download: BODY_DOWNLOAD,
+});
