@@ -1,6 +1,6 @@
 {
-  "skillVersion": "2.15.0",
-  "updatedAt": "2026-12-24",
+  "skillVersion": "2.16.0",
+  "updatedAt": "2026-12-25",
   "workbenchSchema": {
     "current": 2,
     "readable": [
@@ -257,6 +257,30 @@
       ],
       "purpose": "知识库 MCP（stdio；kb_search/kb_get_doc）",
       "priority": "P2",
+      "optional": true
+    },
+    "flowMedia": {
+      "script": "scripts/flow-media.mjs",
+      "dependencies": [
+        "scripts/lib/flow/allocate.mjs",
+        "scripts/lib/flow/approval.mjs",
+        "scripts/lib/flow/canonical.mjs",
+        "scripts/lib/flow/errors.mjs",
+        "scripts/lib/flow/guard.mjs",
+        "scripts/lib/flow/jobs.mjs",
+        "scripts/lib/flow/ledger.mjs",
+        "scripts/lib/flow/plan.mjs",
+        "scripts/lib/flow/preflight.mjs",
+        "scripts/lib/flow/pricing.mjs",
+        "scripts/lib/flow/qc.mjs",
+        "scripts/lib/flow/render-guard.mjs",
+        "scripts/lib/flow/run.mjs",
+        "scripts/lib/flow/sources.mjs",
+        "scripts/lib/flow/store.mjs",
+        "scripts/lib/flow/ui.mjs"
+      ],
+      "purpose": "按需用 Google Flow 生成空镜/B-roll（只读环境探测、每日免费额度优先降档、预算审批闸门、全分辨率+3–4×裁剪 QC；未开通不阻断主流程）",
+      "priority": "P3",
       "optional": true
     }
   }

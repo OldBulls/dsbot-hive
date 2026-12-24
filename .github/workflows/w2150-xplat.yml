@@ -2,7 +2,7 @@ name: w2150-xplat
 
 on:
   push:
-    branches: [ w2150-xplat ]
+    branches: [ w2150-xplat, w2160-google-flow ]
   workflow_dispatch:
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
           python --version
           node -e "console.log(JSON.stringify({platform:process.platform,arch:process.arch,node:process.version}))"
           uname -a || true
-      - name: Core tests (27-file baseline)
+      - name: Core tests (28-file baseline)
         run: node scripts/test/xplat/run-core-tests.mjs
       - name: sqlite-vec asset load
         if: always()

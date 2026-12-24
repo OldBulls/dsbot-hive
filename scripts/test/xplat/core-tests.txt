@@ -6,6 +6,7 @@ copy-showcase.test.mjs
 copy-tree.test.mjs
 doubao-login-qr.test.mjs
 fetch-ego-media.test.mjs
+flow-media.test.mjs
 growth-calibration.test.mjs
 hive-safe.test.mjs
 imagegen-route.test.mjs

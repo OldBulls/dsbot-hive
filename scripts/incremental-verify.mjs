@@ -66,6 +66,12 @@ function mapChanged(f) {
              /^scripts\/test\/(copy-tree|private-acl|w2150-d-group|render-policy|upgrade-workbench|bundled-polish|local-cli-sandbox|install-skills|channel-core|kb-engine|kb-engine-http|hive-safe)\.test\.mjs$/.test(f) ||
              f.startsWith('scripts/test/xplat/')) {
     out.push('w2150-suite');
+  } else if (f === 'scripts/flow-media.mjs' || f.startsWith('scripts/lib/flow/') || f.startsWith('scripts/test/flow/') || f === 'scripts/test/flow-media.test.mjs') {
+    out.push('w2160-flow-suite');
+  } else if (f === 'scripts/upgrade-audit.mjs') {
+    out.push('w2150-suite', 'hive-check');
+  } else if (f.startsWith('objects/baselines/') || f.startsWith('objects/')) {
+    out.push('manifest');
   } else {
     out.push('__unknown__');
   }
@@ -87,6 +93,7 @@ const RUN = {
   'manifest': null,
   'kb-2140-suite': ['node', ['--test', `${TESTS}/kb-engine.test.mjs`, `${TESTS}/kb-engine-http.test.mjs`, `${TESTS}/kb-2140-vector.test.mjs`, `${TESTS}/win-native-flags.test.mjs`]],
   'w2150-suite': ['node', ['--test', `${TESTS}/copy-tree.test.mjs`, `${TESTS}/private-acl.test.mjs`, `${TESTS}/w2150-d-group.test.mjs`, `${TESTS}/render-policy.test.mjs`, `${TESTS}/upgrade-workbench.test.mjs`, `${TESTS}/bundled-polish.test.mjs`, `${TESTS}/local-cli-sandbox.test.mjs`, `${TESTS}/install-skills.test.mjs`]],
+  'w2160-flow-suite': ['node', ['--test', `${TESTS}/flow-media.test.mjs`]],
 };
 
 for (const m of mapped) {

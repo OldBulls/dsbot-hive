@@ -2,6 +2,12 @@
 
 本文件记录 `dsbot-hive` 的版本演进。版本号遵循 SemVer；每条必须写明「课次 ↔ 版本」兼容性，避免升级打断在读学员。
 
+## 2.16.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
+
+新增可选进阶能力「Google Flow 按需空镜/B-roll」（`scripts/flow-media.mjs` + `scripts/lib/flow/` 16 个零依赖模块，跨 macOS / Windows / Linux）：提供纯只读零副作用探测 `probe`（未装 `ego-lite` 或未开通账号绝不阻断底座主流程）、只读 `doctor`、机器过滤 30 类代码可做项的 `jobs build`、每日免费额度优先与四级降档阶梯 `plan`、点前 UI 报价核对 `preflight`、绑定 `planDigest`/`snapshotId` 的审批闸门 `approve`、默认 dry-run + 崩溃恢复 + append-only 账本的 `run`、8 帧全分辨率 + 3–4× 局部放大裁剪硬门禁 `qc`、原声强制静音 `render-guard`、运行时护栏（域名白名单/危险词拦截/用户让路）与零硬编码通用脱敏（失败立即删原图抛 `FLOW_REDACT_FAILED`）。
+新增面向小白学员的参考分册 `references/39-google-flow-optional-broll.md` 与实战经验库 `references/17-playbook/platforms/google-flow.md`（沉淀 ProseMirror 富文本输入、媒体瓦片就绪判据、冷加载轮询、脱敏失败删原图与 QC 裁剪门禁等踩坑解法）；同步更新 `references/25-director-cut-studio.md`、`SKILL.md` 路由表（51 篇）、`versions.manifest.json`（`opsTooling.flowMedia`）、`scripts/upgrade-audit.mjs` 文件完整性清单、`scripts/hive-check.mjs`（100 能力）、`scripts/incremental-verify.mjs`（`w2160-flow-suite`）与跨平台核心测试 `scripts/test/flow-media.test.mjs`（28 文件基线，含 80 项 Flow 验收单测）。
+schema 2 不升；index.sqlite user_version 2 不变；`upgrade_from` 增 2.15.0；本版不投放预览。
+
 ## 2.15.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
 
 Windows 私有 ACL 与复制原语加固（A 组）：channel.json / 升级订单 / proofs / kb 状态目录改为受保护 DACL（SE_DACL_PROTECTED + 单条当前用户 ACE，目录 OICI）；`private_dir_ok` / `private_ok_existing` / `harden_dir` / `harden_file` / `write_exclusive` / `--ensure-private-dir [files…] [--strict-files]` / `--harden-private` / `--check-private`；2.14.0 存量无 OICI 目录首次写自动硬修。`hive.py safe()` 的 Windows 口径（短名/盘符/ADS/尾点/设备名），`local-cli-sandbox` 短名与 `~` 平台化。

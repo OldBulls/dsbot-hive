@@ -47,6 +47,7 @@
 | [dsbot/sessions-and-schedules.md](dsbot/sessions-and-schedules.md) | 会话、换段与定时任务（`/new-part` 换段与定时任务核对口径（DS Bot `0.4.12+`） / 切换运行引擎比换段更狠 / 群聊太长会卡死） |
 | [knowledge-base/kb-pitfalls.md](knowledge-base/kb-pitfalls.md) | 知识库：常见踩坑与解法（长文被本地 CLI 截断 / token 文件权限必须 `0600` / 服务掉线时的兜底） |
 | [platforms/channels.md](platforms/channels.md) | 视频号：单条数据采集规范（最大的坑：首页总数 ≠ 单条作品数据 / 取单条数据的唯一正确方式 / 读不到时的三级兜底） |
+| [platforms/google-flow.md](platforms/google-flow.md) | Google Flow：Web UI 自动化与取证脱敏踩坑实录（ProseMirror `fill` 失效 / 瓦片就绪判据 / 冷加载轮询 / 脱敏失败删原图 `FLOW_REDACT_FAILED` / QC 裁剪门禁） |
 | [platforms/xiaohongshu.md](platforms/xiaohongshu.md) | 小红书：反「推广其他平台」违规与发前排查（平台级红线：命中即限流不删帖，三次可能封号 / 平台判定原文：5 条细则 + 文本违规提示 / 真实教训（2026-12-10）） |
 | [platforms/zhihu.md](platforms/zhihu.md) | 知乎：账号级折叠与养号止损（先分清两种折叠，别搞错方向 / 止损：这五类动作会二次扣分 / 14 天养号：每天 15–20 分钟，必须本人手机手工做） |
 | [workbench/content-production-loop.md](workbench/content-production-loop.md) | 内容生产闭环：写稿 → 出图 → 合规 → 待发（闭环五步，缺一不可 / 为什么不能漏 / 硬规则） |
