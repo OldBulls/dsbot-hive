@@ -1,0 +1,8 @@
+[
+ {"id":"pinterest-public-ref","tasks":["图文","视频","网页"],"inspiration_only":1,"type":"公开检索入口","requires":"公开词获准","visibility":"仅线索","retain":"不保存","evidence":"公开入口格式","reviewed":"2026-12-19","cost":"不请求","stop":"未授权或离线","fallback":"local-authorized-assets"},
+ {"id":"pinterest-oauth-own-boards","tasks":["图文","视频","网页"],"inspiration_only":6,"type":"关闭","requires":"自有范围及应用授权","visibility":"未见","retain":"不保存","evidence":"授权未核","reviewed":"2026-12-19","cost":"待核","stop":"未核条款及额度","fallback":"local-authorized-assets"},
+ {"id":"open-color-mit","tasks":["图文","视频","网页"],"inspiration_only":2,"usable_asset":1,"type":"本地色板","requires":"版本及原件授权","visibility":"凭本地副本","retain":"仅引用","evidence":"逐件核对","reviewed":"2026-12-19","cost":"不请求","stop":"缺少本地证据","fallback":"local-authorized-assets"},
+ {"id":"openverse-cc0","tasks":["图文","网页"],"inspiration_only":3,"type":"公开链接","requires":"已获准的原作页","visibility":"仅线索","retain":"不保存","evidence":"标签不能证明权利","reviewed":"2026-12-19","cost":"不请求","stop":"未核原件","fallback":"local-authorized-assets"},
+ {"id":"wikimedia-commons-open","tasks":["图文","视频","网页"],"inspiration_only":4,"type":"公开链接","requires":"已获准的原作页","visibility":"仅线索","retain":"不保存","evidence":"逐件核对","reviewed":"2026-12-19","cost":"不请求","stop":"未核原件","fallback":"local-authorized-assets"},
+ {"id":"local-authorized-assets","tasks":["图文","视频","网页"],"inspiration_only":5,"usable_asset":2,"type":"受信本地索引","requires":"本次授权","visibility":"按原件或方法","retain":"个人方法","evidence":"本地审批及版本凭据","reviewed":"2026-12-19","cost":"离线","stop":"缺权或不可读","fallback":null}
+]

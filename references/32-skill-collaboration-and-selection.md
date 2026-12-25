@@ -56,7 +56,7 @@
 3. **成本与许可。** 优先用已安装且符合当前任务的技能。学员版优先选许可允许再分发的来源。`dbskill` 仅授权安装，不进学员包。生图按[分册 13](13-image-generation-capability.md)优先走已确认可用的订阅命令行工具（CLI），不默认用 API Key 计费。
 4. **重叠度。** 取舍以 `templates/skill-orchestrator/SKILL.md` 的单源规则为准。需要承担验收的必调技能计入 1–4 个链条额度；若它已负责复核，就不再叠加同类复核。其余技能不进链。
 
-先查[分册 05](05-skills-and-plugins-catalog.md)和[分册 16](16-skill-attachment-matrix.md)确认安装范围。文案协作见[分册 30](30-content-visual-skill-pack.md)。
+先查[分册 05](05-skills-and-plugins-catalog.md)和[分册 16](16-skill-attachment-matrix.md)确认安装范围。文案协作见[分册 30](30-content-visual-skill-pack.md)，网页动效与视觉灵感六库按需接入分别见[分册 42](42-motion-design-references.md)与[分册 43](43-visual-inspiration.md)。
 
 `social-poster-render-qa`、`skill-audit`、`cua-driver` 是可选的项目或本机工具示例，学员包不附带，也不按示例安装锁表外工具。缺少工具时，验图按分册 04j 人工检查，技能配置对照分册 16 核对，桌面操作交给本人。不能省略必要验收或声称工具已运行。
 

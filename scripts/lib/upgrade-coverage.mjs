@@ -1,4 +1,5 @@
 import { verifyRouter } from './bundled-router.mjs';
+import { verifyVisual } from './bundled-visual.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -78,9 +79,9 @@ export function catalog(root) {
   const lock = read(path.join(root,'SKILL.lock'));
   const roster = read(path.join(root,'templates/bot-roster.json'));
   // 随包技能需要内容指纹与独立体检，不能套用第三方的安装回执。
-  ensure(Object.keys(lock.bundledSkills || {}).length===3 && Object.hasOwn(lock.bundledSkills,NAME) && Object.hasOwn(lock.bundledSkills,'yt-dlp-watch'),
+  ensure(Object.keys(lock.bundledSkills || {}).length===4 && Object.hasOwn(lock.bundledSkills,NAME) && Object.hasOwn(lock.bundledSkills,'yt-dlp-watch') && Object.hasOwn(lock.bundledSkills,'visual-inspiration'),
     '随包技能未登记或缺失');
-  verifyPolish(root); verifyRouter(root); verifyYtDlpWatch(root);
+  verifyPolish(root); verifyRouter(root); verifyYtDlpWatch(root); verifyVisual(root);
   const rows = [];
   function add(id, method, optional=false, action='按分册核实并补齐后再检查') {
     rows.push({id,method,optional,action});

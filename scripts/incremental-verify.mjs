@@ -45,9 +45,30 @@ const TESTS = 'scripts/test';
 function mapChanged(f) {
   const out = [];
   if (f.startsWith('templates/skill-orchestrator/')) {
-    out.push('orchestrator-tests');
+    out.push('orchestrator-tests', 'w2197-visual-inspiration-suite');
   } else if (f === 'scripts/lib/bundled-router.mjs') {
-    out.push('orchestrator-tests', 'skill-guard', 'hive-check');
+    out.push('orchestrator-tests', 'w2197-visual-inspiration-suite', 'skill-guard', 'hive-check');
+  } else if (
+    f.startsWith('templates/visual-inspiration/') ||
+    f === 'scripts/lib/bundled-visual.mjs' ||
+    f === 'scripts/test/visual-inspiration.test.mjs' ||
+    f === 'scripts/test/visual-stage.test.mjs' ||
+    f === 'scripts/test/upgrade-flow.test.mjs' ||
+    f === 'scripts/sanitize-scan.mjs' ||
+    f === 'scripts/skill-guard.mjs' ||
+    f === 'scripts/lib/upgrade-coverage.mjs' ||
+    f === 'templates/bot-roster.json'
+  ) {
+    out.push('w2197-visual-inspiration-suite');
+    if (
+      f === 'scripts/lib/bundled-visual.mjs' ||
+      f === 'scripts/sanitize-scan.mjs' ||
+      f === 'scripts/skill-guard.mjs' ||
+      f === 'scripts/lib/upgrade-coverage.mjs' ||
+      f === 'templates/bot-roster.json'
+    ) {
+      out.push('skill-guard', 'hive-check');
+    }
   } else if (f.startsWith('templates/workbench-shell/')) {
     out.push('workbench-suite');
   } else if (/^scripts\/(hive.*\.py|portable\.py|unix_native\.py|win_native\.py)$/.test(f)) {
@@ -146,6 +167,16 @@ const RUN = {
     ],
   ],
   'w2195-video-components-render': ['node', ['--check', `${TESTS}/video-components-v2190-render.mjs`]],
+  'w2197-visual-inspiration-suite': [
+    'node',
+    [
+      '--test',
+      `${TESTS}/visual-inspiration.test.mjs`,
+      `${TESTS}/visual-stage.test.mjs`,
+      `${TESTS}/skill-router-tier.test.mjs`,
+      `${TESTS}/orchestration-text.test.mjs`,
+    ],
+  ],
 };
 
 for (const m of mapped) {

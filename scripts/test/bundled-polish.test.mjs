@@ -35,7 +35,7 @@ test('随包九文件和受审指纹一致，清单独立，预演不落盘', t 
   assert.equal(pkg.files.length,9);
   assert.equal(pkg.sha256,'77d5cb429c2eedce4f0d558f1bc121d8ca34913cca7a2c497fb81f1282d36633');
   const list = JSON.parse(cli('--list','--json').stdout);
-  assert.deepEqual(list.bundled,[NAME,'skill-orchestrator','yt-dlp-watch']);
+  assert.deepEqual(list.bundled,[NAME,'skill-orchestrator','yt-dlp-watch','visual-inspiration']);
   assert.equal(list.autoInstallable.length,18);
   const result = cli('--all','--dry-run');
   assert.equal(result.status,0,result.stderr);

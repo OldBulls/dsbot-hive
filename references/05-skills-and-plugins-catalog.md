@@ -142,7 +142,7 @@
 defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — 来源已锁，空机待装。以下仅 reverse-engineer-anything 不可用，禁止安装或挂载。
 
 - watch — 上游锁表自动安装（MIT，v0.3.2 提交 03ceb42f）；已审白名单仅放行 scripts/gemini.py 与 scripts/whisper.py
-- yt-dlp-watch — 随包自研（MIT），离线校验摘要后复制并建链
+- yt-dlp-watch — 随包自研（MIT），离线校验摘要后复制并建链；visual-inspiration — 随包自研（MIT，11 件），原地核验不覆盖个人同名目录（见分册 43）
 - kelip-edit — 上游锁表自动安装（MIT，提交 5e45fbb0，归档摘要已核）
 - reverse-engineer-anything — 不可用，禁止安装或挂载。无再分发许可
 

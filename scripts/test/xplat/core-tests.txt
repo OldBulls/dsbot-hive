@@ -28,4 +28,6 @@ upgrade-workbench.test.mjs
 vault-protection.test.mjs
 video-deps.test.mjs
 video-flywheel-sync.test.mjs
+visual-inspiration.test.mjs
+visual-stage.test.mjs
 win-native-flags.test.mjs

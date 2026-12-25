@@ -12,9 +12,9 @@
   },
   "bundledSkills": {
     "skill-orchestrator": {
-      "files": 21,
+      "files": 22,
       "license": "MIT",
-      "sha256": "524dfae14d750066e38868d3f7948cbbc8a9790407d62d3f59dd75240aa4a779"
+      "sha256": "86cbe10cca5e1c57d5dbce24d8033493392dac14c0b5e62a8fbc897c02099b2a"
     },
     "zh-draft-polish": {
       "files": 9,
@@ -24,6 +24,11 @@
       "files": 2,
       "license": "MIT",
       "sha256": "19df4fe3fb9eb298fa369d7595537f3b8445e9399af47d453d1fbad897ac9a8e"
+    },
+    "visual-inspiration": {
+      "files": 11,
+      "license": "MIT",
+      "sha256": "bdb83c732aace24b463e0a69362ae747d1e4ec1666065c09093f507d43e81237"
     }
   },
   "bundledDeskCamera": {

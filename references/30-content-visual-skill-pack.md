@@ -64,7 +64,7 @@ node scripts/install-skills.mjs --install-restricted dbs-resonate,dbs-title-cove
 
 `dbs-title-cover-intro` → `baoyu-cover-image` / `baoyu-article-illustrator` / `baoyu-infographic` / `baoyu-xhs-images`
 
-先定标题和导语，再按图种选一项。没有标题技能时，直接提供定稿标题和读者需求。请助手先按[分册 13](13-image-generation-capability.md)探测并选择生图通道。优先复用可用的原生 `imagegen` 或已登录的 `codex-cli`。不默认启用 `baoyu-image-gen` 的密钥通道。没有生图能力时可先做构图和提示词，不能把提示词当成成图。
+先定标题和导语，再按图种选一项。没有标题技能时，直接提供定稿标题和读者需求。请助手先按[分册 13](13-image-generation-capability.md)探测并选择生图通道。优先复用可用的原生 `imagegen` 或已登录的 `codex-cli`。不默认启用 `baoyu-image-gen` 的密钥通道。没有生图能力时可先做构图和提示词，不能把提示词当成成图。需要按需查找视觉配色、构图参考或核验可用素材时，可先查[分册 43](43-visual-inspiration.md)。
 
 ### 口播脚本
 

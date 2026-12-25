@@ -2,6 +2,15 @@
 
 本文件记录 `dsbot-hive` 的版本演进。版本号遵循 SemVer；每条必须写明「课次 ↔ 版本」兼容性，避免升级打断在读学员。
 
+## 2.20.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
+
+合入「6 个高审美动效网站沉淀（`w2196`）」与「视觉灵感六库 `visual-inspiration`（`w2197`）」，全仓顶层参考分册对齐至 `55` 篇，能力数升至 `103`：
+- **高审美动效参考分册（`w2196`）**：新增 `references/42-motion-design-references.md`（57 行，分场景选站路由、绿/黄/红商用许可红绿灯、与 `finesse-ui` 实现路线映射及 `/icons` 仅查图标名不点复制边界），在 `SKILL.md` 路由表与 `templates/bot-roster.json` `🎨视觉设计` 角色段各加 1 句按需指引，零捆绑外部源码/截图/Cookie。
+- **随包 MIT 视觉灵感六库（`w2197`）**：新增 `templates/visual-inspiration/` 11 个纯文本零依赖文件（S1 配色 / S2 构图 / S3 排版 / S4 动效 / S5 镜头 / S6 提示词原创种子、`derive()` 参数不变量、6 大来源适配器、逐件核权 `rights()`、`sources.mjs` 字母数字冒号标签放行 `3D:/4K:/5G:` 同时严格拦单字母盘符与全角伪豁免、刷新 `anchors.json` 至 `2.19.0` 51 组件真源指纹、`image-request.mjs` 订阅制防火墙、安装树外 `node:sqlite` `STRICT` 个人库 `schema.sql`）及操作分册 `references/43-visual-inspiration.md`。
+- **随包编排器非侵入式视觉阶段接入**：新增 `templates/skill-orchestrator/scripts/visual-stage.mjs`（四层确定性意图/极性/对称交付物分类器，实跑 `W1116`–`W1408` 6 套封存向量 `598/598` 零偏差、深冻结零突变），保持 `templates/skill-orchestrator/SKILL.md`（`1,990B <= 2,000B`）、`dispatch.mjs`、`DEFAULT_CHAINS`（`14/144/229`）与 `41` 条冻结 `FIXTURES` 零回归；在 `skill-router.mjs` 接入标题引文/工具禁令预提取与剩余原任务回落，在 `templates/skill-orchestrator/references/{web,poster,director,talk}.md` 补按需说明。
+- **供应链、脱敏与门禁升级**：新增 `scripts/lib/bundled-visual.mjs`，`SKILL.lock.bundledSkills` 扩至 `4` 项（含 `skill-orchestrator` `22` 文件与 `visual-inspiration` `11` 文件）并同步更新 `scripts/lib/bundled-router.mjs`、`scripts/lib/upgrade-coverage.mjs`、`scripts/skill-guard.mjs`、`scripts/install-skills.mjs`、`scripts/upgrade-audit.mjs`、`scripts/hive-check.mjs`（`103` 能力）与 `scripts/incremental-verify.mjs`（新增 `w2197-visual-inspiration-suite`）；`scripts/sanitize-scan.mjs` `TEXT_EXTS` 新增 `.sql` 后缀全量扫描（`0` 命中）；新增跨平台离线单测 `scripts/test/visual-inspiration.test.mjs` 与 `scripts/test/visual-stage.test.mjs` 并纳入 `scripts/test/xplat/core-tests.txt`（`33` 文件基线）与 `.github/workflows/w2150-xplat.yml`。
+schema 2 不升；index.sqlite user_version 2 不变；`upgrade_from` 增 2.19.0；本版不投放预览。
+
 ## 2.19.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
 
 新增 5 枚 100% 洁净室原创 MIT 双栈（HyperFrames + Remotion）视频组件原语与双栈适配器，视频组件目录升级至 `v0.7.0`（51 组件 + 157 镜头卡）：

@@ -1,5 +1,5 @@
 {
-  "skillVersion": "2.19.0",
+  "skillVersion": "2.20.0",
   "updatedAt": "2026-12-26",
   "workbenchSchema": {
     "current": 2,
@@ -91,6 +91,7 @@
     "kbEngineConfig": "1.3.6",
     "posterStarter": "2.10.1",
     "videoComponents": "2.8.0",
+    "visualInspiration": "1.0.0",
     "webClipperDefault": "1.3.6"
   },
   "botRosterVersion": "3.6.0",

@@ -7,9 +7,11 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url'
 import {createHash} from 'node:crypto'
 import {roots,dependency,blocked} from '../../../scripts/lib/bundled-router.mjs'
+import visualStage from './visual-stage.mjs'
 const HOME=os.homedir()
 const BASE=fileURLToPath(new URL('../../../',import.meta.url))
-const EMBED=['skill-orchestrator','zh-draft-polish']
+const EMBED=['skill-orchestrator','zh-draft-polish','yt-dlp-watch','visual-inspiration']
+const STAGE_CHAINS=[{id:'visual-stage',skills:['visual-inspiration']}]
 function allowed(scope,name,index={}){
   if(scope==='bundled')return EMBED.includes(name)
   return scope==='global' && /^[a-z0-9][a-z0-9._-]*$/i.test(name) &&
@@ -465,6 +467,85 @@ function currentAction(query){
   }
   return clauses.join('，')
 }
+function buildVisualSpans(text){
+  const spans=[]
+  let offset=0
+  for(const m of text.matchAll(/[，,；;。]+/g)){
+    const seg=text.slice(offset,m.index).trim()
+    if(seg){
+      const start=text.indexOf(seg,offset)
+      spans.push({requestId:'req-route',text:seg,start,end:start+seg.length})
+    }
+    offset=m.index+m[0].length
+  }
+  const tail=text.slice(offset).trim()
+  if(tail){
+    const start=text.indexOf(tail,offset)
+    spans.push({requestId:'req-route',text:tail,start,end:start+tail.length})
+  }
+  return spans
+}
+function evaluateVisualRoute(rawQuery,q){
+  const stripTitles=s=>s
+    .replace(/(?:，|,)?\s*标题(?:是|为|叫|中?含)\s*(?:《[^》]*》|“[^”]*”|"[^"]*")/g,'')
+    .replace(/^[，,；;。\s]+|[，,；;。\s]+$/g,'')
+  const toolDenyRe=/^(?:请|麻烦|先)?(?:跳过|禁用|停用|不用|不要用|别用|取消)\s*(?:视觉灵感|visual-inspiration)$/i
+  const baseText=stripTitles(q)
+  if(/^(?:仅|只)(?:审|核|看|查)视觉灵感$/.test(baseText))return {decision:'c'}
+  const rawSpans=buildVisualSpans(baseText)
+  if(!rawSpans.length)return {decision:'fallback',effectiveQ:baseText,toolDenied:false}
+  const denied=[]
+  const activeSpans=[]
+  for(const sp of rawSpans){
+    if(toolDenyRe.test(sp.text)){
+      if(!denied.includes('visual-inspiration'))denied.push('visual-inspiration')
+    }else{
+      activeSpans.push(sp)
+    }
+  }
+  if(!activeSpans.length)return {decision:'c'}
+  // 使用原始大小写片段给 visual-stage 做评估，保留英文/混合大小写信息；若原句经 currentAction 过滤则用 baseText 片段
+  const rawClean=stripTitles(rawQuery)
+  const rawOrigSpans=buildVisualSpans(rawClean).filter(sp=>!toolDenyRe.test(sp.text))
+  const evalSpans=rawOrigSpans.length===activeSpans.length?rawOrigSpans:activeSpans
+  const envelope={
+    requestId:'req-route',
+    activeSpans:evalSpans,
+    objectConstraints:[],
+    toolPolicy:{denied,protected:[],waived:[],onlyTools:null},
+    issues:[],
+  }
+  const stage=visualStage.evaluate(envelope)
+  if(!stage.skipped)return {decision:'stage',stage}
+  if(stage.skipKind==='prerequisite')return {decision:'c'}
+  const hasVisualSeekCue=/(?:找出|搜罗|寻觅|选取|查找|搜集|收集|寻找|搜寻|搜索|检索|查询|查阅|挑选|筛选|寻求|找|搜|参考|灵感|示例|范例|商用图|视觉灵感|visual-inspiration)/i
+  const spanDecisions=evalSpans.map(sp=>visualStage.evaluate({
+    requestId:'req-route',
+    activeSpans:[sp],
+    objectConstraints:[],
+    toolPolicy:{denied:[],protected:[],waived:[],onlyTools:null},
+    issues:[],
+  }))
+  const hasExplicitDenySpan=spanDecisions.some(d=>d.skipKind==='action')
+  if(stage.skipKind==='ambiguous'){
+    if(!hasExplicitDenySpan){
+      if(hasVisualSeekCue.test(baseText))return {decision:'c'}
+      return {decision:'fallback',effectiveQ:baseText,toolDenied:false}
+    }
+  }
+  if(stage.skipKind==='action'||denied.length||hasExplicitDenySpan){
+    const kept=[]
+    for(let i=0;i<activeSpans.length;i++){
+      if(spanDecisions[i].skipKind==='action'||!spanDecisions[i].skipped)continue
+      if(hasVisualSeekCue.test(activeSpans[i].text)&&spanDecisions[i].skipKind==='ambiguous')return {decision:'c'}
+      kept.push(activeSpans[i].text)
+    }
+    const qRemain=kept.join('，').trim()
+    if(!qRemain)return {decision:'c'}
+    return {decision:'fallback',effectiveQ:qRemain,toolDenied:true}
+  }
+  return {decision:'fallback',effectiveQ:baseText,toolDenied:false}
+}
 function routePrompt(query,cwd){
   const q=currentAction(query)
   const reply=(tier,recommended=[],matched_chains=[],missing=[])=>({tier,cwd,matched_chains,recommended,missing,issues:missing.map(name=>({name,reason:blocked(BASE,name)||dependency(BASE,HOME,name,process.env,{})})),all_skills:[]})
@@ -472,7 +553,7 @@ function routePrompt(query,cwd){
   const headers=new Map()
   const direct=(name,chain,item=locate(cwd,name,headers))=>
     reply('A',item?[item]:[],chain?[{id:chain.id,label:chain.label,skills:[name]}]:[],item?[]:[name])
-  for(const m of q.matchAll(/(?:\$|使用|调用|指定|加载|用|^)[\s`]*([a-z0-9][a-z0-9._-]*)/g)){
+  for(const m of q.matchAll(/(?:\$|(?<![禁停不别])(?:使用|用)|调用|指定|加载|^)[\s`]*([a-z0-9][a-z0-9._-]*)/g)){
     const item=locate(cwd,m[1],headers)
     if(item||blocked(BASE,m[1]))return direct(m[1],null,item)
     if(/^(?:\$|调用|指定|加载)/.test(m[0]))return reply('A',[],[],[m[1]])
@@ -480,10 +561,20 @@ function routePrompt(query,cwd){
   // W1797 回归修复：恢复 2.10.2 的「整理…文档」专项路由，优先于长词优先，
   // 覆盖插字自然说法（整理一下文档 / 目录治理 / 分册整理），避免 A→C 漏路由。
   if(/整理.{0,8}文档|目录治理|文档分册|分册整理|拆分长文|新建项目文档/.test(q))return direct('better-notes',DEFAULT_CHAINS[2])
+  // W2197 视觉参考阶段路由：信封预提取 → visual-stage.evaluate → 剩余原任务回落
+  const vr=evaluateVisualRoute(query,q)
+  if(vr.decision==='c')return reply('C')
+  if(vr.decision==='stage'){
+    const lead=vr.stage.orderedSkills[0]
+    const item=locate(cwd,lead,headers)
+    return reply('A',item?[item]:[],[{id:vr.stage.stageId,label:vr.stage.label,skills:vr.stage.orderedSkills}],item?[]:[lead])
+  }
+  const qEff=vr.effectiveQ
+  if(!qEff)return reply('C')
   const strongHits=[]
   for(const c of DEFAULT_CHAINS){
     let best=0
-    for(const k of c.strong||[]) if(matchKeyword(q,k)&&k.length>best)best=k.length
+    for(const k of c.strong||[]) if(matchKeyword(qEff,k)&&k.length>best)best=k.length
     if(best)strongHits.push({chain:c,len:best})
   }
   if(strongHits.length){
@@ -493,27 +584,28 @@ function routePrompt(query,cwd){
     const chain=top[0].chain
     let name=chain.skills[0]
     switch(chain.id){
-      case 'web-ui-workbench':if(!/新建|从零|先.*结构/.test(q)&&/视觉阶段|视觉设计|视觉升级|配色|美化|结构已定/.test(q))name='finesse-ui';break
+      case 'web-ui-workbench':if(!/新建|从零|先.*结构/.test(qEff)&&/视觉阶段|视觉设计|视觉升级|配色|美化|结构已定/.test(qEff))name='finesse-ui';break
       case 'visual-posters':
-        if(/信息图/.test(q))name='baoyu-infographic'
-        else if(/正文插图|文章插图/.test(q))name='baoyu-article-illustrator'
-        else if(/套图|轮播图/.test(q))name='baoyu-xhs-images'
-        else if(/生成封面|绘制封面/.test(q))name='baoyu-cover-image'
+        if(/信息图/.test(qEff))name='baoyu-infographic'
+        else if(/正文插图|文章插图/.test(qEff))name='baoyu-article-illustrator'
+        else if(/套图|轮播图/.test(qEff))name='baoyu-xhs-images'
+        else if(/生成封面|绘制封面/.test(qEff))name='baoyu-cover-image'
         break
-      case 'copy-polish-risk':name=/敏感词|排雷|违规|限流/.test(q)?'dbs-content-risk-check':/公众号排版|公众号html/.test(q)?'dbs-wechat-html':/去ai味/.test(q)?'zh-draft-polish':/改稿|润色/.test(q)?'zh-draft-polish':name;break
-      case 'video-link-extract':if(/b站链接|youtube|油管|yt-dlp/.test(q))name='yt-dlp-watch';break
-      case 'video-talking-head-kelip':name=/分镜|剪辑计划|卡词|kelip/.test(q)?'kelip-edit':'dbs-script-flow';break
+      case 'copy-polish-risk':name=/敏感词|排雷|违规|限流/.test(qEff)?'dbs-content-risk-check':/公众号排版|公众号html/.test(qEff)?'dbs-wechat-html':/去ai味/.test(qEff)?'zh-draft-polish':/改稿|润色/.test(qEff)?'zh-draft-polish':name;break
+      case 'video-link-extract':if(/b站链接|youtube|油管|yt-dlp/.test(qEff))name='yt-dlp-watch';break
+      case 'video-talking-head-kelip':name=/分镜|剪辑计划|卡词|kelip/.test(qEff)?'kelip-edit':'dbs-script-flow';break
       case 'video-bgm-promo':name='video-shotcraft';break
-      case 'video-audio-pipeline':if(/响度|lufs/.test(q))name='earshot';else if(/音效/.test(q))name='sound-effects';break
-      case 'browser-gui-automation':if(/桌面应用/.test(q))name='cua-driver';break
-      case 'obsidian-kb':if(/画布|canvas/.test(q))name='json-canvas';else if(!/剪藏|网页提取/.test(q))name='knap';break
+      case 'video-audio-pipeline':if(/响度|lufs/.test(qEff))name='earshot';else if(/音效/.test(qEff))name='sound-effects';break
+      case 'browser-gui-automation':if(/桌面应用/.test(qEff))name='cua-driver';break
+      case 'obsidian-kb':if(/画布|canvas/.test(qEff))name='json-canvas';else if(!/剪藏|网页提取/.test(qEff))name='knap';break
     }
     return direct(name,chain)
   }
-  const matches=DEFAULT_CHAINS.filter(c=>c.keywords.some(k=>matchKeyword(q,k)))
+  if(vr.toolDenied&&/(?:产品页|首屏)/.test(qEff))return direct('finesse-brief',DEFAULT_CHAINS[0])
+  const matches=DEFAULT_CHAINS.filter(c=>c.keywords.some(k=>matchKeyword(qEff,k)))
   if(matches.length)return reply('B',[],matches.slice(0,3).map(c=>({id:c.id,label:c.label,skills:[c.skills[0]]})))
-  const tokens=tokenizeQuery(q)
-  const candidates=discoverSkills(cwd,undefined,headers,5).filter(s=>s.name!=='better-notes').map(s=>{
+  const tokens=tokenizeQuery(qEff)
+  const candidates=discoverSkills(cwd,undefined,headers,5).filter(s=>s.name!=='better-notes'&&s.name!=='visual-inspiration').map(s=>{
     const hay=(s.name+' '+s.description).toLowerCase()
     return {...s,score:tokens.filter(t=>matchKeyword(hay,t)).length}
   }).filter(s=>s.score>=2).sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name)).slice(0,3)

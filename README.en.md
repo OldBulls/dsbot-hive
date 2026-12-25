@@ -297,6 +297,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 | Chinese draft review (2.10.0) | [`zh-draft-polish`](references/30-content-visual-skill-pack.md) · One editor, automated comparison and a meaning check. Formatting preserves the text. |
 | **Video QA gate, recommender & flywheel (optional)** | Built-in `video-render-audio-qa` hard QA SOP ([`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)), product 7-beat A/B-Roll read-only recommender & L0 offline flywheel guide ([`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)), and license-clean pure-text component library `templates/video-components/` (51 `v0.7.0` components: 38 MIT + 13 Apache-2.0, including 5 dual-stack cleanroom primitives + `remotion-adapter.mjs` + 157 Apache-2.0 shot-card index, ready for `director-cut-studio v0.7.1`) |
 | **English ASR & bilingual subtitles (2.18.0, optional)** | MIT `faster-whisper` word-level English/mixed ASR ([`references/29-local-transcription.md`](references/29-local-transcription.md)) + zero-dependency deterministic bilingual splitting, multi-format export & cross-platform FFmpeg ASS burn-in ([`references/41-bilingual-subtitles.md`](references/41-bilingual-subtitles.md)) |
+| **Motion references & 6-lib visual inspiration (2.20.0, bundled on demand)** | 6 curated motion-design reference sites with license traffic lights ([`references/42-motion-design-references.md`](references/42-motion-design-references.md)) + bundled MIT `visual-inspiration` six-library toolkit (`templates/visual-inspiration/`: original color/composition/typography/motion/camera/prompt derivation, per-asset rights gate & out-of-tree `node:sqlite` personal library, [`references/43-visual-inspiration.md`](references/43-visual-inspiration.md)) |
 
 <details>
 <summary><b>Lessons paid for in pain</b></summary>
@@ -315,7 +316,7 @@ This is the **author's own live workbench** (built on `templates/workbench-shell
 ```
 dsbot-hive/
 ├── SKILL.md                  # entry: routing table, loads references per scenario
-├── references/               # 50 chapters (each ≤150 lines, prevents truncation)
+├── references/               # 55 chapters (each ≤150 lines, prevents truncation)
 ├── templates/                # workbench templates, vault skeleton, bot roster, schedules, video components
 ├── scripts/                  # env probe, backup, health check, release gate, image-gen probe
 ├── docs/images/              # README images

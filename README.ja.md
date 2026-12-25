@@ -297,6 +297,7 @@
 | 中国語原稿の推敲 (2.10.0) | [`zh-draft-polish`](references/30-content-visual-skill-pack.md) · 一つの担当で修正し、自動比較後に意味を確認。組版のみの場合は原文を維持 |
 | **動画 QA ゲート・読取専用推薦＆深掘りフライホイール（任意）** | 内蔵 `video-render-audio-qa` 出稿品質ゲート SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、製品 7 拍 A/B-Roll 推薦＆L0 オフライン深掘りガイド（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）および商用準拠コンポーネント庫 `templates/video-components/`（51 件 `v0.7.0`：38 MIT + 13 Apache-2.0、双スタック原語 5 件＋`remotion-adapter.mjs`＋Apache-2.0 ショットカード索引 157 枚、`director-cut-studio v0.7.1` 連携） |
 | **英語認識と中英二言語字幕（2.18.0・任意）** | MIT `faster-whisper` 単語レベル文字起こし（[`references/29-local-transcription.md`](references/29-local-transcription.md)）＋ゼロ依存の確定的な二言語改行・多形式書き出し・FFmpeg ASS 焼き込み（[`references/41-bilingual-subtitles.md`](references/41-bilingual-subtitles.md)） |
+| **高品位モーション参考と視覚発想 6 庫（2.20.0・同梱オンデマンド）** | 6 つのモーション参考サイト選定と商用ライセンス信号表（[`references/42-motion-design-references.md`](references/42-motion-design-references.md)）＋同梱 MIT `visual-inspiration` 6 庫（配色・構図・組版・動効・カメラ・プロンプトの独自導出、個別権利検査、ツリー外 `node:sqlite` 個人庫、[`references/43-visual-inspiration.md`](references/43-visual-inspiration.md)） |
 
 <details>
 <summary><b>失敗から得たルール</b></summary>
@@ -315,7 +316,7 @@
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：ルーティング表、状況別に分冊を読み込む
-├── references/               # 50 分冊（各 150 行以内、長文切れ防止）
+├── references/               # 55 分冊（各 150 行以内、長文切れ防止）
 ├── templates/                # ワークベンチ雛形、Vault 骨格、Bot 名簿、スケジュール配方、動画コンポーネント庫
 ├── scripts/                  # 環境調査、バックアップ、ヘルスチェック、リリースゲート
 ├── docs/images/              # README 用画像

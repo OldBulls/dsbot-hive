@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 import {verifyRouter} from './lib/bundled-router.mjs';
+import {verifyVisual} from './lib/bundled-visual.mjs';
 import {locateSkillDir,candidateDirs} from './install-skills.mjs';
 const SKILL_ROOT = path.resolve(__dirname, '..');
 const LOCK_PATH = path.join(SKILL_ROOT, 'SKILL.lock');
@@ -402,7 +403,10 @@ function selfUninstall(targetBaseDir) {
 function runSelfCheck() {
   const lock = loadLock();
   const matchers = buildBlockedMatchers(lock);
-  const checks = [{name:'skill-orchestrator',ok:true,...verifyRouter(SKILL_ROOT)}];
+  const checks = [
+    {name:'skill-orchestrator',ok:true,...verifyRouter(SKILL_ROOT)},
+    {name:'visual-inspiration',ok:true,...verifyVisual(SKILL_ROOT)},
+  ];
 
   const autoCount = (lock.sources || []).filter((s) => s.install?.autoInstall === true && s.license?.verdict !== 'RESTRICTED-NO-BUNDLE').length;
   const restrictedCount = (lock.sources || []).filter((s) => s.license?.verdict === 'RESTRICTED-NO-BUNDLE').length;
@@ -565,6 +569,9 @@ try {
     if (!skillName) throw new Error('Missing skill name after --install');
     if(skillName==='skill-orchestrator'){
       console.log(JSON.stringify(verifyRouter(SKILL_ROOT)));process.exit(0);
+    }
+    if(skillName==='visual-inspiration'){
+      console.log(JSON.stringify(verifyVisual(SKILL_ROOT)));process.exit(0);
     }
     console.log(JSON.stringify(installLockedSkill(skillName, targetDir, !noSyncLinks), null, 2));
   } else if (action === 'self-install') {

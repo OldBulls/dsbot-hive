@@ -1421,7 +1421,7 @@ async function main() {
       console.log(
         JSON.stringify(
           {
-            blocked, bundled: ['zh-draft-polish','skill-orchestrator','yt-dlp-watch'],
+            blocked, bundled: ['zh-draft-polish','skill-orchestrator','yt-dlp-watch','visual-inspiration'],
             autoInstallable: catalog.filter((e) => e.installable),
             restrictedAuthorizable: buildRestrictedSummary(lock),
             excludedManual: catalog.filter((e) => !e.installable && !e.userAuthorized),
@@ -1432,7 +1432,7 @@ async function main() {
         )
       );
     } else {
-      console.log('随包自研：skill-orchestrator（随底座登记，不复制、不建链）、zh-draft-polish 与 yt-dlp-watch（离线校验、复制与多 CLI 软链，不计入第三方清单）');
+      console.log('随包自研：skill-orchestrator 与 visual-inspiration（随底座登记，原地核验不覆盖个人目录）、zh-draft-polish 与 yt-dlp-watch（离线校验、复制与多 CLI 软链，不计入第三方清单）');
       console.log(formatList(catalog));
       for(const [n,reason] of Object.entries(blocked))console.log(n+' '+reason);
     }
@@ -1471,6 +1471,15 @@ async function main() {
     opts.only=opts.only.filter(n=>n!=='skill-orchestrator');
     if(!opts.all&&!opts.only.length){
       console.log(opts.json?JSON.stringify(report):'随包编排程序完整，已有安装与删停选择保留，未挂载。');
+      return 0;
+    }
+  }
+  if(opts.all||opts.only.includes('visual-inspiration')){
+    const {visualStatus}=await import('./lib/bundled-visual.mjs');
+    const report=visualStatus(REPO_ROOT,getHomeDir());
+    opts.only=opts.only.filter(n=>n!=='visual-inspiration');
+    if(!opts.all&&!opts.only.length){
+      console.log(opts.json?JSON.stringify(report):'随包视觉灵感六库完整，已有个人同名目录保留，随包按需定位加载。');
       return 0;
     }
   }

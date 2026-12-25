@@ -1,0 +1,47 @@
+{
+  "catalog.json": {
+    "sha256": "bbd7a934e6a4edbe92f93d1168c05769b15a6294ce5298a64ff132b3943296cd",
+    "version": "0.7.0",
+    "count": 51,
+    "field": "id",
+    "ids": [
+      "dual-state-compare",
+      "evidence-quote-card",
+      "step-checklist-tick",
+      "interface-spotlight-focus",
+      "clean-chapter-divider",
+      "capture-zoom-cursor-cue"
+    ],
+    "tree": "c00ffd88e0532340ac4a373847a86a19f31e15f0",
+    "relativePath": "templates/video-components/catalog.json",
+    "arrayKey": "components",
+    "scope": "学员公开参考树"
+  },
+  "shot-cards-index.json": {
+    "sha256": "a614ce892837a58c8309b5004407bb636ed4dba9b1305bb84bf38a2774813905",
+    "version": "1.0.0",
+    "count": 157,
+    "field": "canonicalId",
+    "ids": [
+      "shotcard:cursor-flyover",
+      "shotcard:depth-layer-moves"
+    ],
+    "tree": "c00ffd88e0532340ac4a373847a86a19f31e15f0",
+    "relativePath": "templates/video-components/shot-cards-index.json",
+    "arrayKey": "items",
+    "scope": "学员公开参考树"
+  },
+  "sequence-recipes.json": {
+    "sha256": "029845feb23f1d3f4bce4d831ae77d0921073eb56db2d7e4259e64921711707e",
+    "version": "1.0.0",
+    "count": 4,
+    "field": "id",
+    "ids": [
+      "product-ab-roll-60s-beat-cut"
+    ],
+    "tree": "c00ffd88e0532340ac4a373847a86a19f31e15f0",
+    "relativePath": "templates/video-components/sequence-recipes.json",
+    "arrayKey": "recipes",
+    "scope": "学员公开参考树"
+  }
+}

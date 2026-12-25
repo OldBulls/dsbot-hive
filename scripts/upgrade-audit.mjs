@@ -156,6 +156,21 @@ const REQUIRED_SKILL_FILES = [
   'templates/video-components/original/primitives/synced-excerpt-metric-plaque.mjs',
   'templates/video-components/original/primitives/remotion-adapter.mjs',
   'templates/video-components/original/primitives/tests/primitives-v2190.test.mjs',
+  'references/42-motion-design-references.md',
+  'references/43-visual-inspiration.md',
+  'scripts/lib/bundled-visual.mjs',
+  'templates/skill-orchestrator/scripts/visual-stage.mjs',
+  'templates/visual-inspiration/SKILL.md',
+  'templates/visual-inspiration/references/anchors.json',
+  'templates/visual-inspiration/references/methods.json',
+  'templates/visual-inspiration/references/source-adapters.json',
+  'templates/visual-inspiration/references/usage.md',
+  'templates/visual-inspiration/scripts/image-request.mjs',
+  'templates/visual-inspiration/scripts/library.mjs',
+  'templates/visual-inspiration/scripts/methods.mjs',
+  'templates/visual-inspiration/scripts/schema.sql',
+  'templates/visual-inspiration/scripts/sources.mjs',
+  'templates/visual-inspiration/scripts/visual-inspiration.mjs',
 ];
 
 const REQUIRED_VAULT_DIRS = [

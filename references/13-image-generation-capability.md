@@ -75,4 +75,4 @@ node render-2x.mjs --input card-3x4.html --output card.png --width 1080 --height
 node render-2x.mjs --input cover-16x9.html --output cover.png --width 1920 --height 1080
 ```
 
-若需要智能生图，优先核对已有订阅或助手工具，其次启用已有本地工作流。确有需要再评估接口，无需先购买服务。
+若需要智能生图，优先核对已有订阅或助手工具，其次启用已有本地工作流。确有需要再评估接口，无需先购买服务。如需先确定构图配色或受控提示词，按需查阅[分册 43](43-visual-inspiration.md)（仅输出订阅制生图需求对象，不绕过本分册会员核验）。

@@ -123,7 +123,7 @@ test('多目标、缺失进度、半装、跳过与重叠保护',t=>{
 });
 function release(home){
   const out=path.join(home,'正式版');
-  for(const name of ['scripts','references','SKILL.md','SKILL.lock','versions.manifest.json','package.json','templates/bot-roster.json','templates/yt-dlp-watch','templates/zh-draft-polish','templates/skill-orchestrator','templates/vault-skeleton','templates/private-vault-skeleton'])
+  for(const name of ['scripts','references','SKILL.md','SKILL.lock','versions.manifest.json','package.json','templates/bot-roster.json','templates/yt-dlp-watch','templates/zh-draft-polish','templates/skill-orchestrator','templates/visual-inspiration','templates/vault-skeleton','templates/private-vault-skeleton'])
     fs.cpSync(path.join(root,name),path.join(out,name),{recursive:true});
   const files=fs.readdirSync(out,{recursive:true}).filter(f=>fs.statSync(path.join(out,f)).isFile()).map(f=>f.split(path.sep).join('/'));
   const pins=coverageKeys(files,catalog(out));

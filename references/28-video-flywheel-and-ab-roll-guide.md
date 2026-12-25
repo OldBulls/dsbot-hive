@@ -122,4 +122,4 @@ node <dcs>/scripts/flywheel-digest.mjs \
 - **版本同步体检**：升级 `dsbot-hive` 或 `director-cut-studio` 后运行 `node <技能目录>/scripts/upgrade-audit.mjs --json`，其中的 `videoFlywheelSync` 检查项会只读核对 51 目录 / 157 索引的 Canonical JSON SHA-256 是否与本机已装 `director-cut-studio` 白名单一致，并给出精确更新命令。
 - **明确边界**：本阶段仅提供基于官方已清权 51 + 157 静态资产的只读推荐、离线深看拆解与静态分镜门禁；不包含 AI 自动编写新组件代码、扩展外部目录或 `custom-authored` 直通，最高交付仍止步本地待审草稿（`draft_ready`），绝不代点公开发布。
 
-随包的 `templates/video-components/original/` 提供 16 张机制卡镜像和 `primitives/` 下的 4 个新原语与共享布局。回航地图、工序证物台、证物墙翻牌、人机耗时账本的示例与输入见同目录说明和镜像。先运行 `node scripts/build-shot-index.mjs --verify --verify-catalog` 核对随包文件。仅支持 12 张卡的旧版导演技能可直接调用这些编译模块，正式选型门禁需使用已登记 16 卡指纹的导演技能，不得自行修改白名单。
+随包的 `templates/video-components/original/` 提供 16 张机制卡镜像和 `primitives/` 下的 4 个新原语与共享布局。回航地图、工序证物台、证物墙翻牌、人机耗时账本的示例与输入见同目录说明和镜像。先运行 `node scripts/build-shot-index.mjs --verify --verify-catalog` 核对随包文件。仅支持 12 张卡的旧版导演技能可直接调用这些编译模块，正式选型门禁需使用已登记 16 卡指纹的导演技能，不得自行修改白名单。随包视觉灵感六库 `anchors.json` 与本分册 51 组件 / 157 镜头卡真源保持双向哈希锁定（详见[分册 43](43-visual-inspiration.md)）。

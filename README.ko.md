@@ -295,6 +295,7 @@
 | 중국어 원고 교정 (2.10.0) | [`zh-draft-polish`](references/30-content-visual-skill-pack.md) · 한 번에 한 편집자가 수정하고 자동 비교 후 의미 확인. 서식만 바꿀 때는 원문 유지 |
 | **영상 QA 게이트·읽기 전용 추천 및 플라이휠(선택)** | 내장 `video-render-audio-qa` 출고 품질 게이트 SOP([`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)), 제품 7박 A/B-Roll 추천 및 L0 오프라인 분석 가이드([`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)) 및 상업적 호환 컴포넌트 라이브러리 `templates/video-components/`(51종 `v0.7.0`: 38 MIT + 13 Apache-2.0, 듀얼 스택 프리미티브 5종 + `remotion-adapter.mjs` + Apache-2.0 샷 카드 인덱스 157장, `director-cut-studio v0.7.1` 연동) |
 | **영어 인식 및 중·영 이중 자막(2.18.0, 선택)** | MIT `faster-whisper` 단어 수준 전사([`references/29-local-transcription.md`](references/29-local-transcription.md)) + 무의존 결정론적 이중 자막 분할·다중 포맷 내보내기·FFmpeg ASS 번인([`references/41-bilingual-subtitles.md`](references/41-bilingual-subtitles.md)) |
+| **모션 레퍼런스 및 시각 영감 6라이브러리(2.20.0, 번들 온디맨드)** | 엄선 모션 레퍼런스 6곳 선정표 및 라이선스 신호등([`references/42-motion-design-references.md`](references/42-motion-design-references.md)) + 번들 MIT `visual-inspiration` 6종 라이브러리(`templates/visual-inspiration/`: 배색·구도·타이포·모션·카메라·프롬프트 독창 도출, 개별 권리 검증, 트리 외 `node:sqlite` 개인 라이브러리, [`references/43-visual-inspiration.md`](references/43-visual-inspiration.md)) |
 
 <details>
 <summary><b>시행착오로 얻은 규칙</b></summary>
@@ -313,7 +314,7 @@
 ```
 dsbot-hive/
 ├── SKILL.md                  # 진입점: 라우팅 표, 상황별 분책 로드
-├── references/               # 50개 분책(각 150줄 이하, 장문 절단 방지)
+├── references/               # 55개 분책(각 150줄 이하, 장문 절단 방지)
 ├── templates/                # 워크벤치 템플릿, Vault 골격, Bot 명부, 스케줄 레시피, 영상 컴포넌트 라이브러리
 ├── scripts/                  # 환경 탐지, 백업, 상태 점검, 릴리스 게이트
 ├── docs/images/              # README 이미지

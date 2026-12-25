@@ -9,13 +9,13 @@ const digest=b=>createHash('sha256').update(b).digest('hex')
 const stat=p=>fs.lstatSync(p,{throwIfNoEntry:false})
 function read(root){
   const bytes=fs.readFileSync(path.join(root,'SKILL.lock'))
-  if(digest(bytes)!=='d90e48d905ad685bfd3d35513cb37ce6707865d699d7df504c5fd7276c384cff')throw Error('来源锁变动')
+  if(digest(bytes)!=='9b9efcf3c672b0af0162676defadef1f9a6da78893711828e596424124103cc8')throw Error('来源锁变动')
   return JSON.parse(bytes)
 }
 export function verifyRouter(root){
   const dir=path.join(root,'templates',NAME)
   const lock=read(root).bundledSkills?.[NAME]
-  if(lock?.files!==21||lock.sha256!=='524dfae14d750066e38868d3f7948cbbc8a9790407d62d3f59dd75240aa4a779'||!stat(path.dirname(dir))?.isDirectory())throw Error('编排登记异常')
+  if(lock?.files!==22||lock.sha256!=='86cbe10cca5e1c57d5dbce24d8033493392dac14c0b5e62a8fbc897c02099b2a'||!stat(path.dirname(dir))?.isDirectory())throw Error('编排登记异常')
   const files=[]
   function walk(p,name=''){
     if(!stat(p)?.isDirectory())throw Error('编排目录异常')

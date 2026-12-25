@@ -13,7 +13,7 @@ const __dirname = path.dirname(__filename);
 const DEFAULT_ROOT = path.resolve(__dirname, '..');
 
 const TEXT_EXTS = new Set([
-  '.md', '.txt', '.json', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.py',
+  '.md', '.txt', '.json', '.js', '.mjs', '.cjs', '.ts', '.tsx', '.jsx', '.py', '.sql',
   '.html', '.css', '.svg', '.xml', '.tmpl', '.plist', '.service', '.webmanifest',
   '.sh', '.ps1', '.yml', '.yaml', '.toml', '.env', '.gitignore',
 ]);
