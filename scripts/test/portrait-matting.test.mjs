@@ -449,13 +449,14 @@ test('PM-A10: 代理凭据安全拦截与 venv 构建失败', (t) => {
   assertErrorCode(() => validateProxyEnv({ HTTPS_PROXY: 'http://user:pass@127.0.0.1:8080' }), 'MATTING_PROXY_UNSAFE', 1);
 
   const h = path.join(tmp, 'h-venv-fail');
+  const mockPy = process.platform === 'win32' ? 'C:\\mock\\python3.12.exe' : '/mock/python3.12';
   const mockExecFail = (bin, args) => {
-    if (args.includes('-c')) return JSON.stringify(['/mock/python3.12', '3.12.3', true]);
+    if (args.includes('-c')) return JSON.stringify([mockPy, '3.12.3', true]);
     if (args.includes('venv')) throw new Error('venv failed');
     return '';
   };
   assertErrorCode(
-    () => ensureMattingVenv({ mattingHome: h, explicitPython: '/mock/python3.12', execFileSyncFn: mockExecFail }),
+    () => ensureMattingVenv({ mattingHome: h, explicitPython: mockPy, execFileSyncFn: mockExecFail }),
     'MATTING_VENV_BUILD_FAILED',
     1,
   );
@@ -635,9 +636,10 @@ test('PM-A13: warm 自检失败与 Provider 不可用硬拦截', (t) => {
     1,
   );
 
-  // 非 macOS 请求 coreml → MATTING_PROVIDER_UNAVAILABLE
+  // 不支持的硬件加速 Provider（macOS 请求 dml，非 macOS 请求 coreml）→ MATTING_PROVIDER_UNAVAILABLE
+  const badProvider = process.platform === 'darwin' ? 'dml' : 'coreml';
   assertErrorCode(
-    () => runWarm({ home, models: 'modnet', provider: 'coreml', platform: 'linux', modelsLockPath: testLockPath, execFileSyncFn: mockExecBadWarm }),
+    () => runWarm({ home, models: 'modnet', provider: badProvider, modelsLockPath: testLockPath, execFileSyncFn: mockExecBadWarm }),
     'MATTING_PROVIDER_UNAVAILABLE',
     1,
   );
@@ -665,8 +667,10 @@ test('PM-A14: video 缺 ffmpeg/ffprobe、版本 <5.1 或缺编解码器退 3，�
     if (args.includes('-decoders')) return ' libvpx-vp9 ';
     return '';
   };
+  const mockFf = process.platform === 'win32' ? 'C:\\mock\\ffmpeg.exe' : '/mock/ffmpeg';
+  const mockFp = process.platform === 'win32' ? 'C:\\mock\\ffprobe.exe' : '/mock/ffprobe';
   await assertAsyncErrorCode(
-    () => runVideo({ input: dummyMp4, out: path.join(tmp, 'o.webm'), engine: 'chromakey', ffmpegBin: '/mock/ffmpeg', ffprobeBin: '/mock/ffprobe', execFileSyncFn: oldExec }),
+    () => runVideo({ input: dummyMp4, out: path.join(tmp, 'o.webm'), engine: 'chromakey', ffmpegBin: mockFf, ffprobeBin: mockFp, execFileSyncFn: oldExec }),
     'MATTING_FFMPEG_UNSUPPORTED',
     3,
   );
@@ -942,6 +946,7 @@ test('PM-A20: 推理截断/缺回执、编码失败、三格式伪输出负例�
   await assertAsyncErrorCode(
     () => runVideo({
       input: src, out: path.join(tmp, 'encfail.webm'), engine: 'chromakey', format: 'webm-alpha',
+      ffmpegBin: mt.ffmpegBin, ffprobeBin: mt.ffprobeBin,
       execFileSyncFn: (bin, args) => {
         if (args.includes('-version')) return 'ffmpeg version 7.0\n';
         if (args.includes('-encoders') || args.includes('-decoders')) return ' libvpx-vp9 libx264 prores_ks libopus ';

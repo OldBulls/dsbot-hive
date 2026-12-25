@@ -51,8 +51,13 @@ jobs:
             const out = process.env.GITHUB_OUTPUT;
             if (out) (await import('node:fs')).appendFileSync(out, 'ready=' + (ok ? 'true' : 'false') + '\n');
           "
-      - name: Ensure FFmpeg >= 5.1
-        if: steps.probe_ffmpeg.outputs.ready != 'true'
+      - name: Ensure FFmpeg >= 5.1 (Linux apt)
+        if: steps.probe_ffmpeg.outputs.ready != 'true' && runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+      - name: Ensure FFmpeg >= 5.1 (macOS / Windows)
+        if: steps.probe_ffmpeg.outputs.ready != 'true' && runner.os != 'Linux'
         uses: FedericoCarboni/setup-ffmpeg@v3
         with:
           ffmpeg-version: release
