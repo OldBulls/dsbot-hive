@@ -35,7 +35,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 6. **阶段 5–6（`s5-team` → `s6-verify`）**：按「5 人核心团队 / 11 人完整团队」建 Bot 团队（全员 `work_dir` = 总工作目录，按真实路径 `设置 → Team（团队） → Bots → 具体 Bot` 手动设「完全权限」）→ 跑 14 项验收。
 7. **阶段 7（`s7-first-run`，全部后置项放最后）**：手机远程（可选 `04d`）→ **经同意且已安装时用 ego-lite 打开启用的平台让用户扫码登录并自动获取账号 ID**（严禁让用户自己找 ID）→ 可选发布自动检测（默认跳过）→ 建首个项目群 → **最后按 `22` 配日常定时任务**（安装全程严禁调 `schedule_create` 建进度汇报类临时定时任务）。
 
-## 路由表（共 51 篇分册，每篇 ≤150 行）
+## 路由表（共 52 篇分册，每篇 ≤150 行）
 
 一轮一步，只读当前步骤需要的分册。
 
@@ -61,6 +61,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 | 产品七拍 A/B-Roll 与视频深看飞轮（可选） | `references/28-video-flywheel-and-ab-roll-guide.md` | 授权参考片先用 `scripts/fetch-ego-media.mjs` 按平台取字幕或音频，需画面加 --media video。46 组件（`v0.6.0`）+ 157 镜头卡索引只读 Top-3 推荐、产品简报与七拍 A/B-Roll 证据门禁、`flywheel-digest` L0 离线深看拆片与双端哈希同步体检 |
 | 本地转写、视频依赖体检（低频按需） | `references/29-local-transcription.md`、`references/38-video-extraction-deps.md` | 默认 large-v3，下载先授权，不自动降级。OCR 可选 |
 | Google Flow 按需空镜/B-roll（可选进阶） | `references/39-google-flow-optional-broll.md` | 只读 `probe`/`doctor`、每日免费额度优先与降档、审批闸门、全分辨率+3–4× 裁剪 QC 与原声静音；未开通不阻断主流程 |
+| 人像抠像（外置可选，商用合规） | `references/40-portrait-matting.md` | 绿幕 FFmpeg 零下载直出，或经明确授权安装私密 ONNX 环境（MODNet 视频防抖 / BiRefNet-Lite 封面，Apache-2.0 / MIT）；未装不阻断主流程 |
 | 中文成稿、配图与口播 | `references/30-content-visual-skill-pack.md` | zh-draft-polish 单独主改，纯排版不改稿。生图先读分册 13 |
 | 六平台草稿预填与刷新验真 | `references/31-draft-prefill-and-verify.md` | 按分册 04j 备图，只存草稿。刷新后逐张验图，核对全文与位置。本人发布后再回填正式链接 |
 | 同类技能协作与取舍 | `references/32-skill-collaboration-and-selection.md` | 见分册 32：分工角色、协作方法与按交付物互斥 |

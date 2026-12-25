@@ -1,7 +1,7 @@
 {
   "$schema": "https://dsbot-hive.local/schema/skill-lock.v1.json",
   "lockVersion": "1.0.0",
-  "generatedAt": "2026-12-18",
+  "generatedAt": "2026-12-25",
   "routerBlocked": {
     "reverse-engineer-anything": [
       "不可用，禁止安装或挂载。无再分发许可",
@@ -575,9 +575,9 @@
       "id": "director-cut-studio",
       "displayName": "director-cut-studio 导演级视频工坊（视频导演编排与质量门禁）",
       "upstream": "https://github.com/OldBulls/director-cut-studio",
-      "pinnedCommitSha": "f234b0ab0e683215dcd6ba2831265b5b408c5b7b",
-      "tarballSha256": "e5c5f791837427d016bc087ea9a092efda9604d3ebc71c1ce51b92769847bdb4",
-      "verifiedBy": "Sigil 核对 main 与附注标签 v0.4.0，codeload 按提交下载并校验 SHA-256、55 个文件内容和执行权限",
+      "pinnedCommitSha": "477f25f8def4733b4f77a27694113d224c68a4f5",
+      "tarballSha256": "4f3a0858171a93b30c14d03529adcee1036bc5b061a1c9a8ab1f9cf89308e631",
+      "verifiedBy": "核对 main 与附注标签 v0.6.0（tag 对象 8a9650b8，archive v0.6.0.tar.gz 244,191B / a3e0e9db…），codeload 按提交 477f25f8 下载实测 244,359B 与 SHA-256，全量 88/88 单测与合规 6/6 通过",
       "license": {
         "spdx": "MIT",
         "verifiedFrom": "独立公开仓 MIT LICENSE（Copyright (c) 2026 OldBulls）",

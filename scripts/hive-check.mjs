@@ -6,5 +6,5 @@ const {verifyInventory}=await import(pathToFileURL(root+'/scripts/lib/upgrade-co
 const {files,rows}=JSON.parse(fs.readFileSync(root+'/scripts/upgrade-inventory.json'))
 const inv=verifyInventory(root)
 assert.deepEqual(inv.rows,rows)
-assert.equal(rows.length,100)
+assert.equal(rows.length,101)
 console.log('已核能力',rows.length,'文件',Object.keys(inv.files).length)

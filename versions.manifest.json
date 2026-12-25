@@ -1,5 +1,5 @@
 {
-  "skillVersion": "2.16.0",
+  "skillVersion": "2.17.0",
   "updatedAt": "2026-12-25",
   "workbenchSchema": {
     "current": 2,
@@ -94,7 +94,7 @@
     "webClipperDefault": "1.3.6"
   },
   "botRosterVersion": "3.6.0",
-  "skillLockRevision": "2026-12-18",
+  "skillLockRevision": "2026-12-25",
   "upgradeOrder": [
     "P0-backup-and-preflight",
     "P1-host-dsh-dsbot-runtime",
@@ -280,6 +280,19 @@
         "scripts/lib/flow/ui.mjs"
       ],
       "purpose": "按需用 Google Flow 生成空镜/B-roll（只读环境探测、每日免费额度优先降档、预算审批闸门、全分辨率+3–4×裁剪 QC；未开通不阻断主流程）",
+      "priority": "P3",
+      "optional": true
+    },
+    "portraitMatting": {
+      "script": "scripts/portrait-matting.mjs",
+      "dependencies": [
+        "scripts/lib/matting/env-and-venv.mjs",
+        "scripts/lib/matting/model-store.mjs",
+        "scripts/lib/matting/ffmpeg-chromakey.mjs",
+        "scripts/lib/matting/runner.mjs",
+        "scripts/lib/matting/matting_worker.py"
+      ],
+      "purpose": "按需外置人像抠像（绿幕 FFmpeg 零下载直出，或经明确授权安装 MODNet/BiRefNet_lite 独立私密 ONNX 环境做口播视频与封面透明抠像；未安装不阻断主流程）",
       "priority": "P3",
       "optional": true
     }

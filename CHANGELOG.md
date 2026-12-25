@@ -2,6 +2,12 @@
 
 本文件记录 `dsbot-hive` 的版本演进。版本号遵循 SemVer；每条必须写明「课次 ↔ 版本」兼容性，避免升级打断在读学员。
 
+## 2.17.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
+
+新增外置按需可选能力「人像抠像」（`scripts/portrait-matting.mjs` + `scripts/lib/matting/{env-and-venv.mjs,model-store.mjs,ffmpeg-chromakey.mjs,runner.mjs,matting_worker.py}` 共 6 个零随包权重模块，100% 商用合规 Apache-2.0 / MIT，硬禁非商/GPL 权重）：提供纯只读零写入 `probe`（恒退 `0`，含 `ffmpeg >= 5.1` 及 5 项编解码器探测）、强制 `--yes` 授权的独立私密 `setup`（`~/.dsbot-hive/portrait-matting/`、`0700/0600` ACL 复核、64 位 Python `3.11/3.12`、5 平台 `venv-lock.json` 与分站独立 40 位 `revision` + 全文件 SHA-256 的 `models.lock.json`、支持 `hf-mirror`/`modelscope`/`huggingface` 自动回退与 `--model-file` 离线导入）、纯离线 `warm`、双 `ffmpeg` 流式口播视频抠像 `video`（绿幕 `chromakey`/`colorkey` 零下载直出或 `MODNet` 流式防抖，支持 `0:<vIdx>` 排除 `attached_pic`、`-fps_mode passthrough` 保 VFR 帧数、`WORKER_SUMMARY` 三重帧守恒与 `webm-alpha`/`matte-pair(yuvj420p+pc)`/`prores4444(10/12le)` 实测验真）以及免 `ffmpeg` 静态封面抠像 `image`（`BiRefNet-Lite` FP16 / `MODNet`，输出 8-bit `RGBA PNG`）。
+同步升级 `SKILL.lock` 中 `director-cut-studio` 至正式版 `v0.6.0`（`477f25f8`，含轻量纯 Node.js `video-qc` 与 11 项 `approval_binding`）；新增参考分册 `references/40-portrait-matting.md`、离线轨道单测 `scripts/test/portrait-matting.test.mjs`（29 文件基线，29/29 错误码）与本机授权真模型验收脚本 `scripts/test/portrait-matting-e2e.mjs`；更新 `SKILL.md`（52 篇）、`references/25`、`references/38`、`versions.manifest.json`（`opsTooling.portraitMatting`）、`scripts/hive-check.mjs`（101 能力）、`scripts/upgrade-audit.mjs`、`scripts/incremental-verify.mjs`（`w2170-matting-suite`）及 `.github/workflows/w2150-xplat.yml`（三端 `xplat-core` 接入 `Ensure FFmpeg >= 5.1` 硬门禁并同步校验两份 `venv-lock.json`）。
+schema 2 不升；index.sqlite user_version 2 不变；`upgrade_from` 增 2.16.0；本版不投放预览。
+
 ## 2.16.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
 
 新增可选进阶能力「Google Flow 按需空镜/B-roll」（`scripts/flow-media.mjs` + `scripts/lib/flow/` 16 个零依赖模块，跨 macOS / Windows / Linux）：提供纯只读零副作用探测 `probe`（未装 `ego-lite` 或未开通账号绝不阻断底座主流程）、只读 `doctor`、机器过滤 30 类代码可做项的 `jobs build`、每日免费额度优先与四级降档阶梯 `plan`、点前 UI 报价核对 `preflight`、绑定 `planDigest`/`snapshotId` 的审批闸门 `approve`、默认 dry-run + 崩溃恢复 + append-only 账本的 `run`、8 帧全分辨率 + 3–4× 局部放大裁剪硬门禁 `qc`、原声强制静音 `render-guard`、运行时护栏（域名白名单/危险词拦截/用户让路）与零硬编码通用脱敏（失败立即删原图抛 `FLOW_REDACT_FAILED`）。

@@ -2,7 +2,7 @@ name: w2150-xplat
 
 on:
   push:
-    branches: [ w2150-xplat, w2160-google-flow ]
+    branches: [ w2150-xplat, w2160-google-flow, w2180-portrait-matting ]
   workflow_dispatch:
 
 permissions:
@@ -37,7 +37,39 @@ jobs:
           python --version
           node -e "console.log(JSON.stringify({platform:process.platform,arch:process.arch,node:process.version}))"
           uname -a || true
-      - name: Core tests (28-file baseline)
+      - name: Probe preinstalled FFmpeg >= 5.1
+        id: probe_ffmpeg
+        run: |
+          node -e "const{probeMediaTools}=require('./scripts/lib/matting/env-and-venv.mjs');void probeMediaTools" 2>/dev/null || true
+          node --input-type=module -e "
+            import { probeMediaTools } from './scripts/lib/matting/env-and-venv.mjs';
+            const mt = probeMediaTools();
+            const ok = mt.ffmpeg && mt.ffprobe && mt.ffmpegMeetsMin51 &&
+              mt.codecs.vp9AlphaEncoder && mt.codecs.vp9AlphaDecoder &&
+              mt.codecs.h264Encoder && mt.codecs.proresEncoder && mt.codecs.opusEncoder;
+            console.log(JSON.stringify({ ok, ...mt }));
+            const out = process.env.GITHUB_OUTPUT;
+            if (out) (await import('node:fs')).appendFileSync(out, 'ready=' + (ok ? 'true' : 'false') + '\n');
+          "
+      - name: Ensure FFmpeg >= 5.1
+        if: steps.probe_ffmpeg.outputs.ready != 'true'
+        uses: FedericoCarboni/setup-ffmpeg@v3
+        with:
+          ffmpeg-version: release
+      - name: Verify FFmpeg >= 5.1 and 5 required codecs
+        run: |
+          node --input-type=module -e "
+            import { probeMediaTools } from './scripts/lib/matting/env-and-venv.mjs';
+            const mt = probeMediaTools();
+            console.log(JSON.stringify(mt, null, 2));
+            const c = mt.codecs || {};
+            if (!mt.ffmpeg || !mt.ffprobe || !mt.ffmpegMeetsMin51 ||
+                !c.vp9AlphaEncoder || !c.vp9AlphaDecoder || !c.h264Encoder || !c.proresEncoder || !c.opusEncoder) {
+              console.error('FFmpeg >= 5.1 or required codecs missing');
+              process.exit(1);
+            }
+          "
+      - name: Core tests (29-file baseline)
         run: node scripts/test/xplat/run-core-tests.mjs
       - name: sqlite-vec asset load
         if: always()
@@ -142,9 +174,12 @@ jobs:
       - name: pip download by venv-lock (dry run)
         shell: bash
         run: |
-          node -e "const l=JSON.parse(require('fs').readFileSync('assets/kb-embed/venv-lock.json','utf8'));const k=process.platform+'-'+process.arch;const v=l.platforms[k];if(!v){console.error('no lock for '+k);process.exit(2)}console.log(Object.entries(v).map(([a,b])=>a+'=='+b).join('\n'))" > reqs.txt
-          cat reqs.txt
-          python -m pip download --only-binary=:all: --dest dl -r reqs.txt
+          for lock in assets/kb-embed/venv-lock.json assets/portrait-matting/venv-lock.json; do
+            echo "=== Checking $lock ==="
+            node -e "const l=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));const k=process.platform+'-'+process.arch;const v=l.platforms[k];if(!v){console.error('no lock for '+k);process.exit(2)}console.log(Object.entries(v).map(([a,b])=>a+'=='+b).join('\n'))" "$lock" > reqs.txt
+            cat reqs.txt
+            python -m pip download --only-binary=:all: --dest dl -r reqs.txt
+          done
 
   gate:
     name: gate

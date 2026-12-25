@@ -38,7 +38,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 export const SKILL_ROOT = path.resolve(__dirname, '..');
 
-import {verifyInventory} from './lib/upgrade-coverage.mjs';
+import { verifyInventory } from './lib/upgrade-coverage.mjs';
+import { runProbe as probePortraitMatting } from './portrait-matting.mjs';
 const REQUIRED_SKILL_FILES = [
   'scripts/release/attempt.mjs',
   'scripts/release/business.mjs',
@@ -135,6 +136,13 @@ const REQUIRED_SKILL_FILES = [
   'scripts/lib/flow/sources.mjs',
   'scripts/lib/flow/store.mjs',
   'scripts/lib/flow/ui.mjs',
+  'references/40-portrait-matting.md',
+  'scripts/portrait-matting.mjs',
+  'scripts/lib/matting/env-and-venv.mjs',
+  'scripts/lib/matting/model-store.mjs',
+  'scripts/lib/matting/ffmpeg-chromakey.mjs',
+  'scripts/lib/matting/runner.mjs',
+  'scripts/lib/matting/matting_worker.py',
 ];
 
 const REQUIRED_VAULT_DIRS = [
@@ -1254,6 +1262,31 @@ export async function runUpgradeAudit({
   // Optional capability. Missing speech tools never block the base upgrade.
   const localTranscription = probeOptionalTranscription();
   lines.push('本地视频转写（可选） ' + localTranscription.guidance);
+  // Optional capability. Portrait matting probe is strictly read-only and never blocks the base upgrade.
+  let portraitMatting;
+  try {
+    portraitMatting = probePortraitMatting({
+      home: path.join(homeDir, '.dsbot-hive', 'portrait-matting'),
+      modelsLockPath: path.join(absSkill, 'assets', 'portrait-matting', 'models.lock.json'),
+      fsMod,
+    });
+  } catch {
+    portraitMatting = {
+      ok: true,
+      optional: true,
+      readOnly: true,
+      status: 'not_installed',
+      guidance: '可选：商业合规人像抠像（绿幕零下载 / 实景按需授权），详见分册 40。',
+    };
+  }
+  const pmStatusZh = portraitMatting.status === 'ready'
+    ? '已就绪'
+    : portraitMatting.status === 'partial'
+      ? '部分就绪'
+      : portraitMatting.status === 'unsupported'
+        ? '当前环境暂不支持实景模式'
+        : '未安装（按需）';
+  lines.push('人像抠像（可选·' + pmStatusZh + '） ' + portraitMatting.guidance);
   let doubaoSecondOpinion;
   try {
     if (missingSkillFiles.some(x => ['scripts/doubao-preference.mjs','scripts/lib/local-cli-paths.mjs'].includes(x))) throw Error();
@@ -1268,6 +1301,7 @@ export async function runUpgradeAudit({
   return {
     doubaoSecondOpinion,
     localTranscription,
+    portraitMatting,
     ok: versionCmp===0 && !!wbHealth?.reachable && wbHealth.version===wbInstalled?.workbenchVersion && summary.guideCount===0 && summary.missing===0 && summary.misconfigured===0,
     versionMatches:versionCmp===0,completed:false,
     readOnly: true,

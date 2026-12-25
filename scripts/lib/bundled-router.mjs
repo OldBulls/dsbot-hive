@@ -9,7 +9,7 @@ const digest=b=>createHash('sha256').update(b).digest('hex')
 const stat=p=>fs.lstatSync(p,{throwIfNoEntry:false})
 function read(root){
   const bytes=fs.readFileSync(path.join(root,'SKILL.lock'))
-  if(digest(bytes)!=='ceb82286b2ae01afdc5a9bb2419bdb8618ea96de4eaebfe0ca2f5cae7dee5eb0')throw Error('来源锁变动')
+  if(digest(bytes)!=='acb20e725b379981e49b7daaf921ef590a2ea8ad46eecb34c1f8d444fe9eb413')throw Error('来源锁变动')
   return JSON.parse(bytes)
 }
 export function verifyRouter(root){

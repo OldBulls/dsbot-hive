@@ -18,6 +18,7 @@ local-cli-sandbox.test.mjs
 local-transcribe.test.mjs
 media-transcription.test.mjs
 orchestration-text.test.mjs
+portrait-matting.test.mjs
 private-acl.test.mjs
 render-policy.test.mjs
 skill-router-tier.test.mjs

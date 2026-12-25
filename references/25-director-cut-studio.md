@@ -32,6 +32,7 @@
 | `scripts/component-recommender.mjs` | 由产品简报与词级时间轴生成分镜需求单（`build-brief`），基于官方 46 + 157 资产执行确定性 Top-3 只读推荐（`recommend`） |
 | `scripts/component-gate.mjs` | 七步硬门禁（必填官方 `--catalog` 哈希白名单；默认 `--mode product-ab-roll` 验简报/磁盘证据/许可等值与 Apache 署名；纯知识口播传 `--mode legacy-knowledge`；全局关闭 `custom-authored`） |
 | `scripts/keyframe-manifest.mjs` | 关键帧与接缝抽帧计划（`plan --include-seams`）、魔数头与 SHA-256 校验（`verify`）、可选 FFmpeg 审片网格图（`sheet`） |
+| `scripts/video-qc.mjs` | 成片音画硬质检（`inspect` / `verify` / `validate-reason` / `check-rules`），支撑 `render`/`audio_qa`/`draft_ready` 强门禁与 11 项人工审批指纹锁（`v0.6.0` 新增） |
 
 **统一退出码**：`0` = 门禁通过；`1` = 门禁拦截（需按返回项整改）；`2` = 参数或 JSON 格式非法；`3` = 缺少可选外部工具（例如未装 `ffmpeg` 时无法生成网格图）。
 
@@ -60,6 +61,7 @@
 - **`watch` / `yt-dlp-watch`**（配本机 `yt-dlp`）：提取参考片字幕、音频、元数据与观察帧 → 送 `ref-breakdown.mjs` 校验原创改编方案。
 - **`kelip-edit`**（A 类 MIT）：负责口播词级挂靠帧、呼吸停顿与画面提前量，产出 `plan.json` / `plan.md`。
 - **`video-shotcraft`**（A 类 Apache-2.0）：提供产品宣传片镜头配方卡与真实页面运镜参考。
+- **外置可选人像抠像**（见 `references/40-portrait-matting.md`，`dsbot-hive 2.17.0` 新增）：绿幕直出或 `MODNet` / `BiRefNet-Lite` 本地商用合规透明抠像；产物归属 `real_footage`（非 AI 生成画面），与 `hyperframes` / `remotion` 无缝叠层。
 - **`hyperframes`**（C 类自装，Apache-2.0） / **`remotion`**（B 类自装，商用规模须按原协议购授权）：负责把同一份导演板与风格 Tokens 逐帧渲染成 MP4（轻量 HTML/CSS 优先 `hyperframes`，复杂多轨/3D 选 `remotion`）。
 - **`video-render-audio-qa` SOP**（见 `references/27-video-render-audio-qa.md`，内置按需可选门禁；采纳后须全量执行）：覆盖声线生产基线不改参、无偏盲转（`initial_prompt=None`）、100% 逐句四项监听与响度/真峰值实测并附《逐句监听结果表》（默认走 `ffmpeg ebur128` + 本人耳机逐句听审兜底，`earshot` 为可选外部工具、不随包/不锁表/无公开许可，未装绝不阻塞交付；缺表严禁上传草稿箱），以及 20:9 安全区 DOM 与单行字幕校验（本版不随包分发脚本，由 Bot 按分册 27 契约在项目临时目录生成脚本实跑并留档；干净配音或安静录音严禁默认走人声分轨，防止损伤齿音）。
 

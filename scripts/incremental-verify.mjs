@@ -44,7 +44,7 @@ add('channelIsolation', 'always', !fs.existsSync(pv) || fs.existsSync(path.join(
 const TESTS = 'scripts/test';
 function mapChanged(f) {
   const out = [];
-  if (f.startsWith('templates/skill-orchestrator/')) {
+  if (f.startsWith('templates/skill-orchestrator/') || f === 'scripts/lib/bundled-router.mjs') {
     out.push('orchestrator-tests');
   } else if (f.startsWith('templates/workbench-shell/')) {
     out.push('workbench-suite');
@@ -68,6 +68,8 @@ function mapChanged(f) {
     out.push('w2150-suite');
   } else if (f === 'scripts/flow-media.mjs' || f.startsWith('scripts/lib/flow/') || f.startsWith('scripts/test/flow/') || f === 'scripts/test/flow-media.test.mjs') {
     out.push('w2160-flow-suite');
+  } else if (f === 'scripts/portrait-matting.mjs' || f.startsWith('scripts/lib/matting/') || f.startsWith('assets/portrait-matting/') || f === 'scripts/test/portrait-matting.test.mjs' || f === 'scripts/test/portrait-matting-e2e.mjs') {
+    out.push('w2170-matting-suite');
   } else if (f === 'scripts/upgrade-audit.mjs') {
     out.push('w2150-suite', 'hive-check');
   } else if (f.startsWith('objects/baselines/') || f.startsWith('objects/')) {
@@ -94,6 +96,7 @@ const RUN = {
   'kb-2140-suite': ['node', ['--test', `${TESTS}/kb-engine.test.mjs`, `${TESTS}/kb-engine-http.test.mjs`, `${TESTS}/kb-2140-vector.test.mjs`, `${TESTS}/win-native-flags.test.mjs`]],
   'w2150-suite': ['node', ['--test', `${TESTS}/copy-tree.test.mjs`, `${TESTS}/private-acl.test.mjs`, `${TESTS}/w2150-d-group.test.mjs`, `${TESTS}/render-policy.test.mjs`, `${TESTS}/upgrade-workbench.test.mjs`, `${TESTS}/bundled-polish.test.mjs`, `${TESTS}/local-cli-sandbox.test.mjs`, `${TESTS}/install-skills.test.mjs`]],
   'w2160-flow-suite': ['node', ['--test', `${TESTS}/flow-media.test.mjs`]],
+  'w2170-matting-suite': ['node', ['--test', `${TESTS}/portrait-matting.test.mjs`]],
 };
 
 for (const m of mapped) {
