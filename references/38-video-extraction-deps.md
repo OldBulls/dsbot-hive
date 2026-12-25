@@ -18,6 +18,7 @@ node scripts/video-deps.mjs recheck --json
 | `transcription` | 按[分册 29](29-local-transcription.md)检查本机条件、已有引擎和默认 large-v3 缓存 | 运行 `node scripts/local-transcribe.mjs probe --json`，按缺项处理，下载前另征同意 |
 | `ocr` | 有独立环境时加载检测、方向和识别模型，在内存里识别数字样本 | 此项可选。缺 OCR 不影响已有字幕、转写、抽帧或人工审看 |
 | `portraitMatting` | 详见[分册 40](40-portrait-matting.md)（独立私密环境 `portrait-matting` 与 `ffmpeg >= 5.1`） | 此项可选。未装不影响主流程，绿幕可直接用 `ffmpeg` 直出 |
+| `bilingualSubtitles` | 详见[分册 41](41-bilingual-subtitles.md)（`node scripts/bilingual-subtitles.mjs probe-fonts --json` 实测字体与 `ffmpeg` `libass`） | 此项可选。纯 Node 零依赖，未装系统 CJK 字体可传 `--fontsdir` |
 
 - 体检报告是只读的，不代替用户授权。助手看 `checks` 中每项的 `ok` 和 `guidance`。总 `ok` 只汇总前三项，全部就绪退出码为 0，否则为 1。单独 OCR 命令的退出码只看本次识别能力。
 - 转写 `verified=false` 表示尚未在本次检查中试转。版本、缓存或数字样本通过，都不能证明某个视频可解码、口播无误或画面文字完整。先用获准处理的短片和关键帧抽查。

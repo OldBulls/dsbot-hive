@@ -1,3 +1,4 @@
+bilingual-subtitles.test.mjs
 bundled-polish.test.mjs
 channel-core.test.mjs
 channel-verify.test.mjs

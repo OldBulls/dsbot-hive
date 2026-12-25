@@ -143,6 +143,12 @@ const REQUIRED_SKILL_FILES = [
   'scripts/lib/matting/ffmpeg-chromakey.mjs',
   'scripts/lib/matting/runner.mjs',
   'scripts/lib/matting/matting_worker.py',
+  'references/41-bilingual-subtitles.md',
+  'scripts/bilingual-subtitles.mjs',
+  'scripts/lib/subtitles/splitter.mjs',
+  'scripts/lib/subtitles/ir-builder.mjs',
+  'scripts/lib/subtitles/exporters.mjs',
+  'scripts/lib/subtitles/ffmpeg-burn.mjs',
 ];
 
 const REQUIRED_VAULT_DIRS = [

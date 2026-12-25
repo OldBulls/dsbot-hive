@@ -575,9 +575,9 @@
       "id": "director-cut-studio",
       "displayName": "director-cut-studio 导演级视频工坊（视频导演编排与质量门禁）",
       "upstream": "https://github.com/OldBulls/director-cut-studio",
-      "pinnedCommitSha": "477f25f8def4733b4f77a27694113d224c68a4f5",
-      "tarballSha256": "4f3a0858171a93b30c14d03529adcee1036bc5b061a1c9a8ab1f9cf89308e631",
-      "verifiedBy": "核对 main 与附注标签 v0.6.0（tag 对象 8a9650b8，archive v0.6.0.tar.gz 244,191B / a3e0e9db…），codeload 按提交 477f25f8 下载实测 244,359B 与 SHA-256，全量 88/88 单测与合规 6/6 通过",
+      "pinnedCommitSha": "0f3972df553b4c2bb1e8a7d3113d785f4f0b8841",
+      "tarballSha256": "fe0defd93d352ed422f44d9c2025be0d5cd50ce581ff694bbac4cae796fba6b3",
+      "verifiedBy": "核对 main 与附注标签 v0.7.0（tag 对象 2bc9e492，archive v0.7.0.tar.gz 269,026B / 70bab8f5…），codeload 按提交 0f3972df 下载实测 269,258B 与 SHA-256，全量 94/94 单测与合规 6/6 通过",
       "license": {
         "spdx": "MIT",
         "verifiedFrom": "独立公开仓 MIT LICENSE（Copyright (c) 2026 OldBulls）",

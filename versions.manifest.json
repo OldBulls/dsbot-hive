@@ -1,5 +1,5 @@
 {
-  "skillVersion": "2.17.0",
+  "skillVersion": "2.18.0",
   "updatedAt": "2026-12-25",
   "workbenchSchema": {
     "current": 2,
@@ -294,6 +294,18 @@
       ],
       "purpose": "按需外置人像抠像（绿幕 FFmpeg 零下载直出，或经明确授权安装 MODNet/BiRefNet_lite 独立私密 ONNX 环境做口播视频与封面透明抠像；未安装不阻断主流程）",
       "priority": "P3",
+      "optional": true
+    },
+    "bilingualSubtitles": {
+      "script": "scripts/bilingual-subtitles.mjs",
+      "dependencies": [
+        "scripts/lib/subtitles/splitter.mjs",
+        "scripts/lib/subtitles/ir-builder.mjs",
+        "scripts/lib/subtitles/exporters.mjs",
+        "scripts/lib/subtitles/ffmpeg-burn.mjs"
+      ],
+      "purpose": "纯确定性中英双语字幕编译、防孤字/禁劈词断行、SRT/ASS/Remotion/原生章节多格式导出与跨平台免转义 FFmpeg ASS 烧录（零第三方依赖，正常路径不唤醒大模型）",
+      "priority": "P2",
       "optional": true
     }
   }

@@ -2,7 +2,7 @@ name: w2150-xplat
 
 on:
   push:
-    branches: [ w2150-xplat, w2160-google-flow, w2180-portrait-matting ]
+    branches: [ w2150-xplat, w2160-google-flow, w2180-portrait-matting, w2190-bilingual-subtitles, ci/w2190-bilingual-subtitles ]
   workflow_dispatch:
 
 permissions:
@@ -61,9 +61,16 @@ jobs:
         uses: FedericoCarboni/setup-ffmpeg@v3
         with:
           ffmpeg-version: release
-      - name: Verify FFmpeg >= 5.1 and 5 required codecs
+      - name: Ensure CJK font (Linux fonts-noto-cjk)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk fontconfig
+          fc-cache -f
+      - name: Verify FFmpeg >= 5.1, 5 required codecs and libass (ass) filter
         run: |
           node --input-type=module -e "
+            import { execFileSync } from 'node:child_process';
             import { probeMediaTools } from './scripts/lib/matting/env-and-venv.mjs';
             const mt = probeMediaTools();
             console.log(JSON.stringify(mt, null, 2));
@@ -73,8 +80,14 @@ jobs:
               console.error('FFmpeg >= 5.1 or required codecs missing');
               process.exit(1);
             }
+            const filters = execFileSync(mt.ffmpeg, ['-hide_banner', '-filters'], { encoding: 'utf8', windowsHide: true });
+            if (!/\bass\b/.test(filters)) {
+              console.error('FFmpeg libass (ass) filter missing');
+              process.exit(1);
+            }
+            console.log('FFmpeg libass (ass) filter verified');
           "
-      - name: Core tests (29-file baseline)
+      - name: Core tests (30-file baseline)
         run: node scripts/test/xplat/run-core-tests.mjs
       - name: sqlite-vec asset load
         if: always()

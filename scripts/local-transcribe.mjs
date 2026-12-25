@@ -43,6 +43,8 @@ function main() {
       engine: { type: 'string', default: 'auto' },
       model: { type: 'string', default: defaultModel },
       language: { type: 'string', default: 'zh' },
+      'word-timestamps': { type: 'boolean', default: false },
+      out: { type: 'string' },
       python: { type: 'string' },
       help: { type: 'boolean' },
     },
@@ -52,14 +54,15 @@ function main() {
     return output({
       ok: true,
       guidance:
-        'node scripts/local-transcribe.mjs probe | setup [--yes] | run "本地文件" [--engine auto|whisperx|faster-whisper|whisper] [--language zh|en] [--model large-v3|small] [--python 解释器绝对路径] [--json]。默认 large-v3 约 2.9 GB，至少 16 GiB 内存、8 GiB 可用磁盘。仅获准下载后使用 setup --yes。',
+        'node scripts/local-transcribe.mjs probe | setup [--yes] | run "本地文件" [--engine auto|faster-whisper|whisperx|whisper] [--language zh|en|auto] [--word-timestamps] [--out asr.json] [--model large-v3|small] [--python 解释器绝对路径] [--json]。默认 large-v3 约 2.9 GB，至少 16 GiB 内存、8 GiB 可用磁盘（已缓存仅需 0.5 GiB）。仅获准下载后使用 setup --yes。',
     });
   if (
     !['probe', 'setup', 'run'].includes(action) ||
     positionals.length > (action === 'run' ? 2 : 1) ||
     !['auto', ...engines].includes(values.engine) ||
     !models.includes(values.model) ||
-    !['zh', 'en'].includes(values.language) ||
+    !['zh', 'en', 'auto'].includes(values.language) ||
+    (values.out !== undefined && action !== 'run') ||
     (values.python !== undefined && !path.isAbsolute(values.python))
   )
     throw new Error();
@@ -70,7 +73,12 @@ function main() {
       !fs.statSync(input, { throwIfNoEntry: false })?.isFile())
   )
     return output({ ok: false, enabled: false, guidance: '请指定可读取的本地视频或音频文件。' });
-  const opts = { ...values, action, input };
+  const opts = {
+    ...values,
+    wordTimestamps: Boolean(values['word-timestamps']),
+    action,
+    input,
+  };
   const ctx = inspectLocal(opts);
   const started = performance.now();
   const result = execute(opts, ctx, { notice: (message) => console.error(message) });

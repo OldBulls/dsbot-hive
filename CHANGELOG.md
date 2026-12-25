@@ -2,6 +2,14 @@
 
 本文件记录 `dsbot-hive` 的版本演进。版本号遵循 SemVer；每条必须写明「课次 ↔ 版本」兼容性，避免升级打断在读学员。
 
+## 2.18.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
+
+新增外置按需可选能力「英文识别与中英双语字幕」：
+- 升级本地转写（`scripts/local-transcribe.mjs` + `scripts/lib/local-asr.{mjs,py}`）：将 100% MIT 的 `faster-whisper` 置为首选默认引擎（新建独立私密 venv 仅装纯二进制轮子 `faster-whisper==1.2.1`，同时无感复用既有 `watch` 环境与缓存）；新增 `--language zh|en|auto`（`auto` 启用 `multilingual=True` 适配中英混说）、`--word-timestamps`、固定 `task="transcribe"` 与原子 `--out <asr.json>`（3 位小数秒级时间戳 + `seg_0001`）；引入三级磁盘门槛（已缓存 `0.5 GiB` / 仅缺 venv `1.5 GiB` / 冷下载 `8|5 GiB`），保留默认 `large-v3` 不自动降级；`whisperx` 旧回退分支完整捕获 `(ImportError, PermissionError, OSError, RuntimeError)` 并在非 0 退出时解析 `ASR_ERROR=` 返回精确中文引导。
+- 新增纯 Node.js 零第三方依赖确定性双语字幕工具链（`scripts/bilingual-subtitles.mjs` + `scripts/lib/subtitles/{splitter,ir-builder,exporters,ffmpeg-burn}.mjs` 共 5 模块，18/18 `SUB_*` 错误码）：支持 `probe-fonts`（经 `fc-list`/物理磁盘实测字体与 `ffmpeg >= 5.1` `libass`）、`compile`（子句 `${rawId}_a/_b` + `parent_id` 派生、冻结单轨 `spoken.ir.json` 直通继承、中英混说原子分词禁劈词、孤字双向重平衡、去行尾标点、超长零静默截断）、`export`（`.zh.srt`/`.en.srt`/`.bilingual.srt`/`.ass` 含 `WrapStyle: 2` 与安全区/`.remotion.json`/`native-chapters.json`）与 `burn`（同盘临时 `stageDir` + `cwd` 纯 ASCII `ass=filename=captions.ass` 免转义跨平台烧录与帧数/音轨/`faststart` 复核）。
+- 同步升级 `SKILL.lock` 中 `director-cut-studio` 至正式版 `v0.7.0`（`0f3972df`，新增 `bilingual-captions-v1.schema.json` 与 `video-qc` 双语门禁）及 `scripts/lib/bundled-router.mjs` 锁表哈希；新增参考分册 `references/41-bilingual-subtitles.md`、离线单测 `scripts/test/bilingual-subtitles.test.mjs`（30 文件基线，18/18 错误码）与本机真机验收脚本 `scripts/test/bilingual-subtitles-e2e.mjs`；更新 `SKILL.md`（53 篇）、`references/{25,29,38}`、四语 `README*.md`、`versions.manifest.json`（`opsTooling.bilingualSubtitles`）、`scripts/hive-check.mjs`（102 能力）、`scripts/upgrade-audit.mjs`、`scripts/incremental-verify.mjs`（`w2180-subtitles-suite` + 独立分流 `w2180-subtitles-e2e`）及 `.github/workflows/w2150-xplat.yml`（Ubuntu 装 `fonts-noto-cjk` 并三端硬验 `libass`）。
+schema 2 不升；index.sqlite user_version 2 不变；`upgrade_from` 增 2.17.0；本版不投放预览。
+
 ## 2.17.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
 
 新增外置按需可选能力「人像抠像」（`scripts/portrait-matting.mjs` + `scripts/lib/matting/{env-and-venv.mjs,model-store.mjs,ffmpeg-chromakey.mjs,runner.mjs,matting_worker.py}` 共 6 个零随包权重模块，100% 商用合规 Apache-2.0 / MIT，硬禁非商/GPL 权重）：提供纯只读零写入 `probe`（恒退 `0`，含 `ffmpeg >= 5.1` 及 5 项编解码器探测）、强制 `--yes` 授权的独立私密 `setup`（`~/.dsbot-hive/portrait-matting/`、`0700/0600` ACL 复核、64 位 Python `3.11/3.12`、5 平台 `venv-lock.json` 与分站独立 40 位 `revision` + 全文件 SHA-256 的 `models.lock.json`、支持 `hf-mirror`/`modelscope`/`huggingface` 自动回退与 `--model-file` 离线导入）、纯离线 `warm`、双 `ffmpeg` 流式口播视频抠像 `video`（绿幕 `chromakey`/`colorkey` 零下载直出或 `MODNet` 流式防抖，支持 `0:<vIdx>` 排除 `attached_pic`、`-fps_mode passthrough` 保 VFR 帧数、`WORKER_SUMMARY` 三重帧守恒与 `webm-alpha`/`matte-pair(yuvj420p+pc)`/`prores4444(10/12le)` 实测验真）以及免 `ffmpeg` 静态封面抠像 `image`（`BiRefNet-Lite` FP16 / `MODNet`，输出 8-bit `RGBA PNG`）。

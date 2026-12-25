@@ -17,7 +17,8 @@ node scripts/local-transcribe.mjs probe --json
 - `eligible=false` 时按 `issues` 逐项说明。例如「可用磁盘不足 8 GiB，本地转写默认关闭。可以继续用现成字幕、抽取画面或人工听审。」不影响其他功能，也不自动转用云端。
 - `eligible=true` 表示配置达标。默认按需启用，执行时重新检查，无需修改系统设置。
 - `readyToTry=true` 表示环境和缓存均已找到，直接预热或试转。只查到文件还不能保证转写成功。
-- `installed=true` 且缺模型时，优先沿用当前环境，只补模型。自动选择优先有缓存的引擎，同等条件依次为 WhisperX、faster-whisper、Whisper。已装在其他位置时，只有 `local-transcribe.mjs` 的 `probe`、`setup`、`run` 可追加 `--python "解释器绝对路径"` 指向可信环境中的 python 或 python.exe。
+- `installed=true` 且缺模型时，优先沿用当前环境，只补模型。自动选择优先有缓存的引擎，同等条件依次为 **MIT `faster-whisper`（首选默认）**、WhisperX（旧环境兼容回退）、Whisper。已装在其他位置时，只有 `local-transcribe.mjs` 的 `probe`、`setup`、`run` 可追加 `--python "解释器绝对路径"` 指向可信环境中的 python 或 python.exe。
+- **三级磁盘门槛**：环境与模型均已缓存在本机时仅需 `0.5 GiB` 可用空间（不再被 `8 GiB` 误拦）；模型已缓存仅缺 venv 需 `1.5 GiB`；冷下载模型仍需 `8 GiB`（`large-v3`）或 `5 GiB`（`small`）。默认 `large-v3` 绝不自动降级 `small`。
 - 会检查底座环境、常见的 watch 虚拟环境、当前环境和系统路径。不会改写 watch 设置或把它加入自动安装清单。
 
 默认 large-v3 模型约 2.9 GB，硬件门槛更高。保守起点为 macOS、Linux 或 Windows 的 64 位 x64 或 arm64、至少 2 个逻辑核、16 GiB 内存、8 GiB 可用空间。还需 64 位 Python 3.11 或 3.12，以及能运行的 FFmpeg。平台缺少兼容安装包时仍可能无法安装。先用处理器运行，无需独立显卡。
@@ -31,7 +32,7 @@ node scripts/local-transcribe.mjs setup --json
 ```
 
 2. 如需下载，先告诉学员「本地转写能把口播变成带时间的文字。默认 large-v3 模型约 2.9 GB，WhisperX 依赖还需额外空间。需要联网下载依赖和模型，是否同意？」已授权同一范围时直接继续。未同意就暂停下载。
-3. 获准后由助手运行下列命令。按需创建用户目录下的 `.dsbot-hive/transcription/venv`，安装 WhisperX 3.8.6，并预热 large-v3。模型使用用户缓存。无须管理员权限，系统 Python 和项目目录保持不变。
+3. 获准后由助手运行下列命令。按需创建用户目录下的 `.dsbot-hive/transcription/venv`，仅安装 100% MIT 的纯二进制轮子 `faster-whisper==1.2.1`，并预热 large-v3（不安装 `whisperx`/`pyannote`/`torch`）。模型使用用户缓存。无须管理员权限，系统 Python 和项目目录保持不变。
 
 ```bash
 node scripts/local-transcribe.mjs setup --yes --json
@@ -45,8 +46,10 @@ node scripts/local-transcribe.mjs setup --yes --json
 
 ```bash
 node scripts/local-transcribe.mjs run "我的短片.mp4" --json
-node scripts/local-transcribe.mjs run "一段口播.wav" --engine faster-whisper --language zh
+node scripts/local-transcribe.mjs run "一段口播.wav" --engine faster-whisper --language auto --word-timestamps --out work/asr.json --json
 ```
+
+- 支持 `--language zh|en|auto`（`auto` 适配语种未知或中英混说）、`--word-timestamps`（词级时间戳）与 `--out <asr.json>`（原子写出 3 位小数秒级转写结果，可直接喂给[分册 41](41-bilingual-subtitles.md) 双语字幕编译器）。
 
 - `run` 只用本机已有模型，不能触发安装。每次最多 30 分钟，长文件先分段。请勿传网址。
 - `verified=true` 且 `segments` 有起止秒数和有效文本才算试转成功。再对照原声核对专有名词和时间。`elapsedSeconds` 包含模型加载和识别耗时，首次加载可能较慢。输出可能有繁体字，同音字需人工检查。脚本不保存试转标记、片名、原文和音轨。

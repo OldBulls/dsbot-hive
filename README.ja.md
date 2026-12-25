@@ -295,7 +295,8 @@
 | 需要の見極め、比較対象の選定と成長の振り返り（必要時のみ） | [第37章と3つのテンプレート](references/37-demand-calibration-and-benchmark-gate.md) |
 | 動画の処理環境を確認（2.9.1、必要時のみ） | [第38章 · オフラインでの再確認と任意の文字認識](references/38-video-extraction-deps.md) |
 | 中国語原稿の推敲 (2.10.0) | [`zh-draft-polish`](references/30-content-visual-skill-pack.md) · 一つの担当で修正し、自動比較後に意味を確認。組版のみの場合は原文を維持 |
-| **動画 QA ゲート・読取専用推薦＆深掘りフライホイール（任意）** | 内蔵 `video-render-audio-qa` 出稿品質ゲート SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、製品 7 拍 A/B-Roll 推薦＆L0 オフライン深掘りガイド（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）および商用準拠コンポーネント庫 `templates/video-components/`（46 件 `v0.6.0` + Apache-2.0 ショットカード索引 157 枚） |
+| **動画 QA ゲート・読取専用推薦＆深掘りフライホイール（任意）** | 内蔵 `video-render-audio-qa` 出稿品質ゲート SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、製品 7 拍 A/B-Roll 推薦＆L0 オフライン深掘りガイド（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）および商用準拠コンポーネント庫 `templates/video-components/`（46 件 `v0.6.0` + Apache-2.0 ショットカード索引 157 枚、`director-cut-studio v0.7.0` 連携） |
+| **英語認識と中英二言語字幕（2.18.0・任意）** | MIT `faster-whisper` 単語レベル文字起こし（[`references/29-local-transcription.md`](references/29-local-transcription.md)）＋ゼロ依存の確定的な二言語改行・多形式書き出し・FFmpeg ASS 焼き込み（[`references/41-bilingual-subtitles.md`](references/41-bilingual-subtitles.md)） |
 
 <details>
 <summary><b>失敗から得たルール</b></summary>

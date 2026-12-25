@@ -5,14 +5,24 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { childEnv, interpreter, hardware, cacheStatus, decide, execute, installSteps } from '../lib/local-asr.mjs';
+import {
+  childEnv,
+  interpreter,
+  hardware,
+  cacheStatus,
+  decide,
+  execute,
+  installSteps,
+  engines,
+  recognize,
+} from '../lib/local-asr.mjs';
 
 const machine = { platform: 'darwin', arch: 'arm64', cores: 8, ram: 16, disk: 8 };
 const python = { source: '系统', compatible: true, packages: {} };
 const watch = { ...python, source: 'watch', packages: { whisperx: '3.8.6', 'faster-whisper': '1.2.1' } };
 const options = { action: 'setup', model: 'large-v3', language: 'zh' };
 const speech = [{ start: 0, end: 2, text: '本地转写测试' }];
-const ctx = (env = [watch], cached = { whisperx: true }, changes = {}) => ({
+const ctx = (env = [watch], cached = { 'faster-whisper': true, whisperx: true }, changes = {}) => ({
   plan: decide({ ...machine, ...changes }, env, cached, true),
   report: { guidance: '检查结果' },
 });
@@ -144,26 +154,26 @@ test('无语音不能通过，失败可离线复用另一引擎，不切换模�
   const opts = { ...options, action: 'run' };
   assert.equal(execute(opts, ctx(), { ...dry, recognize: () => [] }).enabled, false);
   for (const language of ['zh', 'en']) {
-    const r = execute({ ...opts, language }, ctx([watch], { whisperx: true, 'faster-whisper': true }), {
+    const r = execute({ ...opts, language }, ctx([watch], { 'faster-whisper': true, whisperx: true }), {
       ...dry,
-      recognize: (c) => (c.engine === 'whisperx' ? null : speech),
+      recognize: (c) => (c.engine === 'faster-whisper' ? null : speech),
     });
     assert.deepEqual(r.segments, speech);
-    assert.equal(r.engine, 'faster-whisper');
+    assert.equal(r.engine, 'whisperx');
     assert.equal(r.model, 'large-v3');
   }
 });
 
-test('Windows 中文空格路径及跨平台受控 venv 参数', () => {
+test('Windows 中文空格路径及跨平台受控 venv 参数（仅 MIT faster-whisper）', () => {
   const root = 'D:\\学习 目录\\语音';
   assert.equal(interpreter(root, true), root + '\\Scripts\\python.exe');
   assert.equal(interpreter('学习 目录', false), '学习 目录/bin/python');
   for (const platform of ['win32', 'darwin', 'linux']) {
     const steps = installSteps(platform, 'python', root);
     assert.equal(steps[0][1].at(-1), root);
-    assert.ok(steps.at(-1)[1].includes('whisperx==3.8.6'));
+    assert.ok(steps.at(-1)[1].includes('faster-whisper==1.2.1'));
     assert.equal(steps.at(-1)[0], interpreter(root, platform === 'win32'));
-    assert.doesNotMatch(JSON.stringify(steps), /sudo|large-v3/);
+    assert.doesNotMatch(JSON.stringify(steps), /sudo|large-v3|whisperx|pyannote|silero|torch/);
   }
 });
 
@@ -196,4 +206,220 @@ test('子进程不继承密钥，命令参数错误不回显，拒绝网址', ()
     assert.equal(JSON.parse(r.stdout).ok, false);
     assert.ok(!(r.stdout + r.stderr).includes(marker));
   }
+});
+
+test('BS-A01: 三级磁盘门槛（已缓存 7.2 GiB 放行 / 未缓存 7.2 GiB 拦截 / 低内存 large-v3 不自动降级）', () => {
+  assert.deepEqual(engines, ['faster-whisper', 'whisperx', 'whisper']);
+  // ① 已装 + 已缓存：7.2 GiB 放行且首选 faster-whisper
+  const cachedPlan = decide(
+    { platform: 'darwin', arch: 'arm64', cores: 8, ram: 24, disk: 7.2 },
+    [watch],
+    { 'faster-whisper': true, whisperx: true },
+    true,
+  );
+  assert.equal(cachedPlan.diskTier, 'ready_offline');
+  assert.equal(cachedPlan.eligible, true);
+  assert.equal(cachedPlan.readyToTry, true);
+  assert.equal(cachedPlan.selected.engine, 'faster-whisper');
+
+  // ② 模型已缓存但缺 venv：1.5 GiB 门槛
+  const cachedNoVenv = decide(
+    { platform: 'darwin', arch: 'arm64', cores: 8, ram: 24, disk: 2.0 },
+    [python],
+    { 'faster-whisper': true },
+    true,
+  );
+  assert.equal(cachedNoVenv.diskTier, 'model_cached_venv_needed');
+  assert.equal(cachedNoVenv.eligible, true);
+  assert.equal(cachedNoVenv.readyToTry, false);
+
+  // ③ 未缓存：7.2 GiB 仍拦截（需 >= 8 GiB）
+  const uncachedPlan = decide(
+    { platform: 'darwin', arch: 'arm64', cores: 8, ram: 24, disk: 7.2 },
+    [watch],
+    { 'faster-whisper': false, whisperx: false },
+    true,
+  );
+  assert.equal(uncachedPlan.diskTier, 'cold_download');
+  assert.equal(uncachedPlan.eligible, false);
+
+  // ④ RAM 8 GiB / disk 5 GiB 跑默认 large-v3 仍关闭（绝不自动降级 small）
+  const lowRamPlan = decide(
+    { platform: 'linux', arch: 'x64', cores: 4, ram: 8, disk: 5 },
+    [watch],
+    { 'faster-whisper': true },
+    true,
+    'auto',
+    'large-v3',
+  );
+  assert.equal(lowRamPlan.eligible, false);
+});
+
+test('BS-A02: whisperx 双分支受控离线报错（ModuleNotFoundError / FileNotFoundError）+ 标准库 Python 桩测 --language auto 与秒级契约', (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'asr-bsa02-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const dummyMedia = path.join(tmp, 'clip.wav');
+  fs.writeFileSync(dummyMedia, 'RIFF0000WAVE');
+
+  // 找一个本机可用 python 解释器运行真实 local-asr.py / 桩脚本（零外部模型权重依赖）
+  const pyCmds = process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python'];
+  let pyBin = null;
+  for (const cmd of pyCmds) {
+    const chk = spawnSync(cmd, ['-c', 'import sys; print(sys.executable)'], { encoding: 'utf8', windowsHide: true });
+    if (chk.status === 0 && chk.stdout.trim()) {
+      pyBin = chk.stdout.trim();
+      break;
+    }
+  }
+  assert.ok(pyBin, 'CI/本机应存在 Python 解释器');
+
+  // ① Node 层拦截 --engine whisperx + --word-timestamps 或 --language auto
+  const blk1 = execute(
+    { action: 'run', engine: 'whisperx', model: 'large-v3', language: 'auto', wordTimestamps: false, input: dummyMedia },
+    ctx([watch], { whisperx: true }),
+    dry,
+  );
+  assert.equal(blk1.ok, false);
+  assert.match(blk1.guidance, /faster-whisper/);
+
+  const blk2 = execute(
+    { action: 'run', engine: 'whisperx', model: 'large-v3', language: 'zh', wordTimestamps: true, input: dummyMedia },
+    ctx([watch], { whisperx: true }),
+    dry,
+  );
+  assert.equal(blk2.ok, false);
+  assert.match(blk2.guidance, /faster-whisper/);
+
+  // ② 模拟未装 whisperx（触发 ModuleNotFoundError）与缺包内 assets/pytorch_model.bin（触发 FileNotFoundError）
+  const errStubPy = path.join(tmp, 'err-stub.py');
+  fs.writeFileSync(
+    errStubPy,
+    [
+      'import json, sys',
+      'mode = sys.argv[2]',
+      'if mode == "missing-pkg":',
+      '    print("ASR_ERROR=" + json.dumps({"kind": "ModuleNotFoundError", "message": "No module named whisperx"}))',
+      '    sys.exit(1)',
+      'if mode == "missing-vad":',
+      '    print("ASR_ERROR=" + json.dumps({"kind": "FileNotFoundError", "message": "whisperx/assets/pytorch_model.bin"}))',
+      '    sys.exit(1)',
+    ].join('\n'),
+  );
+  const resNoPkg = recognize(
+    { engine: 'whisperx', python: { exe: pyBin } },
+    { model: 'missing-pkg', language: 'zh', wordTimestamps: false, input: dummyMedia },
+    '',
+    'run',
+    errStubPy,
+  );
+  assert.equal(resNoPkg.ok, false);
+  assert.match(resNoPkg.guidance, /未安装可选旧引擎 whisperx.*faster-whisper/);
+
+  const resNoVad = recognize(
+    { engine: 'whisperx', python: { exe: pyBin } },
+    { model: 'missing-vad', language: 'zh', wordTimestamps: false, input: dummyMedia },
+    '',
+    'run',
+    errStubPy,
+  );
+  assert.equal(resNoVad.ok, false);
+  assert.match(resNoVad.guidance, /本地分段资源缺失或离线受限.*faster-whisper/);
+
+  // 通过 execute() 完整跑通两种 whisperx 受控报错（退 1、精确中文 guidance、零通用兜底）
+  const wxChoice = { ...python, source: '底座', packages: { whisperx: '3.8.6' }, exe: pyBin };
+  const wxCtx = {
+    plan: decide(machine, [wxChoice], { whisperx: true }, true, 'whisperx', 'large-v3'),
+    report: { guidance: 'check' },
+  };
+  const ex1 = execute(
+    { action: 'run', engine: 'whisperx', model: 'missing-pkg', language: 'zh', wordTimestamps: false, input: dummyMedia },
+    wxCtx,
+    { recognize: (c, o, f, a) => recognize(c, o, f, a, errStubPy) },
+  );
+  assert.equal(ex1.ok, false);
+  assert.match(ex1.guidance, /未安装可选旧引擎 whisperx/);
+
+  const ex2 = execute(
+    { action: 'run', engine: 'whisperx', model: 'missing-vad', language: 'zh', wordTimestamps: false, input: dummyMedia },
+    wxCtx,
+    { recognize: (c, o, f, a) => recognize(c, o, f, a, errStubPy) },
+  );
+  assert.equal(ex2.ok, false);
+  assert.match(ex2.guidance, /本地分段资源缺失或离线受限/);
+
+  // ③ 标准库 Python 桩 worker 验证 --language auto + --word-timestamps + --out 秒级单位契约
+  const stubWorker = path.join(tmp, 'stub-worker.py');
+  const captureArgsFile = path.join(tmp, 'captured.json');
+  fs.writeFileSync(
+    stubWorker,
+    [
+      'import json, sys',
+      'engine, model, language, action, word_ts, *rest = sys.argv[1:]',
+      'received = {',
+      '    "engine": engine,',
+      '    "language": None if language == "auto" else language,',
+      '    "multilingual": (language == "auto"),',
+      '    "task": "transcribe",',
+      '    "word_timestamps": (word_ts == "1"),',
+      '}',
+      `with open(${JSON.stringify(captureArgsFile)}, "w", encoding="utf-8") as fh:`,
+      '    json.dump(received, fh)',
+      'payload = {',
+      '    "detectedLanguage": "en",',
+      '    "languageProbability": 0.9912,',
+      '    "segments": [{',
+      '        "start": 0.1234,',
+      '        "end": 1.8602,',
+      '        "text": "Verify keyframes then click Export",',
+      '        "words": [',
+      '            {"w": "Verify", "start": 0.1234, "end": 0.5601, "probability": 0.98},',
+      '            {"w": "Export", "start": 1.4004, "end": 1.8602, "probability": 0.99},',
+      '        ],',
+      '    }],',
+      '}',
+      'print("ASR_RESULT=" + json.dumps(payload, ensure_ascii=False))',
+    ].join('\n'),
+  );
+  const fwChoice = { ...python, source: '底座', packages: { 'faster-whisper': '1.2.1' }, exe: pyBin };
+  const fwCtx = {
+    plan: decide(machine, [fwChoice], { 'faster-whisper': true }, true, 'auto', 'large-v3'),
+    report: { guidance: 'check' },
+  };
+  const outAsrPath = path.join(tmp, 'asr.json');
+  const exOk = execute(
+    {
+      action: 'run',
+      engine: 'auto',
+      model: 'large-v3',
+      language: 'auto',
+      wordTimestamps: true,
+      out: outAsrPath,
+      input: dummyMedia,
+    },
+    fwCtx,
+    { recognize: (c, o, f, a) => recognize(c, o, f, a, stubWorker) },
+  );
+  assert.equal(exOk.ok, true);
+  assert.equal(exOk.engine, 'faster-whisper');
+  assert.equal(exOk.detectedLanguage, 'en');
+  assert.equal(exOk.segments[0].id, 'seg_0001');
+  assert.equal(exOk.segments[0].start, 0.123);
+  assert.equal(exOk.segments[0].end, 1.86);
+  assert.equal(exOk.segments[0].words[0].w, 'Verify');
+
+  const captured = JSON.parse(fs.readFileSync(captureArgsFile, 'utf8'));
+  assert.equal(captured.language, null);
+  assert.equal(captured.multilingual, true);
+  assert.equal(captured.task, 'transcribe');
+  assert.equal(captured.word_timestamps, true);
+
+  const outDoc = JSON.parse(fs.readFileSync(outAsrPath, 'utf8'));
+  assert.equal(outDoc.schemaVersion, 1);
+  assert.equal(outDoc.task, 'transcribe');
+  assert.equal(outDoc.translateToEn, false);
+  assert.equal(outDoc.timeUnit, 'seconds');
+  assert.equal(outDoc.segments[0].id, 'seg_0001');
+  assert.equal(outDoc.segments[0].start, 0.123);
+  assert.equal(outDoc.segments[0].end, 1.86);
+  assert.equal(outDoc.segments[0].words.length, 2);
 });

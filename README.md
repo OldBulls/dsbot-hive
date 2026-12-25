@@ -300,7 +300,8 @@
 | 需求校准、对标准入与增长复盘（低频按需） | [分册 37 与三份模板](references/37-demand-calibration-and-benchmark-gate.md) |
 | 视频提取依赖体检（2.9.1，按需） | [分册 38 · 离线复检与可选画面文字识别](references/38-video-extraction-deps.md) |
 | 中文成稿审校 (2.10.0) | [`zh-draft-polish`](references/30-content-visual-skill-pack.md) · 单独主改，自动比对后核读语义，纯排版不改稿 |
-| **视频出片门禁、只读推荐与深看飞轮（可选）** | 内置 `video-render-audio-qa` 出片硬门禁 SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、产品七拍 A/B-Roll 只读推荐与 L0 离线深看飞轮指南（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）及商业合规纯文本组件库 `templates/video-components/`（46 条 `v0.6.0` 组件 + 157 张 Apache-2.0 镜头卡索引，配 `director-cut-studio` 联动） |
+| **视频出片门禁、只读推荐与深看飞轮（可选）** | 内置 `video-render-audio-qa` 出片硬门禁 SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、产品七拍 A/B-Roll 只读推荐与 L0 离线深看飞轮指南（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）及商业合规纯文本组件库 `templates/video-components/`（46 条 `v0.6.0` 组件 + 157 张 Apache-2.0 镜头卡索引，配 `director-cut-studio v0.7.0` 联动） |
+| **英文识别与中英双语字幕（2.18.0，可选）** | MIT `faster-whisper` 本地词级英文/混说转写（[`references/29-local-transcription.md`](references/29-local-transcription.md)）+ 纯 Node 零依赖确定性双语断行、多格式导出与免转义 FFmpeg ASS 烧录（[`references/41-bilingual-subtitles.md`](references/41-bilingual-subtitles.md)） |
 
 <details>
 <summary><b>展开：几条踩坑换来的规矩</b></summary>

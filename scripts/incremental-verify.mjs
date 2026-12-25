@@ -44,8 +44,10 @@ add('channelIsolation', 'always', !fs.existsSync(pv) || fs.existsSync(path.join(
 const TESTS = 'scripts/test';
 function mapChanged(f) {
   const out = [];
-  if (f.startsWith('templates/skill-orchestrator/') || f === 'scripts/lib/bundled-router.mjs') {
+  if (f.startsWith('templates/skill-orchestrator/')) {
     out.push('orchestrator-tests');
+  } else if (f === 'scripts/lib/bundled-router.mjs') {
+    out.push('orchestrator-tests', 'skill-guard', 'hive-check');
   } else if (f.startsWith('templates/workbench-shell/')) {
     out.push('workbench-suite');
   } else if (/^scripts\/(hive.*\.py|portable\.py|unix_native\.py|win_native\.py)$/.test(f)) {
@@ -53,7 +55,7 @@ function mapChanged(f) {
   } else if (/^scripts\/channel/.test(f) || f === 'stable.json' || f === 'preview/preview.json' || f.startsWith('objects/preview/')) {
     out.push('channel-isolation', 'channel-tests');
   } else if (f === 'scripts/upgrade-inventory.json' || f === 'versions.manifest.json' || f === 'SKILL.lock' || f === 'scripts/incremental-verify.mjs' ||
-             f.startsWith('references/') || f === 'SKILL.md' || f === 'CHANGELOG.md' || f === 'package.json') {
+             f.startsWith('references/') || f === 'SKILL.md' || f === 'CHANGELOG.md' || f === 'package.json' || /^README(?:\.(?:en|ja|ko))?\.md$/.test(f)) {
     out.push('manifest');
   } else if (f.startsWith('scripts/lib/kb-') || /^scripts\/kb-.*\.mjs$/.test(f) || f.startsWith('assets/sqlite-vec/') || f.startsWith('assets/kb-embed/') ||
              f.startsWith('scripts/test/fixtures/kb-2130/') || f === 'scripts/test/kb-2140-vector.test.mjs' || f === 'scripts/test/win-native-flags.test.mjs' ||
@@ -70,6 +72,19 @@ function mapChanged(f) {
     out.push('w2160-flow-suite');
   } else if (f === 'scripts/portrait-matting.mjs' || f.startsWith('scripts/lib/matting/') || f.startsWith('assets/portrait-matting/') || f === 'scripts/test/portrait-matting.test.mjs' || f === 'scripts/test/portrait-matting-e2e.mjs') {
     out.push('w2170-matting-suite');
+  } else if (
+    f === 'scripts/local-transcribe.mjs' ||
+    f === 'scripts/lib/local-asr.mjs' ||
+    f === 'scripts/lib/local-asr.py' ||
+    f === 'scripts/bilingual-subtitles.mjs' ||
+    f.startsWith('scripts/lib/subtitles/') ||
+    f === 'scripts/test/local-transcribe.test.mjs' ||
+    f === 'scripts/test/media-transcription.test.mjs' ||
+    f === 'scripts/test/bilingual-subtitles.test.mjs'
+  ) {
+    out.push('w2180-subtitles-suite');
+  } else if (f === 'scripts/test/bilingual-subtitles-e2e.mjs') {
+    out.push('w2180-subtitles-e2e');
   } else if (f === 'scripts/upgrade-audit.mjs') {
     out.push('w2150-suite', 'hive-check');
   } else if (f.startsWith('objects/baselines/') || f.startsWith('objects/')) {
@@ -97,6 +112,16 @@ const RUN = {
   'w2150-suite': ['node', ['--test', `${TESTS}/copy-tree.test.mjs`, `${TESTS}/private-acl.test.mjs`, `${TESTS}/w2150-d-group.test.mjs`, `${TESTS}/render-policy.test.mjs`, `${TESTS}/upgrade-workbench.test.mjs`, `${TESTS}/bundled-polish.test.mjs`, `${TESTS}/local-cli-sandbox.test.mjs`, `${TESTS}/install-skills.test.mjs`]],
   'w2160-flow-suite': ['node', ['--test', `${TESTS}/flow-media.test.mjs`]],
   'w2170-matting-suite': ['node', ['--test', `${TESTS}/portrait-matting.test.mjs`]],
+  'w2180-subtitles-suite': [
+    'node',
+    [
+      '--test',
+      `${TESTS}/local-transcribe.test.mjs`,
+      `${TESTS}/media-transcription.test.mjs`,
+      `${TESTS}/bilingual-subtitles.test.mjs`,
+    ],
+  ],
+  'w2180-subtitles-e2e': ['node', ['--check', `${TESTS}/bilingual-subtitles-e2e.mjs`]],
 };
 
 for (const m of mapped) {
