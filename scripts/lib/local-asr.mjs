@@ -482,6 +482,7 @@ export function assertSafeOutPath(outPath, inputPath) {
   for (let i = 0; i < parts.length; i++) {
     const seg = parts[i];
     if (i === 0 && /^[A-Za-z]:$/.test(seg)) continue;
+    if (seg === '.' || seg === '..') continue;
     if (seg.includes(':') || /[. ]$/.test(seg) || WIN_RESERVED_RE.test(seg)) throw new Error('unsafe segment');
   }
   const absOut = path.resolve(outPath);

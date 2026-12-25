@@ -17,6 +17,7 @@ import {
   computeSpokenClockDigest,
 } from '../lib/subtitles/ir-builder.mjs';
 import {
+  assertSafeCliPath,
   burnAssToVideo,
   probeFfmpegAndLibass,
   probeFonts,
@@ -109,10 +110,23 @@ test('BS-A03: CLI 参数白名单、路径安全与防原地覆盖', (t) => {
   // ② 未知 flag -> SUB_UNKNOWN_FLAG (exit 2)
   assertSubCode(callCli(['probe-fonts', '--unknown-flag']), 'SUB_UNKNOWN_FLAG', 2);
 
-  // ③ URL / UNC / Windows ADS / 保留设备名 -> SUB_UNSAFE_PATH (exit 2)
-  for (const bad of ['https://example.com/a.srt', '\\\\server\\share\\a.srt', path.join(tmp, 'a.srt:zone'), path.join(tmp, 'CON.srt')]) {
+  // ③ URL / UNC / Windows ADS / 保留设备名 / 非法尾点与尾空格 -> SUB_UNSAFE_PATH (exit 2)
+  for (const bad of [
+    'https://example.com/a.srt',
+    '\\\\server\\share\\a.srt',
+    path.join(tmp, 'a.srt:zone'),
+    path.join(tmp, 'CON.srt'),
+    path.join(tmp, 'foo.'),
+    path.join(tmp, 'bar '),
+    path.join(tmp, '...', 'a.json'),
+  ]) {
     assertSubCode(callCli(['compile', '--spoken', bad, '--out', path.join(tmp, 'out.json')]), 'SUB_UNSAFE_PATH', 2);
   }
+
+  // ③b 合法相对路径（./、sub/./a、../foo）必须放行，不得被段尾句点规则误杀
+  assert.equal(assertSafeCliPath('./exp-out'), path.resolve('./exp-out'));
+  assert.equal(assertSafeCliPath('sub/./a.json'), path.resolve('sub/./a.json'));
+  assert.equal(assertSafeCliPath('../foo.json'), path.resolve('../foo.json'));
 
   // ④ 同文件输入输出 -> SUB_SAME_IN_OUT (exit 2)；已存在未传 --overwrite -> SUB_OUTPUT_EXISTS (exit 1)
   const sp = path.join(tmp, 'spoken.json');
@@ -121,6 +135,23 @@ test('BS-A03: CLI 参数白名单、路径安全与防原地覆盖', (t) => {
   fs.writeFileSync(out, '{}');
   assertSubCode(callCli(['compile', '--spoken', sp, '--out', sp]), 'SUB_SAME_IN_OUT', 2);
   assertSubCode(callCli(['compile', '--spoken', sp, '--out', out]), 'SUB_OUTPUT_EXISTS', 1);
+
+  // ⑤ CLI 相对路径端到端实测：compile --out ./dot-out.ir.json 与 export --out-dir ./exp-out 均退 0
+  const relComp = spawnSync(
+    process.execPath,
+    [CLI, 'compile', '--spoken', sp, '--mode', 'zh-single', '--out', './dot-out.ir.json', '--json'],
+    { cwd: tmp, encoding: 'utf8', windowsHide: true },
+  );
+  assert.equal(relComp.status, 0, relComp.stdout || relComp.stderr);
+  assert.ok(fs.existsSync(path.join(tmp, 'dot-out.ir.json')));
+
+  const relExp = spawnSync(
+    process.execPath,
+    [CLI, 'export', '--ir', './dot-out.ir.json', '--out-dir', './exp-out', '--json'],
+    { cwd: tmp, encoding: 'utf8', windowsHide: true },
+  );
+  assert.equal(relExp.status, 0, relExp.stdout || relExp.stderr);
+  assert.ok(fs.existsSync(path.join(tmp, 'exp-out', 'captions.ass')));
 });
 
 test('BS-A04: 输入缺失、损坏 SRT/JSON（含脏 words[]）、空原声与 ASR translate 污染拦截', (t) => {

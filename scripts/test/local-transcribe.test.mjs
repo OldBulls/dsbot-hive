@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import {
+  assertSafeOutPath,
   childEnv,
   interpreter,
   hardware,
@@ -422,4 +423,19 @@ test('BS-A02: whisperx 双分支受控离线报错（ModuleNotFoundError / FileN
   assert.equal(outDoc.segments[0].start, 0.123);
   assert.equal(outDoc.segments[0].end, 1.86);
   assert.equal(outDoc.segments[0].words.length, 2);
+
+  // ④ assertSafeOutPath 回归：合法相对路径（./ 与 ../）放行，非法尾点（foo.）/尾空格/保留设备名仍拦截
+  const subDir = path.join(tmp, 'rel-cwd');
+  fs.mkdirSync(subDir, { recursive: true });
+  const prevCwd = process.cwd();
+  try {
+    process.chdir(subDir);
+    assert.equal(assertSafeOutPath('./asr-rel.json', dummyMedia), path.resolve('./asr-rel.json'));
+    assert.equal(assertSafeOutPath('../asr-parent.json', dummyMedia), path.resolve('../asr-parent.json'));
+    assert.throws(() => assertSafeOutPath('./foo.', dummyMedia), /unsafe segment/);
+    assert.throws(() => assertSafeOutPath('./bar ', dummyMedia), /unsafe segment/);
+    assert.throws(() => assertSafeOutPath('./CON.json', dummyMedia), /unsafe segment/);
+  } finally {
+    process.chdir(prevCwd);
+  }
 });

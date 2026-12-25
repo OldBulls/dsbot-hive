@@ -27,6 +27,7 @@ export function assertSafeCliPath(rawPath, label = 'path', platform = process.pl
   for (let i = 0; i < parts.length; i++) {
     const seg = parts[i];
     if (i === 0 && /^[A-Za-z]:$/.test(seg)) continue;
+    if (seg === '.' || seg === '..') continue;
     if (seg.includes(':')) {
       throw makeSubError('SUB_UNSAFE_PATH', `${label} 包含禁止的冒号/ADS 流段`, 2);
     }
