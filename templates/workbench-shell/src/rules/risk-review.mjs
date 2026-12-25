@@ -3,8 +3,37 @@ import path from 'node:path';
 import { WbError } from '../http/errors.mjs';
 import { sha256Hex } from '../lib/hash.mjs';
 import { redactText } from '../lib/log.mjs';
-import { loadLexicon } from '../lib/rules-loader.mjs';
+import { isSourceOnlyPlatform, loadLexicon, variantMetaOf } from '../lib/rules-loader.mjs';
+import { verifyRegisteredWorkSource } from '../lib/wechat-source-registry.mjs';
 import { imagePaths, runComplianceCheck } from './engine.mjs';
+
+const ACTIVE_OR_PUBLISH_STATUSES = new Set(['drafting', 'ready', 'awaiting_publish', 'scheduled', 'published']);
+
+export function assertSourceOnlyPlatformBlocked(platform, { row = null, nextStatus = null, action = 'write', cfg = null, platformRefOnly = false } = {}) {
+  const targetPlatform = platform || row?.platform || '';
+  if (!isSourceOnlyPlatform(targetPlatform, cfg)) return;
+  if (!row) {
+    throw new WbError('SOURCE_ONLY_PLATFORM', 400, '知乎仅作选题来源，不支持创建分发作品，请转入五平台或由本人独立手写');
+  }
+  if (platform && row.platform && platform !== row.platform) {
+    throw new WbError('SOURCE_ONLY_PLATFORM', 400, '禁止将作品平台修改为仅作选题来源的平台');
+  }
+  if (platformRefOnly && row.status === 'published' && (!nextStatus || nextStatus === row.status)) {
+    return;
+  }
+  const effectiveStatus = nextStatus ?? row.status;
+  if (
+    action === 'record_live' ||
+    (nextStatus !== null && nextStatus !== undefined && nextStatus !== row.status) ||
+    ACTIVE_OR_PUBLISH_STATUSES.has(effectiveStatus)
+  ) {
+    throw new WbError(
+      'SOURCE_ONLY_PLATFORM',
+      400,
+      '知乎仅作选题来源，存量历史记录禁止推进至制作/就绪/待发布/定时/已上线状态，仅支持归入复盘留档（review-archive）或取消选题（cancel-idea）'
+    );
+  }
+}
 
 // 复用现有键值表，独立于会被导入、定时巡检覆盖的合规快照。每条记录绑定实际送审材料。
 const key = id => 'risk-review:work:' + id;
@@ -17,7 +46,7 @@ function signature(row, cfg) {
     } catch { return [rel,null]; }
   });
   return sha256Hex(JSON.stringify([row.ext_key,row.platform,row.title,row.short_title,row.desc_text,
-    row.assets_json,row.chapters_key,stamps]));
+    row.cover_path,row.cover_portrait_path,row.assets_json,row.chapters_key,stamps]));
 }
 
 export function reviewFields({db,cfg},row) {
@@ -87,15 +116,47 @@ export async function prefillCheck(ctx,id) {
   const entry=ctx.db.prepare('SELECT value_json FROM workbench_kv WHERE key=?').get(key(id));
   const manual=entry && JSON.parse(entry.value_json).warnings===sha256Hex(JSON.stringify(result.warnings));
   const reasons=[...result.blocking_issues];
+  if (isSourceOnlyPlatform(row.platform, ctx.cfg)) {
+    reasons.push('该平台仅作选题来源，不支持草稿预填');
+  }
+  let sourceStatus = null;
+  if (variantMetaOf(row.platform)?.features?.htmlRichText) {
+    const srcRes = verifyRegisteredWorkSource(ctx.db, row, ctx.cfg);
+    sourceStatus = srcRes.status_label;
+    if (!srcRes.ok) reasons.push(...srcRes.reasons);
+  }
   if (level==='yellow' && !manual) reasons.push('需要人工核对本次黄灯');
   if (fields.risk_review_state!=='pass') reasons.push('本版语义复检尚未通过');
-  return {id,version:row.version,compliance_level:level,...fields,draft_allowed:!reasons.length,reasons};
+  return {
+    id,
+    version:row.version,
+    compliance_level:level,
+    ...fields,
+    ...(sourceStatus ? { source_registry_label: sourceStatus } : {}),
+    draft_allowed:!reasons.length,
+    reasons,
+  };
 }
 
-export async function guardDraftTransition(ctx,row,next) {
-  if (!['awaiting_publish','scheduled'].includes(next.status) || next.status===row.status ||
-      ['published','restricted'].includes(row.status)) return;
-  if (signature(next,ctx.cfg)!==signature(row,ctx.cfg)) throw new WbError('CONFLICT',409,'请先保存修改并重新复检');
+export async function guardDraftTransition(ctx,row,next,{ platformRefOnly = false, statusExplicit = false } = {}) {
+  const targetPlatform = next?.platform || row?.platform || '';
+  if (isSourceOnlyPlatform(targetPlatform, ctx?.cfg)) {
+    assertSourceOnlyPlatformBlocked(targetPlatform, {
+      row,
+      nextStatus: next?.status ?? null,
+      action: statusExplicit ? 'transition' : 'write',
+      cfg: ctx?.cfg,
+      platformRefOnly,
+    });
+  }
+  if (!['awaiting_publish','scheduled'].includes(next.status)) return;
+  if (!row) throw new WbError('CONFLICT',409,'请先创建草稿并完成机器预检与语义复检');
+  // 状态不变也要检查材料；原路径下更换文件由 prefillCheck 再与送审记录核对。
+  if (signature(next,ctx.cfg)!==signature(row,ctx.cfg)) {
+    throw new WbError('CONFLICT',409,'请先退回制作状态，保存修改并重新复检');
+  }
+  // 仅回填已存在的平台编号时，允许旧台账补录。材料仍须一致，且不会赋予预填资格。
+  if (platformRefOnly && row.status === next.status) return;
   const result=await prefillCheck(ctx,row.id);
   if (!result.draft_allowed || result.version!==row.version) throw new WbError('CONFLICT',409,'预填检查未通过，请先完成机器预检和语义复检',result.reasons);
 }

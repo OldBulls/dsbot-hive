@@ -88,27 +88,41 @@ test('六平台发布尺寸按平台核对，工作台交付清单与分册 04j 
   }
 });
 
-test('草稿验真覆盖六平台，保留人工发布和逐图刷新核验条件', () => {
+test('草稿验真覆盖五平台并置顶知乎 7 天封禁风控边界，保留人工发布和逐图刷新核验条件', () => {
   const draft = read(draftGuide);
-  for (const platform of ['知乎', '小红书', '抖音', 'B 站', '微信视频号', '微信公众号']) {
+  for (const platform of ['小红书', '抖音', 'B 站', '微信视频号', '微信公众号']) {
     assert.ok(draft.includes('### ' + platform + '\n'), platform);
   }
+  assert.ok(draft.includes('### 知乎（默认不走草稿预填 · 风控边界说明）'), '知乎风控边界小节缺失');
+  assert.ok(draft.includes('7 天禁言/封禁') && draft.includes('本人全程独立手写'), '分册 31 须含知乎 7 天封禁警示与本人手写说明');
   for (const rule of ['绝不代点最终发布', '登录失效', '地理位置一律不显示', '刷新验真',
     '数量等于预期', 'naturalWidth > 0', 'OCR', 'native-chapters.json', '00:00',
-    '禁止拿账号首页总数', '严禁自动群发', '只有确认已发布后']) {
+    '禁止拿账号首页总数', '严禁自动群发', '只有确认已发布后', 'wb.mjs wechat preflight']) {
     assert.ok(draft.includes(rule), rule);
   }
+  // FPW-A06: 04k 与 17-playbook/platforms/zhihu.md 必须含 7 天封禁警示且零指导 Bot 写稿/预填知乎语句
+  const antiAi = read('references/04k-zhihu-anti-ai-rules.md');
+  const zhPlaybook = read('references/17-playbook/platforms/zhihu.md');
+  for (const [name, txt] of [['04k', antiAi], ['zhihu playbook', zhPlaybook]]) {
+    assert.ok(txt.includes('7 天禁言/封禁'), name + ' 缺少 7 天封禁警示');
+    assert.ok(txt.includes('本人') && txt.includes('手写'), name + ' 缺少本人手写边界说明');
+    assert.equal(txt.includes('🎯知乎增长` 写稿前'), false, name + ' 不得再指导知乎增长写稿');
+    assert.equal(txt.includes('📡社媒运营` 预填草稿前'), false, name + ' 不得再指导社媒运营预填知乎草稿');
+  }
+  assert.ok(read('references/44-wechat-format-and-source-gate.md').trimEnd().split('\n').length <= 120);
 });
 
-test('四语说明和路由均可找到验图、草稿和技能协作规范，实际分册数和篇幅符合要求', () => {
+test('四语说明和路由均可找到验图、草稿、公众号格式门禁和技能协作规范，实际分册数和篇幅符合要求', () => {
   const dir = new URL('../../references/', import.meta.url);
   const chapters = fs.readdirSync(dir).filter((file) => file.endsWith('.md'));
-  assert.equal(chapters.length, 50);
+  assert.equal(chapters.length, 56);
   assert.ok(read('SKILL.md').includes(chapters.length + ' 篇分册'));
   for (const file of chapters) assert.ok(read('references/' + file).trimEnd().split('\n').length <= 150, file);
   for (const file of ['SKILL.md', 'README.md', 'README.en.md', 'README.ja.md', 'README.ko.md']) {
     const entry = read(file);
-    for (const guide of [visualGuide, draftGuide, 'references/32-skill-collaboration-and-selection.md']) assert.ok(entry.includes(guide), file + ' ' + guide);
+    for (const guide of [visualGuide, draftGuide, 'references/32-skill-collaboration-and-selection.md', 'references/44-wechat-format-and-source-gate.md']) {
+      assert.ok(entry.includes(guide), file + ' ' + guide);
+    }
   }
 });
 

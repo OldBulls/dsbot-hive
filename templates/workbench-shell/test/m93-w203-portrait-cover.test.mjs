@@ -113,7 +113,7 @@ test('W203-2 API create/update/detail/list supports cover_portrait_path with pat
         platform: 'wechat_mp',
         line: 'B',
         title: '公众号双封面测试作品',
-        status: 'awaiting_publish',
+        status: 'drafting', // 改封面发生在送审前，待发布状态禁止改动受审材料。
         plan_date: '2026-12-14',
         cover_path: '视觉海报/wx-wide.png',
         cover_portrait_path: '视觉海报/wx-portrait.png',

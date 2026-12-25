@@ -2,14 +2,14 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "2.0.0",
-  "generatedAt": "2026-12-23T02:50:00.000Z",
-  "fileCount": 267,
-  "totalBytes": 3595181,
+  "generatedAt": "2026-12-25T20:01:15.556Z",
+  "fileCount": 270,
+  "totalBytes": 3691196,
   "files": [
     {
       "path": "bin/wb.mjs",
-      "sha256": "798ba4e244d74236c644dda193693cbfff70fcd34c2d9d933d66499d88645081",
-      "bytes": 38234
+      "sha256": "4e303bcdc29fa077b156062024500863aced4890e3af96c56156c9fedd8c68e3",
+      "bytes": 50240
     },
     {
       "path": "public/app.css",
@@ -53,8 +53,8 @@
     },
     {
       "path": "public/components/i18n.js",
-      "sha256": "29ad7ede1c8e527078465049aebbf140323b05bff258070ea6a763b97e12af0f",
-      "bytes": 25823
+      "sha256": "d4df8a58e0931146e91b974e5981872b1f6b6b6974e5535281b7c96404249737",
+      "bytes": 27319
     },
     {
       "path": "public/components/index.js",
@@ -68,8 +68,8 @@
     },
     {
       "path": "public/components/platforms.js",
-      "sha256": "ae3190e7b17f2a4e127ea6d8c67df600c55c8ba83336a5e0e83a56fcb5e60cd2",
-      "bytes": 29968
+      "sha256": "6efeef8f32abe746ab1a661cf88972f27dfe2dbadbcd63dae2f276adac76980e",
+      "bytes": 30626
     },
     {
       "path": "public/components/poster.js",
@@ -138,7 +138,7 @@
     },
     {
       "path": "public/index.html",
-      "sha256": "5430ab864c24e506e0fbada38b73d041821e0bee2760f7ea3d0f45acbda71419",
+      "sha256": "367e81cef791ecde1a5fd2d23964573d6caa193bb674cfab2940830572449a69",
       "bytes": 8385
     },
     {
@@ -233,8 +233,8 @@
     },
     {
       "path": "public/views/overview.js",
-      "sha256": "ebf555b112a718e2a377647f247fe56297055c06d1bccc88caab85fcd00976fb",
-      "bytes": 75234
+      "sha256": "fa6bf07f85b56aa785d07d6c8d02c39fd0168d5954bbb7048b5b7c593e12d61b",
+      "bytes": 75286
     },
     {
       "path": "public/views/qa.js",
@@ -273,8 +273,8 @@
     },
     {
       "path": "rules/labels.default.json",
-      "sha256": "a1ee3631989bfd68c16f5e52b0c6cad045a0825c6024d32d154982d7aded7df6",
-      "bytes": 2548
+      "sha256": "feea390df842c0aaf30564f32598ad4cfaf64957dfaccf3505f17626966ce121",
+      "bytes": 3942
     },
     {
       "path": "rules/platform-specs.default.json",
@@ -283,8 +283,8 @@
     },
     {
       "path": "rules/platforms.default.json",
-      "sha256": "b1313b4ee5890b39b9b7886f36f69371494d8594d98e8f2004f52ae691e9eb0f",
-      "bytes": 22688
+      "sha256": "58ed33e577612593d87841ed3a564ac263dd4326c1da52ff134fa5990ed08bdd",
+      "bytes": 22806
     },
     {
       "path": "rules/workbench.default.json",
@@ -428,8 +428,8 @@
     },
     {
       "path": "src/api/bot.mjs",
-      "sha256": "3d5e016aa75578bf5d8286f21c84496efef68d69815caaf8c42bb56569337819",
-      "bytes": 26141
+      "sha256": "3f53fef22b31f98a946e98cc060b8ee311f7787fea6f0b4bc850807c2274e874",
+      "bytes": 26755
     },
     {
       "path": "src/api/calendar.mjs",
@@ -443,8 +443,8 @@
     },
     {
       "path": "src/api/kb.mjs",
-      "sha256": "48efa4438ac72c70733357c10f81b0263989caa7434e3059f76c6b4113bdacb3",
-      "bytes": 50042
+      "sha256": "7083296338c583d1fd0ae990a7296605aa0d132917954de5d62349131a5d0de5",
+      "bytes": 50639
     },
     {
       "path": "src/api/leads.mjs",
@@ -473,8 +473,8 @@
     },
     {
       "path": "src/api/works.mjs",
-      "sha256": "c0287975f3762c2f33b3e38e4c1be943280d879b7f6ace347b2e88468e6e4ec7",
-      "bytes": 46436
+      "sha256": "a0f589baa449cc5886a28089b445312363392015f70b4f0adcfcae3cd4892aab",
+      "bytes": 47159
     },
     {
       "path": "src/api/zhihu.mjs",
@@ -648,8 +648,8 @@
     },
     {
       "path": "src/lib/rules-loader.mjs",
-      "sha256": "2c9e4d0d99ce98de060c616ff12a241c3945f2a29a70a7b5d55b3fa212e0aec5",
-      "bytes": 13548
+      "sha256": "7f201f92dab5fa8dfc5b117b8452361cb92bb4a749b7daaf873247b13ed52ca6",
+      "bytes": 14691
     },
     {
       "path": "src/lib/state-machine.mjs",
@@ -672,14 +672,24 @@
       "bytes": 761
     },
     {
+      "path": "src/lib/wechat-format-check.mjs",
+      "sha256": "010b55fcf773a89a6c3425f77ac96a1c3c7cd0537aa293d9aebbb47321da0233",
+      "bytes": 26273
+    },
+    {
       "path": "src/lib/wechat-images.mjs",
       "sha256": "1a87ca368d50e22d35aa2a14ba7a8a429e35fb6cffbb17fcc32bc3d31cfe45db",
       "bytes": 7166
     },
     {
+      "path": "src/lib/wechat-source-registry.mjs",
+      "sha256": "26b6a13ba3d18751cce954ad4a89f18b098b9d1be65ec3247fe9a7526ba286f6",
+      "bytes": 15158
+    },
+    {
       "path": "src/lib/zh-codes.mjs",
-      "sha256": "29ad7ede1c8e527078465049aebbf140323b05bff258070ea6a763b97e12af0f",
-      "bytes": 25823
+      "sha256": "d4df8a58e0931146e91b974e5981872b1f6b6b6974e5535281b7c96404249737",
+      "bytes": 27319
     },
     {
       "path": "src/migrations/0001_base.sql",
@@ -713,8 +723,8 @@
     },
     {
       "path": "src/rules/risk-review.mjs",
-      "sha256": "16c98dbe1f133080f8b3ce435d2ecec7b763cd8be0a24c406232010a4c70b714",
-      "bytes": 5586
+      "sha256": "6a44534ef3fdb80c1d5338910e09617dc180deab6208f159dcaa8b17999c3635",
+      "bytes": 8326
     },
     {
       "path": "src/server.mjs",
@@ -728,8 +738,8 @@
     },
     {
       "path": "test/bff.test.mjs",
-      "sha256": "dff36bc0fe422618f21af49e8930240f3dd92c8c5e161634918a98c05c12ed87",
-      "bytes": 14794
+      "sha256": "7523020ce96ce82c3fe2250386a245833880784cabe8f3e94fa20beb98b9b797",
+      "bytes": 14784
     },
     {
       "path": "test/components-static.test.mjs",
@@ -913,8 +923,13 @@
     },
     {
       "path": "test/m123-risk-review.test.mjs",
-      "sha256": "fa4e48c7ef9b560e38d7707cadcb62ab5a06e5e3cad3db8d88665b66b458558f",
-      "bytes": 6911
+      "sha256": "2e08da381bd79a68e12346db0c061b43e699d0925503df318796b72cf3c69917",
+      "bytes": 8172
+    },
+    {
+      "path": "test/m124-w2198-five-platforms-and-wechat.test.mjs",
+      "sha256": "75c524b657829b5a4892b559482dba79dbcfb2b4dffc49e1ac314a4c6a94f85e",
+      "bytes": 30231
     },
     {
       "path": "test/m22-video.test.mjs",
@@ -1253,8 +1268,8 @@
     },
     {
       "path": "test/m93-w203-portrait-cover.test.mjs",
-      "sha256": "2aa4a54979383d913e815006dda522a225d5ff949e4d64d191d53c62447a62fa",
-      "bytes": 10971
+      "sha256": "9f7cf3978e184a3cc416efc344bdf2f403ad1d1642cbc4522d25f7144dc7d8e9",
+      "bytes": 11039
     },
     {
       "path": "test/m94-w205-placeholder-aspect.test.mjs",
@@ -1263,13 +1278,13 @@
     },
     {
       "path": "test/m95-w211-work-dispatch.test.mjs",
-      "sha256": "9b6e05ffdab461f884b755a43f7dd4a979897a136392b775009f8605fc7d3be1",
-      "bytes": 12794
+      "sha256": "895a9304ba31369873e13aa2010fcc70fb3d3dccbaad998169a1d289a6e45447",
+      "bytes": 12789
     },
     {
       "path": "test/m96-wb2-batch2-publish-detect.test.mjs",
-      "sha256": "b1cdd1fb9190b903c84dd948616141da48277d5f1edab0388f60d182c93c6413",
-      "bytes": 50790
+      "sha256": "7421b6ae261fdf2557aa5f361a1f41f8fbc0df539bda357f5bb97c49553cebac",
+      "bytes": 50792
     },
     {
       "path": "test/m97-wb2-batch2-zero-user-and-adapters.test.mjs",

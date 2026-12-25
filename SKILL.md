@@ -35,7 +35,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 6. **阶段 5–6（`s5-team` → `s6-verify`）**：按「5 人核心团队 / 11 人完整团队」建 Bot 团队（全员 `work_dir` = 总工作目录，按真实路径 `设置 → Team（团队） → Bots → 具体 Bot` 手动设「完全权限」）→ 跑 14 项验收。
 7. **阶段 7（`s7-first-run`，全部后置项放最后）**：手机远程（可选 `04d`）→ **经同意且已安装时用 ego-lite 打开启用的平台让用户扫码登录并自动获取账号 ID**（严禁让用户自己找 ID）→ 可选发布自动检测（默认跳过）→ 建首个项目群 → **最后按 `22` 配日常定时任务**（安装全程严禁调 `schedule_create` 建进度汇报类临时定时任务）。
 
-## 路由表（共 55 篇分册，每篇 ≤150 行）
+## 路由表（共 56 篇分册，每篇 ≤150 行）
 
 一轮一步，只读当前步骤需要的分册。
 
@@ -52,7 +52,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 | 技能清单与挂载 | `references/05-skills-and-plugins-catalog.md`；`references/16-skill-attachment-matrix.md` | `SKILL.lock` 锁表、隔离区安全扫描、本机技能 vs DS Bot 共享能力 |
 | 手机远程 / 工作台 | `references/04d-mobile-remote-access.md`；`references/06-workbench-extension-slot.md` | 官方 DS Bot 手机 App（Phone link）、2.0 工作台母版与只读契约 |
 | 定时任务 / 开箱 | `references/22-scheduled-task-templates.md`；`references/12-quickstart-playbook-and-prompts.md` | 阶段 7 四套跨平台定时任务模板、工作台 `wb.mjs heartbeat` 心跳看门狗与开箱提示词 |
-| 创作专项规范 | `references/04j-platform-visual-specs.md`；`13-image-generation-capability.md`；`04k-zhihu-anti-ai-rules.md`；`21-inspiration-pool-gates.md` | 先用 `scripts/probe-image-gen.mjs` 探测，再按分册 13 用 `scripts/imagegen-route.mjs` 选通道。平台视觉规格、知乎防折叠、灵感池防污染与准入门禁 |
+| 创作专项规范 | `references/04j-platform-visual-specs.md`；`13-image-generation-capability.md`；`04k-zhihu-anti-ai-rules.md`；`21-inspiration-pool-gates.md` | 先用 `scripts/probe-image-gen.mjs` 探测，再按分册 13 用 `scripts/imagegen-route.mjs` 选通道。五平台视觉规格、知乎 AI 风控警示与手写参考、灵感池防污染与准入门禁 |
 | 自录音色（可选） | `references/23-voice-cloning-optional-guide.md` | 自己录参考音并配置本地克隆音色（可选进阶；不装不影响底座与日常使用） |
 | 封面模板库（可选） | `references/24-cover-template-library-guide.md` | 围绕自有品牌建封面模板库，经 `wb.mjs cover` 按 90/10 分流与轮换动态选型渲染及重点稿沉淀（可选；零内置作者素材） |
 | 视频导演编排与质量门禁（可选） | `references/25-director-cut-studio.md` | 参考片拆解、导演板与关键帧验真、16 张静音机制卡、双模式组件门禁（配 `templates/video-components/` 51+157 官方白名单组件库）与直调状态机（可选；最高到本地待审草稿，不代发布） |
@@ -65,8 +65,9 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 | 英文识别与双语字幕（外置可选，零依赖） | `references/41-bilingual-subtitles.md` | MIT `faster-whisper` 词级英文/混说本地转写 + 确定性中英双语断行、多格式导出、跨平台免转义烧录与 `video-qc v0.7.0` 零漂移门禁；未装不阻断主流程 |
 | 网页动效与反模板视觉参考（按需） | `references/42-motion-design-references.md` | 6 个高审美动效站分场景选站路由、商用许可红绿灯与 `finesse-ui` 实现映射（`/icons` 仅查图标名、不点复制） |
 | 视觉灵感六库与核权检索（随包按需） | `references/43-visual-inspiration.md` | 随包 MIT `visual-inspiration`（配色/构图/排版/动效/镜头/提示词六库），离线原创推导、受控公开线索与 `node:sqlite` 安装树外个人库；纯改稿或明确跳过时不触发 |
+| 公众号格式检查与来源登记（随包本地门禁） | `references/44-wechat-format-and-source-gate.md` | 工作台纯标准库 `wb.mjs wechat check\|source\|preflight`：5 大组 12 条格式/去知乎化/封面/短段/标点/配图规则 + 来源登记双向哈希与 `prefill-check` 联锁 |
 | 中文成稿、配图与口播 | `references/30-content-visual-skill-pack.md` | zh-draft-polish 单独主改，纯排版不改稿。生图先读分册 13 |
-| 六平台草稿预填与刷新验真 | `references/31-draft-prefill-and-verify.md` | 按分册 04j 备图，只存草稿。刷新后逐张验图，核对全文与位置。本人发布后再回填正式链接 |
+| 五平台草稿预填与刷新验真 | `references/31-draft-prefill-and-verify.md` | 默认覆盖五平台（知乎仅作选题来源，严防 7 天封禁风险）。按分册 04j 备图，只存草稿，刷新后逐张验图并核对全文与位置，本人发布后再回填正式链接 |
 | 同类技能协作与取舍 | `references/32-skill-collaboration-and-selection.md` | 见分册 32：分工角色、协作方法与按交付物互斥 |
 | 参考片拆解后的豆包 CLI 第二意见 | `references/33-doubao-cli-second-opinion.md` | 首次进入拆解先查偏好，未设置先询问。默认关闭，材料获准外发后才使用。只核对补充和分歧，不进入门禁 |
 | 原子积木文案引擎 | `references/34-copy-atomic-blocks.md` | 自动修稿复测，默认在适配前暂停一次 |

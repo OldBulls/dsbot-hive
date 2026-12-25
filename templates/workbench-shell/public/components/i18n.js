@@ -123,6 +123,7 @@ export const ERROR_CODES_ZH = {
   HEARTBEAT_STALE: { text: '定时任务心跳已超过约定周期未更新', action: '检查对应定时任务是否停跑或执行卡住' },
   HEARTBEAT_NEVER_REPORTED: { text: '已登记的定时任务尚未收到首次成功心跳', action: '确认定时任务已启用并完成首次上报' },
   HEARTBEAT_ERROR: { text: '定时任务最近一次运行上报了异常状态', action: '查看任务执行记录并排查失败原因' },
+  SOURCE_ONLY_PLATFORM: { text: '该平台仅作选题来源，不支持自动建题、状态推进或草稿预填', action: '请转入分发平台或由本人独立手写' },
 };
 
 export function describeCodeZh(code) {
@@ -374,6 +375,32 @@ export const RULE_LABELS = {
   VIDEO_FASTSTART: '视频快速起播校验',
   VIDEO_SPEC: '视频分辨率与编码规格',
   CHAPTERS: '视频章节（时间戳）',
+  WECHAT_DE_ZHIHU: '公众号去知乎化检查',
+  WECHAT_COVER_SPEC: '公众号封面比例与尺寸检查',
+  WECHAT_TITLE_DIGEST: '公众号标题与摘要长度检查',
+  WECHAT_HTML_UNSAFE: '公众号 HTML 安全标签检查',
+  WECHAT_HTML_INLINE_STYLE: '公众号全行内样式检查',
+  WECHAT_DOUBLE_H1: '公众号禁正文双标题检查',
+  WECHAT_MD_RESIDUAL: '公众号 Markdown 语法残留检查',
+  WECHAT_MOBILE_SHORT_PARA: '公众号手机端短段体验检查',
+  WECHAT_PARA_PUNCTUATION: '公众号段末语气标点保真检查',
+  WECHAT_IMAGE_INTEGRITY: '公众号配图与占位符完整性检查',
+  WECHAT_NO_EXT_LINK: '公众号禁外部超链接检查',
+  WECHAT_INDUCE_AND_LIMITS: '公众号禁利诱极限词检查',
+  SRC_SCHEMA_INVALID: '来源登记格式校验',
+  SRC_HASH_MISMATCH: '来源登记与正文哈希核对',
+  SRC_MOTHER_DEPLATFORM_REQUIRED: '内部母稿去平台化确认',
+  SRC_SENSITIVITY_BLOCKED: '来源敏感级别授权拦截',
+  SRC_FACT_OR_PRIVACY_VIOLATION: '事实核查与待核标记校验',
+  SRC_PRIVACY_LEAK: '来源登记隐私与密钥泄露拦截',
+};
+
+export const SOURCE_REGISTRY_STATE_LABELS = {
+  registered: '已登记来源',
+  pending: '来源待核验',
+  source_only: '仅作选题来源',
+  headline: '首条头条',
+  sub: '次条图文',
 };
 
 export const PUBLISH_DETECT_STATUS_LABELS = {

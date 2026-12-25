@@ -30,4 +30,5 @@ video-deps.test.mjs
 video-flywheel-sync.test.mjs
 visual-inspiration.test.mjs
 visual-stage.test.mjs
+w2198-wechat-and-five-platforms.test.mjs
 win-native-flags.test.mjs

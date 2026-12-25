@@ -1,4 +1,4 @@
-import { reviewFields, guardDraftTransition } from '../rules/risk-review.mjs';
+import { assertSourceOnlyPlatformBlocked, reviewFields, guardDraftTransition } from '../rules/risk-review.mjs';
 import fs from 'node:fs';
 import { chapterBlock } from '../lib/native-chapters.mjs';
 import path from 'node:path';
@@ -12,6 +12,7 @@ import { PLATFORM_LABELS, WORK_STATUS_LABELS } from '../lib/zh-codes.mjs';
 import { readEditWindowDays } from '../config.mjs';
 import { validateStoredAssetRel } from '../lib/paths.mjs';
 import {
+  isSourceOnlyPlatform,
   allValidPlatforms,
   defaultAssigneeOf,
   liveUrlDomainsMap,
@@ -325,6 +326,7 @@ export async function handlePatchWork(ctx, req, res, params, url, traceId) {
     if (!VALID_STATUSES.has(nextStatus)) {
       throw new WbError('INVALID_REQUEST', 400, `Invalid status: ${nextStatus}`);
     }
+    assertSourceOnlyPlatformBlocked(row.platform, { row, nextStatus, action: 'patch', cfg: ctx.cfg });
     assertTransition(row.status, nextStatus);
   }
 
@@ -363,8 +365,19 @@ export async function handlePatchWork(ctx, req, res, params, url, traceId) {
       ? validateStoredAssetRel(ctx.cfg, body.cover_portrait_path)
       : (row.cover_portrait_path ?? null);
 
-  await guardDraftTransition(ctx,row,{...row,status:nextStatus,title:nextTitle,short_title:nextShortTitle,
-    desc_text:nextDescText,cover_portrait_path:nextCoverPortraitPath});
+  await guardDraftTransition(
+    ctx,
+    row,
+    {
+      ...row,
+      status: nextStatus,
+      title: nextTitle,
+      short_title: nextShortTitle,
+      desc_text: nextDescText,
+      cover_portrait_path: nextCoverPortraitPath,
+    },
+    { statusExplicit: body.status !== undefined }
+  );
   let nextDispatchedAt = row.dispatched_at ? Number(row.dispatched_at) : null;
   let nextDispatchedTo = row.dispatched_to || null;
   if (body.dispatched_at !== undefined) {
@@ -762,6 +775,9 @@ export async function handleRecordLive(ctx, req, res, params, url, traceId) {
   if (!row) {
     throw new WbError('NOT_FOUND', 404, '找不到该作品');
   }
+  if (row.status !== 'published' && isSourceOnlyPlatform(row.platform, ctx.cfg)) {
+    assertSourceOnlyPlatformBlocked(row.platform, { row, nextStatus: 'published', action: 'record_live', cfg: ctx.cfg });
+  }
   const ifMatch = String(req.headers['if-match'] || '').trim();
   const m = /^"?(\d+)"?$/.exec(ifMatch);
   if (!m) {
@@ -971,6 +987,7 @@ export function buildProductionQueue(db, todayStr = todayShanghai(), { undispatc
   let maxOverdueDays = 0;
 
   for (const row of rows) {
+    if (isSourceOnlyPlatform(row.platform, cfg)) continue;
     const planMs = Date.parse(`${row.plan_date}T00:00:00+08:00`);
     const diff =
       Number.isFinite(todayMs) && Number.isFinite(planMs)
@@ -1047,6 +1064,9 @@ export async function handleDispatchWork(ctx, req, res, params, url, traceId) {
   const row = ctx.db.prepare('SELECT * FROM works WHERE id = ?').get(workId);
   if (!row) {
     throw new WbError('NOT_FOUND', 404, '找不到该作品');
+  }
+  if (isSourceOnlyPlatform(row.platform, ctx.cfg)) {
+    throw new WbError('SOURCE_ONLY_PLATFORM', 400, '知乎仅作选题来源，禁止向 Bot 派发知乎创作任务');
   }
   if (row.status !== 'idea') {
     const label = WORK_STATUS_LABELS[row.status] || row.status;

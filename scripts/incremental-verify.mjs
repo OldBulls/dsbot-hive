@@ -118,6 +118,8 @@ function mapChanged(f) {
     if (f === 'scripts/release-bundle.mjs') out.push('hive-check');
   } else if (f === 'scripts/test/video-components-v2190-render.mjs') {
     out.push('w2195-video-components-render');
+  } else if (f === 'scripts/test/w2198-wechat-and-five-platforms.test.mjs' || f === 'scripts/test/content-visual-skill-pack.test.mjs') {
+    out.push('w2198-wechat-suite');
   } else if (f === 'scripts/upgrade-audit.mjs') {
     out.push('w2150-suite', 'w2195-video-components-suite', 'hive-check');
   } else if (f.startsWith('objects/baselines/') || f.startsWith('objects/')) {
@@ -174,6 +176,15 @@ const RUN = {
       `${TESTS}/visual-inspiration.test.mjs`,
       `${TESTS}/visual-stage.test.mjs`,
       `${TESTS}/skill-router-tier.test.mjs`,
+      `${TESTS}/orchestration-text.test.mjs`,
+    ],
+  ],
+  'w2198-wechat-suite': [
+    'node',
+    [
+      '--test',
+      `${TESTS}/copy-showcase.test.mjs`,
+      `${TESTS}/w2198-wechat-and-five-platforms.test.mjs`,
       `${TESTS}/orchestration-text.test.mjs`,
     ],
   ],

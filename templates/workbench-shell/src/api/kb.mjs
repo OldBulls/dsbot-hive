@@ -8,7 +8,7 @@ import { isValidDateStr, nowMs, todayShanghai } from '../lib/time.mjs';
 import { ulid } from '../lib/ulid.mjs';
 import { DEEP_WATCH_RESULT_MESSAGES, PLATFORM_LABELS, describeCodeZh } from '../lib/zh-codes.mjs';
 import { normalizeTitleForPlatform } from '../lib/title-spec.mjs';
-import { loadPlatformsConfig } from '../lib/rules-loader.mjs';
+import { distributionPlatforms, isSourceOnlyPlatform, loadPlatformsConfig } from '../lib/rules-loader.mjs';
 import { serializeWork, VALID_LINES, VALID_PLATFORMS } from './works.mjs';
 
 const IDEM_TTL_MS = 24 * 60 * 60 * 1000;
@@ -262,6 +262,9 @@ export async function convertInspirationCore(
 
   if (!docId) throw new WbError('INVALID_REQUEST', 400, 'Missing docId');
   if (!VALID_PLATFORMS.has(platform)) throw new WbError('INVALID_REQUEST', 400, 'Invalid platform');
+  if (isSourceOnlyPlatform(platform, ctx.cfg)) {
+    throw new WbError('SOURCE_ONLY_PLATFORM', 400, '知乎仅作选题来源，不支持创建知乎分发作品，请转入五平台或由本人独立手写');
+  }
   if (!VALID_LINES.has(line)) throw new WbError('INVALID_REQUEST', 400, 'Invalid line');
   if (!isValidDateStr(resolvedDate)) throw new WbError('INVALID_REQUEST', 400, 'Invalid plan_date');
 
@@ -475,7 +478,9 @@ export async function autoPickInspirations(
     resolvedPlanDate = trimmedDate;
   }
 
-  let targetPlatforms = DEFAULT_AUTO_PICK_PLATFORMS;
+  const distList = [...distributionPlatforms(ctx.cfg)];
+  let targetPlatforms = distList.filter((p) => DEFAULT_AUTO_PICK_PLATFORMS.includes(p));
+  if (!targetPlatforms.length) targetPlatforms = distList;
   if (platforms !== undefined && platforms !== null) {
     if (!Array.isArray(platforms) || platforms.length === 0 || platforms.length > 8) {
       throw new WbError('INVALID_REQUEST', 400, 'platforms 必须为 1 到 8 个合法平台的数组');
@@ -485,6 +490,9 @@ export async function autoPickInspirations(
       const s = String(p || '').trim();
       if (!VALID_PLATFORMS.has(s)) {
         throw new WbError('INVALID_REQUEST', 400, `不支持的目标平台：${s}`);
+      }
+      if (isSourceOnlyPlatform(s, ctx.cfg)) {
+        throw new WbError('SOURCE_ONLY_PLATFORM', 400, `平台「${s}」仅作选题来源，禁止纳入自动选题分发目标`);
       }
       if (!dedup.includes(s)) dedup.push(s);
     }

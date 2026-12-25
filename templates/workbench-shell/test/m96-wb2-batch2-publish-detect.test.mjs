@@ -768,7 +768,7 @@ test('§14.6: production-queue suggested_assignee + dispatch idempotency + 409 W
       `INSERT INTO works(id, ext_key, platform, line, title, status, plan_date, compliance_level, version, created_by, created_at, updated_at)
        VALUES (?, ?, ?, 'B', ?, 'idea', ?, 'green', 1, 'test', ?, ?)`
     );
-    ins.run(idZh, 'ext:d_zh', 'zhihu_answer', '知乎待派选题', today, now, now);
+    ins.run(idZh, 'ext:d_zh', 'xhs_note', '小红书待派选题', today, now, now);
     ins.run(idMp, 'ext:d_mp', 'wechat_mp', '公众号待派选题', today, now, now);
     ins.run(idDy, 'ext:d_dy', 'douyin', '抖音缺角色选题', today, now, now);
 
@@ -782,29 +782,29 @@ test('§14.6: production-queue suggested_assignee + dispatch idempotency + 409 W
     });
     assert.equal(q1.status, 200);
     const itemsMap = new Map(q1.json.items.map((x) => [x.id, x]));
-    assert.equal(itemsMap.get(idZh).suggested_assignee, '🎯知乎增长');
+    assert.equal(itemsMap.get(idZh).suggested_assignee, '📡社媒运营');
     assert.equal(itemsMap.get(idMp).suggested_assignee, '📝爆款文案');
     assert.equal(itemsMap.get(idDy).suggested_assignee, '🎬视频剪辑');
 
     // 未鉴权返回 401
-    const unauth = await httpRequest({ port, method: 'POST', path: `/api/works/${idZh}/dispatch`, body: { to: '🎯知乎增长' } });
+    const unauth = await httpRequest({ port, method: 'POST', path: `/api/works/${idZh}/dispatch`, body: { to: '📡社媒运营' } });
     assert.equal(unauth.status, 401);
 
     // 模拟可用 Bot 名单缺少 🎬视频剪辑 → 只派存在的两个，抖音留在未派队列零报错
-    const activeBots = new Set(['🎯知乎增长', '📝爆款文案']);
-    // 1) Bot Bearer 派知乎
+    const activeBots = new Set(['📡社媒运营', '📝爆款文案']);
+    // 1) Bot Bearer 派小红书
     assert.ok(activeBots.has(itemsMap.get(idZh).suggested_assignee));
     const dZh = await httpRequest({
       port,
       method: 'POST',
       path: `/api/works/${idZh}/dispatch`,
       headers: botHeaders,
-      body: { to: '🎯知乎增长' },
+      body: { to: '📡社媒运营' },
     });
     assert.equal(dZh.status, 200);
     assert.equal(dZh.json.ok, true);
     assert.equal(dZh.json.alreadyDispatched, false);
-    assert.equal(dZh.json.dispatched_to, '🎯知乎增长');
+    assert.equal(dZh.json.dispatched_to, '📡社媒运营');
     const origTs = dZh.json.dispatched_at;
 
     // 2) Cookie + CSRF 派公众号
@@ -829,7 +829,7 @@ test('§14.6: production-queue suggested_assignee + dispatch idempotency + 409 W
     });
     assert.equal(dZhDup.status, 200);
     assert.equal(dZhDup.json.alreadyDispatched, true);
-    assert.equal(dZhDup.json.dispatched_to, '🎯知乎增长');
+    assert.equal(dZhDup.json.dispatched_to, '📡社媒运营');
     assert.equal(dZhDup.json.dispatched_at, origTs);
 
     // 4) 推进 drafting 后派单返回 409 WORK_NOT_IN_IDEA
@@ -846,7 +846,7 @@ test('§14.6: production-queue suggested_assignee + dispatch idempotency + 409 W
       method: 'POST',
       path: `/api/works/${idZh}/dispatch`,
       headers: botHeaders,
-      body: { to: '🎯知乎增长' },
+      body: { to: '📡社媒运营' },
     });
     assert.equal(dDrafting.status, 409);
     assert.equal(dDrafting.json.error.code, 'WORK_NOT_IN_IDEA');

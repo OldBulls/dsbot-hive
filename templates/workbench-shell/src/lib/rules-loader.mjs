@@ -288,6 +288,39 @@ export function allValidPlatforms() {
   return new Set(loadPlatformsConfig().variants.map((v) => v.id));
 }
 
+export function isSourceOnlyPlatform(variantOrFamilyId, cfg = null) {
+  const key = String(variantOrFamilyId || '').trim();
+  if (!key) return false;
+  const overrides = cfg?.platforms?.overrides || null;
+  const pcfg = overrides && Object.keys(overrides).length
+    ? loadPlatformsConfig({ overrides })
+    : loadPlatformsConfig();
+  const v = pcfg.variantsById.get(key) || null;
+  if (v) {
+    if (v.sourceOnly === true || v.distributionEnabled === false) return true;
+    const f = pcfg.familiesById.get(v.family) || null;
+    if (f && (f.sourceOnly === true || f.distributionEnabled === false)) return true;
+    return false;
+  }
+  const f = pcfg.familiesById.get(key) || null;
+  if (f) {
+    return f.sourceOnly === true || f.distributionEnabled === false;
+  }
+  return false;
+}
+
+export function distributionPlatforms(cfg = null) {
+  const overrides = cfg?.platforms?.overrides || null;
+  const pcfg = overrides && Object.keys(overrides).length
+    ? loadPlatformsConfig({ overrides })
+    : loadPlatformsConfig();
+  return new Set(
+    pcfg.variants
+      .filter((v) => !isSourceOnlyPlatform(v.id, cfg))
+      .map((v) => v.id)
+  );
+}
+
 export function videoPlatforms() {
   return new Set(loadPlatformsConfig().variants.filter((v) => v.isVideo).map((v) => v.id));
 }

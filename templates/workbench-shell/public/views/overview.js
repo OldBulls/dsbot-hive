@@ -114,7 +114,7 @@ export async function renderOverview(root) {
       el('div', null, [
         el('h1', { class: 'greet-title', text: makeGreetingText() }),
         el('p', { class: 'greet-sub' }, [
-          '今日六平台发稿与引流动态，',
+          '今日在用平台发稿与引流动态，',
           el('span', { class: 'u-mark', text: '一眼看清卡点与下一步' }),
         ]),
       ]),
@@ -1263,7 +1263,7 @@ export async function renderOverview(root) {
             el('span', { text: String(totalViews) }),
             el('span', { class: 'val-unit', text: '次' }),
           ]),
-          el('div', { class: 'px-kpi-sub', text: '六平台合计（不含粉丝数）' }),
+          el('div', { class: 'px-kpi-sub', text: '在用平台合计（不含粉丝数）' }),
         ]),
         el('span', { class: 'px-kpi-chev', 'aria-hidden': 'true', text: '›' }),
       ]
@@ -1336,7 +1336,7 @@ export async function renderOverview(root) {
     el('div', { class: 'px-mix-strip-head' }, [
       el('span', {
         class: 'px-mix-strip-title',
-        text: `六平台阅读 / 播放构成 · 合计 ${totalViews} 次（不含粉丝数）`,
+        text: `各平台阅读 / 播放构成 · 合计 ${totalViews} 次（不含粉丝数）`,
       }),
       el('span', { class: 'note', text: `截至 ${ov.today}` }),
     ]),
@@ -1472,7 +1472,7 @@ export async function renderOverview(root) {
   };
 
   const platModeBar = el('div', { class: 'plat-mode-bar' }, [
-    el('div', { class: 'plat-mode-seg', role: 'tablist', 'aria-label': '六平台统计维度切换' }, [
+    el('div', { class: 'plat-mode-seg', role: 'tablist', 'aria-label': '各平台统计维度切换' }, [
       el('button', {
         type: 'button',
         role: 'tab',
@@ -1499,7 +1499,7 @@ export async function renderOverview(root) {
       }),
     ]),
     el('div', { class: 'follower-summary-strip' }, [
-      el('span', { text: '六平台总粉丝' }),
+      el('span', { text: '在用平台总粉丝' }),
       fSum.has_data
         ? el('b', { text: `${fSum.total_followers} 人` })
         : el('span', { class: 'muted', text: '暂无粉丝快照' }),
@@ -1509,7 +1509,7 @@ export async function renderOverview(root) {
             text: `昨日净增 ${fmtSigned(fSum.yesterday_net)}`,
           })
         : fSum.has_data
-          ? el('span', { class: 'muted', text: `已录入 ${fSum.platforms_with_data}/6 平台` })
+          ? el('span', { class: 'muted', text: `已录入 ${fSum.platforms_with_data}/${fPlats.length || 5} 平台` })
           : null,
     ]),
   ]);
@@ -1518,14 +1518,14 @@ export async function renderOverview(root) {
   if (state.overviewPlatTab === 'followers') {
     const fHeroBar = el('div', { class: 'panel follower-hero-bar', id: 'follower-summary-card' }, [
       el('div', { class: 'follower-stat-cell' }, [
-        el('span', { class: 'follower-stat-lab', text: '六平台总粉丝数' }),
+        el('span', { class: 'follower-stat-lab', text: '在用平台总粉丝数' }),
         el('span', { class: 'follower-stat-val' }, [
           el('span', { text: fSum.has_data ? String(fSum.total_followers) : '暂无数据' }),
           fSum.has_data ? el('span', { class: 'val-unit', text: '人' }) : null,
         ]),
         el('span', {
           class: 'follower-stat-sub',
-          text: fSum.has_data ? `已覆盖 ${fSum.platforms_with_data} / 6 平台` : '等待巡检回传或下方手动校准',
+          text: fSum.has_data ? `已覆盖 ${fSum.platforms_with_data} / ${fPlats.length || 5} 平台` : '等待巡检回传或下方手动校准',
         }),
       ]),
       el('div', { class: 'follower-stat-cell' }, [
@@ -1719,10 +1719,10 @@ export async function renderOverview(root) {
         el('div', { class: 'flex-row mb-8' }, [
           makeIconTile('spark', 'sky', 'sm'),
           el('div', null, [
-            el('strong', { text: '暂未录入六平台粉丝快照' }),
+            el('strong', { text: '暂未录入各平台粉丝快照' }),
             el('div', {
               class: 'muted',
-              text: '支持社媒巡检自动回传粉丝数，也可直接展开下方表单手动校准，首条录入后立即展开六平台对比看板。',
+              text: '支持社媒巡检自动回传粉丝数，也可直接展开下方表单手动校准，首条录入后立即展开多平台对比看板。',
             }),
           ]),
         ]),
@@ -1748,7 +1748,7 @@ export async function renderOverview(root) {
     el('section', { class: 'px-sec px-sec-metrics' }, [
       el('div', { class: 'px-sec-head' }, [
         el('div', null, [
-          el('h2', { class: 'px-sec-title', text: '核心运营指标与六平台表现' }),
+          el('h2', { class: 'px-sec-title', text: '核心运营指标与各平台表现' }),
           el('p', { class: 'px-sec-sub', text: '每项数据均标清统计口径与单位，点击任意卡片直达对应页面' }),
         ]),
       ]),

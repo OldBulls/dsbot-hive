@@ -244,7 +244,7 @@ test('M3-G3 strict KB 0.2.0 contract: GET /docs title+sha, 409 retry, idempotent
         'Idempotency-Key': 'conv_idem_001',
       },
       body: {
-        platform: 'zhihu_article',
+        platform: 'xhs_note',
         line: 'B',
       },
     });
@@ -266,7 +266,7 @@ test('M3-G3 strict KB 0.2.0 contract: GET /docs title+sha, 409 retry, idempotent
         'Idempotency-Key': 'conv_idem_001_second_click',
       },
       body: {
-        platform: 'zhihu_article',
+        platform: 'xhs_note',
         line: 'B',
       },
     });

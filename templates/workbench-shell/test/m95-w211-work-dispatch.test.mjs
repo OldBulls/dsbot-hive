@@ -69,9 +69,9 @@ test('M95 #W211: POST /api/works/:id/dispatch dual auth, idempotency, status gat
     const idPublished = '01M9W211000000000000000005';
 
     ins.run(id1, 'ext:w211_1', 'xhs_note', '小红书真实结构选题1', '选题1', 'idea', today, null, now, now);
-    ins.run(id2, 'ext:w211_2', 'zhihu_article', '知乎真实结构选题2', '选题2', 'idea', today, null, now + 1, now + 1);
+    ins.run(id2, 'ext:w211_2', 'wechat_mp', '公众号真实结构选题2', '选题2', 'idea', today, null, now + 1, now + 1);
     ins.run(id3, 'ext:w211_3', 'douyin', '抖音未派选题3', '选题3', 'idea', today, null, now + 2, now + 2);
-    ins.run(idDrafting, 'ext:w211_4', 'zhihu_article', '已在撰稿的稿子', '撰稿中', 'drafting', today, null, now + 3, now + 3);
+    ins.run(idDrafting, 'ext:w211_4', 'wechat_mp', '已在撰稿的稿子', '撰稿中', 'drafting', today, null, now + 3, now + 3);
     ins.run(idPublished, 'ext:w211_5', 'bilibili', '已发布稿子', '已发布', 'published', today, now, now + 4, now + 4);
 
     // 1. 鉴权校验：无凭证 401、只读 403、缺少 CSRF 403

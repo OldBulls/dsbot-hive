@@ -31,7 +31,9 @@ import {
   markHeartbeat,
   removeHeartbeat,
 } from '../src/lib/heartbeats.mjs';
-import { loadCoverSpecs } from '../src/lib/rules-loader.mjs';
+import { isSourceOnlyPlatform, loadCoverSpecs } from '../src/lib/rules-loader.mjs';
+import { checkWechatArticle, checkWechatMulti } from '../src/lib/wechat-format-check.mjs';
+import { registerWorkSource, validateSourceRegistry } from '../src/lib/wechat-source-registry.mjs';
 import { detectChromeBinary, requireChromeBinary } from '../src/adapters/media/headless-chrome.mjs';
 import { loadCoverUsage } from '../src/lib/cover-usage-store.mjs';
 import {
@@ -365,6 +367,10 @@ async function cmdWorks(sub, arg, flags) {
         console.error(JSON.stringify({ ok: false, error: 'NOT_FOUND', id: workId }));
         process.exit(1);
       }
+      if (isSourceOnlyPlatform(row.platform, cfg)) {
+        console.error(JSON.stringify({ ok: false, error: 'SOURCE_ONLY_PLATFORM', message: '知乎仅作选题来源，禁止向 Bot 派发知乎创作任务', id: workId, platform: row.platform }));
+        process.exit(1);
+      }
       if (row.status !== 'idea') {
         console.error(JSON.stringify({ ok: false, error: 'WORK_NOT_IN_IDEA', id: workId, status: row.status }));
         process.exit(1);
@@ -488,7 +494,7 @@ function printCoverUsage(exitCode = 1) {
       '',
       'Subcommands:',
       '  specs [--platform <p>]',
-      '      列出全部六平台封面规格与尺寸',
+      '      列出全部在用平台封面规格与尺寸',
       '  list [--registry <path>]',
       '      列出当前模板注册表的风格、标签与支持情况',
       '  select --platform <p> [--variant <v>] [--tags <a,b>] [--audience <c|b>] [--date YYYY-MM-DD]',
@@ -1037,6 +1043,258 @@ function cmdCover(sub, flags) {
   printCoverUsage(1);
 }
 
+function printWechatUsage(exitCode = 1) {
+  console.error(
+    [
+      'Usage: node bin/wb.mjs wechat <check|source|preflight> [options]',
+      '',
+      'Subcommands:',
+      '  check --html <path> --cover <path> [--slot headline|sub] [--title <str>] [--digest <str>] [--source-md <md>] [--images <a,b>] [--stage pre-push|final-html] [--allow-body-h1] [--allow-mp-internal-link] [--fail-on-warn] [--json]',
+      '  source <verify|register> --file <sources.json> --html <path> [--source-md <md>] [--slot headline|sub] [--title <str>] [--work <workId>] [--strict-facts] [--json]',
+      '  preflight (--html <path> --cover <path> --sources <sources.json> --title <str> [--source-md <md>] [--slot headline|sub] [--digest <str>] [--images <a,b>] | --multi-json <bundle.json>) [--strict-facts] [--fail-on-warn] [--json]',
+    ].join('\n')
+  );
+  process.exit(exitCode);
+}
+
+function parseCsvPaths(raw) {
+  if (!raw || typeof raw !== 'string') return [];
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((p) => path.resolve(p));
+}
+
+function cmdWechat(sub, arg, flags) {
+  if (!sub || sub === 'help' || flags.help) {
+    printWechatUsage(sub === 'help' || flags.help ? 0 : 1);
+  }
+  const userDir = process.env.WB_USER_DIR || '';
+  const failOnWarn = Boolean(flags['fail-on-warn']);
+  const strictFacts = Boolean(flags['strict-facts']);
+
+  if (sub === 'check') {
+    const htmlPath = typeof flags.html === 'string' && flags.html.trim() ? path.resolve(flags.html.trim()) : '';
+    const coverPath = typeof flags.cover === 'string' && flags.cover.trim() ? path.resolve(flags.cover.trim()) : '';
+    if (!htmlPath || !fs.existsSync(htmlPath)) {
+      console.error(JSON.stringify({ ok: false, error: 'MISSING_HTML', message: '缺少可读的 --html 文件路径' }));
+      process.exit(2);
+    }
+    if (!coverPath || !fs.existsSync(coverPath)) {
+      console.error(JSON.stringify({ ok: false, error: 'MISSING_COVER', message: '缺少可读的 --cover 文件路径' }));
+      process.exit(2);
+    }
+    const sourceMdPath =
+      typeof flags['source-md'] === 'string' && flags['source-md'].trim() ? path.resolve(flags['source-md'].trim()) : '';
+    if (sourceMdPath && !fs.existsSync(sourceMdPath)) {
+      console.error(JSON.stringify({ ok: false, error: 'MISSING_SOURCE_MD', message: '指定的 --source-md 文件不存在' }));
+      process.exit(2);
+    }
+    const res = checkWechatArticle({
+      htmlPath,
+      coverPath,
+      slot: typeof flags.slot === 'string' ? flags.slot : 'headline',
+      title: typeof flags.title === 'string' ? flags.title : '',
+      digest: typeof flags.digest === 'string' ? flags.digest : '',
+      sourceMdPath,
+      images: parseCsvPaths(flags.images),
+      stage: typeof flags.stage === 'string' ? flags.stage : 'pre-push',
+      allowBodyH1: Boolean(flags['allow-body-h1']),
+      allowMpInternalLink: Boolean(flags['allow-mp-internal-link']),
+      userDir,
+    });
+    console.log(JSON.stringify(res, null, 2));
+    if (!res.ok || (failOnWarn && res.warn_count > 0)) process.exit(1);
+    return;
+  }
+
+  if (sub === 'source') {
+    const action = arg === 'register' ? 'register' : arg === 'verify' ? 'verify' : '';
+    if (!action) printWechatUsage(2);
+    const filePath = typeof flags.file === 'string' && flags.file.trim() ? path.resolve(flags.file.trim()) : '';
+    const htmlPath = typeof flags.html === 'string' && flags.html.trim() ? path.resolve(flags.html.trim()) : '';
+    if (!filePath || !fs.existsSync(filePath) || !htmlPath || !fs.existsSync(htmlPath)) {
+      console.error(JSON.stringify({ ok: false, error: 'MISSING_FILES', message: '必须提供可读的 --file 与 --html 文件路径' }));
+      process.exit(2);
+    }
+    const sourceMdPath =
+      typeof flags['source-md'] === 'string' && flags['source-md'].trim() ? path.resolve(flags['source-md'].trim()) : '';
+    if (sourceMdPath && !fs.existsSync(sourceMdPath)) {
+      console.error(JSON.stringify({ ok: false, error: 'MISSING_SOURCE_MD', message: '指定的 --source-md 文件不存在' }));
+      process.exit(2);
+    }
+    let record;
+    try {
+      record = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    } catch {
+      console.log(JSON.stringify({ ok: false, findings: [{ code: 'SRC_SCHEMA_INVALID', severity: 'fail', detail: '来源登记文件不是合法 JSON' }] }, null, 2));
+      process.exit(1);
+    }
+    const htmlBytes = fs.readFileSync(htmlPath);
+    const mdBytes = sourceMdPath ? fs.readFileSync(sourceMdPath) : null;
+    const opts = {
+      htmlBytes,
+      mdBytes,
+      expectedTitle: typeof flags.title === 'string' ? flags.title : null,
+      expectedSlot: typeof flags.slot === 'string' ? flags.slot : null,
+      strictFacts,
+    };
+    if (action === 'verify') {
+      const check = validateSourceRegistry(record, opts);
+      console.log(JSON.stringify(check, null, 2));
+      if (!check.ok || (failOnWarn && check.warn_count > 0)) process.exit(1);
+      return;
+    }
+    const workId = typeof flags.work === 'string' ? flags.work.trim() : '';
+    if (!workId) {
+      console.error(JSON.stringify({ ok: false, error: 'MISSING_WORK_ID', message: 'register 必须提供 --work <workId>' }));
+      process.exit(2);
+    }
+    const dbPath =
+      typeof flags.db === 'string' && flags.db.trim()
+        ? path.resolve(flags.db.trim())
+        : (() => {
+            const cfg = loadConfigSoft();
+            return cfg.db_path || path.join(cfg.home_dir || resolveHomeDir(), 'workbench.sqlite');
+          })();
+    const db = openDb(dbPath);
+    try {
+      const reg = registerWorkSource(db, workId, record, opts);
+      console.log(JSON.stringify(reg, null, 2));
+      if (!reg.ok || (failOnWarn && reg.check.warn_count > 0)) process.exit(1);
+    } finally {
+      db.close();
+    }
+    return;
+  }
+
+  if (sub === 'preflight') {
+    const multiJsonPath =
+      typeof flags['multi-json'] === 'string' && flags['multi-json'].trim() ? path.resolve(flags['multi-json'].trim()) : '';
+    let items = [];
+    if (multiJsonPath) {
+      if (!fs.existsSync(multiJsonPath)) {
+        console.error(JSON.stringify({ ok: false, error: 'MISSING_MULTI_JSON', message: '指定的 --multi-json 文件不存在' }));
+        process.exit(2);
+      }
+      try {
+        items = JSON.parse(fs.readFileSync(multiJsonPath, 'utf8'));
+      } catch {
+        console.error(JSON.stringify({ ok: false, error: 'INVALID_MULTI_JSON', message: '--multi-json 不是合法 JSON 数组' }));
+        process.exit(2);
+      }
+      if (!Array.isArray(items) || items.length === 0) {
+        console.error(JSON.stringify({ ok: false, error: 'INVALID_MULTI_JSON', message: '--multi-json 必须为非空数组' }));
+        process.exit(2);
+      }
+    } else {
+      const htmlPath = typeof flags.html === 'string' && flags.html.trim() ? path.resolve(flags.html.trim()) : '';
+      const coverPath = typeof flags.cover === 'string' && flags.cover.trim() ? path.resolve(flags.cover.trim()) : '';
+      const sourcesPath = typeof flags.sources === 'string' && flags.sources.trim() ? path.resolve(flags.sources.trim()) : '';
+      const title = typeof flags.title === 'string' ? flags.title : '';
+      if (!htmlPath || !coverPath || !sourcesPath || !title) {
+        console.error(JSON.stringify({ ok: false, error: 'MISSING_ARGS', message: '单篇 preflight 必须提供 --html、--cover、--sources 与 --title' }));
+        process.exit(2);
+      }
+      items = [
+        {
+          title,
+          digest: typeof flags.digest === 'string' ? flags.digest : '',
+          html: htmlPath,
+          cover: coverPath,
+          sources: sourcesPath,
+          source_md: typeof flags['source-md'] === 'string' && flags['source-md'].trim() ? path.resolve(flags['source-md'].trim()) : '',
+          slot: typeof flags.slot === 'string' ? flags.slot : 'headline',
+          images: parseCsvPaths(flags.images),
+        },
+      ];
+    }
+
+    const normalizedItems = items.map((it, idx) => ({
+      ...it,
+      slot: it.slot || (idx === 0 ? 'headline' : 'sub'),
+      html: it.html ? path.resolve(String(it.html)) : '',
+      cover: it.cover ? path.resolve(String(it.cover)) : '',
+      sources: it.sources ? path.resolve(String(it.sources)) : '',
+      source_md: it.source_md ? path.resolve(String(it.source_md)) : '',
+      images: Array.isArray(it.images) ? it.images.map((p) => path.resolve(String(p))) : [],
+    }));
+
+    for (const [idx, it] of normalizedItems.entries()) {
+      if (!it.html || !fs.existsSync(it.html)) {
+        console.error(JSON.stringify({ ok: false, error: 'MISSING_HTML', index: idx, message: `第 ${idx + 1} 篇缺少 HTML 文件` }));
+        process.exit(2);
+      }
+      if (!it.cover || !fs.existsSync(it.cover)) {
+        console.error(JSON.stringify({ ok: false, error: 'MISSING_COVER', index: idx, message: `第 ${idx + 1} 篇缺少封面文件` }));
+        process.exit(2);
+      }
+      if (it.source_md && !fs.existsSync(it.source_md)) {
+        console.error(JSON.stringify({ ok: false, error: 'MISSING_SOURCE_MD', index: idx, message: `第 ${idx + 1} 篇指定的 source_md 文件不存在` }));
+        process.exit(2);
+      }
+    }
+
+    const fmtRes = checkWechatMulti(normalizedItems, {
+      stage: typeof flags.stage === 'string' ? flags.stage : 'pre-push',
+      allowBodyH1: Boolean(flags['allow-body-h1']),
+      allowMpInternalLink: Boolean(flags['allow-mp-internal-link']),
+      userDir,
+    });
+    const sourceChecks = normalizedItems.map((it) => {
+      if (!it.sources || !fs.existsSync(it.sources)) {
+        return {
+          ok: false,
+          status_label: '来源待核验',
+          fail_count: 1,
+          warn_count: 0,
+          findings: [{ code: 'SRC_SCHEMA_INVALID', severity: 'fail', detail: '缺少来源登记文件（.sources.json）' }],
+          failures: [{ code: 'SRC_SCHEMA_INVALID', severity: 'fail', detail: '缺少来源登记文件（.sources.json）' }],
+          warnings: [],
+        };
+      }
+      let rec;
+      try {
+        rec = JSON.parse(fs.readFileSync(it.sources, 'utf8'));
+      } catch {
+        return {
+          ok: false,
+          status_label: '来源待核验',
+          fail_count: 1,
+          warn_count: 0,
+          findings: [{ code: 'SRC_SCHEMA_INVALID', severity: 'fail', detail: '来源登记文件不是合法 JSON' }],
+          failures: [{ code: 'SRC_SCHEMA_INVALID', severity: 'fail', detail: '来源登记文件不是合法 JSON' }],
+          warnings: [],
+        };
+      }
+      return validateSourceRegistry(rec, {
+        htmlBytes: fs.readFileSync(it.html),
+        mdBytes: it.source_md ? fs.readFileSync(it.source_md) : null,
+        expectedTitle: it.title || null,
+        expectedSlot: it.slot,
+        strictFacts,
+      });
+    });
+
+    const totalFail = fmtRes.fail_count + sourceChecks.reduce((s, c) => s + c.fail_count, 0);
+    const totalWarn = fmtRes.warn_count + sourceChecks.reduce((s, c) => s + c.warn_count, 0);
+    const out = {
+      ok: totalFail === 0,
+      article_count: normalizedItems.length,
+      fail_count: totalFail,
+      warn_count: totalWarn,
+      format: fmtRes,
+      sources: sourceChecks,
+    };
+    console.log(JSON.stringify(out, null, 2));
+    if (!out.ok || (failOnWarn && totalWarn > 0)) process.exit(1);
+    return;
+  }
+
+  printWechatUsage(2);
+}
+
 async function main() {
   const { pos, flags } = parseArgs(process.argv.slice(2));
   const cmd = pos[0];
@@ -1074,6 +1332,9 @@ async function main() {
     case 'followers':
       cmdFollowers(pos[1], flags);
       break;
+    case 'wechat':
+      cmdWechat(pos[1], pos[2], flags);
+      break;
     case 'install-launchd':
       cmdInstallLaunchd();
       break;
@@ -1081,12 +1342,16 @@ async function main() {
       cmdUninstallLaunchd();
       break;
     default:
-      console.log('Usage: node bin/wb.mjs <init|keys|import|ledger|check|outbox|inspiration|works|cover|heartbeat|followers|install-launchd|uninstall-launchd>');
+      console.log('Usage: node bin/wb.mjs <init|keys|import|ledger|check|outbox|inspiration|works|cover|heartbeat|followers|wechat|install-launchd|uninstall-launchd>');
       process.exit(cmd ? 1 : 0);
   }
 }
 
 main().catch((err) => {
-  console.error(err?.message || err);
+  if (err && typeof err === 'object' && err.code) {
+    console.error(`[${err.code}] ${err.message || ''}`.trim());
+  } else {
+    console.error(err?.message || err);
+  }
   process.exit(1);
 });

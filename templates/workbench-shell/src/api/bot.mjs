@@ -1,4 +1,4 @@
-import { guardDraftTransition, recordRiskReview, prefillCheck } from '../rules/risk-review.mjs';
+import { assertSourceOnlyPlatformBlocked, guardDraftTransition, recordRiskReview, prefillCheck } from '../rules/risk-review.mjs';
 import { sendJson, WbError } from '../http/errors.mjs';
 import { readJsonBody } from '../http/guard.mjs';
 import { sha256Hex } from '../lib/hash.mjs';
@@ -7,7 +7,7 @@ import { assertTransition } from '../lib/state-machine.mjs';
 import { isValidDateStr, nowMs, todayShanghai } from '../lib/time.mjs';
 import { ulid } from '../lib/ulid.mjs';
 import { computeBlueOceanScore } from '../importers/question-pool.mjs';
-import { resolveQaTableName, resolveQaWorkCol, schemaMeta } from '../lib/rules-loader.mjs';
+import { isSourceOnlyPlatform, resolveQaTableName, resolveQaWorkCol, schemaMeta } from '../lib/rules-loader.mjs';
 import { lintSuggestedReply, runComplianceCheck } from '../rules/engine.mjs';
 import { autoArchivePublishedRedWork, serializeWork, VALID_LINES, VALID_PLATFORMS, VALID_STATUSES } from './works.mjs';
 import { serializeLead } from './leads.mjs';
@@ -63,6 +63,9 @@ export async function handleBotUpsertWork(ctx, req, res, params, url, traceId) {
 
     if (!extKey) throw new WbError('INVALID_REQUEST', 400, 'ext_key is required');
     if (!VALID_PLATFORMS.has(platform)) throw new WbError('INVALID_REQUEST', 400, 'Invalid platform');
+    if (isSourceOnlyPlatform(platform, ctx.cfg)) {
+      throw new WbError('SOURCE_ONLY_PLATFORM', 400, '知乎仅作选题来源，不支持创建或推进知乎分发作品');
+    }
     if (!VALID_LINES.has(line)) throw new WbError('INVALID_REQUEST', 400, 'Invalid line');
     if (!VALID_STATUSES.has(status)) throw new WbError('INVALID_REQUEST', 400, 'Invalid status');
     if (!title) throw new WbError('INVALID_REQUEST', 400, 'title is required');
@@ -70,6 +73,8 @@ export async function handleBotUpsertWork(ctx, req, res, params, url, traceId) {
     if (status === 'scheduled' && !body.scheduled_at) {
       throw new WbError('INVALID_REQUEST', 400, 'scheduled status requires scheduled_at');
     }
+    const existing = ctx.db.prepare('SELECT * FROM works WHERE ext_key = ?').get(extKey);
+    if (!existing) await guardDraftTransition(ctx, null, { status, platform });
     const publishedAt =
       (status === 'published' || status === 'restricted') && !body.published_at ? now : body.published_at || null;
 
@@ -85,7 +90,6 @@ export async function handleBotUpsertWork(ctx, req, res, params, url, traceId) {
     const qaCol = resolveQaWorkCol(ctx.db);
     const legacyQaCol = schemaMeta().qaWorkCol || 'qa_question_id';
     const incomingQaId = body.qa_question_id ?? body[legacyQaCol] ?? body.question_id;
-    const existing = ctx.db.prepare('SELECT * FROM works WHERE ext_key = ?').get(extKey);
     let workId;
     if (existing) {
       await guardDraftTransition(ctx,existing,{...existing,status,platform,title,
@@ -216,9 +220,11 @@ export async function handleBotPatchWork(ctx, req, res, params, url, traceId) {
       throw new WbError('CONFLICT', 409, `Version conflict: expected ${expectedVer}, current ${row.version}`);
     }
 
+    const platformRefOnly = Object.keys(body).length === 1 && Object.hasOwn(body, 'platform_ref');
     const nextStatus = body.status !== undefined ? String(body.status) : row.status;
     if (body.status !== undefined) {
       if (!VALID_STATUSES.has(nextStatus)) throw new WbError('INVALID_REQUEST', 400, 'Invalid status');
+      assertSourceOnlyPlatformBlocked(row.platform, { row, nextStatus, action: 'bot_patch', cfg: ctx.cfg, platformRefOnly });
       assertTransition(row.status, nextStatus);
     }
 
@@ -235,7 +241,8 @@ export async function handleBotPatchWork(ctx, req, res, params, url, traceId) {
         ? validateStoredAssetRel(ctx.cfg, body.cover_portrait_path)
         : (row.cover_portrait_path ?? null);
 
-    await guardDraftTransition(ctx,row,{...row,status:nextStatus,cover_portrait_path:nextCoverPortraitPath});
+    await guardDraftTransition(ctx,row,{...row,status:nextStatus,cover_portrait_path:nextCoverPortraitPath},
+      { platformRefOnly, statusExplicit: body.status !== undefined });
     let nextDispatchedAt = row.dispatched_at ? Number(row.dispatched_at) : null;
     let nextDispatchedTo = row.dispatched_to || null;
     if (body.dispatched_at !== undefined) {

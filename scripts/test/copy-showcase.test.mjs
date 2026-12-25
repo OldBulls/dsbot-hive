@@ -13,7 +13,7 @@ const page = video('showcase/index.html');
 const data = JSON.parse(page.split('id="catalog-data" type="application/json">')[1].split('</script>')[0]);
 const assets = JSON.parse(video('showcase/assets.json'));
 
-test('写作模板的字数、积木编号、索引、分册与六平台门禁', () => {
+test('写作模板的字数、积木编号、索引、分册与五平台门禁', () => {
   const kb = name => read('templates/kb-copy-engine/' + name);
   const rules = kb('90_System/表达偏好_全局铁律.md');
   const blocks = kb('90_System/写作积木池.md');
@@ -28,7 +28,8 @@ test('写作模板的字数、积木编号、索引、分册与六平台门禁',
   }
   const draft = read('references/' + a);
   for (const word of ['默认在母稿','平台适配之前暂停一次','明确选择全自动','2–3 块','拟改','保真复测','商用稿','未过','dbs-content-risk-check',
-    'zhihu_ai_trace_check.py','dbs-wechat-html','知乎','小红书','抖音','B站','微信视频号','微信公众号']) assert.ok(draft.includes(word),word);
+    'wb.mjs wechat preflight','dbs-wechat-html','五平台轻适配','7 天禁言/封禁','小红书','抖音','B站','微信视频号','微信公众号']) assert.ok(draft.includes(word),word);
+  assert.equal(draft.includes('zhihu_ai_trace_check.py'), false, '分册 34 不得保留未随包的 zhihu_ai_trace_check.py');
   const guide = read('references/' + b);
   assert.deepEqual([...guide.matchAll(/^## (.)、/gm)].map(x=>x[1]),[...'〇一二三四五']);
   for (const word of ['doc_type: source','source_platform: douyin','【听不清】','【口头声称/待核实】','【视频未提及】','【推演】','默认关闭','large-v3','ref-breakdown.mjs']) assert.ok(guide.includes(word),word);

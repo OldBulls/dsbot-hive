@@ -9,7 +9,7 @@ import {createHash} from 'node:crypto';
 const adapter='src/adapters/media/headless-chrome.mjs';
 const coverTest='test/m115-w369-cover-cli.test.mjs';
 const pins = Object.freeze({
-  "bin/wb.mjs": "798ba4e244d74236c644dda193693cbfff70fcd34c2d9d933d66499d88645081",
+  "bin/wb.mjs": "4e303bcdc29fa077b156062024500863aced4890e3af96c56156c9fedd8c68e3",
   "src/adapters/media/headless-chrome.mjs": "3c0cd562d97af7afdb8d54d0735706ed7ef938a46b00b901bce6070eb9344217",
   "src/lib/cover-engine.mjs": "c1e0b00dc1c1b951d6619fa19b0a90f7c726dabe545c598a570f67a4f1dfb38b",
   "test/m115-w369-cover-cli.test.mjs": "09dca7a77b885ba7527d0ca2cda2daf628c5fa82e615c30f9e5fb13170e606ef"

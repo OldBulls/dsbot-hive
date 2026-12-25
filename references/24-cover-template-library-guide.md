@@ -56,13 +56,13 @@
 
 ## 三、跨平台 CLI 引擎与 90/10 分流（`wb.mjs cover`）
 
-工作台内置零外部依赖的跨平台命令行引擎 `bin/wb.mjs cover`，覆盖六平台 12 项封面规格、动态轮换、无头浏览器直出与并发安全入账（macOS / Windows / Linux 通用）：
+工作台内置零外部依赖的跨平台命令行引擎 `bin/wb.mjs cover`，覆盖五平台日常草稿分发与历史兼容规格（12 项预设）、动态轮换、无头浏览器直出与并发安全入账（macOS / Windows / Linux 通用）：
 
 ```bash
 # 1. 环境体检（检查独立无头渲染器、注册表与存储状态）
 node "<总工作目录>/workbench/bin/wb.mjs" cover doctor
 
-# 2. 查看六平台 12 项标准规格 / 列出当前模板库风格
+# 2. 查看在用平台标准规格 / 列出当前模板库风格
 node "<总工作目录>/workbench/bin/wb.mjs" cover specs
 node "<总工作目录>/workbench/bin/wb.mjs" cover list
 
@@ -90,7 +90,7 @@ node "<总工作目录>/workbench/bin/wb.mjs" cover stats --days 30
 
 ## 四、平台尺寸、适配与动态选择规则
 
-1. **先核对模板，再核对发布槽。** `wb.mjs cover specs` 列出六平台 12 项本地模板预设。发布尺寸与安全区见[分册 04j](04j-platform-visual-specs.md)。比例不一致时要重排换行、主视觉与安全区，**严禁把单张图硬裁套用全部平台**。遇到 `needs_visual_review: true` 必须人工目检。
+1. **先核对模板，再核对发布槽。** `wb.mjs cover specs` 列出在用平台与历史兼容的 12 项本地模板预设（知乎尺寸仅限本人独立手写参考）。发布尺寸与安全区见[分册 04j](04j-platform-visual-specs.md)。比例不一致时要重排换行、主视觉与安全区，**严禁把单张图硬裁套用全部平台**。遇到 `needs_visual_review: true` 必须人工目检。
 2. **动态选型顺序**：先过滤 `status: "active"` 且支持目标平台的风格 → 同平台近期（默认 2–3 篇）避开重复 `id` 且相邻不撞同 `mood` → 命中疲劳上限（`fatigueGuard`）降权 → 按 `topicTags` / `audiences` / `density` 匹配度与近期使用更少者排序；无可用模板时必须明确报错，绝不静默硬套。
 3. **数据驱动迭代**：按月或季度结合已发布作品真实点击/完读/互动数据，淘汰低效母版（置为 `deprecated`）并补入新方向。
 

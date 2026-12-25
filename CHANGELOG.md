@@ -2,6 +2,15 @@
 
 本文件记录 `dsbot-hive` 的版本演进。版本号遵循 SemVer；每条必须写明「课次 ↔ 版本」兼容性，避免升级打断在读学员。
 
+## 2.21.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
+
+合入「五平台草稿分发收口 + 公众号自研格式检查与可追溯来源登记（`w2198`）」，全仓顶层参考分册对齐至 `56` 篇：
+- **五平台草稿分发收口（读写分离）**：升级工作台母版 `templates/workbench-shell/`（`rules/platforms.default.json`、`src/lib/rules-loader.mjs`、`src/rules/risk-review.mjs`、`src/api/{kb,works,bot}.mjs`、`bin/wb.mjs`、`public/{index.html,components/platforms.js,views/overview.js}`）——知乎在平台规则层显式标记 `sourceOnly: true` / `distributionEnabled: false`，全面阻断建题/建稿/状态推进/回填上线/自动排单与 Bot 派单（返回 `400 SOURCE_ONLY_PLATFORM`），同时保留历史台账只读查询、蓝海题池与 `review-archive`/`cancel-idea` 合规收口通道；知乎来源灵感可跨平台转入五平台创作；前端全面消除固定「六平台 / `/6`」硬编码。
+- **学员端知乎 7 天封禁风控警示与分册收口**：重写 `references/04k-zhihu-anti-ai-rules.md` 与 `references/17-playbook/platforms/zhihu.md`，置顶高危风控红线警示（明确告知即便仅用 AI 润色再手动上传仍极易触发折叠或账号 7 天禁言/封禁，知乎仅作选题来源，如需发知乎须由本人全程独立手写并手动上传）；同步收口 `references/{04j,24,31,34,37}`、`references/17-playbook/workbench/content-production-loop.md`、`SKILL.md` 与四语 `README*.md`。
+- **公众号自研确定性格式检查与来源登记（100% MIT 洁净室零依赖）**：在 `templates/workbench-shell/src/lib/` 新增纯 Node.js 标准库双引擎 `wechat-format-check.mjs`（5 大组 12 条 `WECHAT_*` 规则：去知乎化、首条 `2.35:1` ≥900×383 / 次条 `1:1` ≥500×500 二进制头尺寸解析、安全标签与全行内样式、禁正文 `<h1>`、禁 Markdown 残留、手机端短段与段末语气标点保真、配图占位符 1:1 匹配、禁外链与利诱极限词）与 `wechat-source-registry.mjs`（6 条 `SRC_*` 规则：Schema 严格校验、跨平台 `CRLF/LF` 规范化 `html_sha256` 与 `markdown_sha256` 双向闭环校验、内部母稿去平台化确认、敏感级别授权、待核占位及隐私密钥拦截），接入 `wb.mjs wechat <check|source|preflight>` CLI 与 `works prefill-check` 联锁，补齐 100% 中文标签（`rules/labels.default.json`、`zh-codes.mjs`、`i18n.js`），新增操作分册 `references/44-wechat-format-and-source-gate.md`（≤120 行）。
+- **测试、清单与跨平台 CI**：更新 `templates/workbench-shell/core-manifest.json`、新增母版 `test/m124-w2198-five-platforms-and-wechat.test.mjs` 与底座 `scripts/test/w2198-wechat-and-five-platforms.test.mjs`，纳入 `scripts/test/xplat/core-tests.txt`（`34` 文件三系统 CI 基线），同步更新 `scripts/upgrade-audit.mjs`、`scripts/incremental-verify.mjs`、`scripts/upgrade-inventory.json` 与 `scripts/update.mjs` 封印。
+schema 2 不升；index.sqlite user_version 2 不变；`upgrade_from` 增 2.20.0；本版不投放预览。
+
 ## 2.20.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
 
 合入「6 个高审美动效网站沉淀（`w2196`）」与「视觉灵感六库 `visual-inspiration`（`w2197`）」，全仓顶层参考分册对齐至 `55` 篇，能力数升至 `103`：

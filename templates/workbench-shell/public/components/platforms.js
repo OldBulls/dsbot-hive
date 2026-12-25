@@ -364,6 +364,23 @@ export function getLeadFormVariants() {
   return registry.variants.map((v) => v.id);
 }
 
+export function isSourceOnlyVariant(variantOrFamilyId) {
+  const key = String(variantOrFamilyId || '').trim();
+  if (!key) return false;
+  const v = registry.variantsById.get(key);
+  if (v) {
+    if (v.sourceOnly === true || v.distributionEnabled === false) return true;
+    const f = registry.familiesById.get(v.family);
+    return Boolean(f && (f.sourceOnly === true || f.distributionEnabled === false));
+  }
+  const f = registry.familiesById.get(key);
+  return Boolean(f && (f.sourceOnly === true || f.distributionEnabled === false));
+}
+
+export function getDistributionVariants() {
+  return registry.variants.filter((v) => !isSourceOnlyVariant(v.id));
+}
+
 export function getDefaultConvertPlatform() {
   return registry.defaultConvertPlatform || registry.variants[0]?.id || '';
 }
