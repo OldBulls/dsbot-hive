@@ -49,7 +49,7 @@ def fast_guided_filter(guide_low, alpha_low, guide_full, radius: int = 4, eps: f
 
     if radius <= 0:
         if alpha_low.shape != guide_full.shape:
-            up = Image.fromarray(np.clip(alpha_low * 255.0, 0.0, 255.0).astype(np.uint8), mode="L").resize(
+            up = Image.fromarray(np.clip(alpha_low * 255.0, 0.0, 255.0).astype(np.uint8)).resize(
                 (guide_full.shape[1], guide_full.shape[0]), Image.Resampling.BILINEAR
             )
             return np.asarray(up, dtype=np.float32) / 255.0
@@ -213,6 +213,10 @@ def cmd_image(args):
         if orig_w * orig_h > 36_000_000:
             raise RuntimeError("MATTING_INPUT_TOO_LARGE:图片像素超过 3600 万")
         if fixed is not None:
+            if args.infer_size != fixed[0] or args.infer_size != fixed[1]:
+                raise RuntimeError(
+                    f"MATTING_BAD_ARGS:模型 {args.model_id} 为固定静态输入 {fixed[0]}x{fixed[1]}，不支持 --infer-size {args.infer_size}"
+                )
             nw, nh = fixed
         elif args.model_id == "birefnet-lite":
             nw, nh = args.infer_size, args.infer_size

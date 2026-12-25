@@ -60,14 +60,14 @@
         "copyrightNotice": "Copyright (c) Peng Zheng (ZhengPeng7/BiRefNet). Licensed under MIT.",
         "verifiedFrom": "ZhengPeng7/BiRefNet LICENSE & onnx-community/BiRefNet_lite-ONNX README (MIT)"
       },
-      "hardwareMin": { "ramGiB": 8, "ramGiB512": 4, "recommendedRamGiB": 16, "diskGiB": 2.0 },
+      "hardwareMin": { "ramGiB": 8, "recommendedRamGiB": 16, "diskGiB": 2.0 },
       "inputSpec": {
         "layout": "NCHW",
         "dtype": "float32",
         "norm": "imagenet",
         "strideAlign": 32,
+        "fixedInputSize": 1024,
         "defaultInferSize": 1024,
-        "fallbackInferSizeLowRam": 512,
         "applySigmoid": "auto"
       },
       "file": {

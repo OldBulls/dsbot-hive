@@ -13,7 +13,7 @@
      - `prores4444`（`.mov`，`prores_ks -profile:v 4`，透明 ProRes 4444，供专业非编软件使用）。
    - 在 `director-cut-studio` 六类路由中，人像抠像产物归属 **`real_footage`**，非 AI 生成画面。
 2. **静态图片人像抠像（`image`，免 `ffmpeg`）**：
-   - 封面/海报/贴纸首选 **`BiRefNet-Lite`（MIT，`109.23 MiB` / `114.54 MB` FP16 ONNX）**，发丝与眼镜边缘精度高；内存 `< 8 GiB` 时 `--infer-size auto` 自动降 `512` 档，或共用已装的 `MODNet`。输出 8-bit `RGBA PNG` 与可选 `mask.png`。
+   - 封面/海报/贴纸首选 **`BiRefNet-Lite`（MIT，`109.23 MiB` / `114.54 MB` FP16 ONNX，固定 `1024×1024` 静态输入，内存门槛 `>= 8 GiB`）**，发丝与眼镜边缘精度高；内存 `< 8 GiB` 时 `--model auto` 自动改走 `MODNet`（`>= 4 GiB`），强制指定 `birefnet-lite` 会拦截防 OOM。输出 8-bit `RGBA PNG` 与可选 `mask.png`。
 
 ## 二、第 1 步：只读环境探测（零写盘，恒退出 0）
 
@@ -71,5 +71,5 @@ node scripts/portrait-matting.mjs image --input portrait.jpg --out subject.png -
 - **常见错误处置**：
   - `MATTING_PYTHON_INCOMPATIBLE`：系统默认 Python 为 3.14/3.15 或 32 位，请安装 64 位 Python 3.11/3.12 或通过 `--python` 指定绝对路径；
   - `MATTING_FFMPEG_UNSUPPORTED`：升级 FFmpeg 至 `>= 5.1`（确保含 `libvpx-vp9`、`libx264`、`prores_ks`、`libopus`）；
-  - `MATTING_HARDWARE_INSUFFICIENT`：`BiRefNet-Lite` 1024 档需 `>= 8 GiB` 内存，低配机改传 `--infer-size 512` 或 `--model modnet`；
+  - `MATTING_HARDWARE_INSUFFICIENT`：`BiRefNet-Lite` 为固定 `1024×1024` 静态输入且需 `>= 8 GiB` 内存，低配机请改用 `--model modnet`（`>= 4 GiB`）或使用 `--model auto` 自动路由；
   - `MATTING_UNSAFE_HOME_DIR`：私密目录路径存在软链/Junction、未受管 `venv/` 或权限宽松，移走外部目录后按提示重建。

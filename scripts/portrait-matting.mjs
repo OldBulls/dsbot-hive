@@ -169,6 +169,7 @@ function buildModelCatalog(lockDoc, mattingHome, { fsMod = fs, verifySha = false
       commercialUse: true,
       minRamGiB: m.hardwareMin.ramGiB,
       minDiskGiB: m.hardwareMin.diskGiB,
+      fixedInputSize: m.inputSpec?.fixedInputSize ?? null,
       installed: st.installed && !st.sizeMismatch,
       sha256Verified: st.sha256Verified,
     };
@@ -214,26 +215,37 @@ export function runProbe({
   }
 
   const anyModelInstalled = modelCatalog.some((m) => m.installed);
+  const missingVideoReasons = [];
+  if (!mt.ffmpeg) missingVideoReasons.push('缺少 ffmpeg');
+  if (!mt.ffprobe) missingVideoReasons.push('缺少 ffprobe');
+  if (mt.ffmpeg && !mt.ffmpegMeetsMin51) missingVideoReasons.push(`ffmpeg 版本 ${mt.ffmpegVersion || '未知'} 低于 5.1`);
+  if (mt.ffmpeg && (!mt.codecs.vp9AlphaEncoder || !mt.codecs.vp9AlphaDecoder)) missingVideoReasons.push('缺少 libvpx-vp9 编解码器');
+  if (mt.ffmpeg && !mt.codecs.h264Encoder) missingVideoReasons.push('缺少 libx264 编码器');
+  if (mt.ffmpeg && !mt.codecs.proresEncoder) missingVideoReasons.push('缺少 prores_ks 编码器');
+  if (mt.ffmpeg && !mt.codecs.opusEncoder) missingVideoReasons.push('缺少 libopus 编码器');
+  const imageReady = Boolean(venv.ready && anyModelInstalled);
   const chromakeyReady = Boolean(mt.ffmpeg && mt.ffprobe && mt.ffmpegMeetsMin51 && mt.codecs.vp9AlphaEncoder && mt.codecs.vp9AlphaDecoder);
+  const videoReady = missingVideoReasons.length === 0;
 
   let status;
   let recommendedAction;
   let guidance;
-  if (venv.ready && anyModelInstalled) {
+  if (imageReady && videoReady) {
     status = 'ready';
     recommendedAction = 'ready_to_run';
-    guidance = '独立私密人像抠像环境与模型已就绪，可直接运行 video / image / warm。';
+    guidance = '独立私密人像抠像环境、模型与 FFmpeg >= 5.1（含全部必需编解码器）均已就绪，可直接运行 video / image / warm。';
+  } else if (imageReady && !videoReady) {
+    status = 'partial';
+    recommendedAction = 'install_ffmpeg_5_1';
+    guidance = `独立私密 AI 环境与模型已就绪，可直接运行静态图 image / warm；但视频能力未就绪（${missingVideoReasons.join('；')}），暂不可运行 video。`;
   } else if (py.compatible64Bit311Or312 && machine.ramGiB >= 4) {
-    status = chromakeyReady ? 'not_installed' : 'not_installed';
-    if (!venv.ready && !anyModelInstalled && chromakeyReady) {
-      status = 'not_installed';
-    }
+    status = 'not_installed';
     recommendedAction = 'run_setup_after_consent';
-    guidance = `本机满足安装条件（Python ${py.version}，内存 ${machine.ramGiB} GiB）。绿幕可直接 --engine chromakey 零下载出片；实景 AI 抠像需向用户展示模型体积（MODNet 24.69 MiB / BiRefNet-Lite 109.23 MiB + 依赖约 120 MB）并获明确同意后执行 setup --yes。`;
+    guidance = `本机满足安装条件（Python ${py.version}，内存 ${machine.ramGiB} GiB）。${chromakeyReady ? '绿幕可直接 --engine chromakey 零下载出片；' : ''}实景 AI 抠像需向用户展示模型体积（MODNet 24.69 MiB / BiRefNet-Lite 109.23 MiB，固定 1024×1024 需 >=8 GiB 内存 + 依赖约 120 MB）并获明确同意后执行 setup --yes。`;
   } else if (chromakeyReady) {
     status = 'chromakey_only';
     recommendedAction = 'use_chromakey_or_install_python312';
-    guidance = '当前未发现 64 位 Python 3.11/3.12，但 FFmpeg >= 5.1 与 VP9 透明编解码就绪：可直接用 --engine chromakey 做绿幕视频抠像，或安装 64 位 Python 3.12 后执行 setup --yes 启用实景 AI 抠像。';
+    guidance = '当前未发现 64 位 Python 3.11/3.12 或内存不足 4 GiB，但 FFmpeg >= 5.1 与 VP9 透明编解码就绪：可直接用 --engine chromakey 做绿幕视频抠像，或安装 64 位 Python 3.12 后执行 setup --yes 启用实景 AI 抠像。';
   } else {
     status = 'prereq_missing';
     recommendedAction = 'install_ffmpeg_5_1_or_python312';
@@ -247,6 +259,9 @@ export function runProbe({
     optional: true,
     readOnly: true,
     status,
+    imageReady,
+    videoReady,
+    missingVideoReasons,
     homeDir,
     privatePermOk,
     machine,
@@ -360,9 +375,9 @@ export async function runSetup({
     }
   }
 
-  // 硬件门槛校验
+  // 硬件门槛校验（birefnet-lite 为固定 1024×1024 静态输入，硬门槛 >= 8 GiB RAM；modnet >= 4 GiB RAM）
   const hw = probeHardware(homeDir, { fsMod, osMod });
-  const reqRam = Math.max(...modelIds.map((id) => (id === 'birefnet-lite' ? (lockDoc.models[id].hardwareMin.ramGiB512 || 4) : lockDoc.models[id].hardwareMin.ramGiB)));
+  const reqRam = Math.max(...modelIds.map((id) => lockDoc.models[id].hardwareMin.ramGiB));
   const reqDisk = Math.max(...modelIds.map((id) => lockDoc.models[id].hardwareMin.diskGiB));
   if (hw.ramGiB < reqRam || (hw.freeDiskGiB !== null && hw.freeDiskGiB < reqDisk)) {
     throw makeMattingError(
@@ -771,11 +786,24 @@ export function runImage({
     pythonBin = venv.pythonBin;
 
     if (chosenId === 'auto') {
+      const biMinRam = lockDoc.models['birefnet-lite'].hardwareMin.ramGiB || 8;
       const biSt = inspectModelStatus(homeDir, lockDoc.models['birefnet-lite'], { fsMod, verifySha: false });
       const moSt = inspectModelStatus(homeDir, lockDoc.models.modnet, { fsMod, verifySha: false });
-      if (biSt.installed) chosenId = 'birefnet-lite';
-      else if (moSt.installed) chosenId = 'modnet';
-      else throw makeMattingError('MATTING_NOT_INSTALLED', '未安装任何图片抠像权重，请先授权执行 setup --yes --models birefnet-lite', EXIT_GATE_FAIL);
+      if (biSt.installed && hw.ramGiB >= biMinRam && (inferSize === 'auto' || Number(inferSize) === 1024)) {
+        chosenId = 'birefnet-lite';
+      } else if (moSt.installed) {
+        chosenId = 'modnet';
+      } else if (biSt.installed && hw.ramGiB < biMinRam) {
+        throw makeMattingError(
+          'MATTING_HARDWARE_INSUFFICIENT',
+          `birefnet-lite 为固定 1024×1024 静态输入模型，需要至少 ${biMinRam} GiB 内存（当前 ${hw.ramGiB} GiB）；低内存机器请安装并使用 --model modnet`,
+          EXIT_GATE_FAIL,
+        );
+      } else if (biSt.installed) {
+        chosenId = 'birefnet-lite';
+      } else {
+        throw makeMattingError('MATTING_NOT_INSTALLED', '未安装任何图片抠像权重，请先授权执行 setup --yes --models birefnet-lite', EXIT_GATE_FAIL);
+      }
     }
 
     const mSt = inspectModelStatus(homeDir, lockDoc.models[chosenId], { fsMod, verifySha: true });
@@ -791,22 +819,28 @@ export function runImage({
   }
 
   const modelSpec = lockDoc.models[chosenId];
+  const fixedInputSize = modelSpec.inputSpec?.fixedInputSize ?? null;
   let resolvedInferSize;
-  if (inferSize === 'auto') {
-    if (chosenId === 'birefnet-lite') {
-      resolvedInferSize = hw.ramGiB >= (modelSpec.hardwareMin.ramGiB || 8) ? 1024 : 512;
-    } else {
-      resolvedInferSize = 512;
+  if (fixedInputSize !== null) {
+    if (inferSize !== 'auto' && Number(inferSize) !== fixedInputSize) {
+      throw makeMattingError(
+        'MATTING_BAD_ARGS',
+        `${chosenId} 为固定 ${fixedInputSize}×${fixedInputSize} 静态输入模型，仅允许 --infer-size auto 或 ${fixedInputSize}（低内存或 512 档请改用 --model modnet）`,
+        EXIT_BAD_ARGS,
+      );
     }
-  } else {
-    resolvedInferSize = Number(inferSize);
-    if (chosenId === 'birefnet-lite' && resolvedInferSize >= 1024 && hw.ramGiB < (modelSpec.hardwareMin.ramGiB || 8)) {
+    if (hw.ramGiB < (modelSpec.hardwareMin.ramGiB || 8)) {
       throw makeMattingError(
         'MATTING_HARDWARE_INSUFFICIENT',
-        `birefnet-lite 1024 档需要至少 ${modelSpec.hardwareMin.ramGiB} GiB 内存（当前 ${hw.ramGiB} GiB），请改用 --infer-size 512 或 --model modnet`,
+        `${chosenId} 为固定 ${fixedInputSize}×${fixedInputSize} 静态输入，需要至少 ${modelSpec.hardwareMin.ramGiB} GiB 内存（当前 ${hw.ramGiB} GiB），请改用 --model modnet`,
         EXIT_GATE_FAIL,
       );
     }
+    resolvedInferSize = fixedInputSize;
+  } else if (inferSize === 'auto') {
+    resolvedInferSize = modelSpec.inputSpec?.defaultInferSize || 512;
+  } else {
+    resolvedInferSize = Number(inferSize);
   }
 
   const res = runImageMatting({

@@ -439,6 +439,18 @@ export function checkVideoFlywheelAssetSync({
 /**
  * 执行只读升级体检（纯读取，不改盘）
  */
+export const PORTRAIT_MATTING_STATUS_ZH = Object.freeze({
+  ready: '已就绪',
+  partial: '部分就绪（仅静态图）',
+  chromakey_only: '仅绿幕就绪',
+  not_installed: '未安装（按需）',
+  prereq_missing: '缺少前置依赖（按需）',
+});
+
+export function formatPortraitMattingStatusZh(status) {
+  return PORTRAIT_MATTING_STATUS_ZH[status] || PORTRAIT_MATTING_STATUS_ZH.not_installed;
+}
+
 export async function runUpgradeAudit({
   skillDir = SKILL_ROOT,
   target = '',
@@ -1279,13 +1291,7 @@ export async function runUpgradeAudit({
       guidance: '可选：商业合规人像抠像（绿幕零下载 / 实景按需授权），详见分册 40。',
     };
   }
-  const pmStatusZh = portraitMatting.status === 'ready'
-    ? '已就绪'
-    : portraitMatting.status === 'partial'
-      ? '部分就绪'
-      : portraitMatting.status === 'unsupported'
-        ? '当前环境暂不支持实景模式'
-        : '未安装（按需）';
+  const pmStatusZh = formatPortraitMattingStatusZh(portraitMatting.status);
   lines.push('人像抠像（可选·' + pmStatusZh + '） ' + portraitMatting.guidance);
   let doubaoSecondOpinion;
   try {

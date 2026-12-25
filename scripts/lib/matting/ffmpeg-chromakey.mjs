@@ -504,7 +504,7 @@ export function writeMattePairMeta({
       height: inputInfo.height,
       fpsRational: inputInfo.fpsRational,
       durationSec: inputInfo.durationSec,
-      frameCount: verifiedOut.frameCount,
+      frameCount: inputInfo.probedFrames,
     },
     matteVideo: {
       fileName: path.basename(outPath),

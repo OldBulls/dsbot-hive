@@ -38,7 +38,12 @@ import {
   probeVideoStream,
   verifyRgbaPngOutput,
   verifyVideoOutput,
+  writeMattePairMeta,
 } from '../lib/matting/ffmpeg-chromakey.mjs';
+import {
+  PORTRAIT_MATTING_STATUS_ZH,
+  formatPortraitMattingStatusZh,
+} from '../upgrade-audit.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..', '..');
@@ -1012,6 +1017,181 @@ test('PM-A21: SKILL.lock 锁定 director-cut-studio v0.6.0 与 skill-guard 自�
 
   const rGuard = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'skill-guard.mjs'), '--self-check'], { encoding: 'utf8', cwd: ROOT, windowsHide: true });
   assert.equal(rGuard.status, 0, rGuard.stderr || rGuard.stdout);
+});
+
+test('PM-R2-01 (P1-1): birefnet-lite 固定 1024 拒 512 显式参数 + 低内存 <8 GiB 防 OOM 与 auto 路由至 modnet', (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-r2-p1-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  const home = path.join(tmp, 'h');
+  ensureAndVerifyPrivatePath(home, { isDir: true });
+  const venvDir = path.join(home, 'venv');
+  const binDir = process.platform === 'win32' ? path.join(venvDir, 'Scripts') : path.join(venvDir, 'bin');
+  fs.mkdirSync(binDir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(path.join(venvDir, '.hive-managed'), '{}\n');
+  fs.writeFileSync(path.join(binDir, process.platform === 'win32' ? 'python.exe' : 'python'), '#!/bin/sh\n');
+  const modelsDir = path.join(home, 'models');
+  fs.mkdirSync(modelsDir, { mode: 0o700 });
+
+  const biBuf = Buffer.alloc(1_048_576, 0x21);
+  const moBuf = Buffer.alloc(1_048_576, 0x22);
+  fs.writeFileSync(path.join(modelsDir, 'birefnet_lite_fp16.onnx'), biBuf);
+  fs.writeFileSync(path.join(modelsDir, 'modnet.onnx'), moBuf);
+  const testLock = loadModelsLock();
+  assert.equal(testLock.models['birefnet-lite'].inputSpec.fixedInputSize, 1024);
+  assert.equal(testLock.models['birefnet-lite'].hardwareMin.ramGiB, 8);
+  assert.equal(testLock.models['birefnet-lite'].hardwareMin.ramGiB512, undefined);
+  testLock.models['birefnet-lite'].file.sizeBytes = biBuf.length;
+  testLock.models['birefnet-lite'].file.sha256 = crypto.createHash('sha256').update(biBuf).digest('hex');
+  testLock.models.modnet.file.sizeBytes = moBuf.length;
+  testLock.models.modnet.file.sha256 = crypto.createHash('sha256').update(moBuf).digest('hex');
+  const lockPath = path.join(tmp, 'models.lock.json');
+  fs.writeFileSync(lockPath, JSON.stringify(testLock));
+
+  const inPng = path.join(tmp, 'in.png');
+  const rgbaBuf = makeTinyPngBuffer({ width: 16, height: 16, colorType: 6 });
+  fs.writeFileSync(inPng, rgbaBuf);
+  const lowRamOs = { cpus: () => os.cpus(), totalmem: () => 6 * (1024 ** 3) };
+  const highRamOs = { cpus: () => os.cpus(), totalmem: () => 16 * (1024 ** 3) };
+
+  const seenCalls = [];
+  const mockExec = (_bin, args) => {
+    if (args.includes('-c')) return JSON.stringify({ onnxruntime: '1.23.2', numpy: '2.4.6', pillow: '11.3.0' });
+    const mid = args[args.indexOf('--model-id') + 1];
+    const sz = Number(args[args.indexOf('--infer-size') + 1]);
+    seenCalls.push({ mid, sz });
+    fs.writeFileSync(args[args.indexOf('--out') + 1], rgbaBuf);
+    return JSON.stringify({ ok: true, modelId: mid, activeProvider: 'CPUExecutionProvider', width: 16, height: 16, inferWidth: sz, inferHeight: sz });
+  };
+
+  // ① 显式指定 birefnet-lite + --infer-size 512 必须直接报 MATTING_BAD_ARGS（绝不静默覆盖成 1024）
+  assertErrorCode(
+    () => runImage({ input: inPng, out: path.join(tmp, 'bad512.png'), model: 'birefnet-lite', inferSize: '512', home, modelsLockPath: lockPath, osMod: highRamOs, execFileSyncFn: mockExec }),
+    'MATTING_BAD_ARGS',
+    2,
+  );
+
+  // ② 低内存 (6 GiB < 8 GiB) 强选 birefnet-lite（含 --infer-size auto）必须报 MATTING_HARDWARE_INSUFFICIENT
+  assertErrorCode(
+    () => runImage({ input: inPng, out: path.join(tmp, 'oom.png'), model: 'birefnet-lite', inferSize: 'auto', home, modelsLockPath: lockPath, osMod: lowRamOs, execFileSyncFn: mockExec }),
+    'MATTING_HARDWARE_INSUFFICIENT',
+    1,
+  );
+
+  // ③ 低内存 (6 GiB < 8 GiB) + --model auto 自动路由到 modnet (512)，绝不触发 1024 OOM
+  const rLowAuto = runImage({
+    input: inPng, out: path.join(tmp, 'low-auto.png'), model: 'auto', inferSize: 'auto',
+    home, modelsLockPath: lockPath, osMod: lowRamOs, execFileSyncFn: mockExec,
+  });
+  assert.equal(rLowAuto.ok, true);
+  assert.equal(rLowAuto.model, 'modnet');
+  assert.equal(rLowAuto.params.inferSize, 512);
+  assert.deepEqual(seenCalls.at(-1), { mid: 'modnet', sz: 512 });
+
+  // ④ 高内存 (16 GiB) + --model auto 自动选用 birefnet-lite (1024)
+  const rHighAuto = runImage({
+    input: inPng, out: path.join(tmp, 'high-auto.png'), model: 'auto', inferSize: 'auto',
+    home, modelsLockPath: lockPath, osMod: highRamOs, execFileSyncFn: mockExec,
+  });
+  assert.equal(rHighAuto.ok, true);
+  assert.equal(rHighAuto.model, 'birefnet-lite');
+  assert.equal(rHighAuto.params.inferSize, 1024);
+  assert.deepEqual(seenCalls.at(-1), { mid: 'birefnet-lite', sz: 1024 });
+
+  // ⑤ 仅装 birefnet-lite（无 modnet）且低内存 < 8 GiB 时，--model auto 报 MATTING_HARDWARE_INSUFFICIENT
+  fs.unlinkSync(path.join(modelsDir, 'modnet.onnx'));
+  assertErrorCode(
+    () => runImage({ input: inPng, out: path.join(tmp, 'only-bi-low.png'), model: 'auto', inferSize: 'auto', home, modelsLockPath: lockPath, osMod: lowRamOs, execFileSyncFn: mockExec }),
+    'MATTING_HARDWARE_INSUFFICIENT',
+    1,
+  );
+});
+
+test('PM-R2-02 (P2-2 & P2-3): probe 缺 FFmpeg 报 partial（不谎称 ready）+ upgrade-audit 5 枚举全对齐无死分支', (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-r2-p2-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  const home = path.join(tmp, 'h');
+  ensureAndVerifyPrivatePath(home, { isDir: true });
+  const venvDir = path.join(home, 'venv');
+  const binDir = process.platform === 'win32' ? path.join(venvDir, 'Scripts') : path.join(venvDir, 'bin');
+  fs.mkdirSync(binDir, { recursive: true, mode: 0o700 });
+  fs.writeFileSync(path.join(venvDir, '.hive-managed'), '{}\n');
+  fs.writeFileSync(path.join(binDir, process.platform === 'win32' ? 'python.exe' : 'python'), '#!/bin/sh\n');
+  const modelsDir = path.join(home, 'models');
+  fs.mkdirSync(modelsDir, { mode: 0o700 });
+  const moBuf = Buffer.alloc(1_048_576, 0x22);
+  fs.writeFileSync(path.join(modelsDir, 'modnet.onnx'), moBuf);
+  const testLock = loadModelsLock();
+  testLock.models.modnet.file.sizeBytes = moBuf.length;
+  testLock.models.modnet.file.sha256 = crypto.createHash('sha256').update(moBuf).digest('hex');
+  const lockPath = path.join(tmp, 'models.lock.json');
+  fs.writeFileSync(lockPath, JSON.stringify(testLock));
+
+  const mockVenvExec = (_bin, args) => {
+    if (args.includes('-c')) return JSON.stringify({ onnxruntime: '1.23.2', numpy: '2.4.6', pillow: '11.3.0' });
+    return '';
+  };
+
+  // venv + 模型就绪，但无 ffmpeg/ffprobe → 必须报 status="partial", imageReady=true, videoReady=false
+  const pNoFf = runProbe({
+    home,
+    ffmpegBin: '__NONE__',
+    ffprobeBin: '__NONE__',
+    modelsLockPath: lockPath,
+    execFileSyncFn: mockVenvExec,
+  });
+  assert.equal(pNoFf.status, 'partial');
+  assert.equal(pNoFf.imageReady, true);
+  assert.equal(pNoFf.videoReady, false);
+  assert.ok(pNoFf.missingVideoReasons.length >= 2);
+  assert.match(pNoFf.guidance, /暂不可运行 video/);
+
+  // upgrade-audit 中文映射严格对齐 5 个真实 runProbe 枚举，无死分支
+  const expectedKeys = ['ready', 'partial', 'chromakey_only', 'not_installed', 'prereq_missing'];
+  assert.deepEqual(Object.keys(PORTRAIT_MATTING_STATUS_ZH).sort(), [...expectedKeys].sort());
+  for (const k of expectedKeys) {
+    const label = formatPortraitMattingStatusZh(k);
+    assert.ok(typeof label === 'string' && label.length >= 2 && !/^[a-z_]+$/i.test(label), `状态 ${k} 须有中文标签`);
+  }
+  assert.equal(formatPortraitMattingStatusZh('partial'), '部分就绪（仅静态图）');
+});
+
+test('PM-R2-03 (P2-1 & P2-4): matting_worker.py 零弃用 Pillow mode= 参数 + writeMattePairMeta 源帧数与输出帧数分列', (t) => {
+  // P2-1 静态守卫：matting_worker.py 中不得残留 Image.fromarray(..., mode=...)
+  const workerSrc = fs.readFileSync(path.join(ROOT, 'scripts', 'lib', 'matting', 'matting_worker.py'), 'utf8');
+  assert.doesNotMatch(workerSrc, /Image\.fromarray\([^)]*mode\s*=/);
+
+  // P2-4：sourceVideo.frameCount 必须取 inputInfo.probedFrames，matteVideo.frameCount 取 verifiedOut.frameCount
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-r2-p4-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const outMp4 = path.join(tmp, 'out-matte.mp4');
+  const metaPath = writeMattePairMeta({
+    outPath: outMp4,
+    inputInfo: {
+      absIn: path.join(tmp, 'src.mp4'),
+      streamIndex: 0,
+      width: 1920,
+      height: 1080,
+      fpsRational: [30, 1],
+      durationSec: 4.0,
+      probedFrames: 120,
+    },
+    sourceSha256: 'a'.repeat(64),
+    verifiedOut: {
+      sha256: 'b'.repeat(64),
+      sizeBytes: 12345,
+      codecName: 'h264',
+      pixFmt: 'yuvj420p',
+      colorRange: 'pc',
+      frameCount: 119,
+    },
+    engine: 'modnet',
+    licenseNotice: 'Apache-2.0',
+  });
+  const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+  assert.equal(meta.sourceVideo.frameCount, 120, 'sourceVideo.frameCount 必须等于源片 probedFrames');
+  assert.equal(meta.matteVideo.frameCount, 119, 'matteVideo.frameCount 必须等于输出 verifiedOut.frameCount');
 });
 
 test('PM-META: §3.3 全部 29 个错误码 100% 逐码实测断言覆盖核验', () => {

@@ -81,12 +81,14 @@ bright = np.full((64, 64), 0.9, dtype=np.float32)
 sm_cut, is_cut = mw.adaptive_ema_step(moved, bright, np.ones((64, 64), dtype=np.float32), np.zeros((64, 64), dtype=np.float32), 0.65)
 assert is_cut and np.allclose(sm_cut, moved), "切镜未重置 EMA"
 
-# Fast Guided Filter 上采样回原尺寸且值域合法
+# Fast Guided Filter 上采样回原尺寸且值域合法（含 radius=4 与 radius=0 零弃用警告）
 gf = mw.fast_guided_filter(luma, moved, np.full((128, 128), 0.5, dtype=np.float32), radius=4)
 assert gf.shape == (128, 128) and float(gf.min()) >= 0.0 and float(gf.max()) <= 1.0
+gf0 = mw.fast_guided_filter(luma, moved, np.full((128, 128), 0.5, dtype=np.float32), radius=0)
+assert gf0.shape == (128, 128) and float(gf0.min()) >= 0.0 and float(gf0.max()) <= 1.0
 print(json.dumps({"ok": True, "varRaw": var_raw, "varSm": var_sm}))
 `;
-  const opOut = JSON.parse(execFileSync(venv.pythonBin, ['-I', '-B', '-c', pyCheck], { encoding: 'utf8', windowsHide: true }));
+  const opOut = JSON.parse(execFileSync(venv.pythonBin, ['-I', '-B', '-W', 'error::DeprecationWarning', '-c', pyCheck], { encoding: 'utf8', windowsHide: true }));
   assert.equal(opOut.ok, true);
 
   // 2) warm 真推理自检
@@ -153,12 +155,29 @@ im.save(${JSON.stringify(sampleImg)}, format="PNG")
   assert.equal(rBi.model, 'birefnet-lite');
   verifyRgbaPngOutput(outBi, { expectedWidth: 384, expectedHeight: 512 });
 
-  // ② MODNet 图片档
+  // ② MODNet 图片档（带 --guided-radius 0 验证无 Pillow DeprecationWarning）
   const outMo = path.join(tmp, 'subject-mo.png');
-  const rMo = runImage({ input: sampleImg, out: outMo, model: 'modnet', home: MATTING_HOME });
+  const rMo = runImage({ input: sampleImg, out: outMo, model: 'modnet', guidedRadius: 0, home: MATTING_HOME });
   assert.equal(rMo.ok, true);
   assert.equal(rMo.model, 'modnet');
   verifyRgbaPngOutput(outMo, { expectedWidth: 384, expectedHeight: 512 });
+
+  // ②b birefnet-lite 静态 1024 模型拒绝 --infer-size 512（worker 与 CLI 双层必拒，不静默升 1024）
+  assert.throws(
+    () => runImage({ input: sampleImg, out: path.join(tmp, 'bad-bi-512.png'), model: 'birefnet-lite', inferSize: '512', home: MATTING_HOME }),
+    (err) => err && err.code === 'MATTING_BAD_ARGS',
+  );
+  assert.throws(
+    () => execFileSync(venv.pythonBin, [
+      '-I', '-B', '-W', 'error::DeprecationWarning', WORKER_SCRIPT_PATH, 'image',
+      '--model-id', 'birefnet-lite',
+      '--model-path', path.join(MATTING_HOME, 'models', 'birefnet_lite_fp16.onnx'),
+      '--input', sampleImg,
+      '--out', path.join(tmp, 'bad-worker-512.png'),
+      '--infer-size', '512',
+    ], { encoding: 'utf8', windowsHide: true }),
+    /MATTING_BAD_ARGS/,
+  );
 
   // ③ auto + --mask-out
   const outAuto = path.join(tmp, 'subject-auto.png');
