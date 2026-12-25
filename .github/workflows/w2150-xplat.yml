@@ -80,7 +80,7 @@ jobs:
               console.error('FFmpeg >= 5.1 or required codecs missing');
               process.exit(1);
             }
-            const filters = execFileSync(mt.ffmpeg, ['-hide_banner', '-filters'], { encoding: 'utf8', windowsHide: true });
+            const filters = execFileSync(mt.ffmpegBin, ['-hide_banner', '-filters'], { encoding: 'utf8', windowsHide: true });
             if (!/\bass\b/.test(filters)) {
               console.error('FFmpeg libass (ass) filter missing');
               process.exit(1);
