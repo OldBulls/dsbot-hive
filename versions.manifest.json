@@ -1,6 +1,6 @@
 {
-  "skillVersion": "2.18.0",
-  "updatedAt": "2026-12-25",
+  "skillVersion": "2.19.0",
+  "updatedAt": "2026-12-26",
   "workbenchSchema": {
     "current": 2,
     "readable": [
@@ -90,11 +90,11 @@
     "autostart": "1.3.6",
     "kbEngineConfig": "1.3.6",
     "posterStarter": "2.10.1",
-    "videoComponents": "2.7.1",
+    "videoComponents": "2.8.0",
     "webClipperDefault": "1.3.6"
   },
   "botRosterVersion": "3.6.0",
-  "skillLockRevision": "2026-12-25",
+  "skillLockRevision": "2026-12-26",
   "upgradeOrder": [
     "P0-backup-and-preflight",
     "P1-host-dsh-dsbot-runtime",

@@ -1,12 +1,12 @@
 # 自研原创视频组件与机制沉淀区（`original/`）
 
-新增原语在 `original/primitives/`，与 16 张机制卡镜像配套，产品推荐目录仍为 46 项。
+新增原语在 `original/primitives/`（4 枚随 16 张机制卡镜像配套 + 5 枚 `v0.7.0` 双栈纯代码原语及 `remotion-adapter.mjs`），产品推荐目录升级为 **`v0.7.0` 共 51 项**。
 
 本目录用于索引并沉淀团队 100% 洁净室原创（`MIT` 许可、零第三方受限素材）的参数化视频机制与纯代码原语。
 
 ## 1. 目录边界、单一事实源与单向只读镜像约定
 
-> 本目录含 16 张静音机制卡镜像、四个新增原语、共享布局与 MIT 许可。另含独立的 neo-editorial-flow 组件。
+> 本目录含 16 张静音机制卡镜像、9 个原创原语（4 个机制卡配套原语 + 5 个 `v0.7.0` 双栈原语）、共享布局 `stage.mjs`、双栈适配器 `remotion-adapter.mjs` 与 MIT 许可。另含独立的 neo-editorial-flow 组件。
 
 为避免技能仓库与长期组件库双头维护产生分叉，首批自研机制与参考原语以已安装的正式技能 `director-cut-studio` 为**唯一编辑真源**：
 
@@ -36,3 +36,17 @@
 | `computeWorkloadState / renderWorkloadMarkup` | 全天模式按人工分钟数除以 1440 显示时长占比，12 像素标记独立于比例。自动轨仅用于覆盖全天的管线。压缩模式接收 4–7 行与显式新旧用时，不推算或补写业务数字。并发 1–8 层，静止窗从 `freezeFrom30` 起至少 36 帧。 |
 
 竖屏 1080×1920，核心区横向 116–924，地图纵向 220–1440，底部至少留 380 像素。横屏 1920×1080，关键文案避开右下角 420×220。无内置音乐、字幕或播放进度条。按每秒 30 帧标记的停顿时长由宿主排片保留。纯文本原创 MIT，署名见primitives/LICENSE。
+
+## 六、五枚双栈纯代码原语（`v0.7.0`）与 `remotion-adapter.mjs`
+
+| 组件 ID | 入口文件 | 导出函数 | 核心机制与边界 |
+|---|---|---|---|
+| `blind-slot-reveal-matrix` | `primitives/blind-slot-reveal-matrix.mjs` | `computeBlindSlotMatrixState` / `renderBlindSlotMatrixMarkup` | 3–5 盲盒槽，每槽间隔 `>=0.9s`，10 帧高斯模糊消散显影 + 焦点描边交棒 |
+| `strike-to-rulebook-ledger` | `primitives/strike-to-rulebook-ledger.mjs` | `computeStrikeRulebookState` / `renderStrikeRulebookMarkup` | 2–4 误区横划 + 防重叠退位 + 右侧/下方手册收纳与计数跳字 |
+| `wallclock-milestone-sprint` | `primitives/wallclock-milestone-sprint.mjs` | `computeWallclockSprintState` / `renderWallclockSprintMarkup` | 4–6 节点真实壁钟跨午夜解缠算差值 + 矢量微卡 + 总耗时方括号 |
+| `detour-vs-direct-path-stage` | `primitives/detour-vs-direct-path-stage.mjs` | `computeDetourDirectState` / `renderDetourDirectMarkup` | 2–4 中转绕行曲线原位 25% 压暗对照 + 12 帧主色直达箭线（零外部耦合） |
+| `synced-excerpt-metric-plaque` | `primitives/synced-excerpt-metric-plaque.mjs` | `computeSyncedExcerptState` / `renderSyncedExcerptMarkup` | 必填 `sourceCitation` 诚实门禁 + 跨行荧光笔刷擦亮 + 等宽读数牌同步滚数 |
+
+- **双栈挂载（`original/primitives/remotion-adapter.mjs`）**：
+  - **HyperFrames**：`mountHyperFramesPrimitive(el, 'blind-slot-reveal-matrix', inputs, skin)` 返回 `{ renderAtFrame(f), renderAtSec(s), freezeFrom30 }`；
+  - **Remotion**：`bindRemotionPrimitives({ createElement, useCurrentFrame, useVideoConfig })` 注入宿主 React/Remotion 钩子，零外部包硬编码，自动按 `width/height` 推导 `16:9` / `9:16`。

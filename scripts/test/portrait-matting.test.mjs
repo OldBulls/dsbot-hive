@@ -1008,12 +1008,12 @@ test('PM-A20: 推理截断/缺回执、编码失败、三格式伪输出负例�
   assert.equal(fs.readdirSync(tmp).filter((f) => f.includes('.part.')).length, 0, '超时后不得残留 .part 临时文件');
 });
 
-test('PM-A21: SKILL.lock 锁定 director-cut-studio v0.7.0 与 skill-guard 自检通过', () => {
+test('PM-A21: SKILL.lock 锁定 director-cut-studio v0.7.1 与 skill-guard 自检通过', () => {
   const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'SKILL.lock'), 'utf8'));
   const dcs = lock.sources.find((s) => s.id === 'director-cut-studio');
   assert.ok(dcs);
-  assert.equal(dcs.pinnedCommitSha, '0f3972df553b4c2bb1e8a7d3113d785f4f0b8841');
-  assert.equal(dcs.tarballSha256, 'fe0defd93d352ed422f44d9c2025be0d5cd50ce581ff694bbac4cae796fba6b3');
+  assert.equal(dcs.pinnedCommitSha, '89381ff76f2714e03892acb2f34d229221b43573');
+  assert.equal(dcs.tarballSha256, 'a5485163d44fd9e58e809cccb8f8b3f7c72c6f7e655664a61716f7aadf0d08ad');
 
   const rGuard = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'skill-guard.mjs'), '--self-check'], { encoding: 'utf8', cwd: ROOT, windowsHide: true });
   assert.equal(rGuard.status, 0, rGuard.stderr || rGuard.stdout);

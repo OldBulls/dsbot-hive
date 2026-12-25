@@ -654,11 +654,11 @@ test('BS-A16: 跨仓同构 baseline 契约闭环（如本机存在 director-cut-
 test('BS-A19: SKILL.lock + bundled-router.mjs + versions.manifest + skill-guard 四联锁硬验收', () => {
   const lock = JSON.parse(fs.readFileSync(path.join(ROOT, 'SKILL.lock'), 'utf8'));
   const dcs = lock.sources.find((s) => s.id === 'director-cut-studio');
-  assert.equal(dcs.pinnedCommitSha, '0f3972df553b4c2bb1e8a7d3113d785f4f0b8841');
-  assert.equal(dcs.tarballSha256, 'fe0defd93d352ed422f44d9c2025be0d5cd50ce581ff694bbac4cae796fba6b3');
+  assert.equal(dcs.pinnedCommitSha, '89381ff76f2714e03892acb2f34d229221b43573');
+  assert.equal(dcs.tarballSha256, 'a5485163d44fd9e58e809cccb8f8b3f7c72c6f7e655664a61716f7aadf0d08ad');
 
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'versions.manifest.json'), 'utf8'));
-  assert.equal(manifest.skillVersion, '2.18.0');
+  assert.equal(manifest.skillVersion, '2.19.0');
   assert.equal(manifest.skillLockRevision, lock.generatedAt);
   assert.ok(manifest.opsTooling.bilingualSubtitles);
 

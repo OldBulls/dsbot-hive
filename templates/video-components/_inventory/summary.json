@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-18",
+  "generatedAt": "2026-12-26",
   "libraryRoot": "视频组件库",
   "totalsBySource": {
     "director-cut-studio-original": {
@@ -23,6 +23,15 @@
       "totalFilesInDir": 12,
       "binaryMediaIncluded": 0,
       "breakdown": "4 个自编 MIT 通用 React/Remotion 静音动效组件（CardWallBackdrop / NodeConvergeFlow / BigNumberHighlight / StepPillProgress），配 4 套皮肤、9:16 与 16:9 双画幅纯中性示例、共享 helper SHA-256 完整性校验及 node --test 单测；已完成库外 9:16 + 16:9 真实渲染与审帧验证，并经 2026-12-17 W453 独立对抗审计三次复审通过后正式转正为 ready-render-verified"
+    },
+    "original-cleanroom-primitives": {
+      "license": "MIT",
+      "attribution": "Copyright (c) 2026 OldBulls",
+      "catalogedComponentsCount": 5,
+      "renderVerifiedComponents": 5,
+      "totalAddedFilesInDir": 7,
+      "binaryMediaIncluded": 0,
+      "breakdown": "5 个零依赖双栈（HyperFrames + Remotion）原创 MIT 静音原语（blind-slot-reveal-matrix / strike-to-rulebook-ledger / wallclock-milestone-sprint / detour-vs-direct-path-stage / synced-excerpt-metric-plaque）+ 双栈适配器 remotion-adapter.mjs + 单测 primitives-v2190.test.mjs；16:9/9:16 三阶段关键帧、末态 +36f 像素恒等、4 套皮肤交叉与 4x Lanczos 放大视觉验收全部通过，纳入 catalog.json v0.7.0（共 51 条）"
     },
     "video-shotcraft": {
       "commit": "a05b9b1",

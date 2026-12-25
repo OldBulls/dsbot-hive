@@ -27,4 +27,5 @@ upgrade-smoke-pass.test.mjs
 upgrade-workbench.test.mjs
 vault-protection.test.mjs
 video-deps.test.mjs
+video-flywheel-sync.test.mjs
 win-native-flags.test.mjs

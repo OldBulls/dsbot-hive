@@ -149,6 +149,13 @@ const REQUIRED_SKILL_FILES = [
   'scripts/lib/subtitles/ir-builder.mjs',
   'scripts/lib/subtitles/exporters.mjs',
   'scripts/lib/subtitles/ffmpeg-burn.mjs',
+  'templates/video-components/original/primitives/blind-slot-reveal-matrix.mjs',
+  'templates/video-components/original/primitives/strike-to-rulebook-ledger.mjs',
+  'templates/video-components/original/primitives/wallclock-milestone-sprint.mjs',
+  'templates/video-components/original/primitives/detour-vs-direct-path-stage.mjs',
+  'templates/video-components/original/primitives/synced-excerpt-metric-plaque.mjs',
+  'templates/video-components/original/primitives/remotion-adapter.mjs',
+  'templates/video-components/original/primitives/tests/primitives-v2190.test.mjs',
 ];
 
 const REQUIRED_VAULT_DIRS = [
@@ -254,7 +261,7 @@ function canonicalFileSha256(filePath, fsMod = fs) {
 }
 
 /**
- * 100% 只读检查：核对本机 templates/video-components/ 46 目录（v0.6.0）与 157 镜头卡索引完整性，
+ * 100% 只读检查：核对本机 templates/video-components/ 51 目录（v0.7.0）与 157 镜头卡索引完整性，
  * 若本机已安装真实 director-cut-studio，进一步交叉核验其 assets/official-catalog-hashes.json 白名单哈希一致性。
  */
 export function checkVideoFlywheelAssetSync({
@@ -277,7 +284,7 @@ export function checkVideoFlywheelAssetSync({
   if (missingFiles.length > 0) {
     return {
       id: 'videoFlywheelSync',
-      title: '视频组件库 46+157 资产与双端哈希同步',
+      title: '视频组件库 51+157 资产与双端哈希同步',
       status: 'missing',
       autoFixable: true,
       detail: `技能目录缺少视频推荐核心资产：${missingFiles.join('、')}`,
@@ -294,7 +301,7 @@ export function checkVideoFlywheelAssetSync({
   } catch (err) {
     return {
       id: 'videoFlywheelSync',
-      title: '视频组件库 46+157 资产与双端哈希同步',
+      title: '视频组件库 51+157 资产与双端哈希同步',
       status: 'misconfigured',
       autoFixable: false,
       detail: `视频组件库 JSON 损坏无法解析：${err.message}`,
@@ -306,13 +313,13 @@ export function checkVideoFlywheelAssetSync({
   const catVersion = String(catInfo.data?.version || '');
   const catCount = Array.isArray(catInfo.data?.components) ? catInfo.data.components.length : 0;
   const idxCount = Array.isArray(idxInfo.data?.items) ? idxInfo.data.items.length : 0;
-  if (catVersion !== '0.6.0' || catCount !== 46 || idxCount !== 157) {
+  if (catVersion !== '0.7.0' || catCount !== 51 || idxCount !== 157) {
     return {
       id: 'videoFlywheelSync',
-      title: '视频组件库 46+157 资产与双端哈希同步',
+      title: '视频组件库 51+157 资产与双端哈希同步',
       status: 'misconfigured',
       autoFixable: true,
-      detail: `视频组件库版本或条目数异常（catalog=${catVersion}/${catCount}条，shot-cards=${idxCount}条，期望 0.6.0/46 与 157）`,
+      detail: `视频组件库版本或条目数异常（catalog=${catVersion}/${catCount}条，shot-cards=${idxCount}条，期望 0.7.0/51 与 157）`,
       fix: '先核对独立制品与对应能力，缺件时保护现场，逐项预演。',
       evidence: { vcDir, catVersion, catCount, idxCount, syncedWithDcs: false },
     };
@@ -328,10 +335,10 @@ export function checkVideoFlywheelAssetSync({
   if (!resolvedDcs) {
     return {
       id: 'videoFlywheelSync',
-      title: '视频组件库 46+157 资产与双端哈希同步',
+      title: '视频组件库 51+157 资产与双端哈希同步',
       status: 'ok',
       autoFixable: false,
-      detail: `本地 46 组件（v0.6.0）与 157 镜头卡索引齐全；可选技能 director-cut-studio 尚未安装（不影响底座运行）`,
+      detail: `本地 51 组件（v0.7.0）与 157 镜头卡索引齐全；可选技能 director-cut-studio 尚未安装（不影响底座运行）`,
       fix: '',
       evidence: {
         vcDir,
@@ -349,10 +356,10 @@ export function checkVideoFlywheelAssetSync({
     if (!fsMod.existsSync(gateScriptPath)) {
       return {
         id: 'videoFlywheelSync',
-        title: '视频组件库 46+157 资产与双端哈希同步',
+        title: '视频组件库 51+157 资产与双端哈希同步',
         status: 'ok',
         autoFixable: false,
-        detail: `本地 46 组件（v0.6.0）与 157 镜头卡索引齐全（已跳过未展开脚本的 director-cut-studio 目录校验）`,
+        detail: `本地 51 组件（v0.7.0）与 157 镜头卡索引齐全（已跳过未展开脚本的 director-cut-studio 目录校验）`,
         fix: '',
         evidence: {
           vcDir,
@@ -366,10 +373,10 @@ export function checkVideoFlywheelAssetSync({
     }
     return {
       id: 'videoFlywheelSync',
-      title: '视频组件库 46+157 资产与双端哈希同步',
+      title: '视频组件库 51+157 资产与双端哈希同步',
       status: 'misconfigured',
       autoFixable: true,
-      detail: `检测到旧版 director-cut-studio（缺少 assets/official-catalog-hashes.json 白名单），与当前 2.4.0 视频组件库不同步`,
+      detail: `检测到旧版 director-cut-studio（缺少 assets/official-catalog-hashes.json 白名单），与当前 2.19.0 视频组件库不同步`,
       fix: `node ${quoteArg(path.join(absSkill, 'scripts', 'install-skills.mjs'))} --only director-cut-studio --force`,
       evidence: {
         vcDir,
@@ -388,7 +395,7 @@ export function checkVideoFlywheelAssetSync({
   } catch (err) {
     return {
       id: 'videoFlywheelSync',
-      title: '视频组件库 46+157 资产与双端哈希同步',
+      title: '视频组件库 51+157 资产与双端哈希同步',
       status: 'misconfigured',
       autoFixable: true,
       detail: `director-cut-studio 白名单文件损坏：${err.message}`,
@@ -405,7 +412,7 @@ export function checkVideoFlywheelAssetSync({
   if (!catMatched || !idxMatched) {
     return {
       id: 'videoFlywheelSync',
-      title: '视频组件库 46+157 资产与双端哈希同步',
+      title: '视频组件库 51+157 资产与双端哈希同步',
       status: 'misconfigured',
       autoFixable: true,
       detail: `dsbot-hive 视频资产哈希与本机 director-cut-studio 白名单不一致（catalog=${catMatched ? '一致' : '失配'}，shot-index=${idxMatched ? '一致' : '失配'}）`,
@@ -425,10 +432,10 @@ export function checkVideoFlywheelAssetSync({
 
   return {
     id: 'videoFlywheelSync',
-    title: '视频组件库 46+157 资产与双端哈希同步',
+    title: '视频组件库 51+157 资产与双端哈希同步',
     status: 'ok',
     autoFixable: false,
-    detail: `46 组件（v0.6.0）与 157 镜头卡索引 Canonical JSON SHA-256 与 director-cut-studio 白名单 100% 同步`,
+    detail: `51 组件（v0.7.0）与 157 镜头卡索引 Canonical JSON SHA-256 与 director-cut-studio 白名单 100% 同步`,
     fix: '',
     evidence: {
       vcDir,

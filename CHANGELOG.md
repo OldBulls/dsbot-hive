@@ -2,6 +2,15 @@
 
 本文件记录 `dsbot-hive` 的版本演进。版本号遵循 SemVer；每条必须写明「课次 ↔ 版本」兼容性，避免升级打断在读学员。
 
+## 2.19.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
+
+新增 5 枚 100% 洁净室原创 MIT 双栈（HyperFrames + Remotion）视频组件原语与双栈适配器，视频组件目录升级至 `v0.7.0`（51 组件 + 157 镜头卡）：
+- 新增 `templates/video-components/original/primitives/` 7 份纯文本零依赖 `.mjs` 文件（保持 `stage.mjs` 逐字节零改动）：`blind-slot-reveal-matrix.mjs`（盲盒空槽·挂词模糊揭晓矩阵）、`strike-to-rulebook-ledger.mjs`（误区划线·动态收纳规范手册）、`wallclock-milestone-sprint.mjs`（真实壁钟·跨午夜里程碑总耗时冲刺轨）、`detour-vs-direct-path-stage.mjs`（绕行旧路径 vs 直线捷径空间对照台，零外部耦合）、`synced-excerpt-metric-plaque.mjs`（文献微倾划词·荧光笔刷联动滚数铭牌，强制 `sourceCitation` 数据诚实门禁）、`remotion-adapter.mjs`（HyperFrames + Remotion 双栈零外部导入适配器）与 `tests/primitives-v2190.test.mjs`；`templates/video-components/` 纯净文件数由 `400` 升至 `407`。
+- 升级 `templates/video-components/catalog.json` 至 `v0.7.0`（`51` 组件：`38 MIT + 13 Apache-2.0`，`39` 项文件级 SHA-256 + `4` 项共享 helper SHA-256，全量 `51/51` 10 键 `recommendProfile`），同步更新 `sequence-recipes.json`、离线展厅 `showcase/index.html`（`55` 项 / `208` 唯一 ID / `76` 预览不变 / 100% 简体中文标签）与组件库文档。
+- 升级 `scripts/build-shot-index.mjs`（导出 `HIVE_CATALOG_51_PRESET` 与 `LOCAL_CATALOG_51_PRESET` 双端显式预设、支持 `--catalog-preset <hive-51|local-51>`、多源去重 `sharedHelperSha256` 校验与 `original/primitives/` CSS 3D 扫描）、`scripts/release-bundle.mjs`（门禁 4 更新至 `51/39/4/157`）、`scripts/upgrade-audit.mjs`（`REQUIRED_SKILL_FILES` 补齐 7 文件、`videoFlywheelSync` 升级至 `0.7.0/51/157`）、`scripts/incremental-verify.mjs`（新增 `w2195-video-components-suite` 与独立分流 `w2195-video-components-render`）及轨道 2 真机断网无头渲染脚本 `scripts/test/video-components-v2190-render.mjs`。
+- 同步升级 `SKILL.lock` 中 `director-cut-studio` 至正式版 `v0.7.1`（`89381ff7`，白名单新增 `dsbot-hive-video-components-51` 并保留 `12/42/46` 向后兼容）及 `scripts/lib/bundled-router.mjs` 锁表哈希、`PM-A21` / `BS-A19` 联锁断言；`scripts/test/xplat/core-tests.txt` 纳入 `video-flywheel-sync.test.mjs`（31 文件基线），同步更新 `versions.manifest.json`（`videoComponents: 2.8.0`）、`SKILL.md`、`references/{25,27,28}`、四语 `README*.md`、`scripts/upgrade-inventory.json`（`102` 能力 / `1,113` 文件）与 `scripts/update.mjs` 封印。
+schema 2 不升；index.sqlite user_version 2 不变；`upgrade_from` 增 2.18.0；本版不投放预览。
+
 ## 2.18.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
 
 新增外置按需可选能力「英文识别与中英双语字幕」：

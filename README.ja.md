@@ -290,12 +290,12 @@
 | **6つのプラットフォームでの下書き確認（2.7.0）** | [分冊 04j](references/04j-platform-visual-specs.md)に沿って媒体別の表紙を準備します。[分冊 31](references/31-draft-prefill-and-verify.md)の手順で下書きを保存し、再読み込みして本文と画像を確認します。最終確認と公開はご本人が行います。 |
 | **似たスキルの選び方（2.7.0）** | [分冊 32](references/32-skill-collaboration-and-selection.md)では、原稿を修正するスキルを一つに絞り、確認役を最大一つだけ選ぶ方法を紹介します。検査に通らなければ修正に戻します。 |
 | **豆包 CLI による再確認（2.8.0）** | [分冊 33](references/33-doubao-cli-second-opinion.md)でログインと参考動画の分析後の確認手順を紹介します。初期設定はオフで、品質判定には使用しません。 |
-| 執筆とカット選択（2.9.0）| [文章の組み立て](references/34-copy-atomic-blocks.md)・[抖音の文字起こしと分析](references/35-douyin-video-deconstruct.md)・[オフライン展示室](templates/video-components/showcase/index.html)。46 個の部品と 157 枚のカットカードを手動または AI で選択。 |
+| 執筆とカット選択（2.9.0 / 2.19.0）| [文章の組み立て](references/34-copy-atomic-blocks.md)・[抖音の文字起こしと分析](references/35-douyin-video-deconstruct.md)・[オフライン展示室](templates/video-components/showcase/index.html)。51 個の部品と 157 枚のカットカードを手動または AI で選択。 |
 | ローカルエージェントの読み取り専用設定 | [`local-cli-sandbox.mjs --probe`](references/36-local-cli-sandbox-readonly.md) |
 | 需要の見極め、比較対象の選定と成長の振り返り（必要時のみ） | [第37章と3つのテンプレート](references/37-demand-calibration-and-benchmark-gate.md) |
 | 動画の処理環境を確認（2.9.1、必要時のみ） | [第38章 · オフラインでの再確認と任意の文字認識](references/38-video-extraction-deps.md) |
 | 中国語原稿の推敲 (2.10.0) | [`zh-draft-polish`](references/30-content-visual-skill-pack.md) · 一つの担当で修正し、自動比較後に意味を確認。組版のみの場合は原文を維持 |
-| **動画 QA ゲート・読取専用推薦＆深掘りフライホイール（任意）** | 内蔵 `video-render-audio-qa` 出稿品質ゲート SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、製品 7 拍 A/B-Roll 推薦＆L0 オフライン深掘りガイド（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）および商用準拠コンポーネント庫 `templates/video-components/`（46 件 `v0.6.0` + Apache-2.0 ショットカード索引 157 枚、`director-cut-studio v0.7.0` 連携） |
+| **動画 QA ゲート・読取専用推薦＆深掘りフライホイール（任意）** | 内蔵 `video-render-audio-qa` 出稿品質ゲート SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、製品 7 拍 A/B-Roll 推薦＆L0 オフライン深掘りガイド（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）および商用準拠コンポーネント庫 `templates/video-components/`（51 件 `v0.7.0`：38 MIT + 13 Apache-2.0、双スタック原語 5 件＋`remotion-adapter.mjs`＋Apache-2.0 ショットカード索引 157 枚、`director-cut-studio v0.7.1` 連携） |
 | **英語認識と中英二言語字幕（2.18.0・任意）** | MIT `faster-whisper` 単語レベル文字起こし（[`references/29-local-transcription.md`](references/29-local-transcription.md)）＋ゼロ依存の確定的な二言語改行・多形式書き出し・FFmpeg ASS 焼き込み（[`references/41-bilingual-subtitles.md`](references/41-bilingual-subtitles.md)） |
 
 <details>

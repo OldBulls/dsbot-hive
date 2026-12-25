@@ -784,20 +784,76 @@ export function verifyShotCardsIndex({ vcDir = DEFAULT_VC_DIR, indexPath = '' } 
   };
 }
 
-export const EXPECTED_CATALOG_VERSION = '0.6.0';
-export const EXPECTED_CATALOG_COUNT = 46;
-export const EXPECTED_FILE_SHA_COUNT = 34;
+export const EXPECTED_CATALOG_VERSION = '0.7.0';
+export const EXPECTED_CATALOG_COUNT = 51;
+export const EXPECTED_FILE_SHA_COUNT = 39;
+
 export const REQUIRED_ORIGINAL_FLOW_IDS = Object.freeze([
   'original-p1-card-wall-backdrop',
   'original-p1-node-converge-flow',
   'original-p1-big-number-highlight',
   'original-p1-step-pill-progress',
 ]);
+export const REQUIRED_LOCAL_P0_PRIMITIVE_IDS = Object.freeze([
+  'bento-map-hub-navigator',
+  'persistent-stepper-workspace',
+  'hook-wall-claim-proof-opener',
+  'human-auto-workload-ledger',
+]);
+export const REQUIRED_ORIGINAL_PRIMITIVES_V2190_IDS = Object.freeze([
+  'blind-slot-reveal-matrix',
+  'strike-to-rulebook-ledger',
+  'wallclock-milestone-sprint',
+  'detour-vs-direct-path-stage',
+  'synced-excerpt-metric-plaque',
+]);
+
 export const REQUIRED_ORIGINAL_FLOW_HELPERS = Object.freeze([
   'original/neo-editorial-flow/src/flow-math.ts',
   'original/neo-editorial-flow/src/tokens.ts',
 ]);
-export const EXPECTED_HELPER_SHA_COUNT = REQUIRED_ORIGINAL_FLOW_HELPERS.length;
+export const REQUIRED_ORIGINAL_PRIMITIVES_HELPERS = Object.freeze([
+  'original/primitives/stage.mjs',
+  'original/primitives/remotion-adapter.mjs',
+]);
+export const EXPECTED_HELPER_SHA_COUNT =
+  REQUIRED_ORIGINAL_FLOW_HELPERS.length + REQUIRED_ORIGINAL_PRIMITIVES_HELPERS.length;
+
+export const HIVE_CATALOG_51_PRESET = Object.freeze({
+  expectedVersion: '0.7.0',
+  expectedCount: 51,
+  expectedFileShaCount: 39,
+  expectedShaCount: 39,
+  expectedHelperCount: 4,
+  requiredOriginalIds: Object.freeze([
+    ...REQUIRED_ORIGINAL_FLOW_IDS,
+    ...REQUIRED_ORIGINAL_PRIMITIVES_V2190_IDS,
+  ]),
+  requiredHelperGroups: Object.freeze({
+    'original-neo-editorial-flow': REQUIRED_ORIGINAL_FLOW_HELPERS,
+    'original-cleanroom-primitives': REQUIRED_ORIGINAL_PRIMITIVES_HELPERS,
+  }),
+});
+
+export const LOCAL_CATALOG_51_PRESET = Object.freeze({
+  expectedVersion: '0.5.0',
+  expectedCount: 51,
+  expectedFileShaCount: 39,
+  expectedShaCount: 39,
+  expectedHelperCount: 2,
+  requiredOriginalIds: Object.freeze([
+    ...REQUIRED_LOCAL_P0_PRIMITIVE_IDS,
+    ...REQUIRED_ORIGINAL_PRIMITIVES_V2190_IDS,
+  ]),
+  requiredHelperGroups: Object.freeze({
+    'original-cleanroom-primitives': REQUIRED_ORIGINAL_PRIMITIVES_HELPERS,
+  }),
+});
+
+export const CATALOG_VERIFY_PRESETS = Object.freeze({
+  'hive-51': HIVE_CATALOG_51_PRESET,
+  'local-51': LOCAL_CATALOG_51_PRESET,
+});
 
 // 随包锁与产品推荐目录独立，文件缺失或漂移时同时阻断投影和发版。
 export function verifyMechanismBundle(vcDir) {
@@ -833,10 +889,46 @@ export function verifyMechanismBundle(vcDir) {
 export function verifyCatalog({
   vcDir = DEFAULT_VC_DIR,
   catalogPath = '',
-  expectedVersion = EXPECTED_CATALOG_VERSION,
-  expectedCount = EXPECTED_CATALOG_COUNT,
-  expectedShaCount = EXPECTED_FILE_SHA_COUNT,
+  preset = '',
+  expectedVersion,
+  expectedCount,
+  expectedFileShaCount,
+  expectedShaCount,
+  expectedHelperCount,
+  requiredOriginalIds,
+  requiredHelperGroups,
 } = {}) {
+  const basePreset = preset ? CATALOG_VERIFY_PRESETS[preset] : HIVE_CATALOG_51_PRESET;
+  if (preset && !basePreset) {
+    return {
+      ok: false,
+      version: null,
+      componentCount: 0,
+      transitionIds: [],
+      true3dCount: 0,
+      shaVerifiedCount: 0,
+      helperShaVerifiedCount: 0,
+      errors: [`Unknown verifyCatalog preset: ${JSON.stringify(preset)}`],
+    };
+  }
+  const effVersion = expectedVersion !== undefined ? expectedVersion : basePreset.expectedVersion;
+  const effCount = expectedCount !== undefined ? expectedCount : basePreset.expectedCount;
+  const effShaCount =
+    expectedFileShaCount !== undefined
+      ? expectedFileShaCount
+      : expectedShaCount !== undefined
+        ? expectedShaCount
+        : basePreset.expectedFileShaCount;
+  const effHelperCount =
+    expectedHelperCount !== undefined ? expectedHelperCount : basePreset.expectedHelperCount;
+  const effRequiredIds =
+    requiredOriginalIds !== undefined ? requiredOriginalIds : basePreset.requiredOriginalIds;
+  const rawGroups =
+    requiredHelperGroups !== undefined ? requiredHelperGroups : basePreset.requiredHelperGroups;
+  const effHelperGroups = Array.isArray(rawGroups)
+    ? rawGroups
+    : Object.entries(rawGroups || {});
+
   const absVc = path.resolve(vcDir);
   const absCat = catalogPath ? path.resolve(catalogPath) : path.join(absVc, 'catalog.json');
   const errors = [];
@@ -854,12 +946,12 @@ export function verifyCatalog({
     return { ok: false, version: null, componentCount: 0, transitionIds: [], true3dCount: 0, shaVerifiedCount: 0, helperShaVerifiedCount: 0, errors: [`Invalid JSON in ${absCat}: ${err.message}`] };
   }
 
-  if (catObj.version !== expectedVersion) {
-    errors.push(`Expected catalog.json version "${expectedVersion}", got ${JSON.stringify(catObj.version ?? null)}`);
+  if (catObj.version !== effVersion) {
+    errors.push(`Expected catalog.json version "${effVersion}", got ${JSON.stringify(catObj.version ?? null)}`);
   }
   const comps = Array.isArray(catObj.components) ? catObj.components : [];
-  if (comps.length !== expectedCount) {
-    errors.push(`Expected ${expectedCount} catalog components, got ${comps.length}`);
+  if (comps.length !== effCount) {
+    errors.push(`Expected ${effCount} catalog components, got ${comps.length}`);
   }
 
   // 相机入口与六份依赖须同时匹配随包锁、目录和磁盘。
@@ -930,9 +1022,12 @@ export function verifyCatalog({
         errors.push(`catalog:${cid} sourcePath does not exist on disk: ${comp.sourcePath}`);
       } else {
         const rawBuf = fs.readFileSync(srcAbs);
-        if (String(comp.sourcePath).startsWith('original/neo-editorial-flow/src/')) {
+        if (
+          String(comp.sourcePath).startsWith('original/neo-editorial-flow/src/') ||
+          String(comp.sourcePath).startsWith('original/primitives/')
+        ) {
           const srcTxt = rawBuf.toString('utf8');
-          if (/preserve-3d|\bperspective\s*:/.test(srcTxt)) {
+          if (/preserve-3d|\bperspective\s*(?::|\()/.test(srcTxt)) {
             css3dInOriginal = true;
           }
         }
@@ -975,62 +1070,67 @@ export function verifyCatalog({
   }
 
   let helperShaVerifiedCount = 0;
-  if (expectedCount === EXPECTED_CATALOG_COUNT) {
-    for (const reqId of REQUIRED_ORIGINAL_FLOW_IDS) {
-      if (!seenIds.has(reqId)) {
-        errors.push(`Missing required original-neo-editorial-flow component: ${reqId}`);
+  for (const reqId of effRequiredIds) {
+    if (!seenIds.has(reqId)) {
+      errors.push(`Missing required original component: ${reqId}`);
+    }
+  }
+  const seenHelperPaths = new Set();
+  for (const [sourceKey, requiredHelpers] of effHelperGroups) {
+    const helperMap = catObj.sources?.[sourceKey]?.sharedHelperSha256;
+    if (!helperMap || typeof helperMap !== 'object' || Array.isArray(helperMap)) {
+      errors.push(`catalog.sources["${sourceKey}"] missing sharedHelperSha256 map`);
+      continue;
+    }
+    for (const reqHelper of requiredHelpers) {
+      if (!Object.prototype.hasOwnProperty.call(helperMap, reqHelper)) {
+        errors.push(`sources["${sourceKey}"].sharedHelperSha256 missing required helper: ${reqHelper}`);
       }
     }
-    const helperMap = catObj.sources?.['original-neo-editorial-flow']?.sharedHelperSha256;
-    if (!helperMap || typeof helperMap !== 'object' || Array.isArray(helperMap)) {
-      errors.push('catalog.sources["original-neo-editorial-flow"] missing sharedHelperSha256 map');
-    } else {
-      for (const reqHelper of REQUIRED_ORIGINAL_FLOW_HELPERS) {
-        if (!Object.prototype.hasOwnProperty.call(helperMap, reqHelper)) {
-          errors.push(`sharedHelperSha256 missing required helper: ${reqHelper}`);
-        }
+    for (const [relHelper, expectedHex] of Object.entries(helperMap)) {
+      if (
+        typeof relHelper !== 'string' ||
+        !relHelper ||
+        relHelper.includes('\\') ||
+        relHelper.includes('..') ||
+        path.isAbsolute(relHelper)
+      ) {
+        errors.push(`sharedHelperSha256 contains invalid relative path: ${JSON.stringify(relHelper)}`);
+        continue;
       }
-      for (const [relHelper, expectedHex] of Object.entries(helperMap)) {
-        if (
-          typeof relHelper !== 'string' ||
-          !relHelper ||
-          relHelper.includes('\\') ||
-          relHelper.includes('..') ||
-          path.isAbsolute(relHelper)
-        ) {
-          errors.push(`sharedHelperSha256 contains invalid relative path: ${JSON.stringify(relHelper)}`);
-          continue;
-        }
-        const absHelper = path.resolve(absVc, relHelper);
-        if (!absHelper.startsWith(absVc + path.sep)) {
-          errors.push(`sharedHelperSha256 path escapes video-components root: ${relHelper}`);
-          continue;
-        }
-        if (!fs.existsSync(absHelper)) {
-          errors.push(`sharedHelperSha256 file does not exist on disk: ${relHelper}`);
-          continue;
-        }
-        if (typeof expectedHex !== 'string' || !/^[a-f0-9]{64}$/.test(expectedHex)) {
-          errors.push(`sharedHelperSha256 entry "${relHelper}" missing valid 64-hex sha256`);
-          continue;
-        }
-        const diskHelperSha = sha256Buffer(fs.readFileSync(absHelper));
-        if (diskHelperSha !== expectedHex) {
-          errors.push(`shared helper sha256 mismatch on ${relHelper}`);
-        } else {
-          helperShaVerifiedCount += 1;
-        }
+      if (seenHelperPaths.has(relHelper)) {
+        errors.push(`Duplicate sharedHelperSha256 entry across sources: ${relHelper}`);
+        continue;
       }
-      if (helperShaVerifiedCount < EXPECTED_HELPER_SHA_COUNT) {
-        errors.push(
-          `Expected at least ${EXPECTED_HELPER_SHA_COUNT} verified sharedHelperSha256 entries, got ${helperShaVerifiedCount}`
-        );
+      seenHelperPaths.add(relHelper);
+      const absHelper = path.resolve(absVc, relHelper);
+      if (!absHelper.startsWith(absVc + path.sep)) {
+        errors.push(`sharedHelperSha256 path escapes video-components root: ${relHelper}`);
+        continue;
+      }
+      if (!fs.existsSync(absHelper) || !fs.lstatSync(absHelper).isFile()) {
+        errors.push(`sharedHelperSha256 file does not exist or is symlink on disk: ${relHelper}`);
+        continue;
+      }
+      if (typeof expectedHex !== 'string' || !/^[a-f0-9]{64}$/.test(expectedHex)) {
+        errors.push(`sharedHelperSha256 entry "${relHelper}" missing valid 64-hex sha256`);
+        continue;
+      }
+      const diskHelperSha = sha256Buffer(fs.readFileSync(absHelper));
+      if (diskHelperSha !== expectedHex) {
+        errors.push(`shared helper sha256 mismatch on ${relHelper}`);
+      } else {
+        helperShaVerifiedCount += 1;
       }
     }
   }
-
-  if (expectedShaCount !== null && expectedShaCount !== undefined && shaVerifiedCount !== expectedShaCount) {
-    errors.push(`Expected ${expectedShaCount} verified file-backed sha256 entries, got ${shaVerifiedCount}`);
+  if (effHelperCount !== null && effHelperCount !== undefined && helperShaVerifiedCount < effHelperCount) {
+    errors.push(
+      `Expected at least ${effHelperCount} verified sharedHelperSha256 entries, got ${helperShaVerifiedCount}`
+    );
+  }
+  if (effShaCount !== null && effShaCount !== undefined && shaVerifiedCount !== effShaCount) {
+    errors.push(`Expected ${effShaCount} verified file-backed sha256 entries, got ${shaVerifiedCount}`);
   }
 
   return {
@@ -1049,7 +1149,7 @@ export function verifyCatalog({
 export const verifyCatalog42 = verifyCatalog;
 
 function parseCliArgs(argv) {
-  const opts = { verify: false, verifyCatalog: false, json: false, vcDir: DEFAULT_VC_DIR, out: '' };
+  const opts = { verify: false, verifyCatalog: false, json: false, vcDir: DEFAULT_VC_DIR, out: '', catalogPreset: '' };
   for (let i = 0; i < argv.length; i += 1) {
     const a = argv[i];
     if (a === '--verify') opts.verify = true;
@@ -1057,9 +1157,10 @@ function parseCliArgs(argv) {
     else if (a === '--json') opts.json = true;
     else if (a === '--vc-dir') opts.vcDir = argv[++i] || opts.vcDir;
     else if (a === '--out') opts.out = argv[++i] || '';
+    else if (a === '--catalog-preset') opts.catalogPreset = argv[++i] || '';
     else if (a === '--help' || a === '-h') {
       console.log(
-        'Usage: node scripts/build-shot-index.mjs [--verify] [--verify-catalog] [--vc-dir <dir>] [--out <file>] [--json]'
+        'Usage: node scripts/build-shot-index.mjs [--verify] [--verify-catalog] [--catalog-preset <hive-51|local-51>] [--vc-dir <dir>] [--out <file>] [--json]'
       );
       process.exit(0);
     } else {
@@ -1083,7 +1184,7 @@ if (isDirectCli) {
     const opts = parseCliArgs(process.argv.slice(2));
     const outPath = opts.out ? path.resolve(opts.out) : path.join(path.resolve(opts.vcDir), 'shot-cards-index.json');
     if (opts.verify || opts.verifyCatalog) {
-      const catRes = verifyCatalog({ vcDir: opts.vcDir });
+      const catRes = verifyCatalog({ vcDir: opts.vcDir, preset: opts.catalogPreset || 'hive-51' });
       const shotRes = opts.verify ? verifyShotCardsIndex({ vcDir: opts.vcDir, indexPath: outPath }) : null;
       const mergedErrors = [...catRes.errors, ...(shotRes ? shotRes.errors : [])];
       const ok = mergedErrors.length === 0;

@@ -90,7 +90,7 @@
   - **Gate C 前置**：独立无头渲染器（禁止回退桌面浏览器，探测与跨平台安装指引同工作台 `wb.mjs cover doctor`，支持 `WB_CHROME_PATH` 覆盖）；缺失时降级为渲染后关键帧与全句字幕人工目检，显式标注 **`Gate C 未跑无头 DOM 校验/待补`** 并交本人复核。
   - **诚实底线**：任何依赖缺失均须如实标 `未验/待补`、交创作者本人审阅决定，**严禁把未验证结果标为通过，严禁伪造 `p_real`、LUFS 或 DOM 校验结论**。
 - **随包合规视频组件库**：位于 `<技能目录>/templates/video-components/`（随 `dsbot-hive` 安装与增量升级同步下发），100% 商业合规纯文本资产（`MIT` / `Apache-2.0`，按上游实际保留 `LICENSE` / `SOURCE.md` 与署名，`adapted/` 均含 `NOTICE`，零媒体、零私有信息）：
-  - `catalog.json`（`v0.6.0`，46 条组件，含 4 个原创 MIT 组件 `original/neo-editorial-flow/`、12 个已完成单测与真机渲染验真的 `adapted/` 组件与 157 张 Apache-2.0 镜头配方卡）；复制到项目工作目录后可直接传入选型门禁：
+  - `catalog.json`（`v0.7.0`，51 条组件，含 5 个双栈 MIT 纯代码原语 `original/primitives/`、4 个原创 MIT 组件 `original/neo-editorial-flow/`、12 个已完成单测与真机渲染验真的 `adapted/` 组件与 157 张 Apache-2.0 镜头配方卡）；复制到项目工作目录后可直接传入选型门禁：
     ```bash
     node <director-cut-studio-dir>/scripts/component-gate.mjs check \
       --manifest <project-dir>/storyboard-manifest.json --stage plan \

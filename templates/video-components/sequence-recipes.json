@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "version": "1.0.0",
-  "description": "多镜头节奏与串镜组合配方（引用已入库 42 组件与 157 镜头卡 canonicalId，仅用于 Phase 1 编排参考，不包含代码生成或渲染器逻辑）",
+  "description": "多镜头节奏与串镜组合配方（引用已入库 51 组件与 157 镜头卡 canonicalId，仅用于 Phase 1 编排参考，不包含代码生成或渲染器逻辑）",
   "recipes": [
     {
       "id": "product-ab-roll-60s-beat-cut",
@@ -19,32 +19,32 @@
         {
           "beatId": "status_quo_cost",
           "rollRole": "b_roll_proof",
-          "preferredIds": ["metric-ledger-roll", "adapted-p0-5-metric-digit-hero"]
+          "preferredIds": ["metric-ledger-roll", "adapted-p0-5-metric-digit-hero", "wallclock-milestone-sprint", "synced-excerpt-metric-plaque"]
         },
         {
           "beatId": "alternatives_fail",
           "rollRole": "a_roll_anchor",
-          "preferredIds": ["dual-state-compare", "adapted-p0-1-condition-comparison-1080"]
+          "preferredIds": ["dual-state-compare", "adapted-p0-1-condition-comparison-1080", "strike-to-rulebook-ledger", "detour-vs-direct-path-stage"]
         },
         {
           "beatId": "capability_turn",
           "rollRole": "ab_bridge",
-          "preferredIds": ["adapted-p0-2-list-to-canvas-flow", "shotcard:scanline-annotate-focus"]
+          "preferredIds": ["adapted-p0-2-list-to-canvas-flow", "shotcard:scanline-annotate-focus", "blind-slot-reveal-matrix", "detour-vs-direct-path-stage"]
         },
         {
           "beatId": "live_proof",
           "rollRole": "b_roll_proof",
-          "preferredIds": ["adapted-p0-4-product-capture-cam", "shotcard:before-after-slider-scrub"]
+          "preferredIds": ["adapted-p0-4-product-capture-cam", "shotcard:before-after-slider-scrub", "wallclock-milestone-sprint", "synced-excerpt-metric-plaque"]
         },
         {
           "beatId": "why_this_differentiator",
           "rollRole": "ab_bridge",
-          "preferredIds": ["adapted-p0-2-focus-handoff-stage", "evidence-quote-card"]
+          "preferredIds": ["adapted-p0-2-focus-handoff-stage", "evidence-quote-card", "blind-slot-reveal-matrix", "detour-vs-direct-path-stage"]
         },
         {
           "beatId": "cta",
           "rollRole": "a_roll_anchor",
-          "preferredIds": ["step-checklist-tick", "verdict-pill-banner"]
+          "preferredIds": ["step-checklist-tick", "verdict-pill-banner", "strike-to-rulebook-ledger", "blind-slot-reveal-matrix"]
         }
       ],
       "constraints": {

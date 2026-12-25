@@ -2,7 +2,7 @@ name: w2150-xplat
 
 on:
   push:
-    branches: [ w2150-xplat, w2160-google-flow, w2180-portrait-matting, w2190-bilingual-subtitles, ci/w2190-bilingual-subtitles ]
+    branches: [ w2150-xplat, w2160-google-flow, w2180-portrait-matting, w2190-bilingual-subtitles, ci/w2190-bilingual-subtitles, w2195-douyin7-components, ci/w2195-douyin7-components ]
   workflow_dispatch:
 
 permissions:
@@ -96,7 +96,7 @@ jobs:
             }
             console.log('FFmpeg libass (ass) filter verified');
           "
-      - name: Core tests (30-file baseline)
+      - name: Core tests (31-file baseline)
         run: node scripts/test/xplat/run-core-tests.mjs
       - name: sqlite-vec asset load
         if: always()

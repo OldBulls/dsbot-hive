@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "catalogId": "long-term-video-component-library",
   "name": "长期视频组件与镜头机制总库",
-  "version": "0.6.0",
-  "updatedAt": "2026-12-18",
+  "version": "0.7.0",
+  "updatedAt": "2026-12-26",
   "sources": {
     "director-cut-studio-original": {
       "type": "first-party-skill-mirror",
@@ -33,6 +33,22 @@
         "original/neo-editorial-flow/src/tokens.ts": "114d5308f88444be3a90e7a7c50af2975f38709052d8179e790145a10144ecbb"
       },
       "totalFilesInDir": 12,
+      "binaryMediaIncluded": 0,
+      "studentExportEligible": true
+    },
+    "original-cleanroom-primitives": {
+      "type": "first-party-original-components",
+      "dir": "original/primitives",
+      "license": "MIT",
+      "attribution": "Copyright (c) 2026 OldBulls",
+      "testSuite": "original/primitives/tests/primitives-v2190.test.mjs",
+      "dualStackAdapter": "original/primitives/remotion-adapter.mjs",
+      "catalogedComponentsCount": 5,
+      "renderVerifiedComponentsCount": 5,
+      "sharedHelperSha256": {
+        "original/primitives/stage.mjs": "d24c726c429487c5fe49868007af976c2cba8c761e2a52ac348b98821cbc319d",
+        "original/primitives/remotion-adapter.mjs": "40db6c6427fe7539f25750e8aac573aacd6cdc9234f7bb2d8dba7594b96473db"
+      },
       "binaryMediaIncluded": 0,
       "studentExportEligible": true
     },
@@ -4601,6 +4617,870 @@
           "minBodyFontPx": 20,
           "maxHeadlineChars": 8,
           "maxItems": 6,
+          "safeZone20x9": true,
+          "forbidThreeLayerDup": true,
+          "emitsBgmMuteRanges": false
+        }
+      }
+    },
+    {
+      "id": "blind-slot-reveal-matrix",
+      "name": "盲盒空槽·挂词模糊揭晓矩阵（BlindSlotRevealMatrix）",
+      "group": "清单对比与逐项揭晓",
+      "mode": "parametric-code",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "renderStill": true,
+        "visualInspected": true,
+        "zoom4xVerified": true,
+        "dualAspectVerified": [
+          "16:9",
+          "9:16"
+        ],
+        "skinsVerified": 4
+      },
+      "audio": false,
+      "sourcePath": "original/primitives/blind-slot-reveal-matrix.mjs",
+      "primitive": "primitives/blind-slot-reveal-matrix.mjs",
+      "sha256": "943ced042c00a02bff1305ca3456c91bf3ee8fc2c2a24db173472a6aa2f74c44",
+      "runtimeDeps": [],
+      "description": "先铺设 3–5 枚带问号与水印序号的盲盒槽建立悬念，随口播关键词逐槽以 10 帧高斯去模糊原位显影 4 类纯代码几何标本与底部定论胶囊，焦点描边有序交棒，支持 16:9 多列立柱与 9:16 宽幅横卡双画幅自适应。",
+      "motionNotes": "外框 12f 无过冲 settle 入场；每槽间隔 >= 0.9s，以 8–16f（默认 10f）三次减速高斯模糊消散原位显影（零位移零弹跳），未揭晓问号在前半程消散防叠影，激活描边 6f 点亮 / 前槽 8f 退框，末态 freezeFrom30 后绝对零运动 >= 1.2s。",
+      "visibleActionExample": "屏幕预置四列带问号与水印序号的暗色圆角盲盒槽，随口播依次以 10 帧高斯模糊消散原位显影各列中央几何标本与底部主色定论胶囊，激活描边有序交棒并在末态完全静止 1.2 秒以上。",
+      "inputs": {
+        "orientation": {
+          "type": "string",
+          "required": false,
+          "enum": [
+            "16:9",
+            "9:16"
+          ],
+          "default": "16:9"
+        },
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "default": "obsidian-terminal"
+        },
+        "headerTitle": {
+          "type": "string",
+          "required": false,
+          "maxChars": 14
+        },
+        "headerSub": {
+          "type": "string",
+          "required": false,
+          "maxChars": 28
+        },
+        "revealBlurPx": {
+          "type": "number",
+          "required": false,
+          "min": 6,
+          "max": 18,
+          "default": 12
+        },
+        "revealDurationFrames": {
+          "type": "integer",
+          "required": false,
+          "min": 8,
+          "max": 16,
+          "default": 10
+        },
+        "slots": {
+          "type": "array",
+          "required": true,
+          "minItems": 3,
+          "maxItems": 5
+        }
+      },
+      "examples": [
+        {
+          "orientation": "16:9",
+          "skinId": "obsidian-terminal",
+          "headerTitle": "自动化出片四项视觉门禁",
+          "headerSub": "VISUAL QUALITY GATES",
+          "revealBlurPx": 12,
+          "revealDurationFrames": 10,
+          "slots": [
+            {
+              "num": "01",
+              "dimension": "字数密度",
+              "subLabel": "COPY LIMIT",
+              "revealAtSec": 0.6,
+              "specimenKind": "metric_pair",
+              "specimenPayload": {
+                "primary": "2–6 字",
+                "secondary": "严禁顶标复读字幕"
+              },
+              "verdictPill": "单屏只亮核心词"
+            },
+            {
+              "num": "02",
+              "dimension": "色彩配额",
+              "subLabel": "PALETTE",
+              "revealAtSec": 1.8,
+              "specimenKind": "palette_bars",
+              "specimenPayload": {
+                "primary": "单强调色",
+                "values": [
+                  48,
+                  52,
+                  56,
+                  92,
+                  60
+                ]
+              },
+              "verdictPill": "主色仅给焦点项"
+            },
+            {
+              "num": "03",
+              "dimension": "安全边界",
+              "subLabel": "SAFE ZONE",
+              "revealAtSec": 3,
+              "specimenKind": "badge_contrast",
+              "specimenPayload": {
+                "primary": "808 px",
+                "secondary": "竖屏两侧各留 116px"
+              },
+              "verdictPill": "全面屏零裁字"
+            },
+            {
+              "num": "04",
+              "dimension": "过渡语法",
+              "subLabel": "TRANSITION",
+              "revealAtSec": 4.2,
+              "specimenKind": "spark_trend",
+              "specimenPayload": {
+                "primary": "10 帧渐清",
+                "values": [
+                  18,
+                  35,
+                  42,
+                  68,
+                  88
+                ]
+              },
+              "verdictPill": "模糊显影零弹跳"
+            }
+          ]
+        }
+      ],
+      "compatibleSkins": [
+        "clean-product-glass",
+        "obsidian-terminal",
+        "alert-ledger",
+        "warm-editorial"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "inspiredBy": "original synthesis",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "原创 MIT，保留署名和许可证"
+        }
+      },
+      "recommendProfile": {
+        "componentRole": "segment-scene",
+        "durationSec": {
+          "min": 3.6,
+          "typical": 5.8,
+          "max": 11
+        },
+        "requiredAssets": [],
+        "engineRequirements": {
+          "engines": [
+            "remotion",
+            "hyperframes"
+          ],
+          "requires3dPerspective": false
+        },
+        "supportedBeats": [
+          "capability_turn",
+          "why_this_differentiator",
+          "cta"
+        ],
+        "rollCompatibility": [
+          "a_roll_anchor",
+          "b_roll_proof",
+          "ab_bridge"
+        ],
+        "relationalAction": "blind_slot_checklist_reveal",
+        "hostPipPolicy": "force_hidden_dense",
+        "dedupScope": "unique-structure",
+        "readabilityAndAudioContract": {
+          "minBodyFontPx": 26,
+          "maxHeadlineChars": 14,
+          "maxItems": 5,
+          "safeZone20x9": true,
+          "forbidThreeLayerDup": true,
+          "emitsBgmMuteRanges": false
+        }
+      }
+    },
+    {
+      "id": "strike-to-rulebook-ledger",
+      "name": "误区划线剔除·规范表实时入库台（StrikeToRulebookLedger）",
+      "group": "双态反差对比",
+      "mode": "parametric-code",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "renderStill": true,
+        "visualInspected": true,
+        "zoom4xVerified": true,
+        "dualAspectVerified": [
+          "16:9",
+          "9:16"
+        ],
+        "skinsVerified": 4
+      },
+      "audio": false,
+      "sourcePath": "original/primitives/strike-to-rulebook-ledger.mjs",
+      "primitive": "primitives/strike-to-rulebook-ledger.mjs",
+      "sha256": "69275e695b54b489fe9997a81d9faea9730475d85145132f16844491cc395423",
+      "runtimeDeps": [],
+      "description": "先在舞台居中列出 2–4 条编号常见误区并随口播逐条以红线横穿划除降暗，随后采用盒宽连续插值（零重叠）退居侧栏/顶栏对照位，同屏升起规范手册主卡逐行追加正面执行条款并驱动右上规则计数胶囊实时跳增。",
+      "motionNotes": "删除线 10f 水平扫穿并把文字不透明度降至 0.42；退位阶段 15f 五次减速连续收缩盒宽，16:9 留 40px 水平隔离带（左<=560 / 右600..1600）、9:16 留 40px 垂直隔离带（上<=332 / 下372..1204），满配 7 行手册总高 804<=832 零裁切；新条款每 6f 错峰滑入带 15% 主色脉冲。",
+      "visibleActionExample": "画布中央三条编号误区随口播依次被删除线横穿划除并降暗，随后平滑收缩退居对照位，同屏展开结构化门禁手册卡逐行追加正面执行条款并将规则计数从 38 跳增至 41。",
+      "inputs": {
+        "orientation": {
+          "type": "string",
+          "required": false,
+          "enum": [
+            "16:9",
+            "9:16"
+          ],
+          "default": "16:9"
+        },
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "default": "clean-product-glass"
+        },
+        "antiPatterns": {
+          "type": "array",
+          "required": true,
+          "minItems": 2,
+          "maxItems": 4
+        },
+        "dockToRulebookAtSec": {
+          "type": "number",
+          "required": true,
+          "min": 0.85,
+          "max": 600
+        },
+        "rulebookTitle": {
+          "type": "string",
+          "required": true,
+          "maxChars": 16
+        },
+        "baselineRules": {
+          "type": "array",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 3
+        },
+        "baseRuleCount": {
+          "type": "integer",
+          "required": false,
+          "min": 0,
+          "max": 9999
+        }
+      },
+      "examples": [
+        {
+          "orientation": "16:9",
+          "skinId": "clean-product-glass",
+          "antiPatterns": [
+            {
+              "num": "01",
+              "badPractice": "每句旁白频繁切换全屏底色",
+              "strikeAtSec": 0.6,
+              "mappedRuleKey": "同段锁定舞台",
+              "mappedRuleDesc": "20 秒内保持同一底板仅演进局部状态"
+            },
+            {
+              "num": "02",
+              "badPractice": "手绘虚假按钮与无出处统计图",
+              "strikeAtSec": 1.6,
+              "mappedRuleKey": "真源证据准入",
+              "mappedRuleDesc": "仅允许接入 2x 脱敏实机截图与可核查数据"
+            },
+            {
+              "num": "03",
+              "badPractice": "顶部大字逐字照抄底部字幕",
+              "strikeAtSec": 2.6,
+              "mappedRuleKey": "零复读信息层",
+              "mappedRuleDesc": "舞台主区最多点亮一个 6 字内核心词"
+            }
+          ],
+          "dockToRulebookAtSec": 3.4,
+          "rulebookTitle": "团队自动化交付门禁清单",
+          "baselineRules": [
+            {
+              "ruleKey": "母带响度保护",
+              "ruleDesc": "统一归一至 -16 LUFS · 真峰值 ≤ -2 dBTP"
+            }
+          ],
+          "baseRuleCount": 38
+        }
+      ],
+      "compatibleSkins": [
+        "clean-product-glass",
+        "obsidian-terminal",
+        "alert-ledger",
+        "warm-editorial"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "inspiredBy": "original synthesis",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "原创 MIT，保留署名和许可证"
+        }
+      },
+      "recommendProfile": {
+        "componentRole": "segment-scene",
+        "durationSec": {
+          "min": 3.5,
+          "typical": 5.5,
+          "max": 10.5
+        },
+        "requiredAssets": [],
+        "engineRequirements": {
+          "engines": [
+            "remotion",
+            "hyperframes"
+          ],
+          "requires3dPerspective": false
+        },
+        "supportedBeats": [
+          "alternatives_fail",
+          "capability_turn",
+          "cta"
+        ],
+        "rollCompatibility": [
+          "a_roll_anchor",
+          "ab_bridge",
+          "b_roll_proof"
+        ],
+        "relationalAction": "strike_to_rulebook_checklist",
+        "hostPipPolicy": "force_hidden_dense",
+        "dedupScope": "unique-structure",
+        "readabilityAndAudioContract": {
+          "minBodyFontPx": 26,
+          "maxHeadlineChars": 16,
+          "maxItems": 4,
+          "safeZone20x9": true,
+          "forbidThreeLayerDup": true,
+          "emitsBgmMuteRanges": false
+        }
+      }
+    },
+    {
+      "id": "wallclock-milestone-sprint",
+      "name": "真实壁钟跳字·多节点冲刺时间轴（WallclockMilestoneSprint）",
+      "group": "时间轴与阶梯演进",
+      "mode": "parametric-code",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "renderStill": true,
+        "visualInspected": true,
+        "zoom4xVerified": true,
+        "dualAspectVerified": [
+          "16:9",
+          "9:16"
+        ],
+        "skinsVerified": 4
+      },
+      "audio": false,
+      "sourcePath": "original/primitives/wallclock-milestone-sprint.mjs",
+      "primitive": "primitives/wallclock-milestone-sprint.mjs",
+      "sha256": "abe1eac9ef24fd4da8a0362e79c5108e537589dc460eae19e1512af277147250",
+      "runtimeDeps": [],
+      "description": "顶部大号等宽 HH:MM 数字壁钟支持跨 00:00 午夜自动解缠并按真实分钟差精准算时，分段驱动中部 4–6 个工序节点、纯内联 5 款 SVG 产物微卡（支持安全相对位图缩略图）与底部总耗时方括号展开。",
+      "motionNotes": "壁钟在相邻里程碑间平滑分段跳字推进并同步拉伸主色进度轨；每个节点 8f 无过冲点亮；9:16 竖屏采用自适应行高确保极限 6 节点总高 <= 788px、与底部总结横卡保持 24px 净距；底部方括号 12f 从中心展开。",
+      "visibleActionExample": "舞台顶部大号等宽数字壁钟从 23:30 跨午夜跳字推进至 01:12，同步驱动中部进度轨依次点亮五个自动化工序节点与矢量微卡，底部展开总耗时方括号点亮实测 1 小时 42 分结论并停稳。",
+      "inputs": {
+        "orientation": {
+          "type": "string",
+          "required": false,
+          "enum": [
+            "16:9",
+            "9:16"
+          ],
+          "default": "16:9"
+        },
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "default": "obsidian-terminal"
+        },
+        "contextStatusTag": {
+          "type": "string",
+          "required": false,
+          "maxChars": 18
+        },
+        "milestones": {
+          "type": "array",
+          "required": true,
+          "minItems": 4,
+          "maxItems": 6
+        },
+        "summaryBracketCueSec": {
+          "type": "number",
+          "required": true,
+          "min": 0,
+          "max": 600
+        },
+        "headlineElapsedText": {
+          "type": "string",
+          "required": true,
+          "maxChars": 12
+        }
+      },
+      "examples": [
+        {
+          "orientation": "16:9",
+          "skinId": "obsidian-terminal",
+          "contextStatusTag": "夜间定时流水线 · 零人工干预",
+          "milestones": [
+            {
+              "clockHHMM": "23:30",
+              "label": "触发任务",
+              "actorTag": "人工",
+              "artifactIcon": "doc",
+              "cueSec": 0.3
+            },
+            {
+              "clockHHMM": "23:44",
+              "label": "语料清洗",
+              "actorTag": "自动",
+              "artifactIcon": "code",
+              "cueSec": 1.2
+            },
+            {
+              "clockHHMM": "00:18",
+              "label": "语音对齐",
+              "actorTag": "自动",
+              "artifactIcon": "wave",
+              "cueSec": 2.1
+            },
+            {
+              "clockHHMM": "00:52",
+              "label": "门禁质检",
+              "actorTag": "自动",
+              "artifactIcon": "check",
+              "cueSec": 3
+            },
+            {
+              "clockHHMM": "01:12",
+              "label": "草稿就绪",
+              "actorTag": "自动",
+              "artifactIcon": "package",
+              "cueSec": 3.9
+            }
+          ],
+          "summaryBracketCueSec": 4.4,
+          "headlineElapsedText": "不到 2 小时全部就绪"
+        }
+      ],
+      "compatibleSkins": [
+        "clean-product-glass",
+        "obsidian-terminal",
+        "alert-ledger",
+        "warm-editorial"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "inspiredBy": "original synthesis",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "原创 MIT，保留署名和许可证"
+        }
+      },
+      "recommendProfile": {
+        "componentRole": "segment-scene",
+        "durationSec": {
+          "min": 3.8,
+          "typical": 6,
+          "max": 12
+        },
+        "requiredAssets": [],
+        "engineRequirements": {
+          "engines": [
+            "remotion",
+            "hyperframes"
+          ],
+          "requires3dPerspective": false
+        },
+        "supportedBeats": [
+          "status_quo_cost",
+          "live_proof",
+          "why_this_differentiator"
+        ],
+        "rollCompatibility": [
+          "b_roll_proof",
+          "ab_bridge"
+        ],
+        "relationalAction": "wallclock_sprint_metric_timeline",
+        "hostPipPolicy": "force_hidden_dense",
+        "dedupScope": "unique-structure",
+        "readabilityAndAudioContract": {
+          "minBodyFontPx": 24,
+          "maxHeadlineChars": 14,
+          "maxItems": 6,
+          "safeZone20x9": true,
+          "forbidThreeLayerDup": true,
+          "emitsBgmMuteRanges": false
+        }
+      }
+    },
+    {
+      "id": "detour-vs-direct-path-stage",
+      "name": "绕路旧范式压暗·直达最短路径矢量台（DetourVsDirectPathStage）",
+      "group": "双态反差对比",
+      "mode": "parametric-code",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "renderStill": true,
+        "visualInspected": true,
+        "zoom4xVerified": true,
+        "dualAspectVerified": [
+          "16:9",
+          "9:16"
+        ],
+        "skinsVerified": 4
+      },
+      "audio": false,
+      "sourcePath": "original/primitives/detour-vs-direct-path-stage.mjs",
+      "primitive": "primitives/detour-vs-direct-path-stage.mjs",
+      "sha256": "b03764529b57bbd7004419cd9b752ed3358047662a6e3094aab07026a526140f",
+      "runtimeDeps": [],
+      "description": "100% 零耦合内置三次贝塞尔与 SVG pathLength 等弧长描线，先绘出穿过 2–4 枚繁琐中转节点的旧路径曲线；转折词或收口总结到达瞬间，将整条旧路原位压暗至 25% 留作空间对照，新路径轨 12 帧凌厉射出 6px 主色直达矢量箭线并点亮核心机制与结论徽章。",
+      "motionNotes": "16:9 采用上下分层对齐起止锚点，9:16 切为左右分轨自顶向下拓扑并保留 40px 中缝隔离槽；绕行区在 shootDirectAtSec 后 10f 降至 opacity=0.25，直达箭线 12f quartic-out 射达终点，机制胶囊与结论徽章错峰 5f 落定。",
+      "visibleActionExample": "先描出穿过三个繁琐中转节点的起伏三次贝塞尔绕行曲线；口播转折词到达瞬间，整条绕行旧路径原位压暗至 25% 留作空间对照，新路径轨在 12 帧内笔直射出主色矢量箭线直抵终点并点亮最短路径徽章。",
+      "inputs": {
+        "orientation": {
+          "type": "string",
+          "required": false,
+          "enum": [
+            "16:9",
+            "9:16"
+          ],
+          "default": "16:9"
+        },
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "default": "clean-product-glass"
+        },
+        "startNodeLabel": {
+          "type": "string",
+          "required": true,
+          "maxChars": 6
+        },
+        "endNodeLabel": {
+          "type": "string",
+          "required": true,
+          "maxChars": 6
+        },
+        "detourHops": {
+          "type": "array",
+          "required": true,
+          "minItems": 2,
+          "maxItems": 4
+        },
+        "detourCaption": {
+          "type": "string",
+          "required": false,
+          "maxChars": 16
+        },
+        "directMechanismLabel": {
+          "type": "string",
+          "required": true,
+          "maxChars": 12
+        },
+        "directVerdictBadge": {
+          "type": "string",
+          "required": true,
+          "maxChars": 8
+        },
+        "shootDirectAtSec": {
+          "type": "number",
+          "required": true,
+          "min": 1.2,
+          "max": 6
+        }
+      },
+      "examples": [
+        {
+          "orientation": "16:9",
+          "skinId": "clean-product-glass",
+          "startNodeLabel": "原始文稿",
+          "endNodeLabel": "合规成片",
+          "detourHops": [
+            "多软件来回导文件",
+            "逐帧手拉关键帧",
+            "肉眼排查字幕折行"
+          ],
+          "detourCaption": "传统串行链路 · 返工重灾区",
+          "directMechanismLabel": "词级时间轴直驱参数化组件",
+          "directVerdictBadge": "最短直达路径",
+          "shootDirectAtSec": 2.4
+        }
+      ],
+      "compatibleSkins": [
+        "clean-product-glass",
+        "obsidian-terminal",
+        "alert-ledger",
+        "warm-editorial"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "inspiredBy": "original synthesis",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "原创 MIT，保留署名和许可证"
+        }
+      },
+      "recommendProfile": {
+        "componentRole": "segment-scene",
+        "durationSec": {
+          "min": 3,
+          "typical": 4.8,
+          "max": 9
+        },
+        "requiredAssets": [],
+        "engineRequirements": {
+          "engines": [
+            "remotion",
+            "hyperframes"
+          ],
+          "requires3dPerspective": false
+        },
+        "supportedBeats": [
+          "alternatives_fail",
+          "capability_turn",
+          "why_this_differentiator",
+          "cta"
+        ],
+        "rollCompatibility": [
+          "ab_bridge",
+          "a_roll_anchor",
+          "b_roll_proof"
+        ],
+        "relationalAction": "detour_vs_direct_verdict_vector",
+        "hostPipPolicy": "force_hidden_dense",
+        "dedupScope": "unique-structure",
+        "readabilityAndAudioContract": {
+          "minBodyFontPx": 24,
+          "maxHeadlineChars": 14,
+          "maxItems": 4,
+          "safeZone20x9": true,
+          "forbidThreeLayerDup": true,
+          "emitsBgmMuteRanges": false
+        }
+      }
+    },
+    {
+      "id": "synced-excerpt-metric-plaque",
+      "name": "原文逐句高亮·联动指标滚数双联台（SyncedExcerptMetricPlaque）",
+      "group": "证据出处引用卡",
+      "mode": "parametric-code",
+      "readiness": "ready-render-verified",
+      "verification": {
+        "unitTest": true,
+        "renderStill": true,
+        "visualInspected": true,
+        "zoom4xVerified": true,
+        "dualAspectVerified": [
+          "16:9",
+          "9:16"
+        ],
+        "skinsVerified": 4
+      },
+      "audio": false,
+      "sourcePath": "original/primitives/synced-excerpt-metric-plaque.mjs",
+      "primitive": "primitives/synced-excerpt-metric-plaque.mjs",
+      "sha256": "e43fd3b9929ad451ece8ecb74d493b41d134dc73ec2461496b26caf57a44da70",
+      "runtimeDeps": [],
+      "description": "强制公示 sourceCitation 出处的文献考据窗与联动等宽指标铭牌双联台：正文显式覆盖 nowrap 自动折行，随口播平滑居中焦点段并用行内渐变荧光笔刷跨行擦亮关键原文，同帧驱动读数铭牌三次减速滚数并点亮变化标签。",
+      "motionNotes": "16:9 文献窗采用纯 2D -1.2° 微倾并预留四角余量零裁切，9:16 强制归 0° 正交且底缘严格落于安全区上方；三通道帧级同步（段落 14f 居中、荧光笔刷 10f 水平擦出、等宽千分位数字 14f 三次减速滚数），无出处直接硬拦截。",
+      "visibleActionExample": "带明确实测出处角注的文献窗随口播平滑居中焦点段，半透明荧光笔刷从左向右跨行擦亮两段关键原文；每次擦出瞬间，联动等宽读数铭牌同步从 4820 毫秒减速滚降至 310 毫秒并点亮降幅标签。",
+      "inputs": {
+        "orientation": {
+          "type": "string",
+          "required": false,
+          "enum": [
+            "16:9",
+            "9:16"
+          ],
+          "default": "16:9"
+        },
+        "skinId": {
+          "type": "string",
+          "required": false,
+          "default": "warm-editorial"
+        },
+        "docTitle": {
+          "type": "string",
+          "required": true,
+          "maxChars": 22
+        },
+        "sourceCitation": {
+          "type": "string",
+          "required": true,
+          "maxChars": 36
+        },
+        "paperTiltDeg": {
+          "type": "number",
+          "required": false,
+          "min": -2,
+          "max": 2,
+          "default": -1.2
+        },
+        "paragraphs": {
+          "type": "array",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 5
+        },
+        "metricLabel": {
+          "type": "string",
+          "required": true,
+          "maxChars": 10
+        },
+        "metricPrefix": {
+          "type": "string",
+          "required": false,
+          "maxChars": 3
+        },
+        "metricUnit": {
+          "type": "string",
+          "required": true,
+          "maxChars": 6
+        },
+        "initialMetricValue": {
+          "type": "number",
+          "required": true
+        },
+        "cues": {
+          "type": "array",
+          "required": true,
+          "minItems": 1,
+          "maxItems": 5
+        }
+      },
+      "examples": [
+        {
+          "orientation": "16:9",
+          "skinId": "warm-editorial",
+          "docTitle": "本地文档直读检索压测报告（节选）",
+          "sourceCitation": "数据来源：本机 200 页 PDF 离线基准实测（2026-12）",
+          "paperTiltDeg": -1.2,
+          "paragraphs": [
+            {
+              "id": "p1",
+              "beforeText": "基线对照组采用传统整包拉取方案：",
+              "highlightSpan": "完整下载并解析全量页面平均耗时 4,820 毫秒",
+              "afterText": "，期间产生大量冗余磁盘占用。"
+            },
+            {
+              "id": "p2",
+              "beforeText": "切换为目录索引按需直读方案后：",
+              "highlightSpan": "定向定位章节并提取原文摘要仅需 310 毫秒",
+              "afterText": "，全程免落地临时大文件且结果行号可追溯。"
+            }
+          ],
+          "metricLabel": "单次检索响应耗时",
+          "metricUnit": "毫秒",
+          "initialMetricValue": 5000,
+          "cues": [
+            {
+              "paragraphId": "p1",
+              "cueSec": 0.6,
+              "targetMetricValue": 4820,
+              "deltaTag": "传统整包基线"
+            },
+            {
+              "paragraphId": "p2",
+              "cueSec": 2.2,
+              "targetMetricValue": 310,
+              "deltaTag": "耗时直降 93.6%"
+            }
+          ]
+        }
+      ],
+      "compatibleSkins": [
+        "clean-product-glass",
+        "obsidian-terminal",
+        "alert-ledger",
+        "warm-editorial"
+      ],
+      "license": "MIT",
+      "provenance": {
+        "origin": "cleanroom-authored",
+        "inspiredBy": "original synthesis",
+        "license": "MIT",
+        "attribution": "Copyright (c) 2026 OldBulls",
+        "containsThirdPartyMedia": false,
+        "studentExport": {
+          "eligible": true,
+          "condition": "原创 MIT，保留署名和许可证"
+        }
+      },
+      "recommendProfile": {
+        "componentRole": "segment-scene",
+        "durationSec": {
+          "min": 3.2,
+          "typical": 5.2,
+          "max": 10.5
+        },
+        "requiredAssets": [
+          "quote_source_doc"
+        ],
+        "engineRequirements": {
+          "engines": [
+            "remotion",
+            "hyperframes"
+          ],
+          "requires3dPerspective": false
+        },
+        "supportedBeats": [
+          "status_quo_cost",
+          "live_proof",
+          "why_this_differentiator"
+        ],
+        "rollCompatibility": [
+          "b_roll_proof"
+        ],
+        "relationalAction": "synced_excerpt_metric_plaque",
+        "hostPipPolicy": "force_hidden_dense",
+        "dedupScope": "unique-structure",
+        "readabilityAndAudioContract": {
+          "minBodyFontPx": 24,
+          "maxHeadlineChars": 22,
+          "maxItems": 5,
           "safeZone20x9": true,
           "forbidThreeLayerDup": true,
           "emitsBgmMuteRanges": false

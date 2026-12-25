@@ -36,14 +36,25 @@ test('写作模板的字数、积木编号、索引、分册与六平台门禁',
 
 test('离线展厅逐项匹配正式目录与镜头卡，预览不重复，无外部依赖', () => {
   const components = data.items.filter(x=>!x.isP0);
-  assert.equal(components.length,46);
-  assert.deepEqual(data.items.map(x=>x.order),Array.from({length:50},(_,i)=>i+1));
+  assert.equal(components.length,51);
+  assert.deepEqual(data.items.map(x=>x.order),Array.from({length:55},(_,i)=>i+1));
   assert.deepEqual(components.map(x=>x.id),JSON.parse(video('catalog.json')).components.map(x=>x.id));
+  assert.ok(page.includes('本地展厅 · 目录 0.7.0'), '静态 HTML 标题应同步 0.7.0');
+  assert.ok(page.includes('data-tab="all">组件 <span class="tab-count">51</span>'), '静态 HTML 组件标签计数应为 51');
+  assert.ok(page.includes('data-tab="mechanism">原创与机制 <span class="tab-count">21</span>'), '静态 HTML 原创与机制标签计数应为 21');
+  const allowedZhTypes = new Set(['文本', '数值', '整数', '列表', '对象', '开关']);
+  for (const item of components.slice(-5)) {
+    assert.equal(item.modeLabel, '双栈参数化原语');
+    assert.equal(item.readinessLabel, '实渲已验真');
+    for (const p of item.params) {
+      assert.ok(allowedZhTypes.has(p.typeLabel), `新增展厅项 ${item.id}.${p.key} 不得裸露英文类型 ${p.typeLabel}`);
+    }
+  }
   assert.equal(data.shots.length,157);
   assert.equal(new Set(data.shots.map(x=>x.name)).size,157);
   assert.ok(data.shots.every(x=>x.name && x.group && x.description));
   assert.deepEqual(data.shots.map(x=>[x.id,x.description]),JSON.parse(video('shot-cards-index.json')).items.map(x=>[x.canonicalId,x.summary]));
-  assert.equal(new Set([...components,...data.shots].map(x=>x.id)).size,203);
+  assert.equal(new Set([...components,...data.shots].map(x=>x.id)).size,208);
   assert.equal(new Set(Object.values(assets)).size,76);
   assert.deepEqual(new Set(page.match(/assets\/(?:p0|adapted)\/[\w.-]+\.(?:mp4|png)/g)),new Set(Object.keys(assets)));
   assert.doesNotMatch(page,/(?:src|href)="https?:|fetch\(|XMLHttpRequest|WebSocket/i);

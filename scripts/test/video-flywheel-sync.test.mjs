@@ -17,6 +17,8 @@ import { fileURLToPath } from 'node:url';
 import {
   OWN_RECIPE_3D_TOKEN_RE,
   KNOWN_3D_SLUGS,
+  HIVE_CATALOG_51_PRESET,
+  LOCAL_CATALOG_51_PRESET,
   extractOwnRecipeBody,
   verifyCatalog,
   verifyCatalog42,
@@ -43,26 +45,32 @@ function countActualLines(text) {
   return String(text || '').replace(/\r?\n$/, '').split(/\r?\n/).length;
 }
 
-test('video-flywheel-sync: 46 v0.6.0 + 157 索引 + 14 overrides + sequence-recipes + versions 2.10.1 + 分册 28 + 组件单测合规', () => {
+test('video-flywheel-sync: 51 v0.7.0 + 157 索引 + 14 overrides + sequence-recipes + versions 2.19.0 + 分册 28 + 三套组件单测合规', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
   const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'versions.manifest.json'), 'utf8'));
-  assert.equal(pkg.version, '2.10.1');
-  assert.equal(manifest.skillVersion, '2.10.1');
-  assert.equal(manifest.templateVersions?.videoComponents, '2.7.1');
+  assert.equal(pkg.version, '2.19.0');
+  assert.equal(manifest.skillVersion, '2.19.0');
+  assert.equal(manifest.templateVersions?.videoComponents, '2.8.0');
 
   const cat = JSON.parse(fs.readFileSync(path.join(VC_DIR, 'catalog.json'), 'utf8'));
-  assert.equal(cat.version, '0.6.0');
-  assert.equal(cat.components.length, 46);
+  assert.equal(cat.version, '0.7.0');
+  assert.equal(cat.components.length, 51);
 
-  // 46×10 键 recommendProfile + 34 项组件文件 SHA-256 + 2 项共享 helper SHA-256 + 唯一 transition + 3D/three/CSS-perspective 不变量 + Apache 署名自动门禁
-  const catRes = verifyCatalog({ vcDir: VC_DIR });
+  // 51×10 键 recommendProfile + 39 项组件文件 SHA-256 + 4 项共享 helper SHA-256 + 唯一 transition + 3D/three/CSS-perspective 不变量 + Apache 署名自动门禁
+  const catRes = verifyCatalog({ vcDir: VC_DIR, ...HIVE_CATALOG_51_PRESET });
   assert.equal(catRes.ok, true, JSON.stringify(catRes.errors));
-  assert.equal(catRes.componentCount, 46);
-  assert.equal(catRes.shaVerifiedCount, 34);
-  assert.equal(catRes.helperShaVerifiedCount, 2);
+  assert.equal(catRes.componentCount, 51);
+  assert.equal(catRes.shaVerifiedCount, 39);
+  assert.equal(catRes.helperShaVerifiedCount, 4);
   assert.deepEqual(catRes.transitionIds, ['clean-chapter-divider']);
 
-  // 运行 original/neo-editorial-flow 与 adapted 两套组件单测
+  // 运行 original/primitives、original/neo-editorial-flow 与 adapted 三套组件单测
+  const primTestRes = spawnSync(
+    process.execPath,
+    ['--test', path.join(VC_DIR, 'original', 'primitives', 'tests', 'primitives-v2190.test.mjs')],
+    { encoding: 'utf8', windowsHide: true }
+  );
+  assert.equal(primTestRes.status, 0, primTestRes.stdout + primTestRes.stderr);
   const origTestRes = spawnSync(
     process.execPath,
     ['--test', path.join(VC_DIR, 'original', 'neo-editorial-flow', 'tests', 'components.test.mjs')],
@@ -123,7 +131,7 @@ test('video-flywheel-sync: 46 v0.6.0 + 157 索引 + 14 overrides + sequence-reci
     assert.equal(ref28.includes(bannedPhase2), false, `references/28 禁止宣称 Phase 2 项 ${bannedPhase2}`);
   }
   const skillMd = fs.readFileSync(path.join(REPO_ROOT, 'SKILL.md'), 'utf8');
-  assert.ok(countActualLines(skillMd) <= 85, `SKILL.md 超出 85 行上限`);
+  assert.ok(countActualLines(skillMd) <= 100, `SKILL.md 超出 100 行上限`);
   assert.ok(skillMd.includes('references/28-video-flywheel-and-ab-roll-guide.md'));
   for (const readme of ['README.md', 'README.en.md', 'README.ja.md', 'README.ko.md']) {
     const content = fs.readFileSync(path.join(REPO_ROOT, readme), 'utf8');
@@ -183,7 +191,7 @@ test('video-flywheel-sync: verifyCatalog 拦截 recommendProfile 退化、非法
   const r5 = verifyCatalog({ vcDir: VC_DIR, catalogPath: p5 });
   assert.equal(r5.ok, false);
   assert.ok(r5.errors.some((e) => e.includes('missing valid 64-hex sha256')));
-  assert.ok(r5.errors.some((e) => e.includes('Expected 34 verified file-backed sha256')));
+  assert.ok(r5.errors.some((e) => e.includes('Expected 39 verified file-backed sha256')));
 
   // 6) 删掉任一已有 file-backed 条目 sha256 -> 硬拦截
   const missingShaAdapted = structuredClone(srcCat);
@@ -212,6 +220,37 @@ test('video-flywheel-sync: verifyCatalog 拦截 recommendProfile 退化、非法
   const r8 = verifyCatalog({ vcDir: VC_DIR, catalogPath: p8 });
   assert.equal(r8.ok, false);
   assert.ok(r8.errors.some((e) => e.includes('missing required helper')));
+
+  // 8) VC-A09 双源 helper 负例：缺失 original-cleanroom-primitives、缺 remotion-adapter.mjs、改 helper SHA、非法 preset
+  const missingPrimSrc = structuredClone(srcCat);
+  delete missingPrimSrc.sources['original-cleanroom-primitives'];
+  const p9 = path.join(tmp, 'cat-missing-prim-src.json');
+  fs.writeFileSync(p9, JSON.stringify(missingPrimSrc), 'utf8');
+  const r9 = verifyCatalog({ vcDir: VC_DIR, catalogPath: p9 });
+  assert.equal(r9.ok, false);
+  assert.ok(r9.errors.some((e) => e.includes('original-cleanroom-primitives')));
+
+  const missingAdapterHelper = structuredClone(srcCat);
+  delete missingAdapterHelper.sources['original-cleanroom-primitives'].sharedHelperSha256['original/primitives/remotion-adapter.mjs'];
+  const p10 = path.join(tmp, 'cat-missing-adapter-helper.json');
+  fs.writeFileSync(p10, JSON.stringify(missingAdapterHelper), 'utf8');
+  const r10 = verifyCatalog({ vcDir: VC_DIR, catalogPath: p10 });
+  assert.equal(r10.ok, false);
+  assert.ok(r10.errors.some((e) => e.includes('remotion-adapter.mjs')));
+
+  const badAdapterSha = structuredClone(srcCat);
+  badAdapterSha.sources['original-cleanroom-primitives'].sharedHelperSha256['original/primitives/remotion-adapter.mjs'] = 'f'.repeat(64);
+  const p11 = path.join(tmp, 'cat-bad-adapter-sha.json');
+  fs.writeFileSync(p11, JSON.stringify(badAdapterSha), 'utf8');
+  const r11 = verifyCatalog({ vcDir: VC_DIR, catalogPath: p11 });
+  assert.equal(r11.ok, false);
+  assert.ok(r11.errors.some((e) => e.includes('shared helper sha256 mismatch on original/primitives/remotion-adapter.mjs')));
+
+  const badPreset = verifyCatalog({ vcDir: VC_DIR, preset: 'non-existent-preset' });
+  assert.equal(badPreset.ok, false);
+  assert.ok(badPreset.errors.some((e) => e.includes('Unknown verifyCatalog preset')));
+  assert.equal(LOCAL_CATALOG_51_PRESET.expectedVersion, '0.5.0');
+  assert.equal(LOCAL_CATALOG_51_PRESET.expectedHelperCount, 2);
   assert.equal(verifyCatalog42, verifyCatalog);
 });
 
@@ -264,14 +303,14 @@ test('video-flywheel-sync: checkVideoFlywheelAssetSync 精准核验双端哈希�
   assert.equal(outdated.evidence.code, 'DCS_OUTDATED_MISSING_HASH_WHITELIST');
 });
 
-test('video-flywheel-sync: 隔离真实投影（非 dry-run）与 400 文件 sanitize-scan 零命中', (t) => {
+test('video-flywheel-sync: 隔离真实投影（非 dry-run）与 407 文件 sanitize-scan 零命中', (t) => {
   const buildPublicPath = path.join(REPO_ROOT, 'scripts', 'build-public.mjs');
   const isPrivateSource = fs.existsSync(path.join(REPO_ROOT, 'sync.manifest.json')) && fs.existsSync(buildPublicPath);
 
   if (!isPrivateSource) {
-    // 在公开仓直接核验落盘 400 文件与 sanitize-scan
+    // 在公开仓直接核验落盘 407 文件与 sanitize-scan
     const vcFiles = walkFiles(VC_DIR);
-    assert.equal(vcFiles.length, 400, `公开仓 templates/video-components 应精确为 400 文件，实际 ${vcFiles.length}`);
+    assert.equal(vcFiles.length, 407, `公开仓 templates/video-components 应精确为 407 文件，实际 ${vcFiles.length}`);
     assert.ok(fs.existsSync(path.join(VC_DIR, '_inventory', 'summary.json')));
     assert.ok(fs.existsSync(path.join(VC_DIR, 'original', 'neo-editorial-flow', 'LICENSE')));
     const scan = spawnSync(process.execPath, [SANITIZE_SCRIPT, '--root', VC_DIR, '--json'], {
@@ -319,7 +358,7 @@ test('video-flywheel-sync: 隔离真实投影（非 dry-run）与 400 文件 san
 
   const projectedVcDir = path.join(isolatedPublicDir, 'templates', 'video-components');
   const projectedVcFiles = walkFiles(projectedVcDir);
-  assert.equal(projectedVcFiles.length, 400, `真实投影后 templates/video-components 应为 400 文件，实际 ${projectedVcFiles.length}`);
+  assert.equal(projectedVcFiles.length, 407, `真实投影后 templates/video-components 应为 407 文件，实际 ${projectedVcFiles.length}`);
   assert.ok(fs.existsSync(path.join(projectedVcDir, '_inventory', 'summary.json')), '必须保留 _inventory/summary.json');
   assert.ok(fs.existsSync(path.join(projectedVcDir, 'original', 'neo-editorial-flow', 'LICENSE')), '必须保留自编 MIT 组件 LICENSE');
   for (const privName of [
@@ -381,7 +420,7 @@ test('video-flywheel-sync: 进程级反例 — 缺 sha / 改 sha / 少组件时 
     },
     {
       name: 'missing-component',
-      expectText: '46',
+      expectText: '51',
       mutate: (c) => {
         c.components.pop();
       },

@@ -85,8 +85,20 @@ function mapChanged(f) {
     out.push('w2180-subtitles-suite');
   } else if (f === 'scripts/test/bilingual-subtitles-e2e.mjs') {
     out.push('w2180-subtitles-e2e');
+  } else if (
+    f.startsWith('templates/video-components/') ||
+    f === 'scripts/build-shot-index.mjs' ||
+    f === 'scripts/video-showcase.mjs' ||
+    f === 'scripts/release-bundle.mjs' ||
+    f === 'scripts/test/video-flywheel-sync.test.mjs' ||
+    f === 'scripts/test/copy-showcase.test.mjs'
+  ) {
+    out.push('w2195-video-components-suite');
+    if (f === 'scripts/release-bundle.mjs') out.push('hive-check');
+  } else if (f === 'scripts/test/video-components-v2190-render.mjs') {
+    out.push('w2195-video-components-render');
   } else if (f === 'scripts/upgrade-audit.mjs') {
-    out.push('w2150-suite', 'hive-check');
+    out.push('w2150-suite', 'w2195-video-components-suite', 'hive-check');
   } else if (f.startsWith('objects/baselines/') || f.startsWith('objects/')) {
     out.push('manifest');
   } else {
@@ -122,6 +134,18 @@ const RUN = {
     ],
   ],
   'w2180-subtitles-e2e': ['node', ['--check', `${TESTS}/bilingual-subtitles-e2e.mjs`]],
+  'w2195-video-components-suite': [
+    'node',
+    [
+      '--test',
+      'templates/video-components/original/primitives/tests/primitives-v2190.test.mjs',
+      'templates/video-components/original/neo-editorial-flow/tests/components.test.mjs',
+      'templates/video-components/adapted/tests/adapted.test.mjs',
+      `${TESTS}/copy-showcase.test.mjs`,
+      `${TESTS}/video-flywheel-sync.test.mjs`,
+    ],
+  ],
+  'w2195-video-components-render': ['node', ['--check', `${TESTS}/video-components-v2190-render.mjs`]],
 };
 
 for (const m of mapped) {

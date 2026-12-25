@@ -295,12 +295,12 @@
 | **六平台草稿验真（2.7.0）** | 按[分册 04j](references/04j-platform-visual-specs.md)准备专属封面，按[分册 31](references/31-draft-prefill-and-verify.md)保存草稿、刷新核对图文。由你本人最终审核并发布。 |
 | **同类技能怎么选（2.7.0）** | [分册 32](references/32-skill-collaboration-and-selection.md)用公众号稿件示范分工。只让一个主技能改稿，最多一个技能复核，验收未通过就退回修改。 |
 | **豆包 CLI 第二意见（2.8.0）** | [分册 33](references/33-doubao-cli-second-opinion.md)介绍扫码、备图和复核。参考片拆完再按需使用，默认关闭，不参与门禁。 |
-| 创作与选镜（2.9.0）| [积木写作](references/34-copy-atomic-blocks.md)、[抖音原文还原](references/35-douyin-video-deconstruct.md)与[离线展厅](templates/video-components/showcase/index.html)，可手选 46 个组件和 157 张镜头卡或交给 AI 推荐。 |
+| 创作与选镜（2.9.0 / 2.19.0）| [积木写作](references/34-copy-atomic-blocks.md)、[抖音原文还原](references/35-douyin-video-deconstruct.md)与[离线展厅](templates/video-components/showcase/index.html)，可手选 51 个组件和 157 张镜头卡或交给 AI 推荐。 |
 | 本地助手只读授权 | [`local-cli-sandbox.mjs --probe`](references/36-local-cli-sandbox-readonly.md) |
 | 需求校准、对标准入与增长复盘（低频按需） | [分册 37 与三份模板](references/37-demand-calibration-and-benchmark-gate.md) |
 | 视频提取依赖体检（2.9.1，按需） | [分册 38 · 离线复检与可选画面文字识别](references/38-video-extraction-deps.md) |
 | 中文成稿审校 (2.10.0) | [`zh-draft-polish`](references/30-content-visual-skill-pack.md) · 单独主改，自动比对后核读语义，纯排版不改稿 |
-| **视频出片门禁、只读推荐与深看飞轮（可选）** | 内置 `video-render-audio-qa` 出片硬门禁 SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、产品七拍 A/B-Roll 只读推荐与 L0 离线深看飞轮指南（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）及商业合规纯文本组件库 `templates/video-components/`（46 条 `v0.6.0` 组件 + 157 张 Apache-2.0 镜头卡索引，配 `director-cut-studio v0.7.0` 联动） |
+| **视频出片门禁、只读推荐与深看飞轮（可选）** | 内置 `video-render-audio-qa` 出片硬门禁 SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、产品七拍 A/B-Roll 只读推荐与 L0 离线深看飞轮指南（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）及商业合规纯文本组件库 `templates/video-components/`（51 条 `v0.7.0` 组件：38 MIT + 13 Apache-2.0，含 5 个双栈纯代码原语与 `remotion-adapter.mjs` + 157 张 Apache-2.0 镜头卡索引，配 `director-cut-studio v0.7.1` 联动） |
 | **英文识别与中英双语字幕（2.18.0，可选）** | MIT `faster-whisper` 本地词级英文/混说转写（[`references/29-local-transcription.md`](references/29-local-transcription.md)）+ 纯 Node 零依赖确定性双语断行、多格式导出与免转义 FFmpeg ASS 烧录（[`references/41-bilingual-subtitles.md`](references/41-bilingual-subtitles.md)） |
 
 <details>

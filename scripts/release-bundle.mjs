@@ -332,7 +332,7 @@ function checkManifestValidation() {
     }
   }
 
-  // 校验视频组件库 46×10 键 recommendProfile + 34 项文件 SHA-256 与 157 镜头卡索引
+  // 校验视频组件库 51×10 键 recommendProfile + 39 项文件 SHA-256 + 4 项共享 helper SHA-256 与 157 镜头卡索引
   const vcDir = path.join(REPO_ROOT, 'templates', 'video-components');
   const showcase = spawnSync(process.execPath, [path.join(REPO_ROOT, 'scripts', 'video-showcase.mjs'), '--check'],
     { encoding: 'utf8', windowsHide: true });
@@ -341,23 +341,23 @@ function checkManifestValidation() {
   if (fs.existsSync(path.join(vcDir, 'catalog.json')) && fs.existsSync(buildShotScript)) {
     const vcVerify = spawnSync(
       process.execPath,
-      [buildShotScript, '--verify', '--verify-catalog', '--vc-dir', vcDir, '--json'],
+      [buildShotScript, '--verify', '--verify-catalog', '--catalog-preset', 'hive-51', '--vc-dir', vcDir, '--json'],
       { encoding: 'utf8', windowsHide: true }
     );
     if (vcVerify.status !== 0) {
-      errors.push(`视频组件库 46/157 校验未通过：${(vcVerify.stderr || vcVerify.stdout || '').trim()}`);
+      errors.push(`视频组件库 51/157 校验未通过：${(vcVerify.stderr || vcVerify.stdout || '').trim()}`);
     } else {
       try {
         const vp = JSON.parse(vcVerify.stdout || '{}');
         if (
           !vp.ok ||
-          vp.catalog?.componentCount !== 46 ||
-          vp.catalog?.shaVerifiedCount !== 34 ||
-          vp.catalog?.helperShaVerifiedCount !== 2 ||
+          vp.catalog?.componentCount !== 51 ||
+          vp.catalog?.shaVerifiedCount !== 39 ||
+          vp.catalog?.helperShaVerifiedCount !== 4 ||
           vp.itemCount !== 157
         ) {
           errors.push(
-            `视频组件库硬计数校验失败（预期 46 组件 / 34 SHA / 2 共享 helper SHA / 157 镜头卡，实际 ${vp.catalog?.componentCount}/${vp.catalog?.shaVerifiedCount}/${vp.catalog?.helperShaVerifiedCount}/${vp.itemCount}）`
+            `视频组件库硬计数校验失败（预期 51 组件 / 39 SHA / 4 共享 helper SHA / 157 镜头卡，实际 ${vp.catalog?.componentCount}/${vp.catalog?.shaVerifiedCount}/${vp.catalog?.helperShaVerifiedCount}/${vp.itemCount}）`
           );
         }
       } catch (e) {
