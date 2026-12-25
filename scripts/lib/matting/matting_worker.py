@@ -68,8 +68,8 @@ def fast_guided_filter(guide_low, alpha_low, guide_full, radius: int = 4, eps: f
 
     fh, fw = guide_full.shape
     if mean_a.shape != (fh, fw):
-        a_up = np.asarray(Image.fromarray(mean_a, mode="F").resize((fw, fh), Image.Resampling.BILINEAR), dtype=np.float32)
-        b_up = np.asarray(Image.fromarray(mean_b, mode="F").resize((fw, fh), Image.Resampling.BILINEAR), dtype=np.float32)
+        a_up = np.asarray(Image.fromarray(mean_a).resize((fw, fh), Image.Resampling.BILINEAR), dtype=np.float32)
+        b_up = np.asarray(Image.fromarray(mean_b).resize((fw, fh), Image.Resampling.BILINEAR), dtype=np.float32)
     else:
         a_up = mean_a
         b_up = mean_b
@@ -121,6 +121,7 @@ def _create_session(model_id: str, model_path: str, provider: str):
         pass
     providers, active = _select_providers(provider, model_id, ort)
     opts = ort.SessionOptions()
+    opts.log_severity_level = 3
     cpu_n = os.cpu_count() or 2
     opts.intra_op_num_threads = min(4, max(1, cpu_n // 2))
     opts.inter_op_num_threads = 1
@@ -173,16 +174,30 @@ def _rgb_to_luma(rgb):
     return (0.299 * f[:, :, 0] + 0.587 * f[:, :, 1] + 0.114 * f[:, :, 2]).astype(np.float32)
 
 
+def _fixed_input_hw(sess):
+    shape = sess.get_inputs()[0].shape
+    if isinstance(shape, (list, tuple)) and len(shape) >= 4:
+        h, w = shape[2], shape[3]
+        if isinstance(h, int) and isinstance(w, int) and h > 0 and w > 0:
+            return (w, h)
+    return None
+
+
 def cmd_warm(args):
     import numpy as np
 
     sess, active = _create_session(args.model_id, args.model_path, args.provider)
-    size = 256 if args.model_id == "modnet" else 512
-    dummy = np.zeros((size, size, 3), dtype=np.uint8)
-    dummy[size // 4 : (3 * size) // 4, size // 4 : (3 * size) // 4, :] = 220
+    fixed = _fixed_input_hw(sess)
+    if fixed is not None:
+        tw, th = fixed
+    else:
+        s = 256 if args.model_id == "modnet" else 512
+        tw, th = s, s
+    dummy = np.zeros((th, tw, 3), dtype=np.uint8)
+    dummy[th // 4 : (3 * th) // 4, tw // 4 : (3 * tw) // 4, :] = 220
     alpha = _infer_alpha_low(sess, dummy, args.model_id)
-    if alpha.shape != (size, size):
-        raise RuntimeError(f"MATTING_WARM_SELF_CHECK_FAILED:预期输出 {size}x{size}，实际 {alpha.shape}")
+    if alpha.shape != (th, tw):
+        raise RuntimeError(f"MATTING_WARM_SELF_CHECK_FAILED:预期输出 {th}x{tw}，实际 {alpha.shape}")
     print(json.dumps({"ok": True, "modelId": args.model_id, "activeProvider": active, "shape": list(alpha.shape)}))
 
 
@@ -191,12 +206,15 @@ def cmd_image(args):
     from PIL import Image, ImageOps
 
     sess, active = _create_session(args.model_id, args.model_path, args.provider)
+    fixed = _fixed_input_hw(sess)
     with Image.open(args.input) as im:
         im = ImageOps.exif_transpose(im).convert("RGB")
         orig_w, orig_h = im.size
         if orig_w * orig_h > 36_000_000:
             raise RuntimeError("MATTING_INPUT_TOO_LARGE:图片像素超过 3600 万")
-        if args.model_id == "birefnet-lite":
+        if fixed is not None:
+            nw, nh = fixed
+        elif args.model_id == "birefnet-lite":
             nw, nh = args.infer_size, args.infer_size
         else:
             nw, nh = align_dims_32(orig_w, orig_h, args.infer_size)
@@ -207,7 +225,7 @@ def cmd_image(args):
     if alpha_low.shape != (nh, nw):
         alpha_low = (
             np.asarray(
-                Image.fromarray(np.clip(alpha_low * 255.0, 0.0, 255.0).astype(np.uint8), mode="L").resize(
+                Image.fromarray(np.clip(alpha_low * 255.0, 0.0, 255.0).astype(np.uint8)).resize(
                     (nw, nh), Image.Resampling.BILINEAR
                 ),
                 dtype=np.float32,
@@ -221,9 +239,9 @@ def cmd_image(args):
     alpha_u8 = np.clip(np.round(alpha_full * 255.0), 0, 255).astype(np.uint8)
 
     rgba = np.dstack([rgb_full, alpha_u8])
-    Image.fromarray(rgba, mode="RGBA").save(args.out, format="PNG")
+    Image.fromarray(rgba).save(args.out, format="PNG")
     if args.mask_out:
-        Image.fromarray(alpha_u8, mode="L").save(args.mask_out, format="PNG")
+        Image.fromarray(alpha_u8).save(args.mask_out, format="PNG")
 
     print(
         json.dumps(
@@ -275,12 +293,12 @@ def cmd_video(args):
         read_frames += 1
 
         rgb_full = np.frombuffer(raw, dtype=np.uint8).reshape((h, w, 3))
-        rgb_low = np.asarray(Image.fromarray(rgb_full, mode="RGB").resize((nw, nh), Image.Resampling.BILINEAR), dtype=np.uint8)
+        rgb_low = np.asarray(Image.fromarray(rgb_full).resize((nw, nh), Image.Resampling.BILINEAR), dtype=np.uint8)
         alpha_low = _infer_alpha_low(sess, rgb_low, args.model_id)
         if alpha_low.shape != (nh, nw):
             alpha_low = (
                 np.asarray(
-                    Image.fromarray(np.clip(alpha_low * 255.0, 0.0, 255.0).astype(np.uint8), mode="L").resize(
+                    Image.fromarray(np.clip(alpha_low * 255.0, 0.0, 255.0).astype(np.uint8)).resize(
                         (nw, nh), Image.Resampling.BILINEAR
                     ),
                     dtype=np.float32,

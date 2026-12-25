@@ -658,15 +658,24 @@ export function ensureMattingVenv({
 
   const childEnv = buildSafeChildEnv(env, { online: true, mattingHome, platform });
 
-  if (force && fsMod.existsSync(venvDir)) {
+  const venvExistedBefore = fsMod.existsSync(venvDir);
+  if (force && venvExistedBefore) {
     if (!fsMod.existsSync(marker)) {
       throw makeMattingError('MATTING_UNSAFE_HOME_DIR', `拒绝覆盖未带 .hive-managed 标记的 venv：${venvDir}`, EXIT_GATE_FAIL);
     }
     fsMod.rmSync(venvDir, { recursive: true, force: true });
   }
 
+  // 解析多级符号链接到真实解释器路径，避免 uv / python-build-standalone 下 pyvenv.cfg 指向 ~/.local/bin 导致 ensurepip 找不到 stdlib
+  let resolvedPyExe = pyInfo.exe;
   try {
-    execFileSyncFn(pyInfo.exe, ['-m', 'venv', venvDir], {
+    resolvedPyExe = fsMod.realpathSync(pyInfo.exe);
+  } catch {
+    resolvedPyExe = pyInfo.exe;
+  }
+
+  try {
+    execFileSyncFn(resolvedPyExe, ['-m', 'venv', venvDir], {
       encoding: 'utf8',
       shell: false,
       windowsHide: true,
@@ -674,6 +683,9 @@ export function ensureMattingVenv({
       env: childEnv,
     });
   } catch (err) {
+    if (!venvExistedBefore || force) {
+      try { fsMod.rmSync(venvDir, { recursive: true, force: true }); } catch { /* ignore */ }
+    }
     if (err?.code === 'ETIMEDOUT') {
       throw makeMattingError('MATTING_TIMEOUT', '创建 Python 虚拟环境超时', EXIT_GATE_FAIL);
     }
