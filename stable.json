@@ -1,18 +1,18 @@
 {
   "artifacts": {
-    "90dd2a96c3f6fc3dbae3d8b82d229da09bafdcfef2b9a220e8c63265069ac336": [
+    "48ca3cd1b3915e8008f945e643696686a9ec2a70e72123c45492c73ac7f21bcb": [
       "26.13.0",
       "public",
-      "fd4475373e064d1ba161cee84d7ae512e220e86f6301399a91c2c893f60e40a0",
+      "07001ead0f363dd15add0fe368e4be010d4bf88f2a242add64e88f6e2f6f6dc8",
       "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85",
-      "476aebc4efe2074cedc333a6080e5ccce871d48ba0a01fa5bb50db928c1c6187"
+      "6c24764c78d53b0d6fdf337fedc82400e100e056036d9ad9613aac6a0bde27ba"
     ],
-    "f57c4abbd48473666866cd0b4b4c0cb085a64656d2924267b4aca7f569538113": [
+    "e005c553bdd4de514d438ebd388d30e1d08344113c8790c59a4386073eaace5c": [
       "26.13.0",
       "plugin",
-      "9367aa33476bc381a5af6d7871cb8efaa70ed9c1c42edfd0c580568895002576",
+      "6008209ebd57e1a9641ccf2eb3469f5a80d1a559145e1bc3b9f25e2b12a645fa",
       "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85",
-      "b19eca928e1ba9a3b776bd8fff0d971f822744487f114001a3bab34043cbfb64"
+      "b403491733938acd142a321429f588189f02b9d8ff8ce5e79c0859b38a3c6a97"
     ]
   },
   "baselines": {
@@ -155,6 +155,16 @@
         "objects/baselines/2.20.0-plugin.json",
         "ed3697e39c4e55bcbc3c854aa783c0c9b9325d878db318418c2d7aed2f8594d0"
       ]
+    },
+    "2.21.0": {
+      "public": [
+        "objects/baselines/2.21.0-public.json",
+        "75602a757fe249f9a16816d703efc2b3c98766aac1e635c6427ef4956a5ec479"
+      ],
+      "plugin": [
+        "objects/baselines/2.21.0-plugin.json",
+        "4f173e84c264d5bb6700eb1b1ac246977190c22d44a21e470e6d107d4a657404"
+      ]
     }
   },
   "channel": "stable",
@@ -180,7 +190,7 @@
   "sha256": "790cab7fa9c46aeb81d5db7f7840b8c29901b0741545fc3b544618408cec955a",
   "source": "https://github.com/OldBulls/dsbot-hive",
   "tools": {
-    "hive-check.mjs": "e0db8dcbde4f6c910a470dffa0a20c51fff5a9686731193ccf3ffa03222eb474",
+    "hive-check.mjs": "6ddfe567605f4da0a43a580d28442a8350ff2bbb20000595be489fe6d3bb50d2",
     "hive-handoff.py": "6ceecd5e03abd66bcaf1ca0ab56cb2d42cb3ccf1edb8c3efd5c13161a6181947",
     "hive.ps1": "518850d581d551510d5d8ea9a10a4f3e6e0153d88f83ede7d5bee6392f265cc7",
     "hive.sh": "d4f6113255cecac9d796172e50fe741d002bc50458ba32f9866ea0972a287c22",
@@ -203,9 +213,10 @@
     "2.17.0",
     "2.18.0",
     "2.19.0",
-    "2.20.0"
+    "2.20.0",
+    "2.21.0"
   ],
-  "version": "2.21.0",
+  "version": "2.22.0",
   "channels": {
     "preview": {
       "path": "preview/",
