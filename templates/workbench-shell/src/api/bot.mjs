@@ -70,11 +70,19 @@ export async function handleBotUpsertWork(ctx, req, res, params, url, traceId) {
     if (!VALID_STATUSES.has(status)) throw new WbError('INVALID_REQUEST', 400, 'Invalid status');
     if (!title) throw new WbError('INVALID_REQUEST', 400, 'title is required');
     if (!isValidDateStr(planDate)) throw new WbError('INVALID_REQUEST', 400, 'plan_date must be YYYY-MM-DD');
+    const existing = ctx.db.prepare('SELECT * FROM works WHERE ext_key = ?').get(extKey);
+    if (existing && isSourceOnlyPlatform(existing.platform, ctx.cfg)) {
+      throw new WbError(
+        'SOURCE_ONLY_PLATFORM',
+        400,
+        '知乎仅作选题来源，存量历史记录禁止修改平台或推进分发状态，仅支持归入复盘留档或取消选题'
+      );
+    }
+    // 首次入库还没有可核对的复检记录，先按目标状态检查，禁止直接创建待发布作品。
+    if (!existing) await guardDraftTransition(ctx, null, { status, platform });
     if (status === 'scheduled' && !body.scheduled_at) {
       throw new WbError('INVALID_REQUEST', 400, 'scheduled status requires scheduled_at');
     }
-    const existing = ctx.db.prepare('SELECT * FROM works WHERE ext_key = ?').get(extKey);
-    if (!existing) await guardDraftTransition(ctx, null, { status, platform });
     const publishedAt =
       (status === 'published' || status === 'restricted') && !body.published_at ? now : body.published_at || null;
 
@@ -220,8 +228,8 @@ export async function handleBotPatchWork(ctx, req, res, params, url, traceId) {
       throw new WbError('CONFLICT', 409, `Version conflict: expected ${expectedVer}, current ${row.version}`);
     }
 
-    const platformRefOnly = Object.keys(body).length === 1 && Object.hasOwn(body, 'platform_ref');
     const nextStatus = body.status !== undefined ? String(body.status) : row.status;
+    const platformRefOnly = Object.keys(body).length === 1 && Object.hasOwn(body, 'platform_ref');
     if (body.status !== undefined) {
       if (!VALID_STATUSES.has(nextStatus)) throw new WbError('INVALID_REQUEST', 400, 'Invalid status');
       assertSourceOnlyPlatformBlocked(row.platform, { row, nextStatus, action: 'bot_patch', cfg: ctx.cfg, platformRefOnly });

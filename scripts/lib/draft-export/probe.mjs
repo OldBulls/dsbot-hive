@@ -13,11 +13,53 @@ export const DEFAULT_SKILL_ROOT = path.resolve(__dirname, '..', '..', '..');
 
 export const PLACEHOLDER_PREFIX = '##_draftpath_placeholder_0E685133-18CE-45ED-8CB8-2904A212EC80_##';
 export const MANIFEST_KIND = 'dsbot-hive.draft-export-manifest';
-export const DRAFT_EXPORT_GENERATOR = 'dsbot-hive/draft-export@2.22.0';
+export const DRAFT_EXPORT_GENERATOR = 'dsbot-hive/draft-export@2.22.1';
 
 const WIN_RESERVED_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
 const URL_OR_UNC_RE = /^(?:[a-z][a-z0-9+.-]*:\/\/|[\\/]{2})/i;
 const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
+const DARWIN_SYSTEM_SYMLINKS = new Set(['/tmp', '/var', '/etc']);
+
+/**
+ * 向上查找最深已存在祖先目录并解析真实物理路径；同时扫描所有已存在祖先，拒绝用户自建符号链接目录穿越。
+ */
+export function resolveRealThroughExistingAncestor(absPath, fsMod = fs, platform = process.platform) {
+  const resolved = path.resolve(absPath);
+  const parsedRoot = path.parse(resolved).root;
+  const tail = [];
+  let cur = resolved;
+  while (true) {
+    const st = fsMod.lstatSync(cur, { throwIfNoEntry: false });
+    if (st) break;
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    tail.unshift(path.basename(cur));
+    cur = parent;
+  }
+  let check = cur;
+  while (check && check !== parsedRoot) {
+    const st = fsMod.lstatSync(check, { throwIfNoEntry: false });
+    if (st && st.isSymbolicLink()) {
+      const isMacSysLink = platform === 'darwin' && DARWIN_SYSTEM_SYMLINKS.has(check);
+      if (!isMacSysLink) {
+        return { symlinkAncestor: check, realPath: null };
+      }
+    }
+    const parent = path.dirname(check);
+    if (parent === check) break;
+    check = parent;
+  }
+  let realBase = cur;
+  try {
+    realBase = fsMod.realpathSync(cur);
+  } catch {
+    realBase = cur;
+  }
+  return {
+    symlinkAncestor: null,
+    realPath: tail.length > 0 ? path.join(realBase, ...tail) : realBase,
+  };
+}
 
 export function makeDeError(code, message, exitCode = 1, extra = null) {
   const err = new Error(message);
@@ -75,22 +117,39 @@ export function assertSafeDraftPath(rawPath, label = 'path', opts = {}) {
  */
 export function assertSafeOutputDir(
   absOutDir,
-  { inputPaths = [], skillRoot = DEFAULT_SKILL_ROOT, homedir = os.homedir(), platform = process.platform } = {},
+  { inputPaths = [], skillRoot = DEFAULT_SKILL_ROOT, homedir = os.homedir(), platform = process.platform, fsMod = fs } = {},
 ) {
   const resolved = path.resolve(absOutDir);
-  const parsedRoot = path.parse(resolved).root;
-  if (normCase(resolved, platform) === normCase(parsedRoot, platform)) {
+  const anc = resolveRealThroughExistingAncestor(resolved, fsMod, platform);
+  if (anc.symlinkAncestor) {
+    throw makeDeError('DE_UNSAFE_PATH', `输出目录祖先路径含禁止的符号链接：${path.basename(anc.symlinkAncestor)}`, 2);
+  }
+  const realResolved = anc.realPath || resolved;
+  const parsedRoot = path.parse(realResolved).root;
+  if (normCase(resolved, platform) === normCase(path.parse(resolved).root, platform) || normCase(realResolved, platform) === normCase(parsedRoot, platform)) {
     throw makeDeError('DE_UNSAFE_PATH', '输出目录不能指向文件系统根目录', 2);
   }
-  if (homedir && normCase(resolved, platform) === normCase(homedir, platform)) {
-    throw makeDeError('DE_UNSAFE_PATH', '输出目录不能指向用户家目录', 2);
+  if (homedir) {
+    const realHome = resolveRealThroughExistingAncestor(homedir, fsMod, platform).realPath || path.resolve(homedir);
+    if (normCase(resolved, platform) === normCase(homedir, platform) || normCase(realResolved, platform) === normCase(realHome, platform)) {
+      throw makeDeError('DE_UNSAFE_PATH', '输出目录不能指向用户家目录', 2);
+    }
   }
-  if (skillRoot && isSameOrAncestor(resolved, skillRoot, platform)) {
-    throw makeDeError('DE_UNSAFE_PATH', '输出目录不能指向或覆盖技能安装目录', 2);
+  if (skillRoot) {
+    const realSkill = resolveRealThroughExistingAncestor(skillRoot, fsMod, platform).realPath || path.resolve(skillRoot);
+    if (
+      isSameOrAncestor(resolved, skillRoot, platform) ||
+      isSameOrAncestor(skillRoot, resolved, platform) ||
+      isSameOrAncestor(realResolved, realSkill, platform) ||
+      isSameOrAncestor(realSkill, realResolved, platform)
+    ) {
+      throw makeDeError('DE_UNSAFE_PATH', '输出目录不能指向、覆盖或落入技能安装目录', 2);
+    }
   }
   for (const inPath of inputPaths) {
     if (!inPath) continue;
-    if (isSameOrAncestor(resolved, inPath, platform)) {
+    const realIn = resolveRealThroughExistingAncestor(inPath, fsMod, platform).realPath || path.resolve(inPath);
+    if (isSameOrAncestor(resolved, inPath, platform) || isSameOrAncestor(realResolved, realIn, platform)) {
       throw makeDeError('DE_UNSAFE_PATH', '输出目录不能与输入文件路径相同或为其父祖先目录', 2);
     }
   }

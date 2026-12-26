@@ -438,4 +438,12 @@ test('BS-A02: whisperx 双分支受控离线报错（ModuleNotFoundError / FileN
   } finally {
     process.chdir(prevCwd);
   }
+
+  // ⑤ W2034 P1-1 回归：祖先目录软链（多层未建子目录）必须写前拦截且受保护目标目录零新建内容
+  const protectedDir = path.join(tmp, 'asr-protected');
+  fs.mkdirSync(protectedDir, { recursive: true });
+  const asrLink = path.join(tmp, 'asr-link');
+  fs.symlinkSync(protectedDir, asrLink, process.platform === 'win32' ? 'junction' : 'dir');
+  assert.throws(() => assertSafeOutPath(path.join(asrLink, 'deep', 'sub', 'out.json'), dummyMedia), /symlink ancestor/);
+  assert.deepEqual(fs.readdirSync(protectedDir), [], '受保护目标目录不得被创建任何子目录或文件');
 });

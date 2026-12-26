@@ -255,3 +255,26 @@ test('VI-A15: W805 个人同名目录保留零覆盖 + bundled:visual-inspiratio
     fs.rmSync(tmpHome, { recursive: true, force: true });
   }
 });
+
+test('W2034 P1-4 对抗回归：逗号后撤回表达全部跳过视觉参考且不路由 visual-inspiration', () => {
+  const withdrawals = [
+    '给海报找配色参考，算了不找了',
+    '给海报找配色参考，算了',
+    '给海报找配色参考，取消吧',
+    '给海报找配色参考，就当我没说',
+    '给海报找配色参考，不用找了',
+    '给海报找配色参考，别找了',
+    '给海报找配色参考，还是算了吧',
+  ];
+  for (const text of withdrawals) {
+    const res = visualStage.evaluate(makeEnvelope(text));
+    assert.equal(res.skipped, true, `visualStage 必须跳过: ${text}`);
+    assert.equal(res.skipKind, 'action', `应为 action 跳过: ${text} -> ${JSON.stringify(res)}`);
+    assert.equal(res.orderedSkills, undefined, `不得输出 orderedSkills: ${text}`);
+
+    const routed = routeJson(text);
+    assert.equal(routed.tier, 'C', `skill-router 必须返回 C 不回落: ${text}`);
+    assert.equal(routed.matched_chains.length, 0, `不得命中任何视觉链: ${text}`);
+    assert.equal(JSON.stringify(routed).includes('visual-inspiration'), false, `不得推荐 visual-inspiration: ${text}`);
+  }
+});

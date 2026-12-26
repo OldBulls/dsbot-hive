@@ -389,6 +389,12 @@ function splitTopConjunction(object) {
 
 function clause(part, start) {
   let s = part.replace(/^(?:但(?:是)?|不过|然而|然后|并且|请|麻烦|帮我|帮忙|想要|想|先)+/, '');
+  if (
+    /^(?:还是)?(?:算了(?:吧)?(?:[，,\s]*(?:(?:不(?:用|要|再)?|别)(?:找|查|查找|搜|搜索|检索|看)(?:了)?|取消(?:吧|了)?))?|取消(?:吧|了)?|就当我没说|当我没说|(?:不(?:用|要|再)?|别)(?:找|查|查找|搜|搜索|检索)了)$/.test(
+      s
+    )
+  )
+    return { deny: true, withdraw: true };
   if (/^(?:如果|倘若|假如|若|不是不|并非不|不要不|不能不|除非)|(?:那个|这个|它).*不要|或者|还是/.test(s))
     return { kind: '?' };
   if (/^(?:不要|不|不用|无需|别|禁止)(?:联网|上网|外查|低(?:清|质)图|太密|太拥挤|拥挤|复杂转场)$/.test(s))
@@ -510,7 +516,8 @@ export function evaluate(input) {
           owner?.targets?.length === 1 &&
           owner.family === 'seek' &&
           localActions === 1 &&
-          /(?:检索|查找|搜索|查参考|查视觉参考|查图|找图|视觉灵感|视觉参考|参考)(?:先)?(?:暂缓|跳过|停止|取消|禁止)?$/.test(value)
+          (u.withdraw ||
+            /(?:检索|查找|搜索|查参考|查视觉参考|查图|找图|视觉灵感|视觉参考|参考)(?:先)?(?:暂缓|跳过|停止|取消|禁止)?$/.test(value))
         )
           u.owner = owner;
         cancellations.push(u);

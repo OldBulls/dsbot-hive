@@ -56,25 +56,50 @@ const BUILTIN_INDUCE_AND_LIMIT_WORDS = [
 ];
 
 const PLACEHOLDER_RE = /\[(?:图片|配图)(?:\s*(\d+))?(?:\s*[：:][^\]]*)?\]/gi;
+const P_BLOCK_PLACEHOLDER_RE = /<p\b[^>]*>\s*(\[(?:图片|配图)(?:\s*(\d+))?(?:\s*[：:][^\]]*)?\])\s*<\/p>/gi;
 const LEGAL_END_PUNCT_RE = /[。！？…—”’）】》.!?)」』\]】]$/u;
 const TONE_END_PUNCT_RE = /[！？…!?]$/u;
+const INVISIBLE_CF_RE = /[\p{Cf}\u034f\uFE00-\uFE0F]/gu;
 
 function stripInvisible(s) {
-  return String(s || '').normalize('NFKC').replace(/[\u200b-\u200d\ufeff]/g, '');
+  return String(s || '').replace(INVISIBLE_CF_RE, '').normalize('NFKC').replace(INVISIBLE_CF_RE, '');
 }
 
-function decodeHtmlEntities(s) {
-  return String(s || '')
+function isValidUnicodeCodePoint(code) {
+  return Number.isInteger(code) && code >= 1 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff);
+}
+
+function decodeHtmlEntitiesSafe(s) {
+  const invalidEntities = [];
+  const text = String(s || '')
     .replace(/&nbsp;/gi, ' ')
     .replace(/&amp;/gi, '&')
     .replace(/&lt;/gi, '<')
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/&#(\d+);/g, (_, n) => {
-      const code = Number(n);
-      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : '';
+    .replace(/&apos;|&#39;/gi, "'")
+    .replace(/&shy;/gi, '\u00ad')
+    .replace(/&#x([0-9a-f]+);?/gi, (raw, hex) => {
+      const code = Number.parseInt(hex, 16);
+      if (!isValidUnicodeCodePoint(code)) {
+        invalidEntities.push(raw);
+        return '';
+      }
+      return String.fromCodePoint(code);
+    })
+    .replace(/&#(\d+);?/g, (raw, dec) => {
+      const code = Number.parseInt(dec, 10);
+      if (!isValidUnicodeCodePoint(code)) {
+        invalidEntities.push(raw);
+        return '';
+      }
+      return String.fromCodePoint(code);
     });
+  return { text, invalidEntities };
+}
+
+function decodeHtmlEntities(s) {
+  return decodeHtmlEntitiesSafe(s).text;
 }
 
 function extractBody(html) {
@@ -239,8 +264,21 @@ export function checkWechatArticle({
   };
 
   const bodyHtml = extractBody(resolvedHtml);
-  const plainBody = htmlToPlainText(bodyHtml);
+  const { text: decodedBodyRaw, invalidEntities } = decodeHtmlEntitiesSafe(
+    String(bodyHtml || '')
+      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+      .replace(/<[^>]+>/g, ' ')
+  );
+  const plainBody = stripInvisible(decodedBodyRaw).replace(/\s+/g, ' ').trim();
   const attrCorpus = extractAttrValues(resolvedHtml);
+
+  if (invalidEntities.length > 0) {
+    push('G3', 'WECHAT_HTML_UNSAFE', 'fail', `正文包含非法或越界 HTML 数字实体：${invalidEntities.slice(0, 3).join('、')}`);
+  }
+  if (!plainBody) {
+    push('G3', 'WECHAT_HTML_UNSAFE', 'fail', '正文 HTML 为空或不含可见正文文本');
+  }
 
   // ---------- G1: WECHAT_DE_ZHIHU ----------
   const g1Sources = [
@@ -543,23 +581,39 @@ export function checkWechatArticle({
   }
 
   const placeholders = [];
-  const pRe = new RegExp(PLACEHOLDER_RE.source, 'gi');
+  const pBlockRe = new RegExp(P_BLOCK_PLACEHOLDER_RE.source, 'gi');
   let pm;
-  while ((pm = pRe.exec(bodyHtml)) !== null) {
-    placeholders.push({ raw: pm[0], num: pm[1] ? Number(pm[1]) : null });
+  while ((pm = pBlockRe.exec(bodyHtml)) !== null) {
+    placeholders.push({ raw: pm[1], num: pm[2] ? Number(pm[2]) : null });
+  }
+  const bodyWithoutPPlaceholders = bodyHtml.replace(new RegExp(P_BLOCK_PLACEHOLDER_RE.source, 'gi'), '');
+  const strayPlaceholders = [];
+  const strayRe = new RegExp(PLACEHOLDER_RE.source, 'gi');
+  let strayMatch;
+  while ((strayMatch = strayRe.exec(bodyWithoutPPlaceholders)) !== null) {
+    strayPlaceholders.push(strayMatch[0]);
   }
   const imgList = Array.isArray(images) ? images.filter(Boolean) : [];
   if (normalizedStage === 'final-html') {
-    if (placeholders.length > 0) {
-      push('G5', 'WECHAT_IMAGE_INTEGRITY', 'fail', `终态草稿 HTML 仍有 ${placeholders.length} 处未替换图片占位符：${placeholders.slice(0, 3).map((x) => x.raw).join('、')}`);
+    const allRemaining = [...placeholders.map((x) => x.raw), ...strayPlaceholders];
+    if (allRemaining.length > 0) {
+      push('G5', 'WECHAT_IMAGE_INTEGRITY', 'fail', `终态草稿 HTML 仍有 ${allRemaining.length} 处未替换图片占位符：${allRemaining.slice(0, 3).join('、')}`);
     }
   } else {
+    if (strayPlaceholders.length > 0) {
+      push(
+        'G5',
+        'WECHAT_IMAGE_INTEGRITY',
+        'fail',
+        `检测到非独立 <p> 段落容器内的图片占位符（${strayPlaceholders.slice(0, 3).join('、')}），运行时无法替换，请改为独立 <p>[图片N：...]</p>`
+      );
+    }
     if (placeholders.length !== imgList.length) {
       push(
         'G5',
         'WECHAT_IMAGE_INTEGRITY',
         'fail',
-        `预推送阶段图片占位符数（${placeholders.length}）与传入配图数（${imgList.length}）不一致，必须 1:1 匹配`
+        `预推送阶段可替换 <p> 图片占位符数（${placeholders.length}）与传入配图数（${imgList.length}）不一致，必须 1:1 匹配`
       );
     }
     for (let i = 0; i < imgList.length; i += 1) {
@@ -589,13 +643,23 @@ export function checkWechatArticle({
       return false;
     }
   };
-  const aTagRe = /<a\b[^>]*\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')[^>]*>/gi;
+  const aOpenRe = /<a\b([^>]*)>/gi;
+  const hrefAttrRe = /\bhref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/i;
   let am;
-  while ((am = aTagRe.exec(bodyHtml)) !== null) {
-    const href = (am[1] ?? am[2] ?? '').trim();
+  while ((am = aOpenRe.exec(bodyHtml)) !== null) {
+    const attrs = am[1] || '';
+    const hm = hrefAttrRe.exec(attrs);
+    if (!hm) {
+      if (/\bhref\b/i.test(attrs)) {
+        push('G5', 'WECHAT_NO_EXT_LINK', 'fail', '正文检测到无法解析的 <a> 超链接属性');
+        break;
+      }
+      continue;
+    }
+    const href = stripInvisible(decodeHtmlEntities(hm[1] ?? hm[2] ?? hm[3] ?? '')).trim();
     if (!href || href.startsWith('#')) continue;
     if (!isAllowedLink(href)) {
-      push('G5', 'WECHAT_NO_EXT_LINK', 'fail', `正文禁止携带外部超链接（<a href="...">）`);
+      push('G5', 'WECHAT_NO_EXT_LINK', 'fail', '正文禁止携带外部超链接（<a href="...">）');
       break;
     }
   }

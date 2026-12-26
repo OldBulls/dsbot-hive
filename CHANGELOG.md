@@ -2,6 +2,16 @@
 
 本文件记录 `dsbot-hive` 的版本演进。版本号遵循 SemVer；每条必须写明「课次 ↔ 版本」兼容性，避免升级打断在读学员。
 
+## 2.22.1 学员候选 · 兼容全部 2.x 进度（第 1 期）
+
+全量代码对抗审计安全加固补丁版（`w2221`），一次闭合 P0 1 / P1 7 / P2 3 共 11 项可复现边界缺陷，全仓顶层参考分册维持 `57` 篇、能力数维持 `104`：
+- **五平台收口与工作台母版防绕过（P0-1 / P1-5 / P1-6 / P1-7 / P2-3）**：修复 `templates/workbench-shell/src/api/bot.mjs` `POST /api/bot/works` 命中存量仅作选题来源平台（如历史 `zhihu_article`/`zhihu_answer`）时允许同 `ext_key` 换平台或推进状态的绕过，统一返 `400 SOURCE_ONLY_PLATFORM` 且库内原行零改动；加固 `src/rules/risk-review.mjs` 双侧来源平台校验；升级 `src/lib/wechat-format-check.mjs` 支持全量十六进制/十进制 HTML 实体安全解码（拦截越界码点防 `RangeError`）、全 Unicode `Cf` 不可见字符剥离、`WECHAT_NO_EXT_LINK` 无引号/单引号/空白 `href` 识别、空正文强制 fail（`WECHAT_HTML_UNSAFE`）、以及配图占位符与 `<p>` 块严格对齐（拦截 `<div>[图片N]</div>`）。
+- **三处路径守卫祖先软链写穿封堵（P1-1）**：加固 `scripts/lib/draft-export/{probe,builder}.mjs`、`scripts/lib/subtitles/{ffmpeg-burn,exporters}.mjs`、`scripts/bilingual-subtitles.mjs` 与 `scripts/lib/local-asr.mjs`，改用「向上解析最深已存在祖先 `realpathSync` + 全祖先链用户符号链接检测 + 技能目录双向防写穿」，在放行合法 `./` 与 `../` 相对路径的同时彻底拦截多级未建子目录的软链写穿。
+- **草稿导出防误删与路径穿越加固（P1-2 / P2-1）**：加固 `scripts/lib/draft-export/builder.mjs` `--overwrite` 外源保护，要求 `draft_export_manifest.json` 含完整结构签名（`schemaVersion`/`generator`/`target`/`draft_name`/`draft_id`/`exported_at`）、全量通过 `validateDraftDir` 核心 JSON 与媒体哈希核验，且目录下零未登记外源子文件，伪造 44B 清单或混入外源文件硬拒 `DE_FOREIGN_DRAFT_PROTECTED` 且原文件零改动；加固 `scripts/lib/draft-export/validator.mjs` 拦截 `media_assets.rel_path` 与 `native_chapters.path` 任何 `..`/反斜杠/绝对路径/软链逃逸。
+- **双语字幕导出保护与 IR 数值硬校验（P1-3 / P2-2）**：修复 `scripts/lib/subtitles/exporters.mjs` 未传 `--overwrite` 时误删历史 `.bilingual.srt` 的缺陷（改报 `SUB_OUTPUT_EXISTS` 零删除，仅显式 `--overwrite` 时清理）；加固 `scripts/lib/subtitles/ir-builder.mjs` `validateBilingualIrForExport` 强制校验 `canvas`/`layout` 数值合法性与 `spoken_track`/`translation_track` 全量 cue 时间戳非负、有限、`start_s < end_s` 及单调不重叠。
+- **视觉参考逗号后撤回修复（P1-4）**：修复 `templates/skill-orchestrator/scripts/visual-stage.mjs` 对「…，算了不找了」「…，算了」「…，取消吧」「…，就当我没说」「…，不用找了」「…，别找了」等逗号后撤回表达的漏判（统一 `skipped: true` / `skipKind: action` 不路由 `visual-inspiration`），并保持 `598/598` 封存历史对抗向量 100% 零偏差；同步刷新 `SKILL.lock`、`scripts/lib/bundled-router.mjs`、`templates/workbench-shell/core-manifest.json`、`scripts/upgrade-inventory.json` 与 `scripts/update.mjs` 封印。
+schema 2 不升；index.sqlite user_version 2 不变；`upgrade_from` 增 2.22.0；本版不投放预览。
+
 ## 2.22.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
 
 新增外置按需可选能力「轻量化跨平台剪映 / CapCut 草稿导出（`draft-export`，`w2220`）」，全仓顶层参考分册对齐至 `57` 篇，能力数升至 `104`：

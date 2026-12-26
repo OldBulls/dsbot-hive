@@ -658,7 +658,7 @@ test('BS-A19: SKILL.lock + bundled-router.mjs + versions.manifest + skill-guard 
   assert.equal(dcs.tarballSha256, 'a5485163d44fd9e58e809cccb8f8b3f7c72c6f7e655664a61716f7aadf0d08ad');
 
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'versions.manifest.json'), 'utf8'));
-  assert.equal(manifest.skillVersion, '2.22.0');
+  assert.equal(manifest.skillVersion, '2.22.1');
   assert.equal(manifest.skillLockRevision, lock.generatedAt);
   assert.ok(manifest.opsTooling.bilingualSubtitles);
 
@@ -675,4 +675,64 @@ test('BS-META: 全部 18 个 SUB_* 错误码 100% 实测覆盖核验', () => {
   const missing = ALL_18_SUB_ERROR_CODES.filter((c) => !HIT_SUB_CODES.has(c));
   assert.deepEqual(missing, [], `以下 SUB_* 错误码未被实测命中：${missing.join(', ')}`);
   void runCli;
+});
+
+test('W2034 对抗回归（P1-1 / P1-3 / P2-2）：祖先软链写穿拦截、未传 --overwrite 保护残留双语文件、IR 非法时间戳硬拒', (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'w2034-sub-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+
+  const sp = path.join(tmp, 'sp.json');
+  fs.writeFileSync(sp, JSON.stringify({ segments: [{ id: 'seg_0001', start: 0.0, end: 2.0, text: '安全回归测试字幕' }] }));
+  const irPath = path.join(tmp, 'zh.ir.json');
+  assert.equal(callCli(['compile', '--spoken', sp, '--mode', 'zh-single', '--aspect', '9:16', '--out', irPath]).exitCode, 0);
+
+  // 1) P1-1: export / compile 祖先软链写穿禁区 → SUB_UNSAFE_PATH (exit 2)，受保护目录零新建内容
+  const protectedDir = path.join(tmp, 'protected');
+  fs.mkdirSync(protectedDir, { recursive: true });
+  const subLink = path.join(tmp, 'sub-outlink');
+  fs.symlinkSync(protectedDir, subLink, linkType);
+
+  assertSubCode(callCli(['export', '--ir', irPath, '--out-dir', path.join(subLink, 'deep')]), 'SUB_UNSAFE_PATH', 2);
+  assertSubCode(callCli(['compile', '--spoken', sp, '--mode', 'zh-single', '--out', path.join(subLink, 'deep', 'out.ir.json')]), 'SUB_UNSAFE_PATH', 2);
+  assert.deepEqual(fs.readdirSync(protectedDir), [], '祖先软链目标目录不得被创建任何子目录或文件');
+
+  // 2) P1-3: 未传 --overwrite 且目录存在历史 .bilingual.srt → SUB_OUTPUT_EXISTS，绝不误删历史文件
+  const expDir = path.join(tmp, 'exp-keep-bi');
+  fs.mkdirSync(expDir, { recursive: true });
+  const oldBi = path.join(expDir, 'captions.bilingual.srt');
+  fs.writeFileSync(oldBi, '1\n00:00:00,000 --> 00:00:02,000\n历史重要双语备份\n', 'utf8');
+  assertSubCode(callCli(['export', '--ir', irPath, '--out-dir', expDir]), 'SUB_OUTPUT_EXISTS', 1);
+  assert.equal(fs.existsSync(oldBi), true, '未传 --overwrite 时严禁删除既有 .bilingual.srt');
+  assert.ok(fs.readFileSync(oldBi, 'utf8').includes('历史重要双语备份'));
+
+  // 显式传 --overwrite 时允许清理旧 .bilingual.srt 并写出单语束
+  assert.equal(callCli(['export', '--ir', irPath, '--out-dir', expDir, '--overwrite']).exitCode, 0);
+  assert.equal(fs.existsSync(oldBi), false);
+
+  // 3) P2-2: 篡改 IR cue 时间戳（逆序 / 负值 / 非数字 / 重叠）并重算 digest → export 必报 SUB_IR_INVALID
+  const baseIr = JSON.parse(fs.readFileSync(irPath, 'utf8'));
+  const badVariants = [
+    (d) => { d.spoken_track.cues[0].start_s = 5; d.spoken_track.cues[0].end_s = 1; },
+    (d) => { d.spoken_track.cues[0].start_s = -1; d.spoken_track.cues[0].end_s = 1; },
+    (d) => { d.spoken_track.cues[0].start_s = 'oops'; d.spoken_track.cues[0].end_s = 1; },
+    (d) => {
+      d.spoken_track.cues = [
+        { id: 'c1', start_s: 0, end_s: 3, text: '第一句' },
+        { id: 'c2', start_s: 2, end_s: 4, text: '重叠句' },
+      ];
+    },
+  ];
+  for (let i = 0; i < badVariants.length; i++) {
+    const mutated = structuredClone(baseIr);
+    badVariants[i](mutated);
+    try {
+      mutated.spoken_track.baseline_cues_sha256 = computeSpokenClockDigest(mutated.spoken_track.cues);
+    } catch {
+      /* 非有限数时间戳无法重算摘要，保留原摘要并由 validateBilingualIrForExport 直接以 SUB_IR_INVALID 拦下 */
+    }
+    const badPath = path.join(tmp, `bad-ir-${i}.json`);
+    fs.writeFileSync(badPath, JSON.stringify(mutated), 'utf8');
+    assertSubCode(callCli(['export', '--ir', badPath, '--out-dir', path.join(tmp, `bad-exp-${i}`)]), 'SUB_IR_INVALID', 1);
+  }
 });

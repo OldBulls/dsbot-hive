@@ -11,12 +11,14 @@ const ACTIVE_OR_PUBLISH_STATUSES = new Set(['drafting', 'ready', 'awaiting_publi
 
 export function assertSourceOnlyPlatformBlocked(platform, { row = null, nextStatus = null, action = 'write', cfg = null, platformRefOnly = false } = {}) {
   const targetPlatform = platform || row?.platform || '';
-  if (!isSourceOnlyPlatform(targetPlatform, cfg)) return;
+  const targetIsSourceOnly = isSourceOnlyPlatform(targetPlatform, cfg);
+  const rowIsSourceOnly = Boolean(row?.platform && isSourceOnlyPlatform(row.platform, cfg));
+  if (!targetIsSourceOnly && !rowIsSourceOnly) return;
   if (!row) {
     throw new WbError('SOURCE_ONLY_PLATFORM', 400, '知乎仅作选题来源，不支持创建分发作品，请转入五平台或由本人独立手写');
   }
   if (platform && row.platform && platform !== row.platform) {
-    throw new WbError('SOURCE_ONLY_PLATFORM', 400, '禁止将作品平台修改为仅作选题来源的平台');
+    throw new WbError('SOURCE_ONLY_PLATFORM', 400, '禁止修改仅作选题来源平台的存量记录或将作品平台修改为仅作选题来源的平台');
   }
   if (platformRefOnly && row.status === 'published' && (!nextStatus || nextStatus === row.status)) {
     return;
@@ -140,7 +142,7 @@ export async function prefillCheck(ctx,id) {
 
 export async function guardDraftTransition(ctx,row,next,{ platformRefOnly = false, statusExplicit = false } = {}) {
   const targetPlatform = next?.platform || row?.platform || '';
-  if (isSourceOnlyPlatform(targetPlatform, ctx?.cfg)) {
+  if (isSourceOnlyPlatform(targetPlatform, ctx?.cfg) || (row?.platform && isSourceOnlyPlatform(row.platform, ctx?.cfg))) {
     assertSourceOnlyPlatformBlocked(targetPlatform, {
       row,
       nextStatus: next?.status ?? null,

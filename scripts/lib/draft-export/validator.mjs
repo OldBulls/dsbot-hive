@@ -23,6 +23,51 @@ import { probeMediaFile } from './media-probe.mjs';
 const SHA256_RE = /^[0-9a-f]{64}$/;
 const HOST_ABS_PATH_RE = /(?:\/Users\/|\/home\/|\/private\/|\/var\/|\/tmp\/|\/Applications\/|[A-Za-z]:\\|[A-Za-z]:\/)/;
 const PRIVACY_TOKEN_RE = /(?:\bgh[posu]_[A-Za-z0-9]{20,}\b|\bgithub_pat_[A-Za-z0-9_]{20,}\b|\bsk-[A-Za-z0-9_-]{20,}\b|-----BEGIN [A-Z ]*PRIVATE KEY-----|xpan_mcp_)/;
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
+
+function assertSafeManifestRelPath(relPath, { prefix = '', exactName = '', label = 'rel_path' } = {}) {
+  if (typeof relPath !== 'string' || !relPath || CONTROL_CHAR_RE.test(relPath)) {
+    throw makeDeError('DE_DRAFT_VALIDATION_FAILED', `${label} 路径非法`, 1);
+  }
+  if (relPath.includes('\\') || relPath.startsWith('/') || /^[A-Za-z]:/.test(relPath)) {
+    throw makeDeError('DE_DRAFT_VALIDATION_FAILED', `${label} 禁止绝对路径、盘符或反斜杠：${relPath}`, 1);
+  }
+  const segs = relPath.split('/');
+  if (segs.some((s) => !s || s === '.' || s === '..')) {
+    throw makeDeError('DE_DRAFT_VALIDATION_FAILED', `${label} 包含非法路径穿越段：${relPath}`, 1);
+  }
+  if (exactName && relPath !== exactName) {
+    throw makeDeError('DE_DRAFT_VALIDATION_FAILED', `${label} 必须为固定相对路径 ${exactName}：${relPath}`, 1);
+  }
+  if (prefix) {
+    if (!relPath.startsWith(prefix)) {
+      throw makeDeError('DE_DRAFT_VALIDATION_FAILED', `${label} 必须位于 ${prefix} 下：${relPath}`, 1);
+    }
+    const rest = relPath.slice(prefix.length);
+    if (!rest || rest.includes('/')) {
+      throw makeDeError('DE_DRAFT_VALIDATION_FAILED', `${label} 必须为 ${prefix} 下的单层文件名：${relPath}`, 1);
+    }
+  }
+  return segs;
+}
+
+function assertInsideDraftDir(absDir, realAbsDir, candidatePath, label, fsMod = fs) {
+  const resolved = path.resolve(candidatePath);
+  const absPrefix = absDir.endsWith(path.sep) ? absDir : absDir + path.sep;
+  if (!resolved.startsWith(absPrefix)) {
+    throw makeDeError('DE_DRAFT_VALIDATION_FAILED', `${label} 逃逸出草稿目录边界`, 1);
+  }
+  const st = fsMod.lstatSync(resolved, { throwIfNoEntry: false });
+  if (!st || st.isSymbolicLink() || !st.isFile()) {
+    throw makeDeError('DE_DRAFT_VALIDATION_FAILED', `${label} 缺失、非普通文件或为符号链接`, 1);
+  }
+  const realCandidate = fsMod.realpathSync(resolved);
+  const realPrefix = realAbsDir.endsWith(path.sep) ? realAbsDir : realAbsDir + path.sep;
+  if (!realCandidate.startsWith(realPrefix)) {
+    throw makeDeError('DE_DRAFT_VALIDATION_FAILED', `${label} 真实物理路径逃逸出草稿目录边界`, 1);
+  }
+  return resolved;
+}
 
 function sha256Buffer(buf) {
   return crypto.createHash('sha256').update(buf).digest('hex');
@@ -199,6 +244,7 @@ export function validateDraftDir(
 ) {
   const absDir = path.resolve(draftDir);
   assertNoSymlinkInTree(absDir, 'draft-dir', fsMod);
+  const realAbsDir = fsMod.realpathSync(absDir);
 
   const infoRes = readDraftJsonOrDetectEncrypted(path.join(absDir, 'draft_info.json'), 'draft_info.json', fsMod);
   const contentRes = readDraftJsonOrDetectEncrypted(path.join(absDir, 'draft_content.json'), 'draft_content.json', fsMod);
@@ -301,14 +347,11 @@ export function validateDraftDir(
   }
   const declaredRelSet = new Set();
   for (const asset of mediaAssets) {
-    if (!asset || typeof asset.rel_path !== 'string' || !asset.rel_path.startsWith('Resources/media/')) {
+    if (!asset || typeof asset.rel_path !== 'string') {
       throw makeDeError('DE_DRAFT_VALIDATION_FAILED', 'media_assets 存在非法相对路径', 1);
     }
-    const fullAsset = path.join(absDir, ...asset.rel_path.split('/'));
-    const st = fsMod.lstatSync(fullAsset, { throwIfNoEntry: false });
-    if (!st || st.isSymbolicLink() || !st.isFile()) {
-      throw makeDeError('DE_DRAFT_VALIDATION_FAILED', `媒体副本缺失或非法：${asset.rel_path}`, 1);
-    }
+    const segs = assertSafeManifestRelPath(asset.rel_path, { prefix: 'Resources/media/', label: 'media_assets.rel_path' });
+    const fullAsset = assertInsideDraftDir(absDir, realAbsDir, path.join(absDir, ...segs), `媒体副本(${asset.rel_path})`, fsMod);
     const buf = fsMod.readFileSync(fullAsset);
     const actualSha = sha256Buffer(buf);
     if (buf.length !== asset.bytes || actualSha !== asset.sha256) {
@@ -340,7 +383,9 @@ export function validateDraftDir(
   // 校验可选原生章节旁件
   if (manifest.files?.native_chapters) {
     const nc = manifest.files.native_chapters;
-    const ncPath = path.join(absDir, nc.path || 'native-chapters.json');
+    const ncRel = nc.path === undefined ? 'native-chapters.json' : nc.path;
+    assertSafeManifestRelPath(ncRel, { exactName: 'native-chapters.json', label: 'native_chapters.path' });
+    const ncPath = assertInsideDraftDir(absDir, realAbsDir, path.join(absDir, ncRel), 'native-chapters.json', fsMod);
     const ncRes = readStrictPlainJson(ncPath, 'native-chapters.json', fsMod);
     if (ncRes.sha256 !== nc.sha256) {
       throw makeDeError('DE_DRAFT_VALIDATION_FAILED', 'native-chapters.json 哈希与清单不一致', 1);

@@ -12,6 +12,7 @@ import {
   assertNotSamePhysicalFile,
   assertRegularFileNoSymlink,
   assertSafeCliPath,
+  assertSafeOutputPath,
   burnAssToVideo,
   probeFfmpegAndLibass,
   probeFonts,
@@ -159,7 +160,7 @@ export function runCli(argv = process.argv.slice(2), deps = {}) {
         throw makeSubError('SUB_BAD_ARGS', 'compile 必须提供 --spoken 与 --out', 2);
       }
       const spokenAbs = assertSafeCliPath(flags.spoken, 'spoken');
-      const outAbs = assertSafeCliPath(flags.out, 'out');
+      const outAbs = assertSafeOutputPath(assertSafeCliPath(flags.out, 'out'), { label: 'out', fsMod });
       if (path.extname(outAbs).toLowerCase() !== '.json') {
         throw makeSubError('SUB_BAD_ARGS', '--out 必须为 .json 文件', 2);
       }
@@ -240,7 +241,7 @@ export function runCli(argv = process.argv.slice(2), deps = {}) {
         throw makeSubError('SUB_BAD_ARGS', 'export 必须提供 --ir 与 --out-dir', 2);
       }
       const irAbs = assertSafeCliPath(flags.ir, 'ir');
-      const outDirAbs = assertSafeCliPath(flags['out-dir'], 'out-dir');
+      const outDirAbs = assertSafeOutputPath(assertSafeCliPath(flags['out-dir'], 'out-dir'), { label: 'out-dir', fsMod });
       assertRegularFileNoSymlink(irAbs, 'ir', fsMod);
       let chaptersAbs = '';
       if (flags['chapters-in']) {
@@ -280,7 +281,7 @@ export function runCli(argv = process.argv.slice(2), deps = {}) {
       }
       const videoAbs = assertSafeCliPath(flags.video, 'video');
       const assAbs = assertSafeCliPath(flags.ass, 'ass');
-      const outAbs = assertSafeCliPath(flags.out, 'out');
+      const outAbs = assertSafeOutputPath(assertSafeCliPath(flags.out, 'out'), { label: 'out', fsMod });
       const fontsdirAbs = flags.fontsdir ? assertSafeCliPath(flags.fontsdir, 'fontsdir') : '';
       const ffmpegBin = flags['ffmpeg-bin'] ? assertSafeCliPath(flags['ffmpeg-bin'], 'ffmpeg-bin') : '';
       const ffprobeBin = flags['ffprobe-bin'] ? assertSafeCliPath(flags['ffprobe-bin'], 'ffprobe-bin') : '';

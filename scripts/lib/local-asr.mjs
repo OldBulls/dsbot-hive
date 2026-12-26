@@ -472,6 +472,54 @@ export function recognize(choice, opts, ffmpeg, action, workerOverride = worker)
 }
 
 const WIN_RESERVED_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
+const DARWIN_SYSTEM_SYMLINKS = new Set(['/tmp', '/var', '/etc']);
+
+function resolveRealThroughExistingAncestor(absPath, platform = process.platform) {
+  const resolved = path.resolve(absPath);
+  const parsedRoot = path.parse(resolved).root;
+  const tail = [];
+  let cur = resolved;
+  while (true) {
+    const st = fs.lstatSync(cur, { throwIfNoEntry: false });
+    if (st) break;
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    tail.unshift(path.basename(cur));
+    cur = parent;
+  }
+  let check = cur;
+  while (check && check !== parsedRoot) {
+    const st = fs.lstatSync(check, { throwIfNoEntry: false });
+    if (st && st.isSymbolicLink()) {
+      const isMacSysLink = platform === 'darwin' && DARWIN_SYSTEM_SYMLINKS.has(check);
+      if (!isMacSysLink) {
+        return { symlinkAncestor: check, realPath: null };
+      }
+    }
+    const parent = path.dirname(check);
+    if (parent === check) break;
+    check = parent;
+  }
+  let realBase = cur;
+  try {
+    realBase = fs.realpathSync(cur);
+  } catch {
+    realBase = cur;
+  }
+  return {
+    symlinkAncestor: null,
+    realPath: tail.length > 0 ? path.join(realBase, ...tail) : realBase,
+  };
+}
+
+function isSameOrInsideDir(dirPath, candidatePath, platform = process.platform) {
+  const norm = (p) => (platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
+  const a = norm(dirPath);
+  const b = norm(candidatePath);
+  if (a === b) return true;
+  const rel = path.relative(a, b);
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
 
 export function assertSafeOutPath(outPath, inputPath) {
   if (!outPath || typeof outPath !== 'string') throw new Error('bad out');
@@ -488,16 +536,19 @@ export function assertSafeOutPath(outPath, inputPath) {
   const absOut = path.resolve(outPath);
   const absIn = path.resolve(inputPath);
   const inReal = fs.realpathSync(absIn);
-  // 检查目标文件及已有父目录非软链
+  // 向上扫描最深已存在祖先直至根，封死任意层级符号链接目录写穿禁区
+  const anc = resolveRealThroughExistingAncestor(absOut);
+  if (anc.symlinkAncestor) throw new Error('unsafe out: symlink ancestor');
+  const realOut = anc.realPath || absOut;
   const stOut = fs.lstatSync(absOut, { throwIfNoEntry: false });
-  if (stOut) {
-    if (stOut.isSymbolicLink() || stOut.isDirectory()) throw new Error('unsafe out target');
-    if (fs.realpathSync(absOut) === inReal) throw new Error('same in out');
-  }
+  if (stOut && (stOut.isSymbolicLink() || stOut.isDirectory())) throw new Error('unsafe out target');
+  const normCmp = (p) => (process.platform === 'win32' ? p.toLowerCase() : p);
+  if (normCmp(realOut) === normCmp(inReal)) throw new Error('same in out');
+  const skillRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+  const realSkill = resolveRealThroughExistingAncestor(skillRoot).realPath || skillRoot;
+  if (isSameOrInsideDir(realSkill, realOut)) throw new Error('unsafe out: inside skill root');
   const parent = path.dirname(absOut);
-  const stParent = fs.lstatSync(parent, { throwIfNoEntry: false });
-  if (stParent && stParent.isSymbolicLink()) throw new Error('symlink parent');
-  if (!stParent) fs.mkdirSync(parent, { recursive: true });
+  if (!fs.lstatSync(parent, { throwIfNoEntry: false })) fs.mkdirSync(parent, { recursive: true });
   return absOut;
 }
 

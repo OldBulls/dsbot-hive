@@ -688,3 +688,97 @@ test('FPW-A15 & FPW-A16: CRLF/LF 规范化哈希与中文带空格目录一致 +
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('W2034 对抗回归（P0-1 / P1-5 / P1-6 / P1-7 / P2-3）：存量知乎 upsert 换平台拦截、十六进制实体/Cf/无引号外链/非 <p> 占位符与空正文底线', async (t) => {
+  const env = await createTestEnv();
+  t.after(() => env.cleanup());
+  const { port, app, keys } = env;
+  const db = app.ctx.db;
+  const now = Date.now();
+  const zhId = '01ZZZZZZZZZZZZZZZZZZZZZZ01';
+  db.prepare(
+    `INSERT INTO works (id, ext_key, platform, line, title, status, plan_date, version, created_by, created_at, updated_at)
+     VALUES (?, ?, 'zhihu_article', 'B', '历史知乎稿', 'drafting', '2026-12-26', 1, 'shiyi', ?, ?)`
+  ).run(zhId, 'ext:audit_zh_p01', now, now);
+
+  const botHeaders = (idem) => ({
+    Authorization: `Bearer ${keys.botKey}`,
+    'X-Bot-Name': 'shiyi',
+    'Idempotency-Key': idem,
+  });
+
+  const rSwitch = await httpRequest({
+    port,
+    path: '/api/bot/works',
+    method: 'POST',
+    headers: botHeaders('w2034-p01-switch-platform'),
+    body: {
+      ext_key: 'ext:audit_zh_p01',
+      platform: 'douyin',
+      line: 'B',
+      title: '洗白后的历史稿',
+      status: 'published',
+    },
+  });
+  assert.equal(rSwitch.status, 400);
+  assert.equal(rSwitch.json.error?.code, 'SOURCE_ONLY_PLATFORM');
+  assert.deepEqual(
+    { ...db.prepare('SELECT platform, status, version, title FROM works WHERE id = ?').get(zhId) },
+    { platform: 'zhihu_article', status: 'drafting', version: 1, title: '历史知乎稿' }
+  );
+
+  const rSame = await httpRequest({
+    port,
+    path: '/api/bot/works',
+    method: 'POST',
+    headers: botHeaders('w2034-p01-same-platform'),
+    body: {
+      ext_key: 'ext:audit_zh_p01',
+      platform: 'zhihu_article',
+      line: 'B',
+      title: '历史知乎稿',
+      status: 'ready',
+    },
+  });
+  assert.equal(rSame.status, 400);
+  assert.equal(rSame.json.error?.code, 'SOURCE_ONLY_PLATFORM');
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'w2034-wb-wx-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const coverHead = path.join(dir, 'head.png');
+  const img1 = path.join(dir, '01-demo.png');
+  fs.writeFileSync(coverHead, makePngBuffer(900, 383));
+  fs.writeFileSync(img1, makePngBuffer(800, 600));
+
+  const hexZhPath = path.join(dir, 'hex-zhihu.html');
+  fs.writeFileSync(hexZhPath, makeGoodHtml({ extraBody: '<p style="font-size:15px;">&#x8c22;&#x9080;，先看结论。</p>' }), 'utf8');
+  assert.ok(checkWechatArticle({ htmlPath: hexZhPath, coverPath: coverHead, title: '安全标题' }).failures.some((f) => f.code === 'WECHAT_DE_ZHIHU'));
+
+  const cfZhPath = path.join(dir, 'cf-zhihu.html');
+  fs.writeFileSync(cfZhPath, makeGoodHtml({ extraBody: '<p style="font-size:15px;">谢\u2060邀，先看结论。</p>' }), 'utf8');
+  assert.ok(checkWechatArticle({ htmlPath: cfZhPath, coverPath: coverHead, title: '安全标题' }).failures.some((f) => f.code === 'WECHAT_DE_ZHIHU'));
+
+  const shyZhPath = path.join(dir, 'shy-zhihu.html');
+  fs.writeFileSync(shyZhPath, makeGoodHtml({ extraBody: '<p style="font-size:15px;">谢&shy;邀，先看结论。</p>' }), 'utf8');
+  assert.ok(checkWechatArticle({ htmlPath: shyZhPath, coverPath: coverHead, title: '安全标题' }).failures.some((f) => f.code === 'WECHAT_DE_ZHIHU'));
+
+  const badEntPath = path.join(dir, 'bad-entity.html');
+  fs.writeFileSync(badEntPath, makeGoodHtml({ extraBody: '<p style="font-size:15px;">测试异常实体 &#999999999; 与 &#x110000; 不崩溃。</p>' }), 'utf8');
+  assert.ok(checkWechatArticle({ htmlPath: badEntPath, coverPath: coverHead, title: '安全标题' }).failures.some((f) => f.code === 'WECHAT_HTML_UNSAFE'));
+
+  const unquotedHrefPath = path.join(dir, 'unquoted-href.html');
+  fs.writeFileSync(unquotedHrefPath, makeGoodHtml({ extraBody: '<p style="font-size:15px;"><a href=https://evil.example/x>点这里</a>。</p>' }), 'utf8');
+  assert.ok(checkWechatArticle({ htmlPath: unquotedHrefPath, coverPath: coverHead, title: '安全标题' }).failures.some((f) => f.code === 'WECHAT_NO_EXT_LINK'));
+
+  const emptyPath = path.join(dir, 'empty.html');
+  fs.writeFileSync(emptyPath, '   \n\t  ', 'utf8');
+  const rEmpty = checkWechatArticle({ htmlPath: emptyPath, coverPath: coverHead, title: '安全标题' });
+  assert.equal(rEmpty.ok, false);
+  assert.ok(rEmpty.failures.some((f) => f.code === 'WECHAT_HTML_UNSAFE'));
+
+  const divPhPath = path.join(dir, 'div-placeholder.html');
+  fs.writeFileSync(divPhPath, makeGoodHtml({ extraBody: '<div style="margin:8px 0;">[图片1：测试图]</div>' }), 'utf8');
+  const rDivPh = checkWechatArticle({ htmlPath: divPhPath, coverPath: coverHead, imagesDir: dir, title: '安全标题' });
+  assert.equal(rDivPh.ok, false);
+  assert.ok(rDivPh.failures.some((f) => f.code === 'WECHAT_IMAGE_INTEGRITY'));
+});

@@ -216,6 +216,31 @@ test('w2198 公众号 12 条格式规则、6 条来源规则与跨平台 CRLF/LF
       assert.ok(RULE_LABELS[code] && labels.rules?.[code], code);
     }
     assert.equal(SOURCE_REGISTRY_STATE_LABELS.source_only, '仅作选题来源');
+
+    // W2034 对抗回归（P1-5 / P1-6 / P1-7 / P2-3）
+    const hexHtml = path.join(dir, 'hex.html');
+    fs.writeFileSync(hexHtml, goodHtml('<p style="font-size:15px;">&#x8c22;&#x9080;，先看结论。</p>'), 'utf8');
+    assert.ok(checkWechatArticle({ htmlPath: hexHtml, coverPath: coverHead, title: '标题' }).failures.some((f) => f.code === 'WECHAT_DE_ZHIHU'));
+
+    const cfHtml = path.join(dir, 'cf.html');
+    fs.writeFileSync(cfHtml, goodHtml('<p style="font-size:15px;">谢\u2060邀，先看结论。</p>'), 'utf8');
+    assert.ok(checkWechatArticle({ htmlPath: cfHtml, coverPath: coverHead, title: '标题' }).failures.some((f) => f.code === 'WECHAT_DE_ZHIHU'));
+
+    const badEntHtml = path.join(dir, 'bad-ent.html');
+    fs.writeFileSync(badEntHtml, goodHtml('<p style="font-size:15px;">边界测试 &#999999999; 不抛异常。</p>'), 'utf8');
+    assert.ok(checkWechatArticle({ htmlPath: badEntHtml, coverPath: coverHead, title: '标题' }).failures.some((f) => f.code === 'WECHAT_HTML_UNSAFE'));
+
+    const unquotedLinkHtml = path.join(dir, 'unquoted-link.html');
+    fs.writeFileSync(unquotedLinkHtml, goodHtml('<p style="font-size:15px;"><a href=https://evil.example/a>外链</a>。</p>'), 'utf8');
+    assert.ok(checkWechatArticle({ htmlPath: unquotedLinkHtml, coverPath: coverHead, title: '标题' }).failures.some((f) => f.code === 'WECHAT_NO_EXT_LINK'));
+
+    const emptyHtml = path.join(dir, 'empty.html');
+    fs.writeFileSync(emptyHtml, '  \n\t ', 'utf8');
+    assert.ok(checkWechatArticle({ htmlPath: emptyHtml, coverPath: coverHead, title: '标题' }).failures.some((f) => f.code === 'WECHAT_HTML_UNSAFE'));
+
+    const divPhHtml = path.join(dir, 'div-ph.html');
+    fs.writeFileSync(divPhHtml, goodHtml('<div>[图片1：测试]</div>'), 'utf8');
+    assert.ok(checkWechatArticle({ htmlPath: divPhHtml, coverPath: coverHead, imagesDir: dir, title: '标题' }).failures.some((f) => f.code === 'WECHAT_IMAGE_INTEGRITY'));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -760,6 +760,15 @@ export function validateBilingualIrForExport(doc) {
     throw makeSubError('SUB_IR_INVALID', 'IR mode 或 aspect_ratio 非法');
   }
   checkClosedKeys(doc.canvas, ['width', 'height', 'fps_rational'], new Set(['width', 'height', 'fps_rational']), 'canvas');
+  if (
+    !Number.isInteger(doc.canvas.width) || doc.canvas.width <= 0 ||
+    !Number.isInteger(doc.canvas.height) || doc.canvas.height <= 0 ||
+    !Array.isArray(doc.canvas.fps_rational) || doc.canvas.fps_rational.length !== 2 ||
+    !Number.isInteger(doc.canvas.fps_rational[0]) || doc.canvas.fps_rational[0] <= 0 ||
+    !Number.isInteger(doc.canvas.fps_rational[1]) || doc.canvas.fps_rational[1] <= 0
+  ) {
+    throw makeSubError('SUB_IR_INVALID', 'canvas.width / height / fps_rational 必须为正整数');
+  }
 
   const stReq = ['language', 'source_mode', 'task', 'translate_to_en', 'baseline_cues_sha256', 'cues'];
   checkClosedKeys(doc.spoken_track, stReq, new Set([...stReq, 'words']), 'spoken_track');
@@ -776,12 +785,23 @@ export function validateBilingualIrForExport(doc) {
   const spIds = new Map();
   const spCueReq = ['id', 'start_s', 'end_s', 'text'];
   const spCueAllowed = new Set([...spCueReq, 'parent_id', 'lang']);
+  let prevSpEnd = -Infinity;
   for (let i = 0; i < doc.spoken_track.cues.length; i++) {
     const c = doc.spoken_track.cues[i];
     checkClosedKeys(c, spCueReq, spCueAllowed, `spoken_track.cues[${i}]`);
     if (typeof c.id !== 'string' || !c.id || spIds.has(c.id)) {
       throw makeSubError('SUB_IR_INVALID', `spoken_track.cues[${i}].id 非法或重复`);
     }
+    if (typeof c.text !== 'string' || !c.text.trim() || /[\r\n]/.test(c.text)) {
+      throw makeSubError('SUB_IR_INVALID', `spoken_track.cues[${i}].text 必须为非空单行字符串`);
+    }
+    if (typeof c.start_s !== 'number' || !Number.isFinite(c.start_s) || typeof c.end_s !== 'number' || !Number.isFinite(c.end_s) || c.start_s < 0 || c.end_s <= c.start_s) {
+      throw makeSubError('SUB_IR_INVALID', `spoken_track.cues[${i}] 时间戳非法 [${c.start_s}, ${c.end_s}]`);
+    }
+    if (c.start_s < prevSpEnd - 1e-6) {
+      throw makeSubError('SUB_IR_INVALID', `spoken_track.cues[${i}] 时间戳逆序或与前条重叠（${c.start_s} < ${prevSpEnd}）`);
+    }
+    prevSpEnd = c.end_s;
     spIds.set(c.id, i);
   }
   if (computeSpokenClockDigest(doc.spoken_track.cues) !== doc.spoken_track.baseline_cues_sha256) {
@@ -798,9 +818,25 @@ export function validateBilingualIrForExport(doc) {
   }
   const tcReq = ['id', 'start_s', 'end_s', 'text'];
   const tcAllowed = new Set([...tcReq, 'ref_cue_id', 'ref_cue_ids', 'lang']);
+  const trIds = new Set();
+  let prevTrEnd = -Infinity;
   for (let i = 0; i < doc.translation_track.cues.length; i++) {
     const tc = doc.translation_track.cues[i];
     checkClosedKeys(tc, tcReq, tcAllowed, `translation_track.cues[${i}]`);
+    if (typeof tc.id !== 'string' || !tc.id || trIds.has(tc.id)) {
+      throw makeSubError('SUB_IR_INVALID', `translation_track.cues[${i}].id 非法或重复`);
+    }
+    if (typeof tc.text !== 'string' || !tc.text.trim() || /[\r\n]/.test(tc.text)) {
+      throw makeSubError('SUB_IR_INVALID', `translation_track.cues[${i}].text 必须为非空单行字符串`);
+    }
+    if (typeof tc.start_s !== 'number' || !Number.isFinite(tc.start_s) || typeof tc.end_s !== 'number' || !Number.isFinite(tc.end_s) || tc.start_s < 0 || tc.end_s <= tc.start_s) {
+      throw makeSubError('SUB_IR_INVALID', `translation_track.cues[${i}] 时间戳非法 [${tc.start_s}, ${tc.end_s}]`);
+    }
+    if (tc.start_s < prevTrEnd - 1e-6) {
+      throw makeSubError('SUB_IR_INVALID', `translation_track.cues[${i}] 时间戳逆序或与前条重叠（${tc.start_s} < ${prevTrEnd}）`);
+    }
+    prevTrEnd = tc.end_s;
+    trIds.add(tc.id);
     const has1 = Object.prototype.hasOwnProperty.call(tc, 'ref_cue_id');
     const hasN = Object.prototype.hasOwnProperty.call(tc, 'ref_cue_ids');
     if (has1 === hasN) {
@@ -833,6 +869,24 @@ export function validateBilingualIrForExport(doc) {
   checkClosedKeys(doc.layout, layKeys, new Set(layKeys), 'layout');
   if (!VALID_TRACK_ORDERS.has(doc.layout.track_order) || doc.layout.wrap_style !== 2 || doc.layout.drawn_progress_bar !== false || doc.layout.native_chapters_only !== true) {
     throw makeSubError('SUB_IR_INVALID', 'layout 安全约束或枚举非法');
+  }
+  const posNum = (v) => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  const nonNegNum = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+  if (
+    !posNum(doc.layout.play_res_x) || !posNum(doc.layout.play_res_y) ||
+    !nonNegNum(doc.layout.margin_l) || !nonNegNum(doc.layout.margin_r) ||
+    !nonNegNum(doc.layout.spoken_margin_v) || !posNum(doc.layout.spoken_font_size)
+  ) {
+    throw makeSubError('SUB_IR_INVALID', 'layout 分辨率/边距/字号数值非法');
+  }
+  if (doc.layout.translation_margin_v !== null && !nonNegNum(doc.layout.translation_margin_v)) {
+    throw makeSubError('SUB_IR_INVALID', 'layout.translation_margin_v 数值非法');
+  }
+  if (doc.layout.translation_font_size !== null && !posNum(doc.layout.translation_font_size)) {
+    throw makeSubError('SUB_IR_INVALID', 'layout.translation_font_size 数值非法');
+  }
+  if (doc.mode === 'bilingual' && (doc.layout.translation_margin_v === null || doc.layout.translation_font_size === null)) {
+    throw makeSubError('SUB_IR_INVALID', '双语模式 layout 缺少译文轨字号或边距');
   }
 
   const diagKeys = ['rebalanced_orphan_count', 'stripped_trailing_punct_count', 'spoken_clock_drift_ms', 'overflow_cues'];

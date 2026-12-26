@@ -658,11 +658,11 @@ test('DE-A14: 加密草稿硬拒、媒体篡改与便携包零隐私泄露校验
   recordErr(runCli(['validate', '--draft-dir', leakDir, '--strict-portable']), 'DE_DRAFT_VALIDATION_FAILED', 1);
 });
 
-test('DE-A15: 底座 2.22.0 门禁联锁与 18/18 错误码全量命中元校验', () => {
+test('DE-A15: 底座 2.22.1 门禁联锁与 18/18 错误码全量命中元校验', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'versions.manifest.json'), 'utf8'));
-  assert.equal(pkg.version, '2.22.0');
-  assert.equal(manifest.skillVersion, '2.22.0');
+  assert.equal(pkg.version, '2.22.1');
+  assert.equal(manifest.skillVersion, '2.22.1');
   assert.equal(manifest.opsTooling?.draftExport?.script, 'scripts/draft-export.mjs');
   assert.equal(manifest.opsTooling?.draftExport?.optional, true);
 
@@ -680,4 +680,77 @@ test('DE-A15: 底座 2.22.0 门禁联锁与 18/18 错误码全量命中元校验
   assert.equal(ALL_18_DE_ERROR_CODES.length, 18);
   const missingErrorCodes = ALL_18_DE_ERROR_CODES.filter((c) => !HIT_DE_CODES.has(c));
   assert.deepEqual(missingErrorCodes, [], `以下 DE_* 错误码未被实测命中：${missingErrorCodes.join(', ')}`);
+});
+
+test('W2034 对抗回归（P1-1 / P1-2 / P2-1）：祖先软链写穿拦截、44B 伪造清单与外源混入保护、validate 路径穿越封堵', (t) => {
+  const dir = makeTempDir();
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+  const v1 = writeFakeMedia(path.join(dir, 'v.mp4'), 'w2034-de');
+  const stub = makeStubFfprobe({ [v1]: videoMeta(4.0) });
+  const linkType = process.platform === 'win32' ? 'junction' : 'dir';
+
+  // 1) P1-1: 祖先目录软链指向受保护目录或技能目录 → DE_UNSAFE_PATH，真实目标零新建目录/文件
+  const protectedDir = path.join(dir, 'protected');
+  fs.mkdirSync(protectedDir, { recursive: true });
+  const outLink = path.join(dir, 'out-link');
+  fs.symlinkSync(protectedDir, outLink, linkType);
+  recordErr(
+    runCli(['build', '--video', v1, '--out-dir', path.join(outLink, 'child', 'deep')], { execFileSyncFn: stub }),
+    'DE_UNSAFE_PATH',
+    2,
+  );
+  assert.deepEqual(fs.readdirSync(protectedDir), [], '受保护目标目录不得被创建任何子目录或文件');
+
+  const skillLink = path.join(dir, 'skill-link');
+  fs.symlinkSync(ROOT, skillLink, linkType);
+  recordErr(
+    runCli(['build', '--video', v1, '--out-dir', path.join(skillLink, 'w2034-NO-WRITE')], { execFileSyncFn: stub }),
+    'DE_UNSAFE_PATH',
+    2,
+  );
+  assert.equal(fs.existsSync(path.join(ROOT, 'w2034-NO-WRITE')), false, '技能安装目录不得被写入');
+
+  // 2) P1-2: 44B 伪造 draft_export_manifest.json + victim.txt → DE_FOREIGN_DRAFT_PROTECTED 且 victim.txt 零改动
+  const forgedDir = path.join(dir, 'forged-victim');
+  fs.mkdirSync(forgedDir, { recursive: true });
+  fs.writeFileSync(path.join(forgedDir, 'draft_export_manifest.json'), '{"kind":"dsbot-hive.draft-export-manifest"}\n', 'utf8');
+  fs.writeFileSync(path.join(forgedDir, 'victim.txt'), 'IMPORTANT_DATA_DO_NOT_DELETE', 'utf8');
+  recordErr(
+    runCli(['build', '--video', v1, '--out-dir', forgedDir, '--overwrite'], { execFileSyncFn: stub }),
+    'DE_FOREIGN_DRAFT_PROTECTED',
+    1,
+  );
+  assert.equal(fs.readFileSync(path.join(forgedDir, 'victim.txt'), 'utf8'), 'IMPORTANT_DATA_DO_NOT_DELETE');
+
+  // 2b) P1-2: 真实导出的合法草稿包内混入无关外源子文件 → --overwrite 也必须拒绝保护
+  const realOwnedDir = path.join(dir, 'owned-with-extra');
+  assert.equal(runCli(['build', '--video', v1, '--out-dir', realOwnedDir], { execFileSyncFn: stub }).exitCode, 0);
+  fs.writeFileSync(path.join(realOwnedDir, 'user-notes.txt'), 'MY_PRIVATE_NOTE', 'utf8');
+  recordErr(
+    runCli(['build', '--video', v1, '--out-dir', realOwnedDir, '--overwrite'], { execFileSyncFn: stub }),
+    'DE_FOREIGN_DRAFT_PROTECTED',
+    1,
+  );
+  assert.equal(fs.readFileSync(path.join(realOwnedDir, 'user-notes.txt'), 'utf8'), 'MY_PRIVATE_NOTE');
+  fs.rmSync(path.join(realOwnedDir, 'user-notes.txt'));
+  // 移除无关外源子文件后合法草稿包可正常 --overwrite
+  assert.equal(runCli(['build', '--video', v1, '--out-dir', realOwnedDir, '--overwrite'], { execFileSyncFn: stub }).exitCode, 0);
+
+  // 3) P2-1: validate 拦截 media_assets.rel_path 与 native_chapters.path 路径穿越（.. / 反斜杠 / 绝对路径）
+  const outsideFile = path.join(dir, 'outside-secret.txt');
+  fs.writeFileSync(outsideFile, 'TOP_SECRET', 'utf8');
+  const travDir = path.join(dir, 'trav-draft');
+  assert.equal(runCli(['build', '--video', v1, '--out-dir', travDir], { execFileSyncFn: stub }).exitCode, 0);
+  const manPath = path.join(travDir, 'draft_export_manifest.json');
+  const manOrig = fs.readFileSync(manPath, 'utf8');
+  const manBadMedia = JSON.parse(manOrig);
+  manBadMedia.media_assets[0].rel_path = 'Resources/media/../../../outside-secret.txt';
+  fs.writeFileSync(manPath, JSON.stringify(manBadMedia, null, 2), 'utf8');
+  recordErr(runCli(['validate', '--draft-dir', travDir]), 'DE_DRAFT_VALIDATION_FAILED', 1);
+
+  const manBadCh = JSON.parse(manOrig);
+  manBadCh.files.native_chapters = { path: '../outside-secret.txt', sha256: '0'.repeat(64), count: 1 };
+  fs.writeFileSync(manPath, JSON.stringify(manBadCh, null, 2), 'utf8');
+  recordErr(runCli(['validate', '--draft-dir', travDir]), 'DE_DRAFT_VALIDATION_FAILED', 1);
 });

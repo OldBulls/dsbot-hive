@@ -6,11 +6,91 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { CJK_CHAR_RE } from './splitter.mjs';
 import { makeSubError } from './ir-builder.mjs';
 
 const WIN_RESERVED_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
 const FONT_EXT_RE = /\.(?:ttf|otf|ttc)$/i;
+const DARWIN_SYSTEM_SYMLINKS = new Set(['/tmp', '/var', '/etc']);
+const SUB_SKILL_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+
+function isSameOrInsideDir(dirPath, candidatePath, platform = process.platform) {
+  const norm = (p) => (platform === 'win32' ? path.resolve(p).toLowerCase() : path.resolve(p));
+  const a = norm(dirPath);
+  const b = norm(candidatePath);
+  if (a === b) return true;
+  const rel = path.relative(a, b);
+  return rel !== '' && !rel.startsWith('..') && !path.isAbsolute(rel);
+}
+
+/**
+ * 向上解析最深已存在祖先的真实物理路径，并拒绝路径链中任何用户自建符号链接祖先。
+ */
+export function resolveRealThroughExistingAncestor(absPath, fsMod = fs, platform = process.platform) {
+  const resolved = path.resolve(absPath);
+  const parsedRoot = path.parse(resolved).root;
+  const tail = [];
+  let cur = resolved;
+  while (true) {
+    const st = fsMod.lstatSync(cur, { throwIfNoEntry: false });
+    if (st) break;
+    const parent = path.dirname(cur);
+    if (parent === cur) break;
+    tail.unshift(path.basename(cur));
+    cur = parent;
+  }
+  let check = cur;
+  while (check && check !== parsedRoot) {
+    const st = fsMod.lstatSync(check, { throwIfNoEntry: false });
+    if (st && st.isSymbolicLink()) {
+      const isMacSysLink = platform === 'darwin' && DARWIN_SYSTEM_SYMLINKS.has(check);
+      if (!isMacSysLink) {
+        return { symlinkAncestor: check, realPath: null };
+      }
+    }
+    const parent = path.dirname(check);
+    if (parent === check) break;
+    check = parent;
+  }
+  let realBase = cur;
+  try {
+    realBase = fsMod.realpathSync(cur);
+  } catch {
+    realBase = cur;
+  }
+  return {
+    symlinkAncestor: null,
+    realPath: tail.length > 0 ? path.join(realBase, ...tail) : realBase,
+  };
+}
+
+export function assertSafeOutputPath(
+  absOut,
+  { label = 'out', fsMod = fs, platform = process.platform, skillRoot = SUB_SKILL_ROOT } = {},
+) {
+  const resolved = path.resolve(absOut);
+  const anc = resolveRealThroughExistingAncestor(resolved, fsMod, platform);
+  if (anc.symlinkAncestor) {
+    throw makeSubError('SUB_UNSAFE_PATH', `${label} 祖先路径含禁止的符号链接：${path.basename(anc.symlinkAncestor)}`, 2);
+  }
+  const realOut = anc.realPath || resolved;
+  const parsedRoot = path.parse(realOut).root;
+  const norm = (p) => (platform === 'win32' ? p.toLowerCase() : p);
+  if (norm(realOut) === norm(parsedRoot) || norm(resolved) === norm(path.parse(resolved).root)) {
+    throw makeSubError('SUB_UNSAFE_PATH', `${label} 不能指向文件系统根目录`, 2);
+  }
+  if (skillRoot) {
+    const realSkill = resolveRealThroughExistingAncestor(skillRoot, fsMod, platform).realPath || path.resolve(skillRoot);
+    if (
+      isSameOrInsideDir(realSkill, realOut, platform) ||
+      isSameOrInsideDir(realOut, realSkill, platform)
+    ) {
+      throw makeSubError('SUB_UNSAFE_PATH', `${label} 禁止指向或落入技能安装目录`, 2);
+    }
+  }
+  return resolved;
+}
 
 export function assertSafeCliPath(rawPath, label = 'path', platform = process.platform) {
   if (typeof rawPath !== 'string' || !rawPath.trim()) {
@@ -43,10 +123,8 @@ export function assertNotSamePhysicalFile(inPath, outPath, fsMod = fs, platform 
   const absIn = path.resolve(inPath);
   const absOut = path.resolve(outPath);
   const norm = (p) => (platform === 'win32' ? p.toLowerCase() : p);
-  let rIn = absIn;
-  let rOut = absOut;
-  try { rIn = fsMod.realpathSync(absIn); } catch { /* ignore */ }
-  try { rOut = fsMod.realpathSync(absOut); } catch { /* ignore */ }
+  const rIn = resolveRealThroughExistingAncestor(absIn, fsMod, platform).realPath || absIn;
+  const rOut = resolveRealThroughExistingAncestor(absOut, fsMod, platform).realPath || absOut;
   if (norm(rIn) === norm(rOut) || norm(absIn) === norm(absOut)) {
     throw makeSubError('SUB_SAME_IN_OUT', '输入与输出不能指向同一物理文件', 2);
   }
@@ -376,7 +454,7 @@ export function burnAssToVideo({
 } = {}) {
   const absVideo = assertRegularFileNoSymlink(path.resolve(videoPath), 'video', fsMod);
   const absAss = assertRegularFileNoSymlink(path.resolve(assPath), 'ass', fsMod);
-  const absOut = path.resolve(outPath);
+  const absOut = assertSafeOutputPath(path.resolve(outPath), { label: 'out', fsMod, platform });
   assertNotSamePhysicalFile(absVideo, absOut, fsMod, platform);
 
   if (!overwrite && fsMod.existsSync(absOut)) {

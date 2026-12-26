@@ -24,6 +24,7 @@ import {
   MANIFEST_KIND,
   PLACEHOLDER_PREFIX,
   probeDraftClients,
+  resolveRealThroughExistingAncestor,
 } from './probe.mjs';
 import { probeMediaFile } from './media-probe.mjs';
 import { validateDraftDir } from './validator.mjs';
@@ -191,6 +192,33 @@ function parseClipsJson(clipsJsonPath, fsMod, cwd) {
   });
 }
 
+function listAllRelFilesNoSymlink(rootDir, fsMod) {
+  const relFiles = [];
+  const stack = [''];
+  while (stack.length > 0) {
+    const rel = stack.pop();
+    const cur = rel ? path.join(rootDir, rel) : rootDir;
+    const entries = fsMod.readdirSync(cur);
+    for (const name of entries) {
+      const childRel = rel ? `${rel}/${name}` : name;
+      const full = path.join(cur, name);
+      const st = fsMod.lstatSync(full, { throwIfNoEntry: false });
+      if (!st) continue;
+      if (st.isSymbolicLink()) {
+        throw makeDeError('DE_FOREIGN_DRAFT_PROTECTED', `目标目录含未受信任符号链接：${childRel}，已保护拒绝覆盖`, 1);
+      }
+      if (st.isDirectory()) {
+        stack.push(childRel);
+      } else if (st.isFile()) {
+        relFiles.push(childRel);
+      } else {
+        throw makeDeError('DE_FOREIGN_DRAFT_PROTECTED', `目标目录含非常规文件项：${childRel}，已保护拒绝覆盖`, 1);
+      }
+    }
+  }
+  return relFiles;
+}
+
 function checkTargetOverwriteSafety(finalDir, overwrite, fsMod) {
   const st = fsMod.lstatSync(finalDir, { throwIfNoEntry: false });
   if (!st) return { exists: false };
@@ -216,8 +244,56 @@ function checkTargetOverwriteSafety(finalDir, overwrite, fsMod) {
   } catch {
     throw makeDeError('DE_FOREIGN_DRAFT_PROTECTED', '目标目录清单损坏，已保护拒绝覆盖', 1);
   }
-  if (doc?.kind !== MANIFEST_KIND) {
-    throw makeDeError('DE_FOREIGN_DRAFT_PROTECTED', '目标目录非 dsbot-hive 导出草稿，已保护拒绝覆盖', 1);
+  const validHeader =
+    doc &&
+    typeof doc === 'object' &&
+    doc.schemaVersion === 1 &&
+    doc.kind === MANIFEST_KIND &&
+    typeof doc.generator === 'string' &&
+    doc.generator.startsWith('dsbot-hive/draft-export@') &&
+    VALID_TARGETS.has(doc.target) &&
+    typeof doc.draft_name === 'string' &&
+    doc.draft_name.trim().length > 0 &&
+    typeof doc.draft_id === 'string' &&
+    doc.draft_id.trim().length > 0 &&
+    typeof doc.exported_at === 'string' &&
+    !Number.isNaN(Date.parse(doc.exported_at)) &&
+    doc.files &&
+    typeof doc.files === 'object' &&
+    Array.isArray(doc.media_assets) &&
+    doc.media_assets.length > 0;
+  if (!validHeader) {
+    throw makeDeError('DE_FOREIGN_DRAFT_PROTECTED', '目标目录 draft_export_manifest.json 签名结构不完整或为伪造清单，已保护拒绝覆盖', 1);
+  }
+  try {
+    validateDraftDir(finalDir, { verifyMedia: false, strictPortable: false, fsMod });
+  } catch (err) {
+    throw makeDeError(
+      'DE_FOREIGN_DRAFT_PROTECTED',
+      `目标目录未通过本工具草稿完整性核验（${err?.code || 'INVALID'}），疑似外源或被篡改目录，已保护拒绝覆盖`,
+      1,
+    );
+  }
+  const allowedRelFiles = new Set([
+    'draft_content.json',
+    'draft_info.json',
+    'draft_meta_info.json',
+    'draft_export_manifest.json',
+  ]);
+  if (doc.files?.native_chapters) {
+    allowedRelFiles.add(doc.files.native_chapters.path || 'native-chapters.json');
+  }
+  for (const asset of doc.media_assets) {
+    if (asset && typeof asset.rel_path === 'string') allowedRelFiles.add(asset.rel_path);
+  }
+  const actualRelFiles = listAllRelFilesNoSymlink(finalDir, fsMod);
+  const foreignFile = actualRelFiles.find((rel) => !allowedRelFiles.has(rel));
+  if (foreignFile) {
+    throw makeDeError(
+      'DE_FOREIGN_DRAFT_PROTECTED',
+      `目标目录含未在本工具清单登记的外源子文件（${foreignFile}），已保护拒绝覆盖`,
+      1,
+    );
   }
   return { exists: true, empty: false, owned: true };
 }
@@ -398,6 +474,10 @@ export function buildDraftBundle(options = {}, deps = {}) {
     if (!resolvedRoot) {
       throw makeDeError('DE_DRAFTS_ROOT_UNAVAILABLE', `当前系统（${platform}）无默认 ${target} 草稿根目录，请改用 --out-dir 导出便携草稿包`, 1);
     }
+    const rootAnc = resolveRealThroughExistingAncestor(resolvedRoot, fsMod, platform);
+    if (rootAnc.symlinkAncestor) {
+      throw makeDeError('DE_SYMLINK_FORBIDDEN', `目标草稿根目录祖先含符号链接：${path.basename(rootAnc.symlinkAncestor)}`, 1);
+    }
     const rootSt = fsMod.lstatSync(resolvedRoot, { throwIfNoEntry: false });
     if (rootSt?.isSymbolicLink()) {
       throw makeDeError('DE_SYMLINK_FORBIDDEN', '目标草稿根目录不能为符号链接', 1);
@@ -412,7 +492,7 @@ export function buildDraftBundle(options = {}, deps = {}) {
     metaFoldPath = finalDir;
   } else {
     const absOut = assertSafeDraftPath(options.outDir, 'out-dir', { cwd });
-    finalDir = assertSafeOutputDir(absOut, { inputPaths: allInputPaths, skillRoot, homedir, platform });
+    finalDir = assertSafeOutputDir(absOut, { inputPaths: allInputPaths, skillRoot, homedir, platform, fsMod });
     pathMode = 'placeholder';
   }
 
@@ -956,6 +1036,7 @@ export function buildDraftBundle(options = {}, deps = {}) {
       path_mode: pathMode,
       draft_id: draftId,
       draft_name: draftName,
+      exported_at: new Date().toISOString(),
       canvas: {
         width: canvasWidth,
         height: canvasHeight,

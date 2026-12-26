@@ -5,6 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { makeSubError, parseJsonStrict, validateBilingualIrForExport } from './ir-builder.mjs';
+import { assertSafeOutputPath } from './ffmpeg-burn.mjs';
 
 const CHAPTER_TS_RE = /(?:^|\s)\d{1,2}:\d{2}(?::\d{2})?(?:\s|$)/;
 
@@ -220,8 +221,7 @@ export function exportSubtitleBundle({
     normalizedChapters = validateAndNormalizeChapters(chDoc);
   }
 
-  const absOutDir = path.resolve(outDir);
-  fsMod.mkdirSync(absOutDir, { recursive: true });
+  const absOutDir = assertSafeOutputPath(path.resolve(outDir), { label: 'out-dir', fsMod });
 
   const plan = [];
   if (irDoc.mode === 'bilingual') {
@@ -242,7 +242,8 @@ export function exportSubtitleBundle({
     plan.push({ name: 'native-chapters.json', content: JSON.stringify(normalizedChapters, null, 2) + '\n' });
   }
 
-  // 覆写前检查：全部目标无碰撞才落盘（零残留）
+  // 覆写前检查：全部目标与单语模式下可能清理的残留 .bilingual.srt 均无碰撞才落盘（零残留、零误删）
+  const staleBi = irDoc.mode !== 'bilingual' ? path.join(absOutDir, `${prefix}.bilingual.srt`) : '';
   if (!overwrite) {
     for (const item of plan) {
       const dest = path.join(absOutDir, item.name);
@@ -250,12 +251,17 @@ export function exportSubtitleBundle({
         throw makeSubError('SUB_OUTPUT_EXISTS', `目标导出文件已存在且未传 --overwrite：${item.name}`);
       }
     }
+    if (staleBi && fsMod.existsSync(staleBi)) {
+      throw makeSubError('SUB_OUTPUT_EXISTS', `目标目录已存在历史双语字幕且未传 --overwrite：${prefix}.bilingual.srt`);
+    }
   }
 
-  // 单语模式若启用 overwrite，顺手清理残留旧 .bilingual.srt
-  if (irDoc.mode !== 'bilingual') {
-    const staleBi = path.join(absOutDir, `${prefix}.bilingual.srt`);
-    if (fsMod.existsSync(staleBi)) {
+  fsMod.mkdirSync(absOutDir, { recursive: true });
+
+  // 单语模式仅在显式启用 --overwrite 时清理残留旧 .bilingual.srt
+  if (overwrite && staleBi && fsMod.existsSync(staleBi)) {
+    const stBi = fsMod.lstatSync(staleBi, { throwIfNoEntry: false });
+    if (stBi && stBi.isFile() && !stBi.isSymbolicLink()) {
       fsMod.rmSync(staleBi, { force: true });
     }
   }
