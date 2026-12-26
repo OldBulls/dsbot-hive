@@ -2,6 +2,15 @@
 
 本文件记录 `dsbot-hive` 的版本演进。版本号遵循 SemVer；每条必须写明「课次 ↔ 版本」兼容性，避免升级打断在读学员。
 
+## 2.22.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
+
+新增外置按需可选能力「轻量化跨平台剪映 / CapCut 草稿导出（`draft-export`，`w2220`）」，全仓顶层参考分册对齐至 `57` 篇，能力数升至 `104`：
+- **纯 Node.js 零第三方依赖 5 模块 MIT 实现**：新增 `scripts/draft-export.mjs`（`probe` / `build` / `validate` 三子命令与 18/18 `DE_*` 错误码）与 `scripts/lib/draft-export/{probe,media-probe,builder,validator}.mjs`，零 npm/Python 依赖、零联网、正常路径零大模型调用，全链路无害忽略 macOS 系统扩展属性（零 `xattr` 调用），跨平台支持 `./` 与 `../` 相对路径并拦截 URL/UNC/ADS/符号链接/Windows 保留设备名。
+- **单向正向明文草稿生成与外源草稿保护**：绝不反读或解密客户端保存的加密草稿（`DE_ENCRYPTED_DRAFT_UNSUPPORTED`），从零正向双写同构 `draft_content.json` + `draft_info.json` 与 `draft_meta_info.json`、`draft_export_manifest.json`；默认导出独立便携草稿包（`--out-dir`，`Resources/media/` 内容哈希去重拷贝 + 便携路径占位符，零宿主机隐私路径泄露）；显式 `--install-to-drafts` 新建独立子目录；`--overwrite` 仅放行携带本工具 `draft_export_manifest.json` 的导出目录，硬拒覆盖用户原生草稿（`DE_FOREIGN_DRAFT_PROTECTED`）。
+- **微秒排轴与 `bilingual-captions-v1` 双语零漂移无缝衔接**：主视频轨左闭右开微秒无缝拼接、独立口播音轨与 BGM（自动裁齐主轴/可选循环 + `audio_fades` 淡入淡出）、`bilingual-captions-v1` 原声与译文物理双文字轨与安全区归一化 `transform.y` 映射（`config.maintrack_adsorb: false`，反向复算 `baseline_cues_sha256` 强制 `0ms` 零漂移）、单行禁换行、`native-chapters.json` 严格旁件输出（零画内进度条）。
+- **分册、清单、双轨实测与三端 CI**：新增 `references/45-jianying-draft-export.md`（≤120 行）、离线单测 `scripts/test/draft-export.test.mjs`（`DE-A01`–`DE-A15`，纳入 `core-tests.txt` `35` 文件三端 CI 基线）与本机真机验收脚本 `scripts/test/draft-export-e2e.mjs`；同步更新 `SKILL.md`、四语 `README*.md`、`references/25`、`versions.manifest.json`（`opsTooling.draftExport`）、`scripts/hive-check.mjs`（`104` 能力）、`scripts/upgrade-audit.mjs`、`scripts/incremental-verify.mjs`（`w2220-draft-export-suite` + 独立分流 `w2220-draft-export-e2e`）、`scripts/upgrade-inventory.json` 与 `scripts/update.mjs` 封印。
+schema 2 不升；index.sqlite user_version 2 不变；`upgrade_from` 增 2.21.0；本版不投放预览。
+
 ## 2.21.0 学员候选 · 兼容全部 2.x 进度（第 1 期）
 
 合入「五平台草稿分发收口 + 公众号自研格式检查与可追溯来源登记（`w2198`）」，全仓顶层参考分册对齐至 `56` 篇：

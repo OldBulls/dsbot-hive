@@ -122,19 +122,19 @@ test('w2198 五平台收口规则与母版物理隔离检查（FPW-A06 / FPW-A14
   assert.equal(fs.existsSync(path.join(WB_ROOT, 'user')), false);
   assert.equal(fs.existsSync(path.join(HIVE_ROOT, 'scripts', 'wechat_mp_draft_push.py')), false);
 
-  // FPW-A06: 学员端知乎 7 天封禁风控警示、五平台分册收口与 56 篇分册对齐校验
+  // FPW-A06: 学员端知乎 7 天封禁风控警示、五平台分册收口与 57 篇分册对齐校验
   const readHive = (rel) => fs.readFileSync(path.join(HIVE_ROOT, rel), 'utf8');
   const chapters = fs.readdirSync(path.join(HIVE_ROOT, 'references')).filter((f) => f.endsWith('.md'));
-  assert.equal(chapters.length, 56);
+  assert.equal(chapters.length, 57);
   for (const ch of chapters) {
     assert.ok(readHive(`references/${ch}`).trimEnd().split('\n').length <= 150, `分册超过 150 行: ${ch}`);
   }
   assert.ok(readHive('references/44-wechat-format-and-source-gate.md').trimEnd().split('\n').length <= 120);
-  assert.ok(readHive('SKILL.md').includes('56 篇分册'));
+  assert.ok(readHive('SKILL.md').includes('57 篇分册'));
   for (const entry of ['SKILL.md', 'README.md', 'README.en.md', 'README.ja.md', 'README.ko.md']) {
     const txt = readHive(entry);
     assert.ok(txt.includes('references/44-wechat-format-and-source-gate.md'), entry);
-    assert.ok(txt.includes('56'), entry);
+    assert.ok(txt.includes('57'), entry);
   }
   for (const docPath of [
     'references/04k-zhihu-anti-ai-rules.md',

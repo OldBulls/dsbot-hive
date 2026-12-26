@@ -299,6 +299,7 @@
 | **英語認識と中英二言語字幕（2.18.0・任意）** | MIT `faster-whisper` 単語レベル文字起こし（[`references/29-local-transcription.md`](references/29-local-transcription.md)）＋ゼロ依存の確定的な二言語改行・多形式書き出し・FFmpeg ASS 焼き込み（[`references/41-bilingual-subtitles.md`](references/41-bilingual-subtitles.md)） |
 | **高品位モーション参考と視覚発想 6 庫（2.20.0・同梱オンデマンド）** | 6 つのモーション参考サイト選定と商用ライセンス信号表（[`references/42-motion-design-references.md`](references/42-motion-design-references.md)）＋同梱 MIT `visual-inspiration` 6 庫（配色・構図・組版・動効・カメラ・プロンプトの独自導出、個別権利検査、ツリー外 `node:sqlite` 個人庫、[`references/43-visual-inspiration.md`](references/43-visual-inspiration.md)） |
 | **5 媒体下書き収束と WeChat 書式検査・出典登録（2.21.0）** | 既定の下書き配布を 5 媒体へ収束（知乎はネタ元専用とし 7 日凍結リスクを明記、[`references/04k-zhihu-anti-ai-rules.md`](references/04k-zhihu-anti-ai-rules.md)）＋ゼロ依存 MIT `wb.mjs wechat check\|source\|preflight`（12 書式規則＋HTML/Markdown 双方向ハッシュ出典検査、[`references/44-wechat-format-and-source-gate.md`](references/44-wechat-format-and-source-gate.md)） |
+| **剪映 / CapCut 平文ドラフト書き出し（2.22.0・任意）** | ゼロ依存 MIT `scripts/draft-export.mjs`（`probe\|build\|validate`）：剪映 12.0+ / CapCut 向け編集可能ドラフトを正方向生成（マイクロ秒整列・二言語 2 文字トラック 0ms ドリフト防止・`Resources/media/` 自己完結コピー・外部下書き保護、[`references/45-jianying-draft-export.md`](references/45-jianying-draft-export.md)） |
 
 <details>
 <summary><b>失敗から得たルール</b></summary>
@@ -317,7 +318,7 @@
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：ルーティング表、状況別に分冊を読み込む
-├── references/               # 56 分冊（各 150 行以内、長文切れ防止）
+├── references/               # 57 分冊（各 150 行以内、長文切れ防止）
 ├── templates/                # ワークベンチ雛形、Vault 骨格、Bot 名簿、スケジュール配方、動画コンポーネント庫
 ├── scripts/                  # 環境調査、バックアップ、ヘルスチェック、リリースゲート
 ├── docs/images/              # README 用画像

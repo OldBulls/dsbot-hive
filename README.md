@@ -304,6 +304,7 @@
 | **英文识别与中英双语字幕（2.18.0，可选）** | MIT `faster-whisper` 本地词级英文/混说转写（[`references/29-local-transcription.md`](references/29-local-transcription.md)）+ 纯 Node 零依赖确定性双语断行、多格式导出与免转义 FFmpeg ASS 烧录（[`references/41-bilingual-subtitles.md`](references/41-bilingual-subtitles.md)） |
 | **高审美动效参考与视觉灵感六库（2.20.0，随包按需）** | 6 个动效网站选站与许可红绿灯手册（[`references/42-motion-design-references.md`](references/42-motion-design-references.md)）+ 随包 MIT 视觉灵感六库 `templates/visual-inspiration/`（配色/构图/排版/动效/镜头/提示词原创推导、逐件核权与安装树外 `node:sqlite` 个人库，[`references/43-visual-inspiration.md`](references/43-visual-inspiration.md)） |
 | **五平台草稿收口与公众号自研检查/来源登记（2.21.0）** | 默认收口至五平台草稿分发（知乎仅作选题来源并置顶 7 天封禁风控警示，[`references/04k-zhihu-anti-ai-rules.md`](references/04k-zhihu-anti-ai-rules.md)）+ 工作台零依赖 MIT `wb.mjs wechat check\|source\|preflight`（5 大组 12 条格式规则 + 来源登记双向哈希校验与 `prefill-check` 联锁，[`references/44-wechat-format-and-source-gate.md`](references/44-wechat-format-and-source-gate.md)） |
+| **剪映 / CapCut 明文草稿导出（2.22.0，外置可选）** | 纯 Node 标准库零依赖 MIT `scripts/draft-export.mjs`（`probe\|build\|validate`）：正向生成剪映 12.0+ / CapCut 可编辑明文草稿包（视频/口播/BGM 裁齐、双语双文字轨 0ms 零漂移、`Resources/media/` 自包含去重拷贝、外源草稿防误删保护，[`references/45-jianying-draft-export.md`](references/45-jianying-draft-export.md)） |
 
 <details>
 <summary><b>展开：几条踩坑换来的规矩</b></summary>
@@ -322,7 +323,7 @@
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：路由表，按场景加载对应分册
-├── references/               # 56 篇分册（每篇 ≤150 行，防长文截断）
+├── references/               # 57 篇分册（每篇 ≤150 行，防长文截断）
 ├── templates/                # 工作台母版、知识库骨架、Bot 花名册、定时任务配方、合规视频组件库
 ├── scripts/                  # 环境探测、备份、巡检、发版门禁、生图能力探测
 ├── docs/images/              # README 配图

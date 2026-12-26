@@ -174,6 +174,12 @@ const REQUIRED_SKILL_FILES = [
   'templates/visual-inspiration/scripts/schema.sql',
   'templates/visual-inspiration/scripts/sources.mjs',
   'templates/visual-inspiration/scripts/visual-inspiration.mjs',
+  'references/45-jianying-draft-export.md',
+  'scripts/draft-export.mjs',
+  'scripts/lib/draft-export/probe.mjs',
+  'scripts/lib/draft-export/media-probe.mjs',
+  'scripts/lib/draft-export/builder.mjs',
+  'scripts/lib/draft-export/validator.mjs',
 ];
 
 const REQUIRED_VAULT_DIRS = [

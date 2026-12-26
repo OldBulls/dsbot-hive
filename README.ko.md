@@ -297,6 +297,7 @@
 | **영어 인식 및 중·영 이중 자막(2.18.0, 선택)** | MIT `faster-whisper` 단어 수준 전사([`references/29-local-transcription.md`](references/29-local-transcription.md)) + 무의존 결정론적 이중 자막 분할·다중 포맷 내보내기·FFmpeg ASS 번인([`references/41-bilingual-subtitles.md`](references/41-bilingual-subtitles.md)) |
 | **모션 레퍼런스 및 시각 영감 6라이브러리(2.20.0, 번들 온디맨드)** | 엄선 모션 레퍼런스 6곳 선정표 및 라이선스 신호등([`references/42-motion-design-references.md`](references/42-motion-design-references.md)) + 번들 MIT `visual-inspiration` 6종 라이브러리(`templates/visual-inspiration/`: 배색·구도·타이포·모션·카메라·프롬프트 독창 도출, 개별 권리 검증, 트리 외 `node:sqlite` 개인 라이브러리, [`references/43-visual-inspiration.md`](references/43-visual-inspiration.md)) |
 | **5개 플랫폼 초안 수렴 및 WeChat 서식·출처 게이트(2.21.0)** | 기본 초안 배포를 5개 플랫폼으로 수렴(즈후는 소재 출처 전용 및 7일 제재 경고 명시, [`references/04k-zhihu-anti-ai-rules.md`](references/04k-zhihu-anti-ai-rules.md)) + 무의존 MIT `wb.mjs wechat check\|source\|preflight`(12개 서식 규칙 + HTML/Markdown 양방향 해시 출처 검사, [`references/44-wechat-format-and-source-gate.md`](references/44-wechat-format-and-source-gate.md)) |
+| **젠잉(Jianying) / CapCut 평문 초안 내보내기(2.22.0, 선택)** | 무의존 MIT `scripts/draft-export.mjs`(`probe\|build\|validate`): 젠잉 12.0+ / CapCut 편집용 평문 초안 번들 정방향 생성(마이크로초 타임라인·이중 자막 2트랙 0ms 드리프트 검증·`Resources/media/` 자체 포함 복사·외부 초안 보호, [`references/45-jianying-draft-export.md`](references/45-jianying-draft-export.md)) |
 
 <details>
 <summary><b>시행착오로 얻은 규칙</b></summary>
@@ -315,7 +316,7 @@
 ```
 dsbot-hive/
 ├── SKILL.md                  # 진입점: 라우팅 표, 상황별 분책 로드
-├── references/               # 56개 분책(각 150줄 이하, 장문 절단 방지)
+├── references/               # 57개 분책(각 150줄 이하, 장문 절단 방지)
 ├── templates/                # 워크벤치 템플릿, Vault 골격, Bot 명부, 스케줄 레시피, 영상 컴포넌트 라이브러리
 ├── scripts/                  # 환경 탐지, 백업, 상태 점검, 릴리스 게이트
 ├── docs/images/              # README 이미지

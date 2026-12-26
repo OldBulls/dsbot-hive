@@ -1,5 +1,5 @@
 {
-  "skillVersion": "2.21.0",
+  "skillVersion": "2.22.0",
   "updatedAt": "2026-12-26",
   "workbenchSchema": {
     "current": 2,
@@ -307,6 +307,20 @@
       ],
       "purpose": "纯确定性中英双语字幕编译、防孤字/禁劈词断行、SRT/ASS/Remotion/原生章节多格式导出与跨平台免转义 FFmpeg ASS 烧录（零第三方依赖，正常路径不唤醒大模型）",
       "priority": "P2",
+      "optional": true
+    },
+    "draftExport": {
+      "script": "scripts/draft-export.mjs",
+      "dependencies": [
+        "scripts/lib/draft-export/probe.mjs",
+        "scripts/lib/draft-export/media-probe.mjs",
+        "scripts/lib/draft-export/builder.mjs",
+        "scripts/lib/draft-export/validator.mjs",
+        "scripts/lib/subtitles/ir-builder.mjs",
+        "scripts/lib/subtitles/exporters.mjs"
+      ],
+      "purpose": "轻量化跨平台剪映 / CapCut 明文草稿包正向导出（微秒排轴、双语双文字轨零漂移、自包含媒体拷贝、外源草稿防误删保护；零第三方依赖，不安装客户端不阻断主流程）",
+      "priority": "P3",
       "optional": true
     }
   }

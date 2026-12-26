@@ -63,6 +63,7 @@
 - **`video-shotcraft`**（A 类 Apache-2.0）：提供产品宣传片镜头配方卡与真实页面运镜参考。
 - **外置可选人像抠像**（见 `references/40-portrait-matting.md`，`dsbot-hive 2.17.0` 新增）：绿幕直出或 `MODNet` / `BiRefNet-Lite` 本地商用合规透明抠像；产物归属 `real_footage`（非 AI 生成画面），与 `hyperframes` / `remotion` 无缝叠层。
 - **外置可选英文识别与双语字幕**（见 `references/41-bilingual-subtitles.md`，`dsbot-hive 2.18.0` 新增）：MIT `faster-whisper` 词级转写 + 确定性 `bilingual-subtitles.mjs` 编译/导出/免转义烧录，直通 `director-cut-studio v0.7.0` `video-qc` 双语门禁。
+- **外置可选剪映 / CapCut 草稿导出**（见 `references/45-jianying-draft-export.md`，`dsbot-hive 2.22.0` 新增）：纯标准库 `scripts/draft-export.mjs` 直接消费成片/口播/BGM、`bilingual-captions-v1` 双语 IR 与 `native-chapters.json`，正向导出可精修明文草稿包（原声时钟 0ms 零漂移、外源草稿防误删保护）。
 - **`hyperframes`**（C 类自装，Apache-2.0） / **`remotion`**（B 类自装，商用规模须按原协议购授权）：负责把同一份导演板与风格 Tokens 逐帧渲染成 MP4（轻量 HTML/CSS 优先 `hyperframes`，复杂多轨/3D 选 `remotion`）。
 - **`video-render-audio-qa` SOP**（见 `references/27-video-render-audio-qa.md`，内置按需可选门禁；采纳后须全量执行）：覆盖声线生产基线不改参、无偏盲转（`initial_prompt=None`）、100% 逐句四项监听与响度/真峰值实测并附《逐句监听结果表》（默认走 `ffmpeg ebur128` + 本人耳机逐句听审兜底，`earshot` 为可选外部工具、不随包/不锁表/无公开许可，未装绝不阻塞交付；缺表严禁上传草稿箱），以及 20:9 安全区 DOM 与单行字幕校验（本版不随包分发脚本，由 Bot 按分册 27 契约在项目临时目录生成脚本实跑并留档；干净配音或安静录音严禁默认走人声分轨，防止损伤齿音）。
 

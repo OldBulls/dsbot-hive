@@ -115,12 +115,13 @@ test('草稿验真覆盖五平台并置顶知乎 7 天封禁风控边界，保�
 test('四语说明和路由均可找到验图、草稿、公众号格式门禁和技能协作规范，实际分册数和篇幅符合要求', () => {
   const dir = new URL('../../references/', import.meta.url);
   const chapters = fs.readdirSync(dir).filter((file) => file.endsWith('.md'));
-  assert.equal(chapters.length, 56);
+  assert.equal(chapters.length, 57);
   assert.ok(read('SKILL.md').includes(chapters.length + ' 篇分册'));
   for (const file of chapters) assert.ok(read('references/' + file).trimEnd().split('\n').length <= 150, file);
+  assert.ok(read('references/45-jianying-draft-export.md').trimEnd().split('\n').length <= 120);
   for (const file of ['SKILL.md', 'README.md', 'README.en.md', 'README.ja.md', 'README.ko.md']) {
     const entry = read(file);
-    for (const guide of [visualGuide, draftGuide, 'references/32-skill-collaboration-and-selection.md', 'references/44-wechat-format-and-source-gate.md']) {
+    for (const guide of [visualGuide, draftGuide, 'references/32-skill-collaboration-and-selection.md', 'references/44-wechat-format-and-source-gate.md', 'references/45-jianying-draft-export.md']) {
       assert.ok(entry.includes(guide), file + ' ' + guide);
     }
   }

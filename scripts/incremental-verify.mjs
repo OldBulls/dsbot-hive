@@ -120,6 +120,14 @@ function mapChanged(f) {
     out.push('w2195-video-components-render');
   } else if (f === 'scripts/test/w2198-wechat-and-five-platforms.test.mjs' || f === 'scripts/test/content-visual-skill-pack.test.mjs') {
     out.push('w2198-wechat-suite');
+  } else if (
+    f === 'scripts/draft-export.mjs' ||
+    f.startsWith('scripts/lib/draft-export/') ||
+    f === 'scripts/test/draft-export.test.mjs'
+  ) {
+    out.push('w2220-draft-export-suite');
+  } else if (f === 'scripts/test/draft-export-e2e.mjs') {
+    out.push('w2220-draft-export-e2e');
   } else if (f === 'scripts/upgrade-audit.mjs') {
     out.push('w2150-suite', 'w2195-video-components-suite', 'hive-check');
   } else if (f.startsWith('objects/baselines/') || f.startsWith('objects/')) {
@@ -188,6 +196,8 @@ const RUN = {
       `${TESTS}/orchestration-text.test.mjs`,
     ],
   ],
+  'w2220-draft-export-suite': ['node', ['--test', `${TESTS}/draft-export.test.mjs`]],
+  'w2220-draft-export-e2e': ['node', ['--check', `${TESTS}/draft-export-e2e.mjs`]],
 };
 
 for (const m of mapped) {

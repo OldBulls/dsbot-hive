@@ -45,11 +45,11 @@ function countActualLines(text) {
   return String(text || '').replace(/\r?\n$/, '').split(/\r?\n/).length;
 }
 
-test('video-flywheel-sync: 51 v0.7.0 + 157 索引 + 14 overrides + sequence-recipes + versions 2.21.0 + 分册 28 + 三套组件单测合规', () => {
+test('video-flywheel-sync: 51 v0.7.0 + 157 索引 + 14 overrides + sequence-recipes + versions 2.22.0 + 分册 28 + 三套组件单测合规', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
   const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'versions.manifest.json'), 'utf8'));
-  assert.equal(pkg.version, '2.21.0');
-  assert.equal(manifest.skillVersion, '2.21.0');
+  assert.equal(pkg.version, '2.22.0');
+  assert.equal(manifest.skillVersion, '2.22.0');
   assert.equal(manifest.templateVersions?.videoComponents, '2.8.0');
 
   const cat = JSON.parse(fs.readFileSync(path.join(VC_DIR, 'catalog.json'), 'utf8'));
