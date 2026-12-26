@@ -1,18 +1,18 @@
 {
   "artifacts": {
-    "48ca3cd1b3915e8008f945e643696686a9ec2a70e72123c45492c73ac7f21bcb": [
+    "2076025bb8812dfb9ba1d85de5b450ed44d9bd5b206506fcec6497fa5c7e98ae": [
       "26.13.0",
       "public",
-      "07001ead0f363dd15add0fe368e4be010d4bf88f2a242add64e88f6e2f6f6dc8",
+      "ebd341556127d52f74aaaead62a00fa4fb575e7f54b221c1da6d4f239bcb8026",
       "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85",
-      "6c24764c78d53b0d6fdf337fedc82400e100e056036d9ad9613aac6a0bde27ba"
+      "183f5dd48c2ae36d0790d7961b7afa5c7181e418b383b075c8156467fd7c46b8"
     ],
-    "e005c553bdd4de514d438ebd388d30e1d08344113c8790c59a4386073eaace5c": [
+    "a27d03c5d42cc788614380de01486a6c7816fb180c47287f3e45abadff5e79e7": [
       "26.13.0",
       "plugin",
-      "6008209ebd57e1a9641ccf2eb3469f5a80d1a559145e1bc3b9f25e2b12a645fa",
+      "a4dcc523db844200aa43449e95cf8460ac72c07799ca777cc40c36dcac9743de",
       "8739c76e681f900923b900c9df0ef75cf421d39cabb54650c4b9ad19b6a76d85",
-      "b403491733938acd142a321429f588189f02b9d8ff8ce5e79c0859b38a3c6a97"
+      "52b57b46e84bb40912531577d56c4b67fb2dc0594db1135166cde5a229eda7b9"
     ]
   },
   "baselines": {
@@ -165,6 +165,16 @@
         "objects/baselines/2.21.0-plugin.json",
         "4f173e84c264d5bb6700eb1b1ac246977190c22d44a21e470e6d107d4a657404"
       ]
+    },
+    "2.22.0": {
+      "public": [
+        "objects/baselines/2.22.0-public.json",
+        "3ae7bd5665c350fb185171c8a6b0f51d59ecc04ded350eb933d84ec4650ebf9f"
+      ],
+      "plugin": [
+        "objects/baselines/2.22.0-plugin.json",
+        "d122229a106f67300feff8d14f2eb8852bd3a4a6836dad6cf85864256e9d48c0"
+      ]
     }
   },
   "channel": "stable",
@@ -214,9 +224,10 @@
     "2.18.0",
     "2.19.0",
     "2.20.0",
-    "2.21.0"
+    "2.21.0",
+    "2.22.0"
   ],
-  "version": "2.22.0",
+  "version": "2.22.1",
   "channels": {
     "preview": {
       "path": "preview/",
