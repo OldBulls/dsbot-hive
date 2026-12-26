@@ -1,8 +1,8 @@
 {
   "catalog.json": {
-    "sha256": "bbd7a934e6a4edbe92f93d1168c05769b15a6294ce5298a64ff132b3943296cd",
-    "version": "0.7.0",
-    "count": 51,
+    "sha256": "b1c3a7c35d83a1d92db7e793be7bbacf0a55d635c170352bdeae190eb1bb1009",
+    "version": "0.8.0",
+    "count": 55,
     "field": "id",
     "ids": [
       "dual-state-compare",
@@ -12,10 +12,10 @@
       "clean-chapter-divider",
       "capture-zoom-cursor-cue"
     ],
-    "tree": "c00ffd88e0532340ac4a373847a86a19f31e15f0",
-    "relativePath": "templates/video-components/catalog.json",
+    "tree": "665b1647bd0bf24fc93c9882c3432d8679210658",
+    "relativePath": "catalog.json",
     "arrayKey": "components",
-    "scope": "学员公开参考树"
+    "scope": "学员公开视频组件子树"
   },
   "shot-cards-index.json": {
     "sha256": "a614ce892837a58c8309b5004407bb636ed4dba9b1305bb84bf38a2774813905",

@@ -658,23 +658,23 @@ test('DE-A14: 加密草稿硬拒、媒体篡改与便携包零隐私泄露校验
   recordErr(runCli(['validate', '--draft-dir', leakDir, '--strict-portable']), 'DE_DRAFT_VALIDATION_FAILED', 1);
 });
 
-test('DE-A15: 底座 2.22.2 门禁联锁与 18/18 错误码全量命中元校验', () => {
+test('DE-A15: 底座 2.23.0 门禁联锁与 18/18 错误码全量命中元校验', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'versions.manifest.json'), 'utf8'));
-  assert.equal(pkg.version, '2.22.2');
-  assert.equal(manifest.skillVersion, '2.22.2');
+  assert.equal(pkg.version, '2.23.0');
+  assert.equal(manifest.skillVersion, '2.23.0');
   assert.equal(manifest.opsTooling?.draftExport?.script, 'scripts/draft-export.mjs');
   assert.equal(manifest.opsTooling?.draftExport?.optional, true);
 
   const chapters = fs.readdirSync(path.join(ROOT, 'references')).filter((f) => f.endsWith('.md'));
-  assert.equal(chapters.length, 57);
+  assert.equal(chapters.length, 58);
   const ref45 = fs.readFileSync(path.join(ROOT, 'references', '45-jianying-draft-export.md'), 'utf8');
   assert.ok(ref45.trimEnd().split(/\r?\n/).length <= 120);
 
   for (const doc of ['SKILL.md', 'README.md', 'README.en.md', 'README.ja.md', 'README.ko.md']) {
     const txt = fs.readFileSync(path.join(ROOT, doc), 'utf8');
     assert.ok(txt.includes('references/45-jianying-draft-export.md'), `${doc} 缺少 45 号分册链接`);
-    assert.ok(txt.includes('57'), `${doc} 未对齐 57 篇分册计数`);
+    assert.ok(/^(?:## 路由表（共 58 篇分册|├── references\/\s+# 58(?: |개))/m.test(txt), `${doc} 未对齐 58 篇分册计数`);
   }
 
   assert.equal(ALL_18_DE_ERROR_CODES.length, 18);

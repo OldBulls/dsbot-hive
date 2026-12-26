@@ -562,7 +562,7 @@ test('合规门禁: adapted/ 保留完整 Apache-2.0/MIT 许可与署名、零�
   walk(ADAPTED_ROOT);
 });
 
-test('W377 P2 一致性门禁: 源码注释、NOTICE、3D 句柄清理、暗色外框覆盖、catalog/summary/文档与 30/30 SHA-256 对齐', () => {
+test('W377 P2 一致性门禁: 源码注释、NOTICE、3D 句柄清理、暗色外框覆盖、catalog/summary/文档与 43/43 SHA-256 对齐', () => {
   const LIB_ROOT = path.resolve(ADAPTED_ROOT, '..');
 
   // 1) CountParticleFillStage.tsx 文件头为格式校验口径
@@ -619,7 +619,7 @@ test('W377 P2 一致性门禁: 源码注释、NOTICE、3D 句柄清理、暗色�
       assert.equal(c.sha256, diskSha, `${c.id} sha256 与磁盘文件不一致`);
     }
   }
-  assert.equal(shaCount, 39);
+  assert.equal(shaCount, 43);
 
   // 6) INVENTORY.md 与 adapted/VERIFICATION.md 口径对齐
   const invMd = fs.readFileSync(path.join(LIB_ROOT, 'INVENTORY.md'), 'utf8');

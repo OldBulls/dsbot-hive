@@ -5,11 +5,11 @@
   "totalsBySource": {
     "director-cut-studio-original": {
       "license": "MIT",
-      "inventoriedItems": 31,
-      "breakdown": "16 张机制卡及 4 个新原语随包下发；5 套结构、4 套皮肤和 2 个旧原语见导演技能。",
+      "inventoriedItems": 27,
+      "breakdown": "16 张机制卡镜像，另有 5 套结构、4 套皮肤及 2 个导演原语。四项配套原语计入下方原创原语。",
       "mirroredInOriginalDir": 16,
       "residingInInstalledSkillOnly": 11,
-      "importedOrReady": 31,
+      "importedOrReady": 27,
       "excluded": 0
     },
     "original-neo-editorial-flow": {
@@ -27,11 +27,11 @@
     "original-cleanroom-primitives": {
       "license": "MIT",
       "attribution": "Copyright (c) 2026 OldBulls",
-      "catalogedComponentsCount": 5,
-      "renderVerifiedComponents": 5,
+      "catalogedComponentsCount": 9,
+      "renderVerifiedComponents": 9,
       "totalAddedFilesInDir": 7,
       "binaryMediaIncluded": 0,
-      "breakdown": "5 个零依赖双栈（HyperFrames + Remotion）原创 MIT 静音原语（blind-slot-reveal-matrix / strike-to-rulebook-ledger / wallclock-milestone-sprint / detour-vs-direct-path-stage / synced-excerpt-metric-plaque）+ 双栈适配器 remotion-adapter.mjs + 单测 primitives-v2190.test.mjs；16:9/9:16 三阶段关键帧、末态 +36f 像素恒等、4 套皮肤交叉与 4x Lanczos 放大视觉验收全部通过，纳入 catalog.json v0.7.0（共 51 条）"
+      "breakdown": "原有五项加四项配套原语，共九项 MIT 静音原语，八项双栈，证物墙仅限 Remotion。目录 0.8.0 共 55 项，适配器和舞台文件按共享文件校验。"
     },
     "video-shotcraft": {
       "commit": "a05b9b1",

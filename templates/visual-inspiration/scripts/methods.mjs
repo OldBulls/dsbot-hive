@@ -19,7 +19,7 @@ function fixed(name,pin){
   must(sha(b)===pin);return JSON.parse(b);
 }
 const rows=fixed('methods','7a6915ac9914b1b42dca5e4a2575bfee2c3965714e7aaf4f1ae1137573abafd2');
-const refs=fixed('anchors','fb170bf279028f6e3811ecd3fadb1fe821369490b79c8579ed97a60a6e8b60e8');
+const refs=fixed('anchors','284a82915d9a653178107543ed4d955f6f1bcce593b7174ca881bb8c29bf2f36');
 export const seeds=()=>structuredClone(rows);
 export const id=x=>typeof x==='string'&&/^[A-Za-z][A-Za-z0-9_-]{0,39}$/.test(x);
 export function anchors(row,resolve){

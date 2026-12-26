@@ -3,7 +3,7 @@ name: dsbot-hive
 description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。当用户想从零安装 DeepSeek Harness / DS Bot、搭建「多 Bot 协作 + Obsidian 知识库 + 网页剪藏 + 本机按需备份（可选加密与异地副本）/手机远程/开机自启」底座、做 1.0→2.0 增量升级、排查多版本 Node/Python/CLI 环境、装 Skill 与插件、或了解知识库目录用法时触发。适配 Windows / macOS / Linux 与任意高低能力模型/Agent。
 ---
 
-# 个人 AI 团队与知识库底座搭建向导（2.0 唯一主线）
+# 个人 AI 团队与知识库底座搭建向导（2.0 唯一主线 · 2.23.0）
 
 ## 何时用
 
@@ -35,7 +35,7 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 6. **阶段 5–6（`s5-team` → `s6-verify`）**：按「5 人核心团队 / 11 人完整团队」建 Bot 团队（全员 `work_dir` = 总工作目录，按真实路径 `设置 → Team（团队） → Bots → 具体 Bot` 手动设「完全权限」）→ 跑 14 项验收。
 7. **阶段 7（`s7-first-run`，全部后置项放最后）**：手机远程（可选 `04d`）→ **经同意且已安装时用 ego-lite 打开启用的平台让用户扫码登录并自动获取账号 ID**（严禁让用户自己找 ID）→ 可选发布自动检测（默认跳过）→ 建首个项目群 → **最后按 `22` 配日常定时任务**（安装全程严禁调 `schedule_create` 建进度汇报类临时定时任务）。
 
-## 路由表（共 57 篇分册，每篇 ≤150 行）
+## 路由表（共 58 篇分册，每篇 ≤150 行）
 
 一轮一步，只读当前步骤需要的分册。
 
@@ -55,10 +55,11 @@ description: 个人 AI 团队与知识库底座搭建向导（dsbot-hive）。�
 | 创作专项规范 | `references/04j-platform-visual-specs.md`；`13-image-generation-capability.md`；`04k-zhihu-anti-ai-rules.md`；`21-inspiration-pool-gates.md` | 先用 `scripts/probe-image-gen.mjs` 探测，再按分册 13 用 `scripts/imagegen-route.mjs` 选通道。五平台视觉规格、知乎 AI 风控警示与手写参考、灵感池防污染与准入门禁 |
 | 自录音色（可选） | `references/23-voice-cloning-optional-guide.md` | 自己录参考音并配置本地克隆音色（可选进阶；不装不影响底座与日常使用） |
 | 封面模板库（可选） | `references/24-cover-template-library-guide.md` | 围绕自有品牌建封面模板库，经 `wb.mjs cover` 按 90/10 分流与轮换动态选型渲染及重点稿沉淀（可选；零内置作者素材） |
-| 视频导演编排与质量门禁（可选） | `references/25-director-cut-studio.md` | 参考片拆解、导演板与关键帧验真、16 张静音机制卡、双模式组件门禁（配 `templates/video-components/` 51+157 官方白名单组件库）与直调状态机（可选；最高到本地待审草稿，不代发布） |
+| 视频导演编排与质量门禁（可选） | `references/25-director-cut-studio.md` | 参考片拆解、导演板与关键帧验真、导演内置 12 张机制卡、随包镜像 16 张、双模式组件门禁（配 `templates/video-components/` 55+157 官方白名单组件库）与直调状态机（可选；最高到本地待审草稿，不代发布） |
+| 剪辑交接与审片返工（按需） | `references/46-ai-edit-brief-handbook.md` | 派活、解释术语或返工时查四段交接、11 组术语与审片六看 |
 | 多平台粉丝快照采集（可选） | `references/26-follower-snapshot-guide.md` | 登录后用 ego-lite 采集多平台真实粉丝数，经工作台跨平台 CLI 写入「粉丝增长」看板（不预建定时任务、零 Token 暴露） |
 | 视频出片音频与安全区门禁（可选） | `references/27-video-render-audio-qa.md` | 内置可选 SOP（采纳即全量执行，无随包脚本由 Bot 按契约生成临时脚本实跑留档）：声线基线不改参、无偏盲转、100% 逐句监听表（`earshot` 可选、未装走 `ffmpeg` + 人工听审兜底）、20:9 安全区与单行字幕、原生章节及组件库用法 |
-| 产品七拍 A/B-Roll 与视频深看飞轮（可选） | `references/28-video-flywheel-and-ab-roll-guide.md` | 授权参考片先用 `scripts/fetch-ego-media.mjs` 按平台取字幕或音频，需画面加 --media video。51 组件（`v0.7.0`）+ 157 镜头卡索引只读 Top-3 推荐、产品简报与七拍 A/B-Roll 证据门禁、`flywheel-digest` L0 离线深看拆片与双端哈希同步体检 |
+| 产品七拍 A/B-Roll 与视频深看飞轮（可选） | `references/28-video-flywheel-and-ab-roll-guide.md` | 授权参考片先用 `scripts/fetch-ego-media.mjs` 按平台取字幕或音频，需画面加 --media video。55 组件（`v0.8.0`）+ 157 镜头卡索引只读 Top-3 推荐、产品简报与七拍 A/B-Roll 证据门禁、`flywheel-digest` L0 离线深看拆片与双端哈希同步体检 |
 | 本地转写、视频依赖体检（低频按需） | `references/29-local-transcription.md`、`references/38-video-extraction-deps.md` | 默认 large-v3，下载先授权，不自动降级。OCR 可选 |
 | Google Flow 按需空镜/B-roll（可选进阶） | `references/39-google-flow-optional-broll.md` | 只读 `probe`/`doctor`、每日免费额度优先与降档、审批闸门、全分辨率+3–4× 裁剪 QC 与原声静音；未开通不阻断主流程 |
 | 人像抠像（外置可选，商用合规） | `references/40-portrait-matting.md` | 绿幕 FFmpeg 零下载直出，或经明确授权安装私密 ONNX 环境（MODNet 视频防抖 / BiRefNet-Lite 封面，Apache-2.0 / MIT）；未装不阻断主流程 |

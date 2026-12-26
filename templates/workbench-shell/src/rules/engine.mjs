@@ -212,7 +212,7 @@ export function scanTerms(input, platform, lex = loadLexicon(), features = varia
   function check(item, words, label, status = 'fail', hint = '') {
     const hits = [];
     for (const word of words || []) {
-      const matcher = word === '第一' ? /第一(?![步条个次篇期天轮阶段版页回眼时间线名])/g
+      const matcher = word === '第一' ? /第一(?!梯队|性原理|人称|视角|[步条个次篇期天轮阶段版页回眼时间线名手批季层道项类点站晚周年秒帧])/g
         : new RegExp(alternatives([word]),'ig');
       for (const m of text.matchAll(matcher)) {
         if (item === 'PLATFORM_FORBIDDEN' && isNegatedContactMention(text, m.index, 0) &&

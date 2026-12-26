@@ -18,6 +18,7 @@ import {
   OWN_RECIPE_3D_TOKEN_RE,
   KNOWN_3D_SLUGS,
   HIVE_CATALOG_51_PRESET,
+  HIVE_CATALOG_55_PRESET,
   LOCAL_CATALOG_51_PRESET,
   extractOwnRecipeBody,
   verifyCatalog,
@@ -45,22 +46,22 @@ function countActualLines(text) {
   return String(text || '').replace(/\r?\n$/, '').split(/\r?\n/).length;
 }
 
-test('video-flywheel-sync: 51 v0.7.0 + 157 索引 + 14 overrides + sequence-recipes + versions 2.22.2 + 分册 28 + 三套组件单测合规', () => {
+test('video-flywheel-sync: 55 v0.8.0 + 157 索引 + 14 overrides + sequence-recipes + versions 2.23.0 + 分册 28 + 三套组件单测合规', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'));
   const manifest = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'versions.manifest.json'), 'utf8'));
-  assert.equal(pkg.version, '2.22.2');
-  assert.equal(manifest.skillVersion, '2.22.2');
-  assert.equal(manifest.templateVersions?.videoComponents, '2.8.0');
+  assert.equal(pkg.version, '2.23.0');
+  assert.equal(manifest.skillVersion, '2.23.0');
+  assert.equal(manifest.templateVersions?.videoComponents, '2.23.0');
 
   const cat = JSON.parse(fs.readFileSync(path.join(VC_DIR, 'catalog.json'), 'utf8'));
-  assert.equal(cat.version, '0.7.0');
-  assert.equal(cat.components.length, 51);
+  assert.equal(cat.version, '0.8.0');
+  assert.equal(cat.components.length, 55);
 
-  // 51×10 键 recommendProfile + 39 项组件文件 SHA-256 + 4 项共享 helper SHA-256 + 唯一 transition + 3D/three/CSS-perspective 不变量 + Apache 署名自动门禁
-  const catRes = verifyCatalog({ vcDir: VC_DIR, ...HIVE_CATALOG_51_PRESET });
+  // 55×10 键 recommendProfile + 43 项组件文件 SHA-256 + 4 项共享 helper SHA-256 + 唯一 transition + 3D/three/CSS-perspective 不变量 + Apache 署名自动门禁
+  const catRes = verifyCatalog({ vcDir: VC_DIR, ...HIVE_CATALOG_55_PRESET });
   assert.equal(catRes.ok, true, JSON.stringify(catRes.errors));
-  assert.equal(catRes.componentCount, 51);
-  assert.equal(catRes.shaVerifiedCount, 39);
+  assert.equal(catRes.componentCount, 55);
+  assert.equal(catRes.shaVerifiedCount, 43);
   assert.equal(catRes.helperShaVerifiedCount, 4);
   assert.deepEqual(catRes.transitionIds, ['clean-chapter-divider']);
 
@@ -108,7 +109,7 @@ test('video-flywheel-sync: 51 v0.7.0 + 157 索引 + 14 overrides + sequence-reci
   assert.equal(sharedTrue3d, 35);
   assert.equal(sharedFalse3d, 122);
 
-  // sequence-recipes.json 引用的 ID 均存在于 46+157 中
+  // sequence-recipes.json 引用的 ID 均存在于 55+157 中
   const validIds = new Set([
     ...cat.components.map((c) => c.id),
     ...idx.items.map((x) => x.canonicalId),
@@ -191,7 +192,7 @@ test('video-flywheel-sync: verifyCatalog 拦截 recommendProfile 退化、非法
   const r5 = verifyCatalog({ vcDir: VC_DIR, catalogPath: p5 });
   assert.equal(r5.ok, false);
   assert.ok(r5.errors.some((e) => e.includes('missing valid 64-hex sha256')));
-  assert.ok(r5.errors.some((e) => e.includes('Expected 39 verified file-backed sha256')));
+  assert.ok(r5.errors.some((e) => e.includes('Expected 43 verified file-backed sha256')));
 
   // 6) 删掉任一已有 file-backed 条目 sha256 -> 硬拦截
   const missingShaAdapted = structuredClone(srcCat);
@@ -252,6 +253,24 @@ test('video-flywheel-sync: verifyCatalog 拦截 recommendProfile 退化、非法
   assert.equal(LOCAL_CATALOG_51_PRESET.expectedVersion, '0.5.0');
   assert.equal(LOCAL_CATALOG_51_PRESET.expectedHelperCount, 2);
   assert.equal(verifyCatalog42, verifyCatalog);
+  assert.deepEqual([HIVE_CATALOG_51_PRESET.expectedCount, HIVE_CATALOG_51_PRESET.expectedVersion,
+    HIVE_CATALOG_51_PRESET.expectedHelperCount], [51, '0.7.0', 4]);
+  assert.equal(verifyCatalog({vcDir: VC_DIR, preset:'hive-55'}).true3dCount,6);
+  for (const preset of ['local-51','hive-51']) assert.equal(verifyCatalog({vcDir: VC_DIR, preset}).ok,false);
+  const mutations = [
+    c => { c.components.at(-1).id = 'unregistered'; },
+    c => { c.components.at(-1).id = c.components[0].id; },
+    c => { c.components.at(-1).sha256 = 'f'.repeat(64); },
+    c => { delete c.components.at(-1).recommendProfile.engineRequirements; },
+    c => { c.components.find(x=>x.id==='hook-wall-claim-proof-opener').recommendProfile.engineRequirements.requires3dPerspective=false; },
+  ];
+  for (const [i,mutate] of mutations.entries()) {
+    const c=structuredClone(srcCat);
+    mutate(c);
+    const file=path.join(tmp,'negative-'+i+'.json');
+    fs.writeFileSync(file,JSON.stringify(c));
+    assert.equal(verifyCatalog({vcDir:VC_DIR,catalogPath:file,preset:'hive-55'}).ok,false,'negative-'+i);
+  }
 });
 
 test('video-flywheel-sync: checkVideoFlywheelAssetSync 精准核验双端哈希一致与失配拦截', (t) => {
@@ -420,7 +439,7 @@ test('video-flywheel-sync: 进程级反例 — 缺 sha / 改 sha / 少组件时 
     },
     {
       name: 'missing-component',
-      expectText: '51',
+      expectText: '55',
       mutate: (c) => {
         c.components.pop();
       },

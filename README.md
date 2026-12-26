@@ -295,17 +295,17 @@
 | **六平台草稿验真（2.7.0）** | 按[分册 04j](references/04j-platform-visual-specs.md)准备专属封面，按[分册 31](references/31-draft-prefill-and-verify.md)保存草稿、刷新核对图文。由你本人最终审核并发布。 |
 | **同类技能怎么选（2.7.0）** | [分册 32](references/32-skill-collaboration-and-selection.md)用公众号稿件示范分工。只让一个主技能改稿，最多一个技能复核，验收未通过就退回修改。 |
 | **豆包 CLI 第二意见（2.8.0）** | [分册 33](references/33-doubao-cli-second-opinion.md)介绍扫码、备图和复核。参考片拆完再按需使用，默认关闭，不参与门禁。 |
-| 创作与选镜（2.9.0 / 2.19.0）| [积木写作](references/34-copy-atomic-blocks.md)、[抖音原文还原](references/35-douyin-video-deconstruct.md)与[离线展厅](templates/video-components/showcase/index.html)，可手选 51 个组件和 157 张镜头卡或交给 AI 推荐。 |
+| 创作与选镜（2.9.0 / 2.23.0）| [积木写作](references/34-copy-atomic-blocks.md)、[抖音原文还原](references/35-douyin-video-deconstruct.md)与[离线展厅](templates/video-components/showcase/index.html)，可手选 55 个组件和 157 张镜头卡或交给 AI 推荐。 |
 | 本地助手只读授权 | [`local-cli-sandbox.mjs --probe`](references/36-local-cli-sandbox-readonly.md) |
 | 需求校准、对标准入与增长复盘（低频按需） | [分册 37 与三份模板](references/37-demand-calibration-and-benchmark-gate.md) |
 | 视频提取依赖体检（2.9.1，按需） | [分册 38 · 离线复检与可选画面文字识别](references/38-video-extraction-deps.md) |
 | 中文成稿审校 (2.10.0) | [`zh-draft-polish`](references/30-content-visual-skill-pack.md) · 单独主改，自动比对后核读语义，纯排版不改稿 |
-| **视频出片门禁、只读推荐与深看飞轮（可选）** | 内置 `video-render-audio-qa` 出片硬门禁 SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、产品七拍 A/B-Roll 只读推荐与 L0 离线深看飞轮指南（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）及商业合规纯文本组件库 `templates/video-components/`（51 条 `v0.7.0` 组件：38 MIT + 13 Apache-2.0，含 5 个双栈纯代码原语与 `remotion-adapter.mjs` + 157 张 Apache-2.0 镜头卡索引，配 `director-cut-studio v0.7.1` 联动） |
+| **视频出片门禁、只读推荐与深看飞轮（可选）** | 内置 `video-render-audio-qa` 出片硬门禁 SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、产品七拍 A/B-Roll 只读推荐与 L0 离线深看飞轮指南（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）及商业合规纯文本组件库 `templates/video-components/`（55 条 `v0.8.0` 组件：42 MIT + 13 Apache-2.0，含 9 个原语（8 个双栈、1 个仅 Remotion）与 `remotion-adapter.mjs` + 157 张 Apache-2.0 镜头卡索引，配 `director-cut-studio v0.7.2` 联动） |
 | **英文识别与中英双语字幕（2.18.0，可选）** | MIT `faster-whisper` 本地词级英文/混说转写（[`references/29-local-transcription.md`](references/29-local-transcription.md)）+ 纯 Node 零依赖确定性双语断行、多格式导出与免转义 FFmpeg ASS 烧录（[`references/41-bilingual-subtitles.md`](references/41-bilingual-subtitles.md)） |
 | **高审美动效参考与视觉灵感六库（2.20.0，随包按需）** | 6 个动效网站选站与许可红绿灯手册（[`references/42-motion-design-references.md`](references/42-motion-design-references.md)）+ 随包 MIT 视觉灵感六库 `templates/visual-inspiration/`（配色/构图/排版/动效/镜头/提示词原创推导、逐件核权与安装树外 `node:sqlite` 个人库，[`references/43-visual-inspiration.md`](references/43-visual-inspiration.md)） |
 | **五平台草稿收口与公众号自研检查/来源登记（2.21.0）** | 默认收口至五平台草稿分发（知乎仅作选题来源并置顶 7 天封禁风控警示，[`references/04k-zhihu-anti-ai-rules.md`](references/04k-zhihu-anti-ai-rules.md)）+ 工作台零依赖 MIT `wb.mjs wechat check\|source\|preflight`（5 大组 12 条格式规则 + 来源登记双向哈希校验与 `prefill-check` 联锁，[`references/44-wechat-format-and-source-gate.md`](references/44-wechat-format-and-source-gate.md)） |
 | **剪映 / CapCut 明文草稿导出（2.22.0，外置可选）** | 纯 Node 标准库零依赖 MIT `scripts/draft-export.mjs`（`probe\|build\|validate`）：正向生成剪映 12.0+ / CapCut 可编辑明文草稿包（视频/口播/BGM 裁齐、双语双文字轨 0ms 零漂移、`Resources/media/` 自包含去重拷贝、外源草稿防误删保护，[`references/45-jianying-draft-export.md`](references/45-jianying-draft-export.md)） |
-| **[剪辑交接](references/25-director-cut-studio.md) (2.22.2)** | 分册 25 末尾附两句交接提示和一个返工示例。 |
+| **[剪辑交接](references/25-director-cut-studio.md) (2.22.2)** | 分册 25 末尾附两句交接提示和一个返工示例。  [剪辑手账](references/46-ai-edit-brief-handbook.md) (2.23.0) |
 
 <details>
 <summary><b>展开：几条踩坑换来的规矩</b></summary>
@@ -324,7 +324,7 @@
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：路由表，按场景加载对应分册
-├── references/               # 57 篇分册（每篇 ≤150 行，防长文截断）
+├── references/               # 58 篇分册（每篇 ≤150 行，防长文截断）
 ├── templates/                # 工作台母版、知识库骨架、Bot 花名册、定时任务配方、合规视频组件库
 ├── scripts/                  # 环境探测、备份、巡检、发版门禁、生图能力探测
 ├── docs/images/              # README 配图

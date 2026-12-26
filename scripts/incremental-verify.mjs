@@ -44,7 +44,11 @@ add('channelIsolation', 'always', !fs.existsSync(pv) || fs.existsSync(path.join(
 const TESTS = 'scripts/test';
 function mapChanged(f) {
   const out = [];
-  if (f.startsWith('templates/skill-orchestrator/')) {
+  if (f === 'templates/team-memory-starter.md' || f === 'scripts/test/orchestration-text.test.mjs') {
+    out.push('orchestrator-tests');
+  } else if (f === 'scripts/test/w316-install-rectification.test.mjs') {
+    out.push('roster-version');
+  } else if (f.startsWith('templates/skill-orchestrator/')) {
     out.push('orchestrator-tests', 'w2197-visual-inspiration-suite');
   } else if (f === 'scripts/lib/bundled-router.mjs') {
     out.push('orchestrator-tests', 'w2197-visual-inspiration-suite', 'skill-guard', 'hive-check');
@@ -60,6 +64,7 @@ function mapChanged(f) {
     f === 'templates/bot-roster.json'
   ) {
     out.push('w2197-visual-inspiration-suite');
+    if (f === 'templates/bot-roster.json') out.push('orchestrator-tests', 'roster-version');
     if (
       f === 'scripts/lib/bundled-visual.mjs' ||
       f === 'scripts/sanitize-scan.mjs' ||
@@ -115,6 +120,7 @@ function mapChanged(f) {
     f === 'scripts/test/copy-showcase.test.mjs'
   ) {
     out.push('w2195-video-components-suite');
+    if (f === 'templates/video-components/catalog.json') out.push('w2197-visual-inspiration-suite');
     if (f === 'scripts/release-bundle.mjs') out.push('hive-check');
   } else if (f === 'scripts/test/video-components-v2190-render.mjs') {
     out.push('w2195-video-components-render');
@@ -143,8 +149,9 @@ mapped = [...new Set(mapped)];
 if (mapped.includes('__unknown__')) add('unknown-file', 'on-change', false, '未知文件不在影响映射中（fail-closed）');
 
 const RUN = {
+  'roster-version': ['node', ['--test','--test-name-pattern=W316-15', `${TESTS}/w316-install-rectification.test.mjs`]],
   'orchestrator-tests': ['node', ['--test', `${TESTS}/skill-router-tier.test.mjs`, `${TESTS}/orchestration-text.test.mjs`]],
-  'workbench-suite': ['node', ['--test', '--test-concurrency=1', 'templates/workbench-shell/test']],
+  'workbench-suite': ['node', ['--test', '--test-concurrency=1']],
   'upgrade-engine-load': [process.env.PYTHON || 'python3', ['-m', 'py_compile', 'scripts/hive_upgrade.py']],
   'hive-check': ['node', ['scripts/hive-check.mjs', '.']],
   'skill-guard': ['node', ['scripts/skill-guard.mjs', '--self-check']],
@@ -192,6 +199,7 @@ const RUN = {
     [
       '--test',
       `${TESTS}/copy-showcase.test.mjs`,
+      `${TESTS}/content-visual-skill-pack.test.mjs`,
       `${TESTS}/w2198-wechat-and-five-platforms.test.mjs`,
       `${TESTS}/orchestration-text.test.mjs`,
     ],
@@ -203,7 +211,7 @@ const RUN = {
 for (const m of mapped) {
   if (m === '__unknown__') continue;
   const key = 'on-change:' + m;
-  if (!(m in RUN)) continue;
+  if (!Object.hasOwn(RUN,m)) { add(key, 'on-change', false, '缺少映射执行项'); continue; }
   if (PLAN_ONLY) { add(key, 'on-change', true, 'plan-only: ' + JSON.stringify(RUN[m])); continue; }
   if (RUN[m] === null) {
     // manifest: 无独立外部检查 → 用 hive-check 覆盖
@@ -212,7 +220,9 @@ for (const m of mapped) {
     continue;
   }
   const [cmd, a] = RUN[m];
-  const r = spawnSync(cmd, a, {cwd: CAND, encoding: 'utf8', timeout: 600000});
+  const cwd = m === 'workbench-suite' ? path.join(CAND, 'templates/workbench-shell') : CAND;
+  if (m === 'workbench-suite' && !fs.existsSync(path.join(cwd, 'test/m123-risk-review.test.mjs'))) { add(key, 'on-change', false, '缺少工作台复检测试'); continue; }
+  const r = spawnSync(cmd, a, {cwd, encoding: 'utf8', timeout: 600000});
   add(key, 'on-change', r.status === 0, `exit ${r.status}`);
   if (r.status !== 0) blockers.push(key + ' failed');
 }

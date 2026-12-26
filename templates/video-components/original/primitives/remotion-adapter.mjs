@@ -4,6 +4,10 @@ import { computeStrikeRulebookState, renderStrikeRulebookMarkup } from './strike
 import { computeWallclockSprintState, renderWallclockSprintMarkup } from './wallclock-milestone-sprint.mjs';
 import { computeDetourDirectState, renderDetourDirectMarkup } from './detour-vs-direct-path-stage.mjs';
 import { computeSyncedExcerptState, renderSyncedExcerptMarkup } from './synced-excerpt-metric-plaque.mjs';
+import { computeBentoMapState, renderBentoMapMarkup } from './bento-map-hub-navigator.mjs';
+import { computeStepperState, renderStepperMarkup } from './persistent-stepper-workspace.mjs';
+import { computeHookWallState, renderHookWallMarkup } from './hook-wall-claim-proof-opener.mjs';
+import { computeWorkloadState, renderWorkloadMarkup } from './human-auto-workload-ledger.mjs';
 
 export const PRIMITIVES_V2190_REGISTRY = Object.freeze({
   'blind-slot-reveal-matrix': {
@@ -31,6 +35,14 @@ export const PRIMITIVES_V2190_REGISTRY = Object.freeze({
     compute: computeSyncedExcerptState,
     render: renderSyncedExcerptMarkup,
   },
+});
+
+export const PRIMITIVES_REGISTRY = Object.freeze({
+  ...PRIMITIVES_V2190_REGISTRY,
+  'bento-map-hub-navigator': { componentName: 'BentoMapHubNavigator', compute: computeBentoMapState, render: renderBentoMapMarkup },
+  'persistent-stepper-workspace': { componentName: 'PersistentStepperWorkspace', compute: computeStepperState, render: renderStepperMarkup },
+  'hook-wall-claim-proof-opener': { componentName: 'HookWallClaimProofOpener', compute: computeHookWallState, render: renderHookWallMarkup },
+  'human-auto-workload-ledger': { componentName: 'HumanAutoWorkloadLedger', compute: computeWorkloadState, render: renderWorkloadMarkup },
 });
 
 /**
@@ -62,20 +74,16 @@ export function createRemotionPrimitiveComponent(hooks, renderFn, displayName) {
 }
 
 export function bindRemotionPrimitives(hooks) {
-  return {
-    BlindSlotRevealMatrix: createRemotionPrimitiveComponent(hooks, renderBlindSlotMatrixMarkup, 'BlindSlotRevealMatrix'),
-    StrikeToRulebookLedger: createRemotionPrimitiveComponent(hooks, renderStrikeRulebookMarkup, 'StrikeToRulebookLedger'),
-    WallclockMilestoneSprint: createRemotionPrimitiveComponent(hooks, renderWallclockSprintMarkup, 'WallclockMilestoneSprint'),
-    DetourVsDirectPathStage: createRemotionPrimitiveComponent(hooks, renderDetourDirectMarkup, 'DetourVsDirectPathStage'),
-    SyncedExcerptMetricPlaque: createRemotionPrimitiveComponent(hooks, renderSyncedExcerptMarkup, 'SyncedExcerptMetricPlaque'),
-  };
+  return Object.fromEntries(Object.values(PRIMITIVES_REGISTRY).map(({componentName, render}) =>
+    [componentName, createRemotionPrimitiveComponent(hooks, render, componentName)]));
 }
 
 /**
  * HyperFrames 端挂载：提供确定性 renderAtFrame(frame) / renderAtSec(sec) 帧适配器，零构建步骤直出 DOM。
  */
 export function mountHyperFramesPrimitive({ container, id, inputs, skin = {}, fps = 30 }) {
-  const entry = PRIMITIVES_V2190_REGISTRY[id];
+  if (id === 'hook-wall-claim-proof-opener') throw new RangeError('透视原语仅限 Remotion');
+  const entry = Object.hasOwn(PRIMITIVES_REGISTRY, id) && PRIMITIVES_REGISTRY[id];
   if (!entry) throw new RangeError('参数无效：未知原语 ID ' + String(id));
   if (!container || typeof container !== 'object') throw new TypeError('参数无效：container');
   const renderAtFrame = (frame) => {

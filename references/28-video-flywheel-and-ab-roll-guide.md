@@ -6,11 +6,11 @@
 
 ## 一、官方合规视频资产全貌（`templates/video-components/`）
 
-随 `dsbot-hive 2.19.0` 同步下发至 `<技能目录>/templates/video-components/`（共 **329** 个核心文件，另有展厅页面、清单和 76 份预览共 407 文件、零私有明细，保留 `_inventory/summary.json`）：
+随 `dsbot-hive 2.23.0` 同步下发至 `<技能目录>/templates/video-components/`（共 **329** 个核心文件，另有展厅页面、清单和 76 份预览共 407 文件、零私有明细，保留 `_inventory/summary.json`）：
 
-1. **`catalog.json`（`v0.7.0`，51 条组件：38 MIT + 13 Apache-2.0，含 `original/neo-editorial-flow/` 4 个原创 MIT 组件与 `original/primitives/` 5 个双栈纯代码原语及 `remotion-adapter.mjs`）**：全部补齐统一 10 键 `recommendProfile`（仅 `clean-chapter-divider` 为 `transition`，其余 50 条为 `segment-scene`；3D 透视组件锁定 `engines: ["remotion"]` 与 `hostPipPolicy: "force_hidden_dense"`）。
+1. **`catalog.json`（`v0.8.0`，55 条组件：42 MIT + 13 Apache-2.0，含 `original/neo-editorial-flow/` 4 个原创 MIT 组件与 `original/primitives/` 9 个原语（8 个双栈、1 个仅 Remotion）及 `remotion-adapter.mjs`）**：全部补齐统一 10 键 `recommendProfile`（仅 `clean-chapter-divider` 为 `transition`，其余 54 条为 `segment-scene`；3D 透视组件锁定 `engines: ["remotion"]` 与 `hostPipPolicy: "force_hidden_dense"`）。
 2. **`shot-cards-index.json`（157 张 Apache-2.0 镜头卡，124 + 33）**：由 `scripts/build-shot-index.mjs` 按三层确定性流水线生成（10 类基线矩阵 → 时长三分支 `148/4/5` 与本卡配方章节 3D 判定 `35` 真 3D / `122` 平面 → `shot-cards-overrides.json` 14 条显式覆写），统一保留 `Copyright 2026 Wei Yihao` 署名；其中 4 张 `rhythm` 总纲卡标为 `sequence-grammar`。
-3. **`sequence-recipes.json`**：面向产品口播与实机宣传的多镜节奏串镜配方参考，所有引用 ID 均取自已清权 51 + 157 库。
+3. **`sequence-recipes.json`**：面向产品口播与实机宣传的多镜节奏串镜配方参考，所有引用 ID 均取自已清权 55 + 157 库。
 
 ### 可选展厅与选择单
 
@@ -34,10 +34,10 @@ node <技能目录>/scripts/build-shot-index.mjs --verify
 
 1. **填通用产品简报（8 个必填块，0 品牌绑定）**：复制 `<dcs>/templates/product-brief.generic.json` 填写产品定位、受众场景、带核验口径的痛点成本（无口径数字报 `UNVERIFIED_NUMERIC_CLAIM`）、1–3 项替代方案死穴、1–3 项带磁盘 SHA-256 或官方条款的实证 `proof`、核心差异与低门槛行动（`hold_min_sec >= 1.2`）。
 2. **生成分镜需求单（`build-brief`）**：传入产品简报与词级时间轴 JSON——段数 `>= 7` 走七拍单调 DP（`pain_hook → status_quo_cost → alternatives_fail → capability_turn → live_proof → why_this_differentiator → cta`）；`4–6` 段映射核心四拍；`< 4` 段直接退 `2`。当 `item_count >= 4` 或每秒字数 `> 7.5` 时自动标 `high_text_density: true`。
-3. **只读 Top-3 推荐（`recommend`）**：对 51 + 157 官方资产先验 Canonical JSON SHA-256 白名单，再经五道硬过滤（`H0` 拦无证据 B-roll、`H1` 7 项商用许可、`H2` 折叠替代项与同角色匹配、`H3` 引擎匹配且高密文本段硬拦 3D 并锁 `pip_state: "hidden"`、`H4` 时长与素材槽位）与五维打分，输出确定性 Top-3 草稿并原样保留官方 `license` 与 Apache-2.0 署名。
+3. **只读 Top-3 推荐（`recommend`）**：对 55 + 157 官方资产先验 Canonical JSON SHA-256 白名单，再经五道硬过滤（`H0` 拦无证据 B-roll、`H1` 7 项商用许可、`H2` 折叠替代项与同角色匹配、`H3` 引擎匹配且高密文本段硬拦 3D 并锁 `pip_state: "hidden"`、`H4` 时长与素材槽位）与五维打分，输出确定性 Top-3 草稿并原样保留官方 `license` 与 Apache-2.0 署名。
 4. **双模式门禁与状态机联动**：
-   - **产品口播（默认 `--mode product-ab-roll`）**：强制校验官方 51 目录 + 157 索引哈希、`--product-brief`、`1 Claim = 1 Proof` 磁盘真文件与哈希、词锚 `trigger_word`、三层文字零复读、连续 B-roll `<= 3` 段 / `<= 18s`、许可 1:1 等值与 Apache 署名防剥离；
-   - **纯知识口播（`--mode legacy-knowledge`）**：可使用内置 16 机制目录或官方 51 目录，同时启用四重防伪装反查（含产品字段或 `product-brief.json` 的项目严禁走纯知识模式）；
+   - **产品口播（默认 `--mode product-ab-roll`）**：强制校验官方 55 目录 + 157 索引哈希、`--product-brief`、`1 Claim = 1 Proof` 磁盘真文件与哈希、词锚 `trigger_word`、三层文字零复读、连续 B-roll `<= 3` 段 / `<= 18s`、许可 1:1 等值与 Apache 署名防剥离；
+   - **纯知识口播（`--mode legacy-knowledge`）**：可使用内置 12 机制目录或官方 55 目录，同时启用四重防伪装反查（含产品字段或 `product-brief.json` 的项目严禁走纯知识模式）；
    - `project-ctl.mjs advance --to plan|keyframes` 直接联动 `keyframe-manifest.mjs verify` 与 `component-gate.mjs`，任一失败零写盘。
 
 ```bash
@@ -119,7 +119,7 @@ node <dcs>/scripts/flywheel-digest.mjs \
 
 ## 四、双端升级体检与 Phase 1 边界说明
 
-- **版本同步体检**：升级 `dsbot-hive` 或 `director-cut-studio` 后运行 `node <技能目录>/scripts/upgrade-audit.mjs --json`，其中的 `videoFlywheelSync` 检查项会只读核对 51 目录 / 157 索引的 Canonical JSON SHA-256 是否与本机已装 `director-cut-studio` 白名单一致，并给出精确更新命令。
-- **明确边界**：本阶段仅提供基于官方已清权 51 + 157 静态资产的只读推荐、离线深看拆解与静态分镜门禁；不包含 AI 自动编写新组件代码、扩展外部目录或 `custom-authored` 直通，最高交付仍止步本地待审草稿（`draft_ready`），绝不代点公开发布。
+- **版本同步体检**：升级 `dsbot-hive` 或 `director-cut-studio` 后运行 `node <技能目录>/scripts/upgrade-audit.mjs --json`，其中的 `videoFlywheelSync` 检查项会只读核对 55 目录 / 157 索引的 Canonical JSON SHA-256 是否与本机已装 `director-cut-studio` 白名单一致，并给出精确更新命令。
+- **明确边界**：本阶段仅提供基于官方已清权 55 + 157 静态资产的只读推荐、离线深看拆解与静态分镜门禁；不包含 AI 自动编写新组件代码、扩展外部目录或 `custom-authored` 直通，最高交付仍止步本地待审草稿（`draft_ready`），绝不代点公开发布。
 
-随包的 `templates/video-components/original/` 提供 16 张机制卡镜像和 `primitives/` 下的 4 个新原语与共享布局。回航地图、工序证物台、证物墙翻牌、人机耗时账本的示例与输入见同目录说明和镜像。先运行 `node scripts/build-shot-index.mjs --verify --verify-catalog` 核对随包文件。仅支持 12 张卡的旧版导演技能可直接调用这些编译模块，正式选型门禁需使用已登记 16 卡指纹的导演技能，不得自行修改白名单。随包视觉灵感六库 `anchors.json` 与本分册 51 组件 / 157 镜头卡真源保持双向哈希锁定（详见[分册 43](43-visual-inspiration.md)）。
+导演内置 12 张机制卡，底座镜像 16 张。回航地图、常驻工序条、证物墙翻牌和人机耗时账本已计入 55 项正式目录，不重复计数。先运行 `node scripts/build-shot-index.mjs --verify --verify-catalog`。证物墙仅支持非高密文字段的 Remotion。选用任何透视项须保留独立口播原件 `script-timeline.json`，计划和关键帧均核对时间与密度。视觉灵感锚点与 55 组件和 157 镜头卡同步，见[分册 43](43-visual-inspiration.md)。

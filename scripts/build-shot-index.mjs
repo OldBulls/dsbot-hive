@@ -784,9 +784,9 @@ export function verifyShotCardsIndex({ vcDir = DEFAULT_VC_DIR, indexPath = '' } 
   };
 }
 
-export const EXPECTED_CATALOG_VERSION = '0.7.0';
-export const EXPECTED_CATALOG_COUNT = 51;
-export const EXPECTED_FILE_SHA_COUNT = 39;
+export const EXPECTED_CATALOG_VERSION = '0.8.0';
+export const EXPECTED_CATALOG_COUNT = 55;
+export const EXPECTED_FILE_SHA_COUNT = 43;
 
 export const REQUIRED_ORIGINAL_FLOW_IDS = Object.freeze([
   'original-p1-card-wall-backdrop',
@@ -850,7 +850,20 @@ export const LOCAL_CATALOG_51_PRESET = Object.freeze({
   }),
 });
 
+export const HIVE_CATALOG_55_PRESET = Object.freeze({
+  ...HIVE_CATALOG_51_PRESET,
+  expectedVersion: EXPECTED_CATALOG_VERSION,
+  expectedCount: EXPECTED_CATALOG_COUNT,
+  expectedFileShaCount: EXPECTED_FILE_SHA_COUNT,
+  expectedShaCount: EXPECTED_FILE_SHA_COUNT,
+  requiredOriginalIds: Object.freeze([
+    ...HIVE_CATALOG_51_PRESET.requiredOriginalIds,
+    ...REQUIRED_LOCAL_P0_PRIMITIVE_IDS,
+  ]),
+});
+
 export const CATALOG_VERIFY_PRESETS = Object.freeze({
+  'hive-55': HIVE_CATALOG_55_PRESET,
   'hive-51': HIVE_CATALOG_51_PRESET,
   'local-51': LOCAL_CATALOG_51_PRESET,
 });
@@ -898,7 +911,7 @@ export function verifyCatalog({
   requiredOriginalIds,
   requiredHelperGroups,
 } = {}) {
-  const basePreset = preset ? CATALOG_VERIFY_PRESETS[preset] : HIVE_CATALOG_51_PRESET;
+  const basePreset = preset ? CATALOG_VERIFY_PRESETS[preset] : HIVE_CATALOG_55_PRESET;
   if (preset && !basePreset) {
     return {
       ok: false,
@@ -1160,7 +1173,7 @@ function parseCliArgs(argv) {
     else if (a === '--catalog-preset') opts.catalogPreset = argv[++i] || '';
     else if (a === '--help' || a === '-h') {
       console.log(
-        'Usage: node scripts/build-shot-index.mjs [--verify] [--verify-catalog] [--catalog-preset <hive-51|local-51>] [--vc-dir <dir>] [--out <file>] [--json]'
+        'Usage: node scripts/build-shot-index.mjs [--verify] [--verify-catalog] [--catalog-preset <hive-55|hive-51|local-51>] [--vc-dir <dir>] [--out <file>] [--json]'
       );
       process.exit(0);
     } else {
@@ -1184,7 +1197,7 @@ if (isDirectCli) {
     const opts = parseCliArgs(process.argv.slice(2));
     const outPath = opts.out ? path.resolve(opts.out) : path.join(path.resolve(opts.vcDir), 'shot-cards-index.json');
     if (opts.verify || opts.verifyCatalog) {
-      const catRes = verifyCatalog({ vcDir: opts.vcDir, preset: opts.catalogPreset || 'hive-51' });
+      const catRes = verifyCatalog({ vcDir: opts.vcDir, preset: opts.catalogPreset || 'hive-55' });
       const shotRes = opts.verify ? verifyShotCardsIndex({ vcDir: opts.vcDir, indexPath: outPath }) : null;
       const mergedErrors = [...catRes.errors, ...(shotRes ? shotRes.errors : [])];
       const ok = mergedErrors.length === 0;

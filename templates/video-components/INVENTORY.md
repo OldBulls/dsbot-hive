@@ -1,6 +1,6 @@
 # 长期视频组件库 · 全量跨仓库盘点与许可清单（`INVENTORY.md`）
 
-新增原语在 `original/primitives/`（含 4 枚随机制卡配套原语与 5 枚 `v0.7.0` 双栈纯代码原语及 `remotion-adapter.mjs`），产品推荐目录升级为 `v0.7.0` 共 **51 项**（`38 MIT + 13 Apache-2.0`）。
+推荐目录 `v0.8.0` 共 **55 项**（42 MIT + 13 Apache-2.0）。9 个原创原语中 8 个双栈，证物墙仅限 Remotion。原有四项预览转为正式可选，库存不重复累计。
 
 > 盘点日期：`2026-12-16` ｜ 机器可读全量明细见 [`_inventory/`](./_inventory/summary.json)（共 8 份 JSON，均直接从各仓库实际文件与目录索引生成，无估算数字）。
 
@@ -8,7 +8,7 @@
 
 | 来源仓库 / 资产区 | 核查 Commit | 许可证结论 | 盘点条目 / 文件规模 | 本库实际入库情况 | 核心处置结论 | 明细 JSON |
 | --- | --- | --- | --- | --- | --- | --- |
-| **自有原创** | 导演技能 0.7.1 + 底座 2.19.0 | MIT（OldBulls） | 40 项（含 4 个 `neo-editorial-flow` 与 5 个 `v0.7.0` 双栈原语） | 16 张卡、5 套结构、4 套皮肤、11 个原语与双栈适配器 | 公共模块 `stage.mjs` / `remotion-adapter.mjs` 由共享 helper SHA-256 锁定 | `_inventory/summary.json` |
+| **自有原创** | 导演技能 0.7.2 + 底座 2.23.0 | MIT（OldBulls） | 40 项（含 4 个 `neo-editorial-flow` 与 9 个底座原语） | 16 张卡、5 套结构、4 套皮肤、11 个原语与双栈适配器 | 公共模块 `stage.mjs` / `remotion-adapter.mjs` 由共享 helper SHA-256 锁定 | `_inventory/summary.json` |
 | **video-shotcraft** | `a05b9b1` | `Apache-2.0`（Wei Yihao） | **409 份纯文本源码/配方**（124 镜头卡 + 7 lib 组件 + 5 helpers + 231 demo 参考源码 + 11 参考文档 + 31 份 Ink Press 模板文本含 22 `src/**`）；另排 89 份媒体/锁文件 | **已全量导入纯文本（409 份 + 4 份许可/署名）**，零二进制媒体 | 镜头卡与 5 个 2D 组件**直接可用**；`Caption`/`FlatPanel`/`camera` 与 Ink Press 骨架均已在 `adapted/` 完成封装与真实渲染验真（Ink Press 占位与生产模式均已在库外完成真实素材成片验证，证据见 `视频成片/2026-12-16-InkPress生产验证/`，后续业务复用时替换目标产品真实素材）；**231 份 `demos/` 定性为参考源码，不再作为待适配库组件计数**（示例品牌仅作参考，使用前必须替换，不得当可直接上线成品） | [`video-shotcraft.json`](./_inventory/video-shotcraft.json) |
 | **muzhi-video-studio（牧之远见）** | `03d0800` | `MIT`（自研）+ `Apache-2.0`（转引 ShotCraft） | **7 语义原语**（3 `.ts` 纯逻辑函数 + 4 `.tsx` React 原语）+ **157 张 ShotCraft 配方卡**（与 `a05b9b1` 124 卡重叠，**33 张唯一增量**）+ **8 份 knowledge-pilot 竖屏模板源码**；另含 4 skills / 38 scripts / 41 流程文档 / 12 媒体文件 | **已导入 3 块**：`vendor/muzhi-semantic-actions/`（7 原语）+ `vendor/muzhi-shotcraft/`（33 唯一增量卡）+ `vendor/muzhi-knowledge-pilot/`（8 竖屏模板源码） | 33 增量卡**直接可读选型**；3 个 `.ts` 纯逻辑/几何函数**可直接复用**；全部 4 个 `.tsx` 原语与 8 份竖屏模板源码均已在 `adapted/` 完成 4 套皮肤封装与库外真实渲染验真；124 重叠卡不重复入库 | [`muzhi-video-studio.json`](./_inventory/muzhi-video-studio.json) |
 | **OrenCut** | `1d0a291` | 混装（`MIT` + `Apache-2.0` + `MPL-2.0` + `PolyForm-NC`） | **51 个组件**（50 `mode:"clip"` + 1 `mode:"counter"`） | **零文件入库（0）** | **12 项**(#38–#49)已从 video-shotcraft 原源收录；**33 项**(#01–#33)为预烘焙死视频/底片；**3 项**(#34–#36)仅参考；**3 项**(#37/#50/#51)许可/原片阻断 | [`orencut.json`](./_inventory/orencut.json) |

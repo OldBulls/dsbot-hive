@@ -2,7 +2,7 @@
  * w2197 · 视觉灵感六库（templates/visual-inspiration）离线跨平台验收单测
  * 覆盖：VI-A01（英文/数字字母冒号标签 vs 盘符与 NFKC 双视图）、VI-A06（S1–S6 derive 不变量）、
  * VI-A07（六源过滤 / dedupe 私链剥离 / rights-gate & reuse 用前重核）、VI-A08（node:sqlite STRICT 个人库隔离与撤回）、
- * VI-A09（image-request 订阅制防火墙）、VI-A11（2.19.0 51 组件真源 anchors 双向一致）、
+ * VI-A09（image-request 订阅制防火墙）、VI-A11（2.23.0 55 组件真源 anchors 双向一致）、
  * VI-A12（bundled-visual + skill-guard 四随包锁表）、VI-A13（sanitize-scan .sql 覆盖）、
  * VI-A14（expand-query 零外连受控公开词白名单门禁）。
  */
@@ -315,12 +315,17 @@ test('VI-A09: imageRequest 订阅制防火墙与零执行越权校验', () => {
   assert.deepEqual(forged, { executable: false, reason: '输入不合约' });
 });
 
-test('VI-A11: anchors.json 与 2.19.0 真实 51 组件/157 镜头卡/4 配方双向哈希校验与篡改降级', () => {
+test('VI-A11: anchors.json 与 2.23.0 真实 55 组件/157 镜头卡/4 配方双向哈希校验与篡改降级', () => {
   const vcDir = path.join(ROOT, 'templates', 'video-components');
+  const pin=JSON.parse(fs.readFileSync(path.join(VI_DIR,'references/anchors.json')).toString())['catalog.json'];
+  assert.deepEqual([pin.version,pin.count,pin.relativePath], ['0.8.0',55,'catalog.json']);
+  const catalog=fs.readFileSync(path.join(vcDir,'catalog.json'));
+  assert.equal(sha(catalog),pin.sha256);
+  assert.equal(JSON.parse(catalog).components.length,55);
   const resolveReal = (tree, relPath) => ({
     tree,
     relativePath: relPath,
-    bytes: fs.readFileSync(path.join(ROOT, relPath)),
+    bytes: fs.readFileSync(path.join(tree===pin.tree ? vcDir : ROOT, relPath)),
   });
   for (const row of seeds()) {
     const out = anchors(row, resolveReal);

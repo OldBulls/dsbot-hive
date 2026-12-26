@@ -58,8 +58,11 @@ test('分册 30、四语入口及四个角色覆盖十项技能，数字核实�
     'growth-strategy': ['dbs-resonate', 'dbs-title-cover-intro'],
     copywriter: ['dbs-resonate', 'copy-editing', 'zh-draft-polish', 'dbs-content-risk-check', 'dbs-wechat-html'],
     visual: ['dbs-title-cover-intro', ...images],
-    video: ['dbs-script-flow', 'kelip-edit'],
+    video: ['dbs-script-flow'],
   };
+  const video = roles.find(bot => bot.id === 'video');
+  assert.match(video.instructions, /按需用 kelip-edit.*词级时间戳.*帧号/);
+  assert.ok(!video.skills.includes('kelip-edit'), '按需工具不自动挂载');
   for (const [id, names] of Object.entries(expected)) {
     const skills = roles.find((bot) => bot.id === id).skills;
     for (const name of names) assert.ok(skills.includes(name), id + ' ' + name);
@@ -115,7 +118,7 @@ test('草稿验真覆盖五平台并置顶知乎 7 天封禁风控边界，保�
 test('四语说明和路由均可找到验图、草稿、公众号格式门禁和技能协作规范，实际分册数和篇幅符合要求', () => {
   const dir = new URL('../../references/', import.meta.url);
   const chapters = fs.readdirSync(dir).filter((file) => file.endsWith('.md'));
-  assert.equal(chapters.length, 57);
+  assert.equal(chapters.length, 58);
   assert.ok(read('SKILL.md').includes(chapters.length + ' 篇分册'));
   for (const file of chapters) assert.ok(read('references/' + file).trimEnd().split('\n').length <= 150, file);
   assert.ok(read('references/45-jianying-draft-export.md').trimEnd().split('\n').length <= 120);
@@ -130,7 +133,10 @@ test('四语说明和路由均可找到验图、草稿、公众号格式门禁�
 test('同类技能的主改、复核和否决权在分册与角色共用指令中一致', () => {
   const guide = read('references/32-skill-collaboration-and-selection.md');
   const doctrine = JSON.parse(read('templates/bot-roster.json')).sharedDoctrine.text;
-  for (const text of [guide, doctrine]) {
+  assert.match(guide, /一个主技能/);
+  assert.match(guide, /templates\/skill-orchestrator\/SKILL\.md.*单源规则/);
+  const rules = read('templates/skill-orchestrator/SKILL.md');
+  for (const text of [guide + '\n' + rules, doctrine]) {
     for (const rule of ['一个主技能', '必调 1–4 个技能', '最多 1 个复核', '诊断不代改', '改写不自审', '闸门有否决权']) {
       assert.ok(text.includes(rule), rule);
     }
@@ -160,5 +166,34 @@ test('母稿和公众号草稿都要核对段末标点，排版和刷新各核�
     assert.match(text, /完整句按语气保留段末标点.*列表、引用/);
     assert.match(text, /标题、图位、短语不强加标点/);
     assert.match(text, /排版后与保存草稿刷新后.*逐段对照定稿，不能忽略标点/);
+  }
+});
+
+test('剪辑手账的四段、十一组术语、六看与实战入口可双向查阅',()=>{
+  const root=new URL('../../references/', import.meta.url);
+  const guide='46-ai-edit-brief-handbook.md';
+  const text=read('references/'+guide);
+  const parts=text.split(/^## /m);
+  assert.equal(parts.length,4);
+  assert.equal(parts[1].match(/^\d+\. /gm).length,4);
+  assert.equal(parts[2].match(/^\|/gm).length-2,11);
+  assert.equal(parts[3].match(/^\d+\. /gm).length,6);
+  assert.ok(read('references/25-director-cut-studio.md').includes(']('+guide+')'));
+  assert.ok(text.includes('](25-director-cut-studio.md)'));
+  for(const doc of ['SKILL.md','README.md','README.ja.md','README.ko.md','README.en.md']){
+    const md=read(doc);
+    assert.ok(md.includes('references/'+guide));
+    assert.match(md,/^(?:## 路由表（共 58 篇分册|├── references\/\s+# 58(?: |개))/m);
+  }
+  const index=read('references/17-playbook/README.md');
+  for(const md of ['platforms/douyin.md','knowledge-base/kb-pitfalls.md','dsbot/sessions-and-schedules.md']){
+    assert.ok(index.includes(']('+md+')'));
+    assert.ok(read('references/17-playbook/'+md).includes('](../README.md)'));
+  }
+  for(const file of [guide,'17-playbook/README.md','17-playbook/platforms/douyin.md']){
+    for(const [,rel] of read('references/'+file).matchAll(/\]\(([^)]+\.md)\)/g)){
+      const target=new URL(rel,new URL(file,root));
+      assert.ok(target.href.startsWith(root.href) && fs.statSync(target).isFile(),rel);
+    }
   }
 });

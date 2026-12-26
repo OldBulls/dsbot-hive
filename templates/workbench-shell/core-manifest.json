@@ -2,9 +2,9 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "2.0.0",
-  "generatedAt": "2026-12-26T04:56:11.676Z",
+  "generatedAt": "2026-12-26T09:32:50.651Z",
   "fileCount": 270,
-  "totalBytes": 3704652,
+  "totalBytes": 3711858,
   "files": [
     {
       "path": "bin/wb.mjs",
@@ -433,8 +433,8 @@
     },
     {
       "path": "src/api/calendar.mjs",
-      "sha256": "c8bd019423a34f377c63091ec11e27aa559379630bee3e7df208b7ccce2e8748",
-      "bytes": 2352
+      "sha256": "621f507fab5062726300e936c93205b3d35ee2eceb1317ec54cd67845ce14274",
+      "bytes": 2386
     },
     {
       "path": "src/api/followers.mjs",
@@ -443,8 +443,8 @@
     },
     {
       "path": "src/api/kb.mjs",
-      "sha256": "7083296338c583d1fd0ae990a7296605aa0d132917954de5d62349131a5d0de5",
-      "bytes": 50639
+      "sha256": "7feefe2027fdb183394557304fc47a0eb3bc4135f44c571e90c3c139f781362e",
+      "bytes": 50659
     },
     {
       "path": "src/api/leads.mjs",
@@ -718,8 +718,8 @@
     },
     {
       "path": "src/rules/engine.mjs",
-      "sha256": "eda5f57ac824457a337729df465d550d9dc1144821b8c4bde500417dabd1ec02",
-      "bytes": 29029
+      "sha256": "cf57b5beac8031b3e9f7e26461e8bda09c1a64810dbbdc2d038bd5d00302b564",
+      "bytes": 29102
     },
     {
       "path": "src/rules/risk-review.mjs",
@@ -923,8 +923,8 @@
     },
     {
       "path": "test/m123-risk-review.test.mjs",
-      "sha256": "2e08da381bd79a68e12346db0c061b43e699d0925503df318796b72cf3c69917",
-      "bytes": 8172
+      "sha256": "04a735de41c4edae6588ebfd938c61b11f26cf64163075026cbbd57e7fdfc61a",
+      "bytes": 15251
     },
     {
       "path": "test/m124-w2198-five-platforms-and-wechat.test.mjs",

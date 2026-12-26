@@ -1312,7 +1312,7 @@ test('W316-15: W321 横幅 SVG 胶囊居中对齐 + bot-roster 分组布局（1�
 
   // 2. templates/bot-roster.json 有序分组 sections 与每角色 section 字段契约
   const roster = JSON.parse(readRepo('templates/bot-roster.json'));
-  assert.equal(roster.rosterVersion, '3.6.0', 'bot-roster.json 的 rosterVersion 应为 3.6.0');
+  assert.equal(roster.rosterVersion, '3.7.0', 'bot-roster.json 的 rosterVersion 应为 3.7.0');
   assert.ok(Array.isArray(roster.sections), 'bot-roster.json 必须包含顶层 sections 数组');
   assert.deepEqual(
     roster.sections.map((s) => s.order),

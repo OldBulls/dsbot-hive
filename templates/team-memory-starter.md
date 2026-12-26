@@ -75,9 +75,8 @@
 
 ## 十一、经验沉淀（解决新坑必须留痕）
 
-- 任何 Bot 解决了一个**以前没遇到过**的问题，必须**立刻**用 `note_bot` 给主助理留一条：`经验：<问题>` / `根因：<为什么发生>` / `解法：<怎么解决>`。三要素缺一不可，**不许攒到事后**，攒了就会忘。
-- 主助理**每周日 20:00** 自动扫群聊与私聊，按关键词初筛（踩坑、失败、报错、被拒、失效、折叠、限流、封号、扣分、掉登、不生效、修好了、根因、以后不要、教训、血泪），每条必须给「收 / 不收」结论，并输出统计「本周扫 N 条，收 M 条，评估不收 K 条」。
-- **每次发版前**，主助理把本期经验整理进 `references/17-playbook/`，按 `platforms/`、`knowledge-base/`、`workbench/` 归类，随版本一起发布。学员更新 Skill 即自动继承，不用单独学。
+- 学员按需启用只读检查，固定扫描交给本地程序。归档须另获授权，只写个人经验区，不从模板创建或恢复定时任务。
+- 维护者发布前核对来源、适用范围与脱敏结果，确认可公开后再收录到官方经验库。
 - 只收「踩了坑才发现、下次能不踩」的经验；一次性操作、无复现性的偶发、官方文档常识、纯个人偏好一律不收。
 
 ## 十二、内容生产闭环（写稿不等于可以发）
@@ -88,10 +87,9 @@
 - 详见 `references/17-playbook/workbench/content-production-loop.md`。
 
 
-defuddle / knap / finesse-brief / finesse-ui / director-cut-studio — 来源已锁，空机待装。以下四项不可用，禁止安装或挂载。
+defuddle、knap、finesse-brief、finesse-ui 与 director-cut-studio 已锁来源，安装前先核实本机状态。以下一组仅禁止 reverse-engineer-anything。可安装不代表已装或已挂载。先核授权、删停决定、许可、来源锁和隔离扫描结果，用户停用或缺锁时不安装，上传素材须另获授权。
 
-- watch — 不可用，禁止安装或挂载。第三方 MIT，缺完整提交和原始归档摘要
-- watch — 上游锁表自动安装（MIT，v0.3.2 提交 03ceb42f）
-- yt-dlp-watch — 随包自研（MIT），可离线安装
+- watch — 按锁表安装（MIT，claude-video v0.3.2，提交 03ceb42f），仅批准 scripts/gemini.py 和 scripts/whisper.py 的脚本例外。
+- yt-dlp-watch — 随包自研（MIT），离线校验两件文件摘要通过后可安装。
 - kelip-edit — 上游锁表自动安装（MIT，提交 5e45fbb0，归档摘要已核）
 - reverse-engineer-anything — 不可用，禁止安装或挂载。无再分发许可

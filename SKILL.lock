@@ -28,7 +28,7 @@
     "visual-inspiration": {
       "files": 11,
       "license": "MIT",
-      "sha256": "bdb83c732aace24b463e0a69362ae747d1e4ec1666065c09093f507d43e81237"
+      "sha256": "8857b7d9e6e6c4a4f2eb739ca4734efe9f8aa62f83efc2bedaa4f075b5617d5b"
     }
   },
   "bundledDeskCamera": {
@@ -580,9 +580,9 @@
       "id": "director-cut-studio",
       "displayName": "director-cut-studio 导演级视频工坊（视频导演编排与质量门禁）",
       "upstream": "https://github.com/OldBulls/director-cut-studio",
-      "pinnedCommitSha": "89381ff76f2714e03892acb2f34d229221b43573",
-      "tarballSha256": "a5485163d44fd9e58e809cccb8f8b3f7c72c6f7e655664a61716f7aadf0d08ad",
-      "verifiedBy": "核对 main 与附注标签 v0.7.1（tag 对象 eb914108，Release ID 497561587），codeload 按提交 89381ff7 下载实测 274,295B 与 SHA-256，解包独立复测 95/95 单测全绿",
+      "pinnedCommitSha": "71c9dbe014631704bb4707e113d1d7a4451ba4b4",
+      "tarballSha256": "5744805023e9b248e80160342bc60c89a6cdbf8cb4bbb732cb808b468d81beb1",
+      "verifiedBy": "主线与附注标签 v0.7.2 指向 71c9dbe0，标签对象 97e7ed7a，发行编号 498239190。按完整提交两次下载归档均为 281775 字节，摘要一致，68 个文件逐字节核对，解包默认测试 96/96 通过。",
       "license": {
         "spdx": "MIT",
         "verifiedFrom": "独立公开仓 MIT LICENSE（Copyright (c) 2026 OldBulls）",

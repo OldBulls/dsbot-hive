@@ -29,7 +29,7 @@
 | `scripts/project-ctl.mjs` | 项目初始化（`init`，含 `--content-kind` / `--product-brief`）、显式风格锁（`lock-style`）、Express 直出授权（`authorize-direct`）、直调门禁的状态推进（`advance`）与交付前边界自检（`verify-boundary`） |
 | `scripts/ref-breakdown.mjs` | 参考片拆解模板生成（`init`）、含 14 维 `craft_anatomy` 的合规校验（`validate`）、导出审阅版 Markdown（`export-md`） |
 | `scripts/flywheel-digest.mjs` | 零内置 HTTP 调用的三源离线深看拆片（`obsidian-folder / exported-kb-json / direct-input`），配阶段 A/B 地址守卫与 `150MiB/30min/300MiB` 硬配额 |
-| `scripts/component-recommender.mjs` | 由产品简报与词级时间轴生成分镜需求单（`build-brief`），基于官方 51 + 157 资产执行确定性 Top-3 只读推荐（`recommend`） |
+| `scripts/component-recommender.mjs` | 由产品简报与词级时间轴生成分镜需求单（`build-brief`），基于官方 55 + 157 资产执行确定性 Top-3 只读推荐（`recommend`） |
 | `scripts/component-gate.mjs` | 七步硬门禁（必填官方 `--catalog` 哈希白名单；默认 `--mode product-ab-roll` 验简报/磁盘证据/许可等值与 Apache 署名；纯知识口播传 `--mode legacy-knowledge`；全局关闭 `custom-authored`） |
 | `scripts/keyframe-manifest.mjs` | 关键帧与接缝抽帧计划（`plan --include-seams`）、魔数头与 SHA-256 校验（`verify`）、可选 FFmpeg 审片网格图（`sheet`） |
 | `scripts/video-qc.mjs` | 成片音画与单/双语字幕硬质检（`inspect` / `verify` / `validate-reason` / `check-rules`），支撑 `render`/`audio_qa`/`draft_ready` 强门禁、11 项人工审批指纹锁与双语 `0ms` 零漂移/安全区校验（`v0.6.0` 新增、`v0.7.0` 升级双语） |
@@ -69,8 +69,8 @@
 
 ### 配套商业合规视频组件库（`templates/video-components/`）
 
-- 随 `dsbot-hive 2.19.0` 安装与增量升级同步下发至 `<技能目录>/templates/video-components/`（**329** 个核心文件，另有展厅页面、清单和 76 份预览共 407 文件、零私有明细，完整保留原 `MIT` / `Apache-2.0` `LICENSE`、`NOTICE`、`SOURCE.md` 与 `_inventory/summary.json`），内置 **`catalog.json`（`v0.7.0`，51 条均含 10 键 `recommendProfile`，含 `original/neo-editorial-flow/` 4 个原创 MIT 组件与 `original/primitives/` 5 个双栈纯代码原语及 `remotion-adapter.mjs`）+ `shot-cards-index.json`（157 张 Apache-2.0 镜头卡确定性索引）+ `shot-cards-overrides.json` + `sequence-recipes.json`**。
-- **部署与联动**：详见 `references/28-video-flywheel-and-ab-roll-guide.md`。产品口播走默认 `product-ab-roll` 模式（传入官方 51 目录 + 157 索引 + `--product-brief`，兼容 46/42 旧目录）；纯知识口播显式传 `--mode legacy-knowledge` 与内置 16 目录或官方 51 目录（配套 `director-cut-studio v0.7.1`）。
+- 随 `dsbot-hive 2.23.0` 安装与增量升级同步下发至 `<技能目录>/templates/video-components/`（**329** 个核心文件，另有展厅页面、清单和 76 份预览共 407 文件、零私有明细，完整保留原 `MIT` / `Apache-2.0` `LICENSE`、`NOTICE`、`SOURCE.md` 与 `_inventory/summary.json`），内置 **`catalog.json`（`v0.8.0`，55 条均含 10 键 `recommendProfile`，含 `original/neo-editorial-flow/` 4 个原创 MIT 组件与 `original/primitives/` 9 个原语（8 个双栈、1 个仅 Remotion）及 `remotion-adapter.mjs`）+ `shot-cards-index.json`（157 张 Apache-2.0 镜头卡确定性索引）+ `shot-cards-overrides.json` + `sequence-recipes.json`**。
+- **部署与联动**：详见 `references/28-video-flywheel-and-ab-roll-guide.md`。产品口播走默认 `product-ab-roll` 模式（传入官方 55 目录 + 157 索引 + `--product-brief`，兼容 51/46/42 旧目录）；纯知识口播显式传 `--mode legacy-knowledge` 与内置 12 目录或官方 55 目录（配套 `director-cut-studio v0.7.2`）。
 - **体量与许可边界**：体量较大的 231 份 `video-shotcraft` 参考 `demos/` 与 7 份私有盘点明细未随公开包打包；`OrenCut` / `FredTalk` / `Hypit` / `UVR6` 因许可或预烘焙形态阻断严禁入库（详见组件库内 `README.md` 与 `INVENTORY.md`）。
 
 ---
@@ -94,8 +94,10 @@
 2. **不内置渲染引擎与第三方素材**：本技能只管导演编排、四层轻量结构/皮肤规格与质量门禁，不打包 FFmpeg / Chrome / Remotion / 付费音效或第三方品牌素材。
 3. **付费与安全硬闸**：任何会产生第三方 API 扣费的生成动作，未获你明确预算授权前一律阻断；实机录屏上屏前须通扫凭证、密钥与私有路径并物理裁切或实心遮罩。
 
-随包的 `templates/video-components/original/` 提供 16 张机制卡镜像和 `primitives/` 下的 4 个新原语与共享布局。回航地图、工序证物台、证物墙翻牌、人机耗时账本的示例与输入见同目录说明和镜像。先运行 `node scripts/build-shot-index.mjs --verify --verify-catalog` 核对随包文件。仅支持 12 张卡的旧版导演技能可直接调用这些编译模块，正式选型门禁需使用已登记 16 卡指纹的导演技能，不得自行修改白名单。需在导演编排与卡词之间查找镜头/转场参考时，按需查阅[分册 43](43-visual-inspiration.md)。
+导演内置 12 张机制卡，底座镜像 16 张。回航地图、常驻工序条、证物墙翻牌和人机耗时账本已计入 55 项正式目录，不重复计数。先运行 `node scripts/build-shot-index.mjs --verify --verify-catalog`。证物墙仅支持非高密文字段的 Remotion。选用任何透视项须保留独立口播原件 `script-timeline.json`，计划和关键帧均核对时间与密度。视觉灵感锚点与 55 组件和 157 镜头卡同步，见[分册 43](43-visual-inspiration.md)。
 
 派活先说观众看完要明白什么，再写先后顺序、可舍素材和不能改的内容。审片停在关键词上，检查画面能否证明这句话，返工写清位置、只改哪一层、保留什么和复验点。
 
 例：第 90 帧讲库存，画面却是订单页。只换成库存栏特写，原声不断。第 120 帧核对库存数可读，讲订单时再切页。
+
+需要完整派活模板、术语或审片六看时，查[分册 46 · 剪辑手账](46-ai-edit-brief-handbook.md)。

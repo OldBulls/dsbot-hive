@@ -288,17 +288,17 @@
 | **6개 플랫폼의 임시 저장 글 확인(2.7.0)** | [분책 04j](references/04j-platform-visual-specs.md)에 따라 플랫폼별 표지를 준비하세요. [분책 31](references/31-draft-prefill-and-verify.md)의 절차대로 글을 임시 저장하고 새로고침한 뒤 본문과 이미지를 확인하세요. 최종 검토와 게시는 직접 진행하세요. |
 | **비슷한 기술 선택하기(2.7.0)** | [분책 32](references/32-skill-collaboration-and-selection.md)에서 원고 수정은 한 가지 기술에 맡기고 검토에는 최대 한 가지 기술만 사용하는 방법을 소개합니다. 검사를 통과하지 못한 원고는 수정 단계로 돌려보냅니다. |
 | **더우바오 CLI 추가 검토(2.8.0)** | [분책 33](references/33-doubao-cli-second-opinion.md)에서 로그인과 참고 영상 분석 후 검토 절차를 안내합니다. 기본값은 꺼짐이며 품질 판정에 사용하지 않습니다. |
-| 글쓰기와 장면 선택(2.9.0 / 2.19.0) | [글쓰기 블록](references/34-copy-atomic-blocks.md), [더우인 원문 복원](references/35-douyin-video-deconstruct.md), [오프라인 전시관](templates/video-components/showcase/index.html). 구성 요소 51개와 장면 카드 157개를 직접 선택하거나 AI에 맡길 수 있습니다. |
+| 글쓰기와 장면 선택(2.9.0 / 2.23.0) | [글쓰기 블록](references/34-copy-atomic-blocks.md), [더우인 원문 복원](references/35-douyin-video-deconstruct.md), [오프라인 전시관](templates/video-components/showcase/index.html). 구성 요소 55개와 장면 카드 157개를 직접 선택하거나 AI에 맡길 수 있습니다. |
 | 로컬 에이전트 읽기 전용 권한 | [`local-cli-sandbox.mjs --probe`](references/36-local-cli-sandbox-readonly.md) |
 | 수요 분석, 벤치마킹 대상 선정 및 성장 분석(필요시) | [제37장 및 템플릿 3종](references/37-demand-calibration-and-benchmark-gate.md) |
 | 동영상 처리 환경 점검(2.9.1, 필요시) | [제38장 · 오프라인 재점검 및 선택적 문자 인식](references/38-video-extraction-deps.md) |
 | 중국어 원고 교정 (2.10.0) | [`zh-draft-polish`](references/30-content-visual-skill-pack.md) · 한 번에 한 편집자가 수정하고 자동 비교 후 의미 확인. 서식만 바꿀 때는 원문 유지 |
-| **영상 QA 게이트·읽기 전용 추천 및 플라이휠(선택)** | 내장 `video-render-audio-qa` 출고 품질 게이트 SOP([`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)), 제품 7박 A/B-Roll 추천 및 L0 오프라인 분석 가이드([`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)) 및 상업적 호환 컴포넌트 라이브러리 `templates/video-components/`(51종 `v0.7.0`: 38 MIT + 13 Apache-2.0, 듀얼 스택 프리미티브 5종 + `remotion-adapter.mjs` + Apache-2.0 샷 카드 인덱스 157장, `director-cut-studio v0.7.1` 연동) |
+| **영상 QA 게이트·읽기 전용 추천 및 플라이휠(선택)** | 내장 `video-render-audio-qa` 출고 품질 게이트 SOP([`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)), 제품 7박 A/B-Roll 추천 및 L0 오프라인 분석 가이드([`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)) 및 상업적 호환 컴포넌트 라이브러리 `templates/video-components/`(55종 `v0.8.0`: 42 MIT + 13 Apache-2.0, 두 엔진 공용 8종과 Remotion 전용 1종 + `remotion-adapter.mjs` + Apache-2.0 샷 카드 인덱스 157장, `director-cut-studio v0.7.2` 연동) |
 | **영어 인식 및 중·영 이중 자막(2.18.0, 선택)** | MIT `faster-whisper` 단어 수준 전사([`references/29-local-transcription.md`](references/29-local-transcription.md)) + 무의존 결정론적 이중 자막 분할·다중 포맷 내보내기·FFmpeg ASS 번인([`references/41-bilingual-subtitles.md`](references/41-bilingual-subtitles.md)) |
 | **모션 레퍼런스 및 시각 영감 6라이브러리(2.20.0, 번들 온디맨드)** | 엄선 모션 레퍼런스 6곳 선정표 및 라이선스 신호등([`references/42-motion-design-references.md`](references/42-motion-design-references.md)) + 번들 MIT `visual-inspiration` 6종 라이브러리(`templates/visual-inspiration/`: 배색·구도·타이포·모션·카메라·프롬프트 독창 도출, 개별 권리 검증, 트리 외 `node:sqlite` 개인 라이브러리, [`references/43-visual-inspiration.md`](references/43-visual-inspiration.md)) |
 | **5개 플랫폼 초안 수렴 및 WeChat 서식·출처 게이트(2.21.0)** | 기본 초안 배포를 5개 플랫폼으로 수렴(즈후는 소재 출처 전용 및 7일 제재 경고 명시, [`references/04k-zhihu-anti-ai-rules.md`](references/04k-zhihu-anti-ai-rules.md)) + 무의존 MIT `wb.mjs wechat check\|source\|preflight`(12개 서식 규칙 + HTML/Markdown 양방향 해시 출처 검사, [`references/44-wechat-format-and-source-gate.md`](references/44-wechat-format-and-source-gate.md)) |
 | **젠잉(Jianying) / CapCut 평문 초안 내보내기(2.22.0, 선택)** | 무의존 MIT `scripts/draft-export.mjs`(`probe\|build\|validate`): 젠잉 12.0+ / CapCut 편집용 평문 초안 번들 정방향 생성(마이크로초 타임라인·이중 자막 2트랙 0ms 드리프트 검증·`Resources/media/` 자체 포함 복사·외부 초안 보호, [`references/45-jianying-draft-export.md`](references/45-jianying-draft-export.md)) |
-| **[영상 편집 인수인계](references/25-director-cut-studio.md) (2.22.2)** | 25장 끝에 인수인계 안내 두 문장과 수정 요청 예시 한 건을 추가했습니다. |
+| **[영상 편집 인수인계](references/25-director-cut-studio.md) (2.22.2)** | 25장 끝에 인수인계 안내 두 문장과 수정 요청 예시 한 건을 추가했습니다.  [편집 안내서](references/46-ai-edit-brief-handbook.md) (2.23.0) |
 
 <details>
 <summary><b>시행착오로 얻은 규칙</b></summary>
@@ -317,7 +317,7 @@
 ```
 dsbot-hive/
 ├── SKILL.md                  # 진입점: 라우팅 표, 상황별 분책 로드
-├── references/               # 57개 분책(각 150줄 이하, 장문 절단 방지)
+├── references/               # 58개 분책(각 150줄 이하, 장문 절단 방지)
 ├── templates/                # 워크벤치 템플릿, Vault 골격, Bot 명부, 스케줄 레시피, 영상 컴포넌트 라이브러리
 ├── scripts/                  # 환경 탐지, 백업, 상태 점검, 릴리스 게이트
 ├── docs/images/              # README 이미지

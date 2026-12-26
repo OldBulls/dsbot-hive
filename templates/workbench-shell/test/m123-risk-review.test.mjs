@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import zlib from 'node:zlib';
-import { createTestEnv, httpRequest } from './helpers.mjs';
+import { createTestEnv, httpRequest, loginRole } from './helpers.mjs';
 import { loadLexicon, variantMetaOf } from '../src/lib/rules-loader.mjs';
 import { scanTerms, runComplianceCheck } from '../src/rules/engine.mjs';
 import { ocrImage } from '../src/adapters/media/image-ocr.mjs';
@@ -144,4 +144,138 @@ test('语义复检鉴权、幂等、机器否决、黄灯确认、材料变更�
   assert.equal((await review(pass)).status,200);
   fs.appendFileSync(file,'。第二步再整理。');
   assert.equal((await check()).json.draft_allowed,false);
+});
+
+test('日常序数词不报黄灯，同句排名词仍按位置提示',()=>{
+  const ordinary='梯队 性原理 人称 视角 手 批 版 季 回 层 道 项 类 点 站 晚 周 年 秒 帧'.split(' ');
+  const warnings=text=>hits(text,'douyin').filter(h=>h.item==='AD_WARNING');
+  assert.deepEqual(ordinary.filter(w=>warnings('第一'+w).length),[]);
+  for(const text of ['第一高手','行业第一','第一人称讲行业第一','第一梯队的第一高手']){
+    const [warning]=warnings(text);
+    assert.equal(warning.status,'warn');
+    assert.ok(warning.detail.includes('「第一」第'+(text.lastIndexOf('第一')+1)+'字'));
+  }
+  assert.ok(hits('全网第一','douyin').some(h=>h.item==='AD_REDLINE'&&h.status==='fail'));
+  assert.deepEqual(warnings('第一名'),[]);
+});
+
+async function reviewSetup(t){
+  const env=await createTestEnv();
+  t.after(()=>env.cleanup());
+  const {app:{ctx},port,keys,cfg}=env;
+  const cover='视觉海报/参考封面.png';
+  fs.writeFileSync(path.join(cfg.asset_root,cover),makeTestPng(1080,1440));
+  fs.writeFileSync(path.join(cfg.asset_root,'文案稿/另稿.md'),'修改版');
+  fs.copyFileSync(path.join(cfg.asset_root,cover),path.join(cfg.asset_root,'视觉海报/另图.png'));
+  const headers={Authorization:'Bearer '+keys.botKey,'X-Bot-Name':'shiyi'};
+  let n=0;
+  const request=(path,body,version)=>httpRequest({port,path,body,method:version?'PATCH':'POST',
+    headers:{...headers,'Idempotency-Key':'review-2230-'+(++n),...(version?{'If-Match':String(version)}:{})}});
+  const base='/api/bot/works';
+  const create=ext_key=>({ext_key,title:'整理书桌的三个步骤',status:'ready',platform:'xhs_note',line:'B',
+    plan_date:'2026-12-15',cover_path:cover,assets:[cover]});
+  const row=key=>ctx.db.prepare('SELECT * FROM works WHERE ext_key=?').get(key);
+  const review=async (id,state='pass')=>{
+    const r=await request(base+'/'+id+'/risk-review',{state,note:'已逐项核对正文表述和封面画面'});
+    assert.equal(r.status,200);
+  };
+  return {ctx,port,keys,request,base,create,row,review};
+}
+
+test('日历排期和未排期均按编号回显复检，材料变化即时失效',async t=>{
+  const {ctx,port,keys,request,base,create,row,review}=await reviewSetup(t);
+  const admin=await loginRole(port,keys.adminKey);
+  const expected=new Map();
+  for(const group of ['items','unscheduled']){
+    for(const result of ['pass','fail','changed','unchecked']){
+      const key=group+'-'+result;
+      assert.equal((await request(base,create(key))).status,201);
+      const {id}=row(key);
+      if(group==='unscheduled') ctx.db.prepare('UPDATE works SET plan_date=? WHERE id=?').run('2026-12-16',id);
+      if(result!=='unchecked') await review(id,result==='fail'?'fail':'pass');
+      if(result==='changed') ctx.db.prepare('UPDATE works SET title=? WHERE id=?').run('换个标题',id);
+      const fields=reviewFields(ctx,row(key));
+      assert.equal(fields.risk_review_state,result==='changed'?'unchecked':result);
+      if(result==='changed'){
+        assert.ok(fields.risk_review_note);
+        assert.equal(fields.risk_review_at,null);
+      }
+      expected.set(id,{group,fields});
+    }
+  }
+  // 正式表要求日期非空。仅在测试连接用临时视图模拟可空的旧数据，不改库表和复检记录。
+  const columns=ctx.db.prepare('PRAGMA table_info(works)').all()
+    .map(({name})=>name==='plan_date'?"NULLIF(plan_date,'2026-12-16') AS plan_date":name);
+  ctx.db.exec('CREATE TEMP VIEW works AS SELECT '+columns.join(',')+' FROM main.works');
+  const r=await httpRequest({port,path:'/api/calendar?view=day&date=2026-12-15',headers:{Cookie:admin.cookie}});
+  assert.equal(r.status,200);
+  for(const group of ['items','unscheduled']){
+    assert.equal(r.json[group].length,4);
+    for(const work of r.json[group]){
+      const exp=expected.get(work.id);
+      assert.equal(exp.group,group);
+      for(const [k,v] of Object.entries(exp.fields)) assert.equal(work[k],v);
+      expected.delete(work.id);
+    }
+  }
+  assert.equal(expected.size,0);
+});
+
+test('知识库转换保留同步分支与复检，幂等返回不重复建稿或投递',async t=>{
+  const {ctx,request,base,create,row,review}=await reviewSetup(t);
+  const convert=id=>request('/api/kb/inspirations/'+id+'/convert',{platform:'xhs_note',line:'B'});
+  let sent=0;
+  for(const [kind,status] of [['offline',202],['done',200],['retry',202],['denied',403]]){
+    ctx.kb.getDoc=async()=>{
+      if(kind==='offline') throw new Error('离线');
+      return {status:200,data:{title:'整理书桌的三个步骤',content_sha256:'a'.repeat(64)}};
+    };
+    ctx.outbox.processOne=async()=>{sent++;return {ok:kind==='done',terminal:kind==='denied',status:kind==='denied'?403:503}};
+    const r=await convert('doc_'+kind);
+    assert.equal(r.status,status);
+    if(status!==403) assert.equal(r.json.work.risk_review_state,'unchecked');
+  }
+  assert.equal(sent,3);
+  const key='linked-review';
+  assert.equal((await request(base,create(key))).status,201);
+  ctx.db.prepare('UPDATE works SET source_kb_doc_id=? WHERE ext_key=?').run('doc_review',key);
+  const {id}=row(key);
+  const counts=()=>['works','kb_outbox'].map(table=>ctx.db.prepare('SELECT count(*) n FROM '+table).get().n);
+  const before=counts();
+  for(const state of ['pass','fail','changed']){
+    if(state==='changed') ctx.db.prepare('UPDATE works SET title=? WHERE id=?').run('换个标题',id);
+    else await review(id,state);
+    const r=await convert('doc_review');
+    assert.equal(r.status,200);
+    assert.equal(r.json.deduplicated,true);
+    assert.equal(r.json.work.id,id);
+    for(const [k,v] of Object.entries(reviewFields(ctx,row(key)))) assert.equal(r.json.work[k],v);
+  }
+  assert.deepEqual(counts(),before);
+  assert.equal(sent,3);
+});
+
+test('待发布与定时状态拒绝新建和夹带改稿，允许仅补合法平台编号',async t=>{
+  const {ctx,request,base,create,row,review}=await reviewSetup(t);
+  for(const status of ['awaiting_publish','scheduled']){
+    const draft=create('hold-'+status);
+    const target={...draft,status,scheduled_at:Date.now()+3600000};
+    const counts=()=>['works','kb_outbox','workbench_kv','idempotency_keys'].map(table=>ctx.db.prepare('SELECT count(*) n FROM '+table).get().n);
+    const before=counts();
+    assert.equal((await request(base,target)).status,409);
+    assert.deepEqual(counts(),before);
+    assert.equal((await request(base,draft)).status,201);
+    const get=()=>row(draft.ext_key);
+    await review(get().id);
+    assert.equal((await request(base,target)).status,200);
+    const saved=get();
+    assert.equal(saved.status,status);
+    for(const change of [{copy_path:'文案稿/另稿.md'},{desc_text:'新说明'},{cover_path:'视觉海报/另图.png'},
+      {platform_ref:'note-42',title:'另一篇'}]){
+      assert.equal((await request(base,{...target,...change})).status,409);
+      assert.deepEqual(get(),saved);
+    }
+    assert.equal((await request(base+'/'+saved.id,{platform_ref:'note-42'},saved.version)).status,200);
+    assert.equal(get().platform_ref,'note-42');
+  }
 });

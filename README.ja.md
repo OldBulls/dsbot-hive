@@ -290,17 +290,17 @@
 | **6つのプラットフォームでの下書き確認（2.7.0）** | [分冊 04j](references/04j-platform-visual-specs.md)に沿って媒体別の表紙を準備します。[分冊 31](references/31-draft-prefill-and-verify.md)の手順で下書きを保存し、再読み込みして本文と画像を確認します。最終確認と公開はご本人が行います。 |
 | **似たスキルの選び方（2.7.0）** | [分冊 32](references/32-skill-collaboration-and-selection.md)では、原稿を修正するスキルを一つに絞り、確認役を最大一つだけ選ぶ方法を紹介します。検査に通らなければ修正に戻します。 |
 | **豆包 CLI による再確認（2.8.0）** | [分冊 33](references/33-doubao-cli-second-opinion.md)でログインと参考動画の分析後の確認手順を紹介します。初期設定はオフで、品質判定には使用しません。 |
-| 執筆とカット選択（2.9.0 / 2.19.0）| [文章の組み立て](references/34-copy-atomic-blocks.md)・[抖音の文字起こしと分析](references/35-douyin-video-deconstruct.md)・[オフライン展示室](templates/video-components/showcase/index.html)。51 個の部品と 157 枚のカットカードを手動または AI で選択。 |
+| 執筆とカット選択（2.9.0 / 2.23.0）| [文章の組み立て](references/34-copy-atomic-blocks.md)・[抖音の文字起こしと分析](references/35-douyin-video-deconstruct.md)・[オフライン展示室](templates/video-components/showcase/index.html)。55 個の部品と 157 枚のカットカードを手動または AI で選択。 |
 | ローカルエージェントの読み取り専用設定 | [`local-cli-sandbox.mjs --probe`](references/36-local-cli-sandbox-readonly.md) |
 | 需要の見極め、比較対象の選定と成長の振り返り（必要時のみ） | [第37章と3つのテンプレート](references/37-demand-calibration-and-benchmark-gate.md) |
 | 動画の処理環境を確認（2.9.1、必要時のみ） | [第38章 · オフラインでの再確認と任意の文字認識](references/38-video-extraction-deps.md) |
 | 中国語原稿の推敲 (2.10.0) | [`zh-draft-polish`](references/30-content-visual-skill-pack.md) · 一つの担当で修正し、自動比較後に意味を確認。組版のみの場合は原文を維持 |
-| **動画 QA ゲート・読取専用推薦＆深掘りフライホイール（任意）** | 内蔵 `video-render-audio-qa` 出稿品質ゲート SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、製品 7 拍 A/B-Roll 推薦＆L0 オフライン深掘りガイド（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）および商用準拠コンポーネント庫 `templates/video-components/`（51 件 `v0.7.0`：38 MIT + 13 Apache-2.0、双スタック原語 5 件＋`remotion-adapter.mjs`＋Apache-2.0 ショットカード索引 157 枚、`director-cut-studio v0.7.1` 連携） |
+| **動画 QA ゲート・読取専用推薦＆深掘りフライホイール（任意）** | 内蔵 `video-render-audio-qa` 出稿品質ゲート SOP（[`references/27-video-render-audio-qa.md`](references/27-video-render-audio-qa.md)）、製品 7 拍 A/B-Roll 推薦＆L0 オフライン深掘りガイド（[`references/28-video-flywheel-and-ab-roll-guide.md`](references/28-video-flywheel-and-ab-roll-guide.md)）および商用準拠コンポーネント庫 `templates/video-components/`（55 件 `v0.8.0`：42 MIT + 13 Apache-2.0、両エンジン対応 8 件と Remotion 専用 1 件＋`remotion-adapter.mjs`＋Apache-2.0 ショットカード索引 157 枚、`director-cut-studio v0.7.2` 連携） |
 | **英語認識と中英二言語字幕（2.18.0・任意）** | MIT `faster-whisper` 単語レベル文字起こし（[`references/29-local-transcription.md`](references/29-local-transcription.md)）＋ゼロ依存の確定的な二言語改行・多形式書き出し・FFmpeg ASS 焼き込み（[`references/41-bilingual-subtitles.md`](references/41-bilingual-subtitles.md)） |
 | **高品位モーション参考と視覚発想 6 庫（2.20.0・同梱オンデマンド）** | 6 つのモーション参考サイト選定と商用ライセンス信号表（[`references/42-motion-design-references.md`](references/42-motion-design-references.md)）＋同梱 MIT `visual-inspiration` 6 庫（配色・構図・組版・動効・カメラ・プロンプトの独自導出、個別権利検査、ツリー外 `node:sqlite` 個人庫、[`references/43-visual-inspiration.md`](references/43-visual-inspiration.md)） |
 | **5 媒体下書き収束と WeChat 書式検査・出典登録（2.21.0）** | 既定の下書き配布を 5 媒体へ収束（知乎はネタ元専用とし 7 日凍結リスクを明記、[`references/04k-zhihu-anti-ai-rules.md`](references/04k-zhihu-anti-ai-rules.md)）＋ゼロ依存 MIT `wb.mjs wechat check\|source\|preflight`（12 書式規則＋HTML/Markdown 双方向ハッシュ出典検査、[`references/44-wechat-format-and-source-gate.md`](references/44-wechat-format-and-source-gate.md)） |
 | **剪映 / CapCut 平文ドラフト書き出し（2.22.0・任意）** | ゼロ依存 MIT `scripts/draft-export.mjs`（`probe\|build\|validate`）：剪映 12.0+ / CapCut 向け編集可能ドラフトを正方向生成（マイクロ秒整列・二言語 2 文字トラック 0ms ドリフト防止・`Resources/media/` 自己完結コピー・外部下書き保護、[`references/45-jianying-draft-export.md`](references/45-jianying-draft-export.md)） |
-| **[動画編集の引き継ぎ](references/25-director-cut-studio.md) (2.22.2)** | 第25章の末尾に、引き継ぎのポイントを2文と修正指示の例を1件掲載。 |
+| **[動画編集の引き継ぎ](references/25-director-cut-studio.md) (2.22.2)** | 第25章の末尾に、引き継ぎのポイントを2文と修正指示の例を1件掲載。  [編集手帳](references/46-ai-edit-brief-handbook.md) (2.23.0) |
 
 <details>
 <summary><b>失敗から得たルール</b></summary>
@@ -319,7 +319,7 @@
 ```
 dsbot-hive/
 ├── SKILL.md                  # 入口：ルーティング表、状況別に分冊を読み込む
-├── references/               # 57 分冊（各 150 行以内、長文切れ防止）
+├── references/               # 58 分冊（各 150 行以内、長文切れ防止）
 ├── templates/                # ワークベンチ雛形、Vault 骨格、Bot 名簿、スケジュール配方、動画コンポーネント庫
 ├── scripts/                  # 環境調査、バックアップ、ヘルスチェック、リリースゲート
 ├── docs/images/              # README 用画像

@@ -65,7 +65,7 @@ export function handleCalendar(ctx, req, res, params, url) {
     view,
     date,
     range: { start, end },
-    items: rows.map(serializeWork),
-    unscheduled: unscheduled.map(serializeWork),
+    items: rows.map(row => serializeWork(row, ctx)),
+    unscheduled: unscheduled.map(row => serializeWork(row, ctx)),
   });
 }

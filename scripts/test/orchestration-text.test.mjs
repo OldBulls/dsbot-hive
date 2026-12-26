@@ -66,3 +66,31 @@ test('A4 dispatch.plan 回归快照逐字段相等（四段 goal 照旧）', asy
   assert.ok(lines[3].startsWith('完成标准　执行 完成标准'));
   assert.equal(out.covered, false);
 });
+
+test('安装说明与禁用集合互斥，用户停用优先，授权仍需逐件核对锁表',()=>{
+  const json=f=>JSON.parse(fs.readFileSync(path.join(ROOT,f),'utf8'));
+  const {installation,blocked,mount}=json('templates/bot-roster.json').orchestration;
+  const lock=json('SKILL.lock');
+  const memo=fs.readFileSync(path.join(ROOT,'templates/team-memory-starter.md'),'utf8');
+  assert.deepEqual(Object.keys(blocked),Object.keys(lock.routerBlocked));
+  assert.deepEqual(Object.keys(installation).sort(),['kelip-edit','watch','yt-dlp-watch']);
+  assert.match(mount,/用户停用优先/);
+  assert.match(memo,/用户停用或缺锁时不安装/);
+  for(const name of Object.keys(installation)){
+    assert.ok(!Object.hasOwn(blocked,name));
+    const rows=memo.split('\n').filter(l=>l.startsWith('- '+name+' —'));
+    assert.equal(rows.length,1);
+    assert.doesNotMatch(rows[0],/不可用|禁止安装/);
+    if(name==='yt-dlp-watch'){
+      assert.equal(lock.bundledSkills[name].files,2);
+      assert.match(lock.bundledSkills[name].sha256,/^[a-f0-9]{64}$/);
+      continue;
+    }
+    const source=lock.sources.find(s=>s.skills.some(x=>x.name===name));
+    assert.ok(source && source.install.autoInstall);
+    assert.match(source.pinnedCommitSha,/^[a-f0-9]{40}$/);
+    assert.match(source.tarballSha256,/^[a-f0-9]{64}$/);
+    assert.ok(installation[name].includes(source.pinnedCommitSha.slice(0,8)));
+    if(name==='watch') assert.deepEqual(source.quarantineAllowlist['script-http-exfil'],['scripts/gemini.py','scripts/whisper.py']);
+  }
+});

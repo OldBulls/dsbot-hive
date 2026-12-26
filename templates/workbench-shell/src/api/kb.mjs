@@ -274,7 +274,7 @@ export async function convertInspirationCore(
     return {
       httpStatus: 200,
       respBody: {
-        work: serializeWork(existingWork),
+        work: serializeWork(existingWork, ctx),
         kb_sync: existingWork.kb_sync_state === 'synced' ? 'done' : existingWork.kb_sync_state,
         deduplicated: true,
       },
@@ -353,7 +353,7 @@ export async function convertInspirationCore(
 
   if (kbOffline) {
     respBody = {
-      work: serializeWork(ctx.db.prepare('SELECT * FROM works WHERE id = ?').get(workId)),
+      work: serializeWork(ctx.db.prepare('SELECT * FROM works WHERE id = ?').get(workId), ctx),
       kb_sync: 'pending',
       outbox_id: outboxRow.id,
       reason: 'KB offline; queued for retry',
@@ -364,7 +364,7 @@ export async function convertInspirationCore(
     if (attempt.ok) {
       httpStatus = 200;
       respBody = {
-        work: serializeWork(workRow),
+        work: serializeWork(workRow, ctx),
         kb_sync: 'done',
         outbox_id: outboxRow.id,
       };
@@ -373,7 +373,7 @@ export async function convertInspirationCore(
     } else {
       httpStatus = 202;
       respBody = {
-        work: serializeWork(workRow),
+        work: serializeWork(workRow, ctx),
         kb_sync: 'pending',
         outbox_id: outboxRow.id,
         reason: attempt.error || 'KB offline; queued for retry',

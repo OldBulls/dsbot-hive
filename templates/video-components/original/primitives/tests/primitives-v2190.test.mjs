@@ -43,7 +43,7 @@ import {
   renderSyncedExcerptMetricPlaqueMarkup,
 } from '../synced-excerpt-metric-plaque.mjs';
 import {
-  PRIMITIVES_V2190_REGISTRY,
+  PRIMITIVES_V2190_REGISTRY, PRIMITIVES_REGISTRY,
   bindRemotionPrimitives,
   createRemotionPrimitiveComponent,
   mountHyperFramesPrimitive,
@@ -564,3 +564,106 @@ test('VC-A08: remotion-adapter.mjs 双栈挂载契约（Remotion 钩子桩 + Hyp
   assert.throws(() => createRemotionPrimitiveComponent(null, renderDetourDirectMarkup, 'X'), TypeError);
   assert.throws(() => mountHyperFramesPrimitive({ container: fakeDom, id: 'unknown-id', inputs: {} }), RangeError);
 });
+
+const extraIds = ['bento-map-hub-navigator','persistent-stepper-workspace',
+  'hook-wall-claim-proof-opener','human-auto-workload-ledger'];
+const extraRows = JSON.parse(fs.readFileSync(path.join(PRIMITIVES_DIR,'../../catalog.json'),'utf8')).components.slice(51);
+const [mapPrimitive, stepper, opener, ledger] = extraIds.map(id => PRIMITIVES_REGISTRY[id]);
+
+test('目录 55：声明、镜像及源码三方一致，双画幅、四皮肤和两套挂载契约', () => {
+  const mirror = JSON.parse(fs.readFileSync(path.join(PRIMITIVES_DIR,'../director-cut-studio-mechanisms.mirror.json'),'utf8'));
+  assert.equal(Object.keys(PRIMITIVES_REGISTRY).length,9);
+  assert.deepEqual(extraRows.map(r=>r.id),extraIds);
+  for (const row of extraRows) {
+    const entry = PRIMITIVES_REGISTRY[row.id];
+    assert.equal(row.sourcePath, `original/primitives/${row.id}.mjs`);
+    assert.equal(mirror.mechanisms.find(x=>x.id===row.id).sha256,row.sha256);
+    assert.equal(crypto.createHash('sha256').update(fs.readFileSync(path.join(PRIMITIVES_DIR,row.id+'.mjs'))).digest('hex'),row.sha256);
+    for (const example of row.examples) for (const skinId of ALL_SKINS) for (const v of [true,false]) {
+      const input = {...example,skinId,orientation:v?'9:16':'16:9'};
+      const markup = entry.render(input,{}, {frame:30,fps:30});
+      assert.equal(entry.render(input,{}, {frame:60,fps:60}),markup);
+      assert.doesNotMatch(markup, /<audio|<video|<script/i);
+      const hooks = {createElement:(_,props)=>props.dangerouslySetInnerHTML.__html,
+        useCurrentFrame:()=>30,useVideoConfig:()=>({fps:30,width:v?1080:1920,height:v?1920:1080})};
+      assert.equal(bindRemotionPrimitives(hooks)[entry.componentName](input),markup);
+      const mount = () => mountHyperFramesPrimitive({container:{},id:row.id,inputs:input});
+      if (entry===opener) assert.throws(mount,/透视/);
+      else assert.equal(mount().renderAtSec(1),markup);
+    }
+    for (const bad of [{frame:-1},{frame:0.5},{fps:0},{fps:241},{orientation:'1:1'}]) {
+      assert.throws(()=>entry.compute({...row.examples[0],...bad}),RangeError);
+    }
+    assert.throws(()=>entry.render({...row.examples[0],skinId:'unknown'},{},{frame:0,fps:30}),RangeError);
+  }
+  for (const id of ['toString','unregistered']) assert.throws(()=>mountHyperFramesPrimitive({container:{},id}),RangeError);
+});
+
+for (const orientation of ['16:9','9:16']) {
+  test('回航地图：数量、分组、勾选与停帧 '+orientation,()=>{
+    const tiles=n=>Array.from({length:n},(_,i)=>({title:'图形',indexLabel:String(i),thumbSrc:'art.png'}));
+    const input={orientation,mode:'overview_stamp',cards:tiles(4),thesisStampText:'图形'};
+    for(const n of [4,8]) assert.equal(mapPrimitive.compute({...input,cards:tiles(n)}).tiles.length,n);
+    for(const n of [3,9]) assert.throws(()=>mapPrimitive.compute({...input,cards:tiles(n)}),RangeError);
+    for(const bad of [{completedIndices:[1,1]},{mode:'checkin_dive',completedIndices:[0]},
+      {phaseGroups:[{id:'a',label:'形状',cardIndices:[0,1]}]}]) {
+      assert.throws(()=>mapPrimitive.compute({...input,...bad}),RangeError);
+    }
+    const dive={...input,mode:'checkin_dive',activeIndex:1,completedIndices:[0]};
+    assert.equal(mapPrimitive.compute({...dive,frame:35}).zoom,0);
+    assert.equal(mapPrimitive.compute({...dive,frame:49}).zoom,1);
+    for(const data of [input,dive,{...input,mode:'recap_freeze'}]){
+      const frame=mapPrimitive.compute(data).freezeFrom30;
+      assert.equal(mapPrimitive.render(data,{},{frame,fps:30}),mapPrimitive.render(data,{},{frame:frame+36,fps:30}));
+    }
+  });
+  test('常驻工序条：交接帧与不动的工作区 '+orientation,()=>{
+    const input={...extraRows[1].examples[0],orientation};
+    const steps=input.steps;
+    for(const n of [4,7]) assert.equal(stepper.compute({...input,steps:steps.slice(0,n)}).widths.length,n);
+    for(const bad of [steps.slice(0,3),[...steps,{...steps[0],id:'s8',cueStartSec:16}],
+      [steps[0],{...steps[1],id:steps[0].id},...steps.slice(2)],
+      [steps[0],{...steps[1],cueStartSec:1.19},...steps.slice(2)]]){
+      assert.throws(()=>stepper.compute({...input,steps:bad}),RangeError);
+    }
+    const cut=steps[1].cueStartSec*30;
+    const a=stepper.compute({...input,frame:cut-1}), b=stepper.compute({...input,frame:cut});
+    assert.deepEqual(a.viewport,b.viewport);
+    assert.deepEqual([a.active,b.active,b.swap],[0,1,0]);
+    assert.equal(b.compact,orientation==='9:16');
+    const mid=stepper.render(input,{},{frame:cut+5,fps:30});
+    for(const step of steps.slice(0,2)) assert.ok(mid.includes(input.slotView[step.id]));
+    assert.ok(!stepper.render(input,{},{frame:cut+10,fps:30}).includes(input.slotView[steps[0].id]));
+    assert.throws(()=>stepper.render({...input,slotView:{}},{},{frame:0,fps:30}),RangeError);
+  });
+  test('证物墙：单胶囊、分栏证据与透视边界 '+orientation,()=>{
+    const input={...extraRows[2].examples[0],orientation};
+    const thumbs=n=>Array(n).fill('images/test.png');
+    for(const n of [6,24])assert.equal(opener.compute({...input,mosaicThumbs:thumbs(n)}).split,true);
+    for(const bad of [{mosaicThumbs:thumbs(5)},{mosaicThumbs:thumbs(25)},{sideProofCaptureSrc:null},{morphAtSec:3.21}]){
+      assert.throws(()=>opener.compute({...input,...bad}),RangeError);
+    }
+    const single={...input,layoutMode:'center_hero',sideProofCaptureSrc:undefined};
+    assert.doesNotMatch(opener.render(single,{},{frame:90,fps:30}),/perspective\(/);
+    assert.match(opener.render(input,{},{frame:90,fps:30}),/perspective\(/);
+    assert.equal(opener.compute({...input,frame:84}).newText,false);
+    assert.equal(opener.compute({...input,frame:94}).newText,true);
+  });
+  test('人机账本：分钟比例、并发层级与静止窗口 '+orientation,()=>{
+    const [day,step]=extraRows[3].examples.map(x=>({...x,orientation}));
+    for(const m of [0,1440])assert.equal(ledger.compute({...day,humanActiveMinutes:m}).ratio,m/1440);
+    for(const n of [1,5])assert.ok(ledger.compute({...day,autoParallelTracks:Array(n).fill('核对')}));
+    for(const bad of [{humanActiveMinutes:1441},{autoParallelTracks:[]},{autoParallelTracks:Array(6).fill('核对')}]){
+      assert.throws(()=>ledger.compute({...day,...bad}),RangeError);
+    }
+    for(const n of [4,7])for(const count of [1,8]){
+      const i={...step,steps:step.steps.slice(0,n),concurrencyStackCount:count};
+      const {layers,freezeFrom30:frame}=ledger.compute(i);
+      assert.equal(layers.length,count-1);
+      assert.equal(ledger.render(i,{},{frame,fps:30}),ledger.render(i,{},{frame:frame+36,fps:30}));
+    }
+    for(const bad of [{steps:step.steps.slice(0,3)},{steps:[...step.steps,step.steps[0]]},{concurrencyStackCount:0},{concurrencyStackCount:9}]){
+      assert.throws(()=>ledger.compute({...step,...bad}),RangeError);
+    }
+  });
+}

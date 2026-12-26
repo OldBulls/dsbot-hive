@@ -6,7 +6,7 @@ import { roots } from './bundled-router.mjs';
 
 export const NAME = 'visual-inspiration';
 const FILES_COUNT = 11;
-const SHA = 'bdb83c732aace24b463e0a69362ae747d1e4ec1666065c09093f507d43e81237';
+const SHA = '8857b7d9e6e6c4a4f2eb739ca4734efe9f8aa62f83efc2bedaa4f075b5617d5b';
 const digest = (data) => createHash('sha256').update(data).digest('hex');
 const stat = (p) => fs.lstatSync(p, { throwIfNoEntry: false });
 
