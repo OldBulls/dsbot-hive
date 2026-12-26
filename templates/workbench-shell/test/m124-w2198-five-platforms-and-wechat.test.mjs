@@ -811,3 +811,37 @@ test('W2036：具名格式符与空白不能拆开公众号禁用词，正常排
     assert.equal(result.ok, true, JSON.stringify(result.failures));
   }
 });
+
+test('W2038：标题、摘要和正文共享一次解码，词典与内置红线一致，保留卡片原始计数', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'w2038-wx-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const coverPath = path.join(dir, 'head.png');
+  fs.writeFileSync(coverPath, makePngBuffer(900, 383));
+  const check = (field, text, options = {}) => checkWechatArticle({
+    coverPath, title: '日常笔记', html: '<p style="font-size:16px;">正常正文。</p>',
+    ...options, [field]: field === 'html' ? `<p style="font-size:16px;">${text}。</p>` : text,
+  });
+  for (const field of ['title', 'digest', 'html']) {
+    const expectFailure = (value, code, options) => {
+      const result = check(field, value, options);
+      assert.equal(result.ok, false, `${field} / ${value}`);
+      assert.ok(result.failures.some((f) => f.code === code), `${field} / ${value} / ${code}`);
+    };
+    for (const value of ['加&zwnj;微', '免&#x8D39;领', '免&#36153;领', '全网第&zwnj;一', '100&numsp;%']) {
+      expectFailure(value, 'WECHAT_INDUCE_AND_LIMITS');
+    }
+    for (const gap of ['&zwnj;', '&DotDot;', '&DownBreve;', '&TripleDot;', '&tdot;', '&#x20dc;', '&Tab; &#8203;']) {
+      expectFailure(`知${gap}乎`, 'WECHAT_DE_ZHIHU');
+      expectFailure(`加${gap}微`, 'WECHAT_INDUCE_AND_LIMITS');
+      expectFailure(`特${gap}定词`, 'WECHAT_INDUCE_AND_LIMITS', { lexicon: { induce_words: ['特定词'] } });
+    }
+    expectFailure('数字&#x110000;', 'WECHAT_HTML_UNSAFE');
+    for (const value of ['日常笔记', '甲&emsp;乙', '知&amp;zwnj;乎', '免&amp;#x8D39;领', '加&copy;微']) {
+      const result = check(field, value);
+      assert.ok(result.ok, JSON.stringify(result.failures));
+      if (field === 'title') assert.equal(result.title, value);
+      if (field !== 'html') assert.equal(result.stats[field + '_chars'], [...value].length);
+    }
+  }
+  assert.ok(check('title', '参加', { digest: '微风轻拂' }).ok);
+});

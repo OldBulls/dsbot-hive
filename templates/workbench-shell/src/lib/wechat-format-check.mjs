@@ -75,9 +75,10 @@ function isValidUnicodeCodePoint(code) {
   return Number.isInteger(code) && code >= 1 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff);
 }
 
-// HTML5 中仅由格式控制符或空白组成的具名引用（含别名），键统一小写。
+// HTML5 格式控制符、空白与组合符的具名引用（含别名），键统一小写。
 // 保留空白的排版语义，仅在关键词匹配时忽略间隔。
 const HTML_ENTITIES = new Map(Object.entries({
+  dotdot: '\u20dc', downbreve: '\u0311', tripledot: '\u20db', tdot: '\u20db',
   amp: '&', lt: '<', gt: '>', quot: '"', apos: "'",
   zwnj: '\u200c', zwj: '\u200d', lrm: '\u200e', rlm: '\u200f', shy: '\u00ad',
   zerowidthspace: '\u200b', negativeverythinspace: '\u200b', negativethinspace: '\u200b',
@@ -117,17 +118,25 @@ function extractBody(html) {
   return m ? m[1] : html;
 }
 
+// 只剥离原始标签。先解码再剥标签会把转义展示的文字当作标记。
+function bodyTextSource(html) {
+  return String(html || '')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ');
+}
+
+// 三个字段只解码一层。保留分词边界供常规检查，紧凑文本用于识别拆词。
+// 仅额外忽略四个具名组合符对应的三个码点，避免清除其他语言的音标。
+function scanField(source) {
+  const { text, invalidEntities } = decodeHtmlEntitiesSafe(source);
+  const decoded = stripInvisible(text.replace(/[\u0311\u20db\u20dc]/gu, ''));
+  const plain = decoded.replace(/\s+/gu, ' ').trim();
+  return { decoded, plain, compact: plain.replace(/ /g, ''), invalidEntities };
+}
+
 function htmlToPlainText(html) {
-  return stripInvisible(
-    decodeHtmlEntities(
-      String(html || '')
-        .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-        .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-        .replace(/<[^>]+>/g, ' ')
-    )
-  )
-    .replace(/\s+/g, ' ')
-    .trim();
+  return scanField(bodyTextSource(html)).plain;
 }
 
 /**
@@ -220,7 +229,7 @@ function extractAttrValues(html) {
   let m;
   while ((m = attrRe.exec(html)) !== null) {
     const val = m[1] !== undefined ? m[1] : m[2];
-    if (val) out.push(stripInvisible(decodeHtmlEntities(val)));
+    if (val) out.push(scanField(val).plain);
   }
   return out;
 }
@@ -274,17 +283,18 @@ export function checkWechatArticle({
   };
 
   const bodyHtml = extractBody(resolvedHtml);
-  const { text: decodedBodyRaw, invalidEntities } = decodeHtmlEntitiesSafe(
-    String(bodyHtml || '')
-      .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
-      .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
-      .replace(/<[^>]+>/g, ' ')
-  );
-  const plainBody = stripInvisible(decodedBodyRaw).replace(/\s+/g, ' ').trim();
-  const attrCorpus = extractAttrValues(resolvedHtml);
-
-  if (invalidEntities.length > 0) {
-    push('G3', 'WECHAT_HTML_UNSAFE', 'fail', `正文包含非法或越界 HTML 数字实体：${invalidEntities.slice(0, 3).join('、')}`);
+  const titleField = scanField(title);
+  const bodyField = scanField(bodyTextSource(bodyHtml));
+  const fields = [
+    ['标题', titleField],
+    ['摘要', scanField(digest)],
+    ['正文文本', bodyField],
+  ];
+  const plainBody = bodyField.plain;
+  for (const [label, { invalidEntities }] of fields) {
+    if (invalidEntities.length) {
+      push('G3', 'WECHAT_HTML_UNSAFE', 'fail', `${label}包含非法或越界 HTML 数字实体：${invalidEntities.slice(0, 3).join('、')}`);
+    }
   }
   if (!plainBody) {
     push('G3', 'WECHAT_HTML_UNSAFE', 'fail', '正文 HTML 为空或不含可见正文文本');
@@ -292,11 +302,9 @@ export function checkWechatArticle({
 
   // ---------- G1: WECHAT_DE_ZHIHU ----------
   const g1Sources = [
-    ['标题', stripInvisible(decodeHtmlEntities(title))],
-    ['摘要', stripInvisible(decodeHtmlEntities(digest))],
-    ['Markdown 母稿', stripInvisible(decodeHtmlEntities(resolvedMd))],
-    ['正文文本', plainBody],
-    ...attrCorpus.map((value) => ['标签属性', value]),
+    ...fields.map(([label, field]) => [label, field.plain]),
+    ['Markdown 母稿', scanField(resolvedMd).plain],
+    ...extractAttrValues(resolvedHtml).map((value) => ['标签属性', value]),
   ];
   for (const [label, corpus] of g1Sources) {
     if (!corpus) continue;
@@ -350,9 +358,10 @@ export function checkWechatArticle({
   }
 
   // ---------- G2: WECHAT_TITLE_DIGEST ----------
+  // G2 按实际提交的卡片文字计数和回显，独立于关键词扫描。
   const cleanTitle = stripInvisible(title).trim();
   const titleLen = [...cleanTitle].length;
-  if (!titleLen) {
+  if (!titleLen || !titleField.plain) {
     push('G2', 'WECHAT_TITLE_DIGEST', 'fail', '文章标题不能为空');
   } else if (titleLen > 64) {
     push('G2', 'WECHAT_TITLE_DIGEST', 'fail', `文章标题 ${titleLen} 字超过 64 字上限`);
@@ -430,14 +439,12 @@ export function checkWechatArticle({
   const bodyNoCode = bodyHtml
     .replace(/<pre\b[^>]*>[\s\S]*?<\/pre>/gi, '\n')
     .replace(/<code\b[^>]*>[\s\S]*?<\/code>/gi, ' ');
-  const textLines = stripInvisible(
-    decodeHtmlEntities(
-      bodyNoCode
-        .replace(/<\/(?:p|div|h[1-6]|li|blockquote|br|section|article|tr)>/gi, '\n')
-        .replace(/<br\s*\/?>/gi, '\n')
-        .replace(/<[^>]+>/g, '')
-    )
-  ).split(/\n/);
+  const textLines = scanField(
+    bodyNoCode
+      .replace(/<\/(?:p|div|h[1-6]|li|blockquote|br|section|article|tr)>/gi, '\n')
+      .replace(/<br\s*\/?>/gi, '\n')
+      .replace(/<[^>]+>/g, '')
+  ).decoded.split(/\n/);
   const mdHits = [];
   for (const rawLine of textLines) {
     const line = rawLine.trim();
@@ -691,20 +698,23 @@ export function checkWechatArticle({
   // ---------- G5: WECHAT_INDUCE_AND_LIMITS ----------
   const lex = lexicon || loadLexicon({ userDir });
   const platId = htmlRichTextPlatformId();
-  const combinedForScan = [cleanTitle, cleanDigest, plainBody].filter(Boolean).join('\n');
-  const termResults = scanTerms(combinedForScan, platId, lex, {
-    induceRedlineCheck: true,
-    platformForbiddenCheck: true,
-  });
-  for (const tr of termResults) {
-    if (tr.status === 'fail') {
-      push('G5', 'WECHAT_INDUCE_AND_LIMITS', 'fail', `${tr.item}：${tr.detail}`);
-    } else if (tr.status === 'warn') {
-      push('G5', 'WECHAT_INDUCE_AND_LIMITS', 'warn', `${tr.item}：${tr.detail}`);
+  // 按字段保留边界。词典也检查紧凑写法，同时保留带空格的词条和原有语境。
+  const combinedForScan = fields.map(([, field]) => field.plain).join('\n');
+  const normalizedCombined = fields.map(([, field]) => field.compact).join('\n');
+  const reported = new Set();
+  for (const corpus of new Set([combinedForScan, normalizedCombined])) {
+    const termResults = scanTerms(corpus, platId, lex, {
+      induceRedlineCheck: true,
+      platformForbiddenCheck: true,
+    });
+    for (const tr of termResults) {
+      if (tr.status !== 'fail' && tr.status !== 'warn') continue;
+      const key = tr.item + '/' + tr.status;
+      if (reported.has(key)) continue;
+      reported.add(key);
+      push('G5', 'WECHAT_INDUCE_AND_LIMITS', tr.status, `${tr.item}：${tr.detail}`);
     }
   }
-  const normalizedCombined = [cleanTitle, cleanDigest, plainBody]
-    .map((field) => field.replace(/\s+/gu, '')).join('\n');
   const alreadyHasFail = findings.some((f) => f.code === 'WECHAT_INDUCE_AND_LIMITS' && f.severity === 'fail');
   if (!alreadyHasFail) {
     for (const kw of BUILTIN_INDUCE_AND_LIMIT_WORDS) {
