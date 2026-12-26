@@ -782,3 +782,32 @@ test('W2034 对抗回归（P0-1 / P1-5 / P1-6 / P1-7 / P2-3）：存量知乎 up
   assert.equal(rDivPh.ok, false);
   assert.ok(rDivPh.failures.some((f) => f.code === 'WECHAT_IMAGE_INTEGRITY'));
 });
+
+test('W2036：具名格式符与空白不能拆开公众号禁用词，正常排版与转义字面量保留', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'w2036-wx-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const coverPath = path.join(dir, 'head.png');
+  fs.writeFileSync(coverPath, makePngBuffer(900, 383));
+  const check = (body) => checkWechatArticle({
+    html: makeGoodHtml({ extraBody: `<p style="font-size:15px;">${body}。</p>` }),
+    coverPath, title: '排版示例',
+  });
+  const names = [
+    'zwnj', 'zwj', 'lrm', 'rlm', 'Tab', 'NewLine', 'numsp', 'shy', 'ZeroWidthSpace',
+    'NegativeVeryThinSpace', 'NegativeThinSpace', 'NegativeMediumSpace', 'NegativeThickSpace',
+    'NoBreak', 'InvisibleTimes', 'InvisibleComma', 'ApplyFunction', 'it', 'ic', 'af',
+    'nbsp', 'NonBreakingSpace', 'ensp', 'emsp', 'emsp13', 'emsp14', 'thinsp', 'puncsp',
+    'hairsp', 'VeryThinSpace', 'ThinSpace', 'MediumSpace', 'ThickSpace',
+  ];
+  const gaps = new Set(names.flatMap((name) => [`&${name};`, `&${name.toLowerCase()};`]));
+  for (const gap of [...gaps, '&nbsp', '&shy', '&#9;', '&#x2007;', ' &rlm;&Tab; ']) {
+    const result = check(`知${gap}乎，免${gap}费领`);
+    for (const code of ['WECHAT_DE_ZHIHU', 'WECHAT_INDUCE_AND_LIMITS']) {
+      assert.ok(result.failures.some((f) => f.code === code), `${gap} 应命中 ${code}`);
+    }
+  }
+  for (const body of ['示例&emsp;说明&copy;，甲&Tab;乙', '知&amp;zwnj;乎', '知&copy;乎']) {
+    const result = check(body);
+    assert.equal(result.ok, true, JSON.stringify(result.failures));
+  }
+});

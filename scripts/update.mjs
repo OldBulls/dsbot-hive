@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// hive-inventory:a8e38b9714741befee49d0b5cf3bd0f0fdfead61b9a407fe80c6c0c4cdfe5387
+// hive-inventory:6d19ebb6ba00045e9a581f819e94c0328a6b4297a31462b8fef30e0230d94c15
 /**
  * 统一版本升级与迁移入口（scripts/update.mjs · §7.1–§7.6）
  *

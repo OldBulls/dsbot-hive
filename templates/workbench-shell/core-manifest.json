@@ -2,9 +2,9 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "2.0.0",
-  "generatedAt": "2026-12-26T04:10:47.129Z",
+  "generatedAt": "2026-12-26T04:37:47.817Z",
   "fileCount": 270,
-  "totalBytes": 3699198,
+  "totalBytes": 3701919,
   "files": [
     {
       "path": "bin/wb.mjs",
@@ -673,8 +673,8 @@
     },
     {
       "path": "src/lib/wechat-format-check.mjs",
-      "sha256": "f1b09b3873bad96d72669f276d9d5abbffb1ade4ec83ad63fce02bfbeda8f27c",
-      "bytes": 28833
+      "sha256": "1f619d01ddd6c3969f251969af623c85c0c59f36d2743f4b85e7ca9fa3cec0cc",
+      "bytes": 29948
     },
     {
       "path": "src/lib/wechat-images.mjs",
@@ -928,8 +928,8 @@
     },
     {
       "path": "test/m124-w2198-five-platforms-and-wechat.test.mjs",
-      "sha256": "b338c4236d4b49193a67b61a36754c11ae8c4b268a29d299ef65ab3de6d23aca",
-      "bytes": 34980
+      "sha256": "ec6b6cc77873ea37c122b7fe87d9707d96791363fc6ac921f57002a902a9ef2e",
+      "bytes": 36586
     },
     {
       "path": "test/m22-video.test.mjs",

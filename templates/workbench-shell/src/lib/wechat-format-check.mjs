@@ -41,6 +41,12 @@ const DE_QA_FORUM_TERMS = [
   '双击赞同',
 ];
 
+// 在原文本上匹配，保留命中位置和上下文中的空格。
+const DE_QA_MATCHERS = DE_QA_FORUM_TERMS.map((term) => ({
+  term,
+  pattern: new RegExp([...term].map((c) => c === '.' ? '\\.' : c).join('\\s*'), 'i'),
+}));
+
 const BUILTIN_INDUCE_AND_LIMIT_WORDS = [
   '转发朋友圈',
   '分享到群',
@@ -69,32 +75,36 @@ function isValidUnicodeCodePoint(code) {
   return Number.isInteger(code) && code >= 1 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff);
 }
 
+// HTML5 中仅由格式控制符或空白组成的具名引用（含别名），键统一小写。
+// 保留空白的排版语义，仅在关键词匹配时忽略间隔。
+const HTML_ENTITIES = new Map(Object.entries({
+  amp: '&', lt: '<', gt: '>', quot: '"', apos: "'",
+  zwnj: '\u200c', zwj: '\u200d', lrm: '\u200e', rlm: '\u200f', shy: '\u00ad',
+  zerowidthspace: '\u200b', negativeverythinspace: '\u200b', negativethinspace: '\u200b',
+  negativemediumspace: '\u200b', negativethickspace: '\u200b', nobreak: '\u2060',
+  applyfunction: '\u2061', af: '\u2061', invisibletimes: '\u2062', it: '\u2062',
+  invisiblecomma: '\u2063', ic: '\u2063', tab: '\t', newline: '\n',
+  nbsp: '\u00a0', nonbreakingspace: '\u00a0', ensp: '\u2002', emsp: '\u2003',
+  emsp13: '\u2004', emsp14: '\u2005', numsp: '\u2007', puncsp: '\u2008',
+  thinsp: '\u2009', thinspace: '\u2009', hairsp: '\u200a', verythinspace: '\u200a',
+  mediumspace: '\u205f', thickspace: '\u205f\u200a',
+}));
+
 function decodeHtmlEntitiesSafe(s) {
   const invalidEntities = [];
-  const text = String(s || '')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&apos;|&#39;/gi, "'")
-    .replace(/&shy;/gi, '\u00ad')
-    .replace(/&#x([0-9a-f]+);?/gi, (raw, hex) => {
-      const code = Number.parseInt(hex, 16);
+  // 只解一层，避免把正文中转义展示的实体示例二次解码。
+  const text = String(s || '').replace(
+    /&(?:#x([0-9a-f]+);?|#(\d+);?|(nbsp|shy);?|([a-z][a-z0-9]*);)/gi,
+    (raw, hex, dec, legacy, named) => {
+      if (named || legacy) return HTML_ENTITIES.get((named || legacy).toLowerCase()) ?? raw;
+      const code = hex ? Number.parseInt(hex, 16) : Number.parseInt(dec, 10);
       if (!isValidUnicodeCodePoint(code)) {
         invalidEntities.push(raw);
         return '';
       }
       return String.fromCodePoint(code);
-    })
-    .replace(/&#(\d+);?/g, (raw, dec) => {
-      const code = Number.parseInt(dec, 10);
-      if (!isValidUnicodeCodePoint(code)) {
-        invalidEntities.push(raw);
-        return '';
-      }
-      return String.fromCodePoint(code);
-    });
+    }
+  );
   return { text, invalidEntities };
 }
 
@@ -212,7 +222,7 @@ function extractAttrValues(html) {
     const val = m[1] !== undefined ? m[1] : m[2];
     if (val) out.push(stripInvisible(decodeHtmlEntities(val)));
   }
-  return out.join(' ');
+  return out;
 }
 
 function splitMarkdownParagraphs(md) {
@@ -282,17 +292,16 @@ export function checkWechatArticle({
 
   // ---------- G1: WECHAT_DE_ZHIHU ----------
   const g1Sources = [
-    ['标题', stripInvisible(title)],
-    ['摘要', stripInvisible(digest)],
-    ['Markdown 母稿', stripInvisible(resolvedMd)],
+    ['标题', stripInvisible(decodeHtmlEntities(title))],
+    ['摘要', stripInvisible(decodeHtmlEntities(digest))],
+    ['Markdown 母稿', stripInvisible(decodeHtmlEntities(resolvedMd))],
     ['正文文本', plainBody],
-    ['标签属性', attrCorpus],
+    ...attrCorpus.map((value) => ['标签属性', value]),
   ];
   for (const [label, corpus] of g1Sources) {
     if (!corpus) continue;
-    const lower = corpus.toLowerCase();
-    for (const term of DE_QA_FORUM_TERMS) {
-      const idx = lower.indexOf(term.toLowerCase());
+    for (const { term, pattern } of DE_QA_MATCHERS) {
+      const idx = corpus.search(pattern);
       if (idx >= 0) {
         const snippet = corpus.slice(Math.max(0, idx - 10), Math.min(corpus.length, idx + term.length + 14));
         push('G1', 'WECHAT_DE_ZHIHU', 'fail', `${label}第 ${idx + 1} 字命中残留词「${term}」（上下文：${snippet}）`, {
@@ -694,7 +703,8 @@ export function checkWechatArticle({
       push('G5', 'WECHAT_INDUCE_AND_LIMITS', 'warn', `${tr.item}：${tr.detail}`);
     }
   }
-  const normalizedCombined = stripInvisible(combinedForScan);
+  const normalizedCombined = [cleanTitle, cleanDigest, plainBody]
+    .map((field) => field.replace(/\s+/gu, '')).join('\n');
   const alreadyHasFail = findings.some((f) => f.code === 'WECHAT_INDUCE_AND_LIMITS' && f.severity === 'fail');
   if (!alreadyHasFail) {
     for (const kw of BUILTIN_INDUCE_AND_LIMIT_WORDS) {
