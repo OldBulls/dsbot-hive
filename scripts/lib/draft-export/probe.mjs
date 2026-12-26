@@ -13,7 +13,7 @@ export const DEFAULT_SKILL_ROOT = path.resolve(__dirname, '..', '..', '..');
 
 export const PLACEHOLDER_PREFIX = '##_draftpath_placeholder_0E685133-18CE-45ED-8CB8-2904A212EC80_##';
 export const MANIFEST_KIND = 'dsbot-hive.draft-export-manifest';
-export const DRAFT_EXPORT_GENERATOR = 'dsbot-hive/draft-export@2.22.1';
+export const DRAFT_EXPORT_GENERATOR = 'dsbot-hive/draft-export@2.22.2';
 
 const WIN_RESERVED_RE = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i;
 const URL_OR_UNC_RE = /^(?:[a-z][a-z0-9+.-]*:\/\/|[\\/]{2})/i;

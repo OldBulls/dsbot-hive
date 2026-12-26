@@ -305,6 +305,7 @@
 | **高审美动效参考与视觉灵感六库（2.20.0，随包按需）** | 6 个动效网站选站与许可红绿灯手册（[`references/42-motion-design-references.md`](references/42-motion-design-references.md)）+ 随包 MIT 视觉灵感六库 `templates/visual-inspiration/`（配色/构图/排版/动效/镜头/提示词原创推导、逐件核权与安装树外 `node:sqlite` 个人库，[`references/43-visual-inspiration.md`](references/43-visual-inspiration.md)） |
 | **五平台草稿收口与公众号自研检查/来源登记（2.21.0）** | 默认收口至五平台草稿分发（知乎仅作选题来源并置顶 7 天封禁风控警示，[`references/04k-zhihu-anti-ai-rules.md`](references/04k-zhihu-anti-ai-rules.md)）+ 工作台零依赖 MIT `wb.mjs wechat check\|source\|preflight`（5 大组 12 条格式规则 + 来源登记双向哈希校验与 `prefill-check` 联锁，[`references/44-wechat-format-and-source-gate.md`](references/44-wechat-format-and-source-gate.md)） |
 | **剪映 / CapCut 明文草稿导出（2.22.0，外置可选）** | 纯 Node 标准库零依赖 MIT `scripts/draft-export.mjs`（`probe\|build\|validate`）：正向生成剪映 12.0+ / CapCut 可编辑明文草稿包（视频/口播/BGM 裁齐、双语双文字轨 0ms 零漂移、`Resources/media/` 自包含去重拷贝、外源草稿防误删保护，[`references/45-jianying-draft-export.md`](references/45-jianying-draft-export.md)） |
+| **[剪辑交接](references/25-director-cut-studio.md) (2.22.2)** | 分册 25 末尾附两句交接提示和一个返工示例。 |
 
 <details>
 <summary><b>展开：几条踩坑换来的规矩</b></summary>

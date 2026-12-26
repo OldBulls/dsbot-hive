@@ -658,7 +658,7 @@ test('BS-A19: SKILL.lock + bundled-router.mjs + versions.manifest + skill-guard 
   assert.equal(dcs.tarballSha256, 'a5485163d44fd9e58e809cccb8f8b3f7c72c6f7e655664a61716f7aadf0d08ad');
 
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'versions.manifest.json'), 'utf8'));
-  assert.equal(manifest.skillVersion, '2.22.1');
+  assert.equal(manifest.skillVersion, '2.22.2');
   assert.equal(manifest.skillLockRevision, lock.generatedAt);
   assert.ok(manifest.opsTooling.bilingualSubtitles);
 

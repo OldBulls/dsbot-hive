@@ -300,6 +300,7 @@
 | **高品位モーション参考と視覚発想 6 庫（2.20.0・同梱オンデマンド）** | 6 つのモーション参考サイト選定と商用ライセンス信号表（[`references/42-motion-design-references.md`](references/42-motion-design-references.md)）＋同梱 MIT `visual-inspiration` 6 庫（配色・構図・組版・動効・カメラ・プロンプトの独自導出、個別権利検査、ツリー外 `node:sqlite` 個人庫、[`references/43-visual-inspiration.md`](references/43-visual-inspiration.md)） |
 | **5 媒体下書き収束と WeChat 書式検査・出典登録（2.21.0）** | 既定の下書き配布を 5 媒体へ収束（知乎はネタ元専用とし 7 日凍結リスクを明記、[`references/04k-zhihu-anti-ai-rules.md`](references/04k-zhihu-anti-ai-rules.md)）＋ゼロ依存 MIT `wb.mjs wechat check\|source\|preflight`（12 書式規則＋HTML/Markdown 双方向ハッシュ出典検査、[`references/44-wechat-format-and-source-gate.md`](references/44-wechat-format-and-source-gate.md)） |
 | **剪映 / CapCut 平文ドラフト書き出し（2.22.0・任意）** | ゼロ依存 MIT `scripts/draft-export.mjs`（`probe\|build\|validate`）：剪映 12.0+ / CapCut 向け編集可能ドラフトを正方向生成（マイクロ秒整列・二言語 2 文字トラック 0ms ドリフト防止・`Resources/media/` 自己完結コピー・外部下書き保護、[`references/45-jianying-draft-export.md`](references/45-jianying-draft-export.md)） |
+| **[動画編集の引き継ぎ](references/25-director-cut-studio.md) (2.22.2)** | 第25章の末尾に、引き継ぎのポイントを2文と修正指示の例を1件掲載。 |
 
 <details>
 <summary><b>失敗から得たルール</b></summary>

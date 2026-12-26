@@ -658,11 +658,11 @@ test('DE-A14: 加密草稿硬拒、媒体篡改与便携包零隐私泄露校验
   recordErr(runCli(['validate', '--draft-dir', leakDir, '--strict-portable']), 'DE_DRAFT_VALIDATION_FAILED', 1);
 });
 
-test('DE-A15: 底座 2.22.1 门禁联锁与 18/18 错误码全量命中元校验', () => {
+test('DE-A15: 底座 2.22.2 门禁联锁与 18/18 错误码全量命中元校验', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'versions.manifest.json'), 'utf8'));
-  assert.equal(pkg.version, '2.22.1');
-  assert.equal(manifest.skillVersion, '2.22.1');
+  assert.equal(pkg.version, '2.22.2');
+  assert.equal(manifest.skillVersion, '2.22.2');
   assert.equal(manifest.opsTooling?.draftExport?.script, 'scripts/draft-export.mjs');
   assert.equal(manifest.opsTooling?.draftExport?.optional, true);
 
