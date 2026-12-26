@@ -2,9 +2,9 @@
   "schema": 1,
   "template": "ai-team-workbench-shell",
   "version": "2.0.0",
-  "generatedAt": "2026-12-26T09:32:50.651Z",
+  "generatedAt": "2026-12-26T10:11:04.120Z",
   "fileCount": 270,
-  "totalBytes": 3711858,
+  "totalBytes": 3718120,
   "files": [
     {
       "path": "bin/wb.mjs",
@@ -673,8 +673,8 @@
     },
     {
       "path": "src/lib/wechat-format-check.mjs",
-      "sha256": "75ce753eff8d17fbfb59170537e1d8c0b863f4941199d5379b4c6ac86153b5bd",
-      "bytes": 30671
+      "sha256": "ec2da12006b9db04e1337690f368adc0106bb8f4a1420d40dedb4e60a2610755",
+      "bytes": 28009
     },
     {
       "path": "src/lib/wechat-images.mjs",
@@ -718,8 +718,8 @@
     },
     {
       "path": "src/rules/engine.mjs",
-      "sha256": "cf57b5beac8031b3e9f7e26461e8bda09c1a64810dbbdc2d038bd5d00302b564",
-      "bytes": 29102
+      "sha256": "f1b757fd68b88185e542ad078c41964755ceb551fd8fb62cfd2dd1dc11d16a41",
+      "bytes": 32678
     },
     {
       "path": "src/rules/risk-review.mjs",
@@ -923,8 +923,8 @@
     },
     {
       "path": "test/m123-risk-review.test.mjs",
-      "sha256": "04a735de41c4edae6588ebfd938c61b11f26cf64163075026cbbd57e7fdfc61a",
-      "bytes": 15251
+      "sha256": "6dd3906cb9d58cbd521986898f7b3b261fd79e56b466fe126ab31c4897254918",
+      "bytes": 20599
     },
     {
       "path": "test/m124-w2198-five-platforms-and-wechat.test.mjs",

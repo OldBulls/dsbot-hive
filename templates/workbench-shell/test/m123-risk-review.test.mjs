@@ -7,7 +7,8 @@ import { spawnSync } from 'node:child_process';
 import zlib from 'node:zlib';
 import { createTestEnv, httpRequest, loginRole } from './helpers.mjs';
 import { loadLexicon, variantMetaOf } from '../src/lib/rules-loader.mjs';
-import { scanTerms, runComplianceCheck } from '../src/rules/engine.mjs';
+import { checkWechatArticle } from '../src/lib/wechat-format-check.mjs';
+import { scanTerms, runComplianceCheck, stripHtmlToVisibleText } from '../src/rules/engine.mjs';
 import { ocrImage } from '../src/adapters/media/image-ocr.mjs';
 import { reviewFields, guardDraftTransition } from '../src/rules/risk-review.mjs';
 
@@ -29,7 +30,7 @@ test('六平台八种稿型开通共用红线、图片识别和专属规则',()=
 });
 
 test('语境豁免与黄灯、双向报价距离、品牌口径与禁词开关',()=>{
-  for(const text of ['199的课被9.9转卖','严禁加微','不要放二维码','第一步 第一个 第一次 第一阶段 第一时间 第一名']) {
+  for(const text of ['199的课被9.9转卖','严禁加微','不要放二维码','第一步 第一个 第一次 第一阶段 第一时间 第一天']) {
     assert.deepEqual(hits(text),[],text);
   }
   assert.equal(hits('第一高手')[0].status,'warn');
@@ -146,6 +147,97 @@ test('语义复检鉴权、幂等、机器否决、黄灯确认、材料变更�
   assert.equal((await check()).json.draft_allowed,false);
 });
 
+const redVariants = [
+  '全网第\u2060一','全网第\u00ad一','全网第&#x4e00;','全网第&zwnj;一',
+  '全&#x7f51;第一','全&#x7f51;第\u2060一','全网第&#19968;','全网第&#X4E00;',
+];
+const yellowVariants = [
+  '行业第\u2060一','行业第\u00ad一','行业第&#x4e00;','行业第&shy;一',
+  '第一\u200b名','第&#x4e00;名','第&#x4e00;\u2060名','第&zwnj;一名',
+  '第一名','第一名/排名第一','行业第一','史上第一','全国第一','排名第一','第一品牌',
+];
+const literals = [
+  '全网第&amp;#x4e00;','行业第&amp;#19968;','全网第&amp;zwnj;一',
+  '第&#38;#x4e00;名','第&amp;shy;一名','全网第&copy;一','日常&copy;示例',
+];
+
+function assertAd(rows, value, expected) {
+  const rule = item => rows.filter(row => row.item === item).map(row => row.status);
+  assert.deepEqual(rule('AD_REDLINE'), expected === 'fail' ? ['fail'] : [], value);
+  assert.deepEqual(rule('AD_WARNING'), expected ? ['warn'] : [], value);
+}
+
+test('宣传词扫描统一处理格式符、数字与具名实体，保留可见分隔和转义字面量',()=>{
+  const check = (value, expected) => assertAd(scanTerms(value,'douyin',lex),value,expected);
+  for (const v of redVariants) check(v,'fail');
+  for (const v of yellowVariants) check(v,'warn');
+  for (const v of literals) check(v,null);
+  const gaps = ['\u034f','\u180e','\u200b','\u200c','\u200d','\u200e','\u200f','\ufeff',
+    '\ufe00','\ufe0f','\u{e0100}','\u{e0001}','&#x2060;','&#173;','&#32;',
+    ...Array.from({length:16},(_,i)=>String.fromCodePoint(0x2060+i)),
+    ...'zwj zwnj shy lrm rlm ZeroWidthSpace NoBreak nbsp numsp thinsp ensp emsp Tab NewLine DotDot DownBreve tdot'.split(' ').map(n=>'&'+n+';')];
+  for (const gap of gaps) {
+    check('全网第'+gap+'一','fail');
+    check('第'+gap+'一名','warn');
+    check('第'+gap+'一步',null);
+  }
+  for (const [value,rule] of [['加&shy;微','CONTACT_REDLINE'],['全&#x7f51;第\u2060一','AD_REDLINE'],
+    ['示例&#24037;具优惠\u034f价','PRICE_REDLINE'],['旧&#x79f0;','BRAND_WARNING']]) {
+    assert.ok(hits(value,'douyin').some(h=>h.item===rule),rule);
+  }
+  assert.ok(hits('免&#x8d39;\u2060领','channels').some(h=>h.item==='INDUCE_REDLINE'));
+  assert.deepEqual(hits('示例 https://b23.tv 正文'),[]);
+  assert.ok(hits('示例 https://example.org 正文').some(h=>h.item==='CONTACT_REDLINE'));
+  assert.equal(stripHtmlToVisibleText('<b>&amp;#x4e00; &amp;zwnj; &amp;lt; &copy;</b>'),'&#x4e00; &zwnj; &lt; ©');
+});
+
+test('合规入口逐字段只解码一次，标题、简介、稿件和富文本的红黄灯一致',async t=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'terms-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const cfg={asset_root:root,user_dir:''};
+  for (const field of ['title','short_title','subtitle_text','desc_text','copy_path','wechat_html_path']) {
+    for (const [cases,status] of [[redVariants,'fail'],[yellowVariants,'warn'],[literals,null]]) {
+      for (const value of cases) {
+        const html=field==='wechat_html_path';
+        const work={platform:html?'wechat_mp':'douyin',title:'日常记录',[field]:value};
+        if (html || field==='copy_path') {
+          work[field]=html?'article.html':'copy.md';
+          fs.writeFileSync(path.join(root,work[field]),html?'<p>'+value+'</p>':value);
+        }
+        const {result,hits}=await runComplianceCheck(work,cfg);
+        assertAd(result.checklist,field+' '+value,status);
+        assert.equal(result.blocking_issues.some(x=>x.startsWith('AD_REDLINE:')),status==='fail');
+        assert.ok(!result.blocking_issues.some(x=>x.startsWith('AD_WARNING:')));
+        assert.equal(hits.some(h=>h.rule==='AD_WARNING' && h.level==='yellow'),!!status);
+      }
+    }
+  }
+  const {result}=await runComplianceCheck({platform:'douyin',title:'全网第',desc_text:'一名'},cfg);
+  assertAd(result.checklist,'字段之间不拼词',null);
+  fs.writeFileSync(path.join(root,'cover.png'),makeTestPng(1080,1440));
+  const note={platform:'xhs_note',title:'第一名',cover_path:'cover.png'};
+  const options={ocrImageFn:async()=>({available:true,text:'正常封面'})};
+  const yellow=await runComplianceCheck(note,cfg,options);
+  assert.equal(yellow.level,'yellow');
+  assert.equal(yellow.result.status,'ready');
+  assert.deepEqual(yellow.result.blocking_issues,[]);
+  for(const suffix of '梯队 性原理 人称 视角 手 批 版 季 回 层 道 项 类 点 站 晚 周 年 秒 帧 步 次 天 时间'.split(' ')){
+    const value='第一'+suffix;
+    assertAd(scanTerms(value,'douyin',lex),value,null);
+    const normal=await runComplianceCheck({...note,title:value},cfg,options);
+    assertAd(normal.result.checklist,value,null);
+  }
+});
+
+test('公众号格式检查复用已解码文本，不能把转义示例再次变成宣传词',()=>{
+  for (const v of [...redVariants,...yellowVariants,...literals]) {
+    const {findings}=checkWechatArticle({title:'日常记录',html:'<p>'+v+'。</p>'});
+    const ad=findings.filter(x=>x.code==='WECHAT_INDUCE_AND_LIMITS' && /^AD_/.test(x.detail));
+    assert.equal(ad.some(x=>x.severity==='fail'),redVariants.includes(v),v);
+    assert.equal(ad.some(x=>x.severity==='warn'),!literals.includes(v),v);
+  }
+});
+
 test('日常序数词不报黄灯，同句排名词仍按位置提示',()=>{
   const ordinary='梯队 性原理 人称 视角 手 批 版 季 回 层 道 项 类 点 站 晚 周 年 秒 帧'.split(' ');
   const warnings=text=>hits(text,'douyin').filter(h=>h.item==='AD_WARNING');
@@ -156,7 +248,7 @@ test('日常序数词不报黄灯，同句排名词仍按位置提示',()=>{
     assert.ok(warning.detail.includes('「第一」第'+(text.lastIndexOf('第一')+1)+'字'));
   }
   assert.ok(hits('全网第一','douyin').some(h=>h.item==='AD_REDLINE'&&h.status==='fail'));
-  assert.deepEqual(warnings('第一名'),[]);
+  assert.deepEqual(warnings('第一名').map(h=>h.status),['warn']);
 });
 
 async function reviewSetup(t){

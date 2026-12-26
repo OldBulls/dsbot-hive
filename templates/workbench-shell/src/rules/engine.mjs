@@ -15,18 +15,64 @@ import {
   videoPlatforms,
 } from '../lib/rules-loader.mjs';
 
+function isValidUnicodeCodePoint(code) {
+  return Number.isInteger(code) && code >= 1 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff);
+}
+
+// HTML5 格式控制符、空白与组合符的具名引用（含别名），键统一小写。
+// 保留空白的排版语义，仅在关键词匹配时忽略间隔。
+const HTML_ENTITIES = new Map(Object.entries({
+  dotdot: '\u20dc', downbreve: '\u0311', tripledot: '\u20db', tdot: '\u20db',
+  copy: '©', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'",
+  zwnj: '\u200c', zwj: '\u200d', lrm: '\u200e', rlm: '\u200f', shy: '\u00ad',
+  zerowidthspace: '\u200b', negativeverythinspace: '\u200b', negativethinspace: '\u200b',
+  negativemediumspace: '\u200b', negativethickspace: '\u200b', nobreak: '\u2060',
+  applyfunction: '\u2061', af: '\u2061', invisibletimes: '\u2062', it: '\u2062',
+  invisiblecomma: '\u2063', ic: '\u2063', tab: '\t', newline: '\n',
+  nbsp: '\u00a0', nonbreakingspace: '\u00a0', ensp: '\u2002', emsp: '\u2003',
+  emsp13: '\u2004', emsp14: '\u2005', numsp: '\u2007', puncsp: '\u2008',
+  thinsp: '\u2009', thinspace: '\u2009', hairsp: '\u200a', verythinspace: '\u200a',
+  mediumspace: '\u205f', thickspace: '\u205f\u200a',
+}));
+
+export function decodeHtmlEntitiesSafe(s) {
+  const invalidEntities = [];
+  // 只解一层，避免把正文中转义展示的实体示例二次解码。
+  const text = String(s || '').replace(
+    /&(?:#x([0-9a-f]+);?|#(\d+);?|(nbsp|shy);?|([a-z][a-z0-9]*);)/gi,
+    (raw, hex, dec, legacy, named) => {
+      if (named || legacy) return HTML_ENTITIES.get((named || legacy).toLowerCase()) ?? raw;
+      const code = hex ? Number.parseInt(hex, 16) : Number.parseInt(dec, 10);
+      if (!isValidUnicodeCodePoint(code)) {
+        invalidEntities.push(raw);
+        return '';
+      }
+      return String.fromCodePoint(code);
+    }
+  );
+  return { text, invalidEntities };
+}
+
+// 只清理格式符、默认不可见码点与公众号已识别的三种组合符，保留其他语言的音标。
+export function normalizeVisibleText(input) {
+  return String(input || '').normalize('NFKC')
+    .replace(/[\p{Cf}\p{Default_Ignorable_Code_Point}\u0311\u20db\u20dc]/gu, '');
+}
+
+function decodeField(input) {
+  return normalizeVisibleText(decodeHtmlEntitiesSafe(input).text);
+}
+
+// 只剥离原始标签。先解码再剥标签会把转义展示的文字当作标记。
+export function bodyTextSource(html) {
+  return String(html || '')
+    .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ');
+}
+
 export function stripHtmlToVisibleText(html) {
-  if (!html) return '';
-  return String(html)
-    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
-    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return decodeField(bodyTextSource(html)).replace(/\s+/gu, ' ').trim();
 }
 
 export function stripDraftEditorialNotes(md) {
@@ -166,8 +212,7 @@ function isNegatedContactMention(text, matchStart, prevMatchEnd) {
   return false;
 }
 
-export function checkContactRedline(text, platform, lex = loadLexicon()) {
-  if (!text) return { status: 'pass', detail: '无联系方式或外链' };
+function contactWordHit(text, lex) {
   const contactRe = new RegExp(alternatives(lex.contact_words ?? loadLexicon().contact_words),'gi');
   let prevMatchEnd = 0;
   let cm;
@@ -177,6 +222,13 @@ export function checkContactRedline(text, platform, lex = loadLexicon()) {
     if (negated) continue;
     return { status: 'fail', detail: `命中联系方式/导流红线：「${cm[0]}」` };
   }
+  return null;
+}
+
+export function checkContactRedline(text, platform, lex = loadLexicon()) {
+  if (!text) return { status: 'pass', detail: '无联系方式或外链' };
+  const hit = contactWordHit(text, lex);
+  if (hit) return hit;
   const allowedDomains = new Set(lex.allowed_url_domains?.[platform] || []);
   const urlRe = /https?:\/\/([^\s/)"'>]+)/gi;
   let um;
@@ -203,16 +255,38 @@ export function checkInduceRedline(text, lex = loadLexicon()) {
 
 // 文本与图片共用同一套判定。报告只带词面或域名，不回显账号、凭据值和链接参数。
 export function scanTerms(input, platform, lex = loadLexicon(), features = variantMetaOf(platform)?.features || {}) {
-  const text = String(input || '').normalize('NFKC').replace(/[\u200b-\u200d\ufeff]/g,'');
+  return scanVisibleFields([decodeField(input)], platform, lex, features);
+}
+
+// 先逐字段处理间隔，避免标题尾字与正文首字拼成一个词。保留原分词供语境、网址与带空格词条检查。
+export function scanVisibleFields(fields, platform, lex, features) {
+  const plain = fields.join('\n');
+  const compact = fields.map(s => s.replace(/\s+/gu, '')).join('\n');
+  const results = scanNormalizedTerms(plain, platform, lex, features);
+  if (compact === plain) return results;
+  for (const hit of scanNormalizedTerms(compact, platform, lex, features, true)) {
+    if (hit.status === 'pass') continue;
+    const i = results.findIndex(r => r.item === hit.item);
+    if (i < 0) results.push(hit);
+    else if (results[i].status === 'pass') results[i] = hit;
+  }
+  return results;
+}
+
+// 公众号格式检查与通用检查在各自的字段入口已完成单次解码，此处只匹配词库。
+function scanNormalizedTerms(text, platform, lex, features, compact = false) {
+  // 有允许域名的平台按原分词判断网址，避免去空白后把正文拼到域名末尾。
+  const contact = compact && lex.allowed_url_domains?.[platform]?.length
+    ? contactWordHit(text, lex) : checkContactRedline(text, platform, lex);
   const results = [
     {item:'PRICE_REDLINE', ...checkPriceRedline(text,lex)},
-    {item:'CONTACT_REDLINE', ...checkContactRedline(text,platform,lex)},
+    ...(contact ? [{item:'CONTACT_REDLINE', ...contact}] : []),
   ];
   if (features.induceRedlineCheck) results.push({item:'INDUCE_REDLINE', ...checkInduceRedline(text,lex)});
   function check(item, words, label, status = 'fail', hint = '') {
     const hits = [];
     for (const word of words || []) {
-      const matcher = word === '第一' ? /第一(?!梯队|性原理|人称|视角|[步条个次篇期天轮阶段版页回眼时间线名手批季层道项类点站晚周年秒帧])/g
+      const matcher = word === '第一' ? /第一(?!梯队|性原理|人称|视角|[步条个次篇期天轮阶段版页回眼时间线手批季层道项类点站晚周年秒帧])/g
         : new RegExp(alternatives([word]),'ig');
       for (const m of text.matchAll(matcher)) {
         if (item === 'PLATFORM_FORBIDDEN' && isNegatedContactMention(text, m.index, 0) &&
@@ -320,16 +394,10 @@ export async function runComplianceCheck(work, cfg, { probeVideoFn = probeVideoS
   const visibleHtmlText = stripHtmlToVisibleText(rawHtml);
 
   const isRichHtml = Boolean(features.htmlRichText);
-  const visibleCombined = [
-    work.title || '',
-    work.short_title || '',
-    work.subtitle_text || '',
-    work.desc_text || '',
-    isRichHtml && visibleHtmlText ? visibleHtmlText : copyText,
-    isRichHtml ? '' : visibleHtmlText,
-  ]
-    .filter(Boolean)
-    .join('\n');
+  const fields = [work.title, work.short_title, work.subtitle_text, work.desc_text]
+    .filter(Boolean).map(decodeField);
+  if ((!isRichHtml || !visibleHtmlText) && copyText) fields.push(decodeField(copyText));
+  if (visibleHtmlText) fields.push(visibleHtmlText);
 
   // 1. ASSET_RESOLVED
   const unresolved = JSON.parse(work.assets_unresolved_json || '[]');
@@ -400,7 +468,7 @@ export async function runComplianceCheck(work, cfg, { probeVideoFn = probeVideoS
     }
   }
 
-  checklist.push(...scanTerms(visibleCombined,platform,lex,features));
+  checklist.push(...scanVisibleFields(fields,platform,lex,features));
   if (features.imageOcrCheck) checklist.push(...await checkImages(work,cfg,lex,features,ocrImageFn));
 
   // 10. Description 00:00 timestamp check (feature-driven)
